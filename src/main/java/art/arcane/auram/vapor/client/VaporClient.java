@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static art.arcane.auram.vapor.client.VaporVolume.SECTION;
 import static art.arcane.auram.vapor.client.VaporVolume.SIDE;
@@ -141,6 +142,7 @@ public final class VaporClient {
 
     private static final class Session {
         private final ClientLevel level;
+        private final String dimension;
         private final VaporWorker worker = new VaporWorker();
         private final Map<VaporVolume.Position, VaporVolume.SectionOccupancy> sections = new HashMap<>();
         private final Map<VaporVolume.Position, LevelChunk> knownChunks = new LinkedHashMap<>();
@@ -149,16 +151,21 @@ public final class VaporClient {
         private List<VaporVolume.Source> emitters = List.of();
         private VaporVolume.Position origin;
         private VaporVolume.Occupancy input;
+        private VaporVolume.Erosion erosion = VaporVolume.Erosion.CLEAR;
+        private VaporAtmosphere atmosphere;
+        private VaporAtmosphere.Sample weather;
+        private boolean refreshWeather = true;
         private boolean changed;
         private int ticks;
 
         private Session(ClientLevel level) {
             this.level = level;
+            this.dimension = level.dimension().location().toString();
         }
 
         private void tick(BlockPos camera, boolean paused) {
             if (paused) {
-                worker.submit(input, emitters, true, List.of());
+                worker.submit(input, erosion, emitters, true, List.of());
                 return;
             }
             ticks++;
@@ -180,11 +187,37 @@ public final class VaporClient {
                     pending.remove();
                 }
             }
-            worker.submit(input, emitters, false, ready);
+            if (!emitters.isEmpty() || !ready.isEmpty() || worker.frames().current() != null) updateErosion();
+            worker.submit(input, erosion, emitters, false, ready);
+        }
+
+        private void updateErosion() {
+            VaporAtmosphere configured = VaporAtmosphere.current();
+            if (!refreshWeather && atmosphere == configured && ticks % 5 != 0) return;
+            VaporAtmosphere.Sample local = configured == null ? null
+                    : configured.sample(dimension, level.getDayTime(), level.getRainLevel(1.0f));
+            if (!refreshWeather && atmosphere == configured && Objects.equals(weather, local)) return;
+
+            if (local == null || local.clear()) {
+                erosion = VaporVolume.Erosion.CLEAR;
+            } else {
+                BlockPos.MutableBlockPos sample = new BlockPos.MutableBlockPos();
+                erosion = VaporVolume.Erosion.sample((x, y, z) -> {
+                    sample.set(origin.x() + x, origin.y() + y, origin.z() + z);
+                    // Use the area's precipitation climate even when there is a roof over the Vapor.
+                    boolean precipitation = local.rain() > 0.0f && sections.containsKey(sectionAt(position(sample)))
+                            && level.getBiome(sample).value().hasPrecipitation();
+                    return configured.lingering(local, sample.getX(), sample.getY(), sample.getZ(), precipitation);
+                });
+            }
+            atmosphere = configured;
+            weather = local;
+            refreshWeather = false;
         }
 
         private void moveWindow(VaporVolume.Position next, BlockPos camera) {
             origin = next;
+            refreshWeather = true;
             int x0 = next.x() / SECTION;
             int y0 = next.y() / SECTION;
             int z0 = next.z() / SECTION;
@@ -215,6 +248,7 @@ public final class VaporClient {
                 sections.put(section, blocks.hasOnlyAir() ? EMPTY_SECTION : readSection(section, blocks));
                 knownChunks.put(section, chunk);
                 changed = true;
+                refreshWeather = true;
                 if (++reads == SECTION_READS_PER_TICK) return;
             }
         }
@@ -244,6 +278,7 @@ public final class VaporClient {
                 sections.remove(section);
                 knownChunks.remove(section);
                 changed = true;
+                refreshWeather = true;
             }
         }
 
