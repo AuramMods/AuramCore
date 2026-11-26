@@ -21,6 +21,8 @@
     "forge.LocalConfigSyncMixin",
     "forge.FurnaceFuelUseMixin",
     "worldedit.ForgePropertyCacheMixin",
+    "almostunified.RecipeLinkOutputMixin",
+    "almostunified.CraftingDuplicateGroupsMixin",
     "verdant.WoodRecipeGenerationMixin",
     "veinst.VeinstToolMixin",
     "minecraft.EntitySupportMixin",
