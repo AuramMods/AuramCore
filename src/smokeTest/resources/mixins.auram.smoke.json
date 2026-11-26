@@ -51,6 +51,7 @@
     "JoinPacketEncodeProbeMixin",
     "JoinPacketDecodeProbeMixin",
     "FtbQuestSyncProbeMixin",
+    "RecipeSyncProbeMixin",
     "ProjectEMapProbeMixin"
   ],
   "client": [

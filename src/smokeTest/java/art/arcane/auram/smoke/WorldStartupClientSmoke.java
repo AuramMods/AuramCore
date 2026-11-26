@@ -32,6 +32,7 @@ public final class WorldStartupClientSmoke {
     private static int phase;
     private static long start;
     private static long freshMillis;
+    private static long reopenMillis;
 
     private WorldStartupClientSmoke() {}
 
@@ -49,28 +50,32 @@ public final class WorldStartupClientSmoke {
                 client.createWorldOpenFlows().loadLevel(client.screen, SAVE);
                 return;
             }
-            boolean lan = Integer.getInteger("auram.smoke.lanPort", 0) != 0;
-            var settings = new LevelSettings("Auram Startup QA", GameType.CREATIVE, false,
-                    Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
-            client.createWorldOpenFlows().createFreshLevel(SAVE, settings,
-                    new WorldOptions(Long.getLong("auram.smoke.seed", 104729L), !lan, false),
-                    access -> access.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(lan ? WorldPresets.FLAT : WorldPresets.NORMAL)
-                            .value().createWorldDimensions());
+            createFresh(client, SAVE);
         } catch (Throwable error) {
             fail(client, error);
         }
     }
 
+    private static void createFresh(Minecraft client, String name) {
+        boolean lan = Integer.getInteger("auram.smoke.lanPort", 0) != 0;
+        var settings = new LevelSettings("Auram Startup QA", GameType.CREATIVE, false,
+                Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
+        client.createWorldOpenFlows().createFreshLevel(name, settings,
+                new WorldOptions(Long.getLong("auram.smoke.seed", 104729L), !lan, false),
+                access -> access.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(lan ? WorldPresets.FLAT : WorldPresets.NORMAL)
+                        .value().createWorldDimensions());
+    }
+
     @SubscribeEvent
     public static void render(TickEvent.RenderTickEvent event) {
         if (!MODE.equals(System.getProperty("auram.smoke")) || event.phase != TickEvent.Phase.END
-                || (phase != 1 && phase != 2 && phase != 4 && phase != 5)) return;
+                || (phase != 1 && phase != 2 && phase != 4 && phase != 5 && phase != 6)) return;
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || client.player == null) return;
         if (WorldLoadCapture.WINDOW_NANOS == 0 && phase != 4 && (client.screen != null || client.getOverlay() != null)) return;
         long elapsedMillis = (System.nanoTime() - start) / 1_000_000;
         try {
-            if ((phase == 1 || phase == 2) && WorldLoadCapture.WINDOW_NANOS > 0) {
+            if ((phase == 1 || phase == 2 || phase == 6) && WorldLoadCapture.WINDOW_NANOS > 0) {
                 if (!WorldLoadClientCapture.awaitPlayableWindow(client)) return;
                 elapsedMillis = WorldLoadClientCapture.playableMillis(start);
             }
@@ -106,6 +111,13 @@ public final class WorldStartupClientSmoke {
                         throw new CompletionException(e);
                     }
                 }).join();
+            }
+            if (phase == 6) {
+                phase = 3;
+                Files.writeString(Path.of("auram-world-startup-pass.txt"),
+                        "existing_ms=%d%nreopen_ms=%d%nfresh_ms=%d%n".formatted(freshMillis, reopenMillis, elapsedMillis));
+                client.stop();
+                return;
             }
             if (phase == 1) {
                 freshMillis = elapsedMillis;
@@ -151,6 +163,22 @@ public final class WorldStartupClientSmoke {
                 }
             } else {
                 phase = 3;
+                if (Boolean.getBoolean("auram.smoke.freshAfterReopen")) {
+                    reopenMillis = elapsedMillis;
+                    client.tell(() -> {
+                        try {
+                            client.level.disconnect();
+                            client.clearLevel(new TitleScreen());
+                            phase = 6;
+                            start = System.nanoTime();
+                            WorldLoadClientCapture.begin();
+                            createFresh(client, SAVE + "-fresh");
+                        } catch (Throwable error) {
+                            fail(client, error);
+                        }
+                    });
+                    return;
+                }
                 System.out.println("Auram integrated scheduling after reopen: "
                         + client.getSingleplayerServer().getRunningThread().getPriority());
                 Files.writeString(Path.of("auram-world-startup-pass.txt"),

@@ -1,6 +1,8 @@
 package art.arcane.auram.smoke;
 
 import mezz.jei.api.runtime.IJeiRuntime;
+
+import java.io.IOException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.NarratorStatus;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -46,7 +48,7 @@ public final class WorldLoadClientCapture {
         return (playableAt - start) / 1_000_000L;
     }
 
-    static boolean awaitPlayableWindow(Minecraft client) throws ReflectiveOperationException {
+    static boolean awaitPlayableWindow(Minecraft client) throws ReflectiveOperationException, IOException {
         if (WorldLoadCapture.WINDOW_NANOS <= 0) return true;
         if (joinAt == 0) throw new IllegalStateException("World-load capture has no active join");
         if (client.level == null || client.player == null) return false;
@@ -87,8 +89,12 @@ public final class WorldLoadClientCapture {
         return true;
     }
 
-    private static void verifySearch() throws ReflectiveOperationException {
-        var runtime = (IJeiRuntime) Class.forName("mezz.jei.common.Internal").getMethod("getJeiRuntime").invoke(null);
+    static IJeiRuntime jeiRuntime() throws ReflectiveOperationException {
+        return (IJeiRuntime) Class.forName("mezz.jei.common.Internal").getMethod("getJeiRuntime").invoke(null);
+    }
+
+    private static void verifySearch() throws ReflectiveOperationException, IOException {
+        var runtime = jeiRuntime();
         if (runtime == null) return;
         var filter = runtime.getIngredientFilter();
         var previous = filter.getFilterText();
@@ -99,6 +105,7 @@ public final class WorldLoadClientCapture {
             if (matches == 0) throw new IllegalStateException("JEI did not find furnace ingredients");
             searchChecked = true;
             WorldLoadCapture.mark("first_jei_search_end_" + join + "_matches_" + matches);
+            if (Boolean.getBoolean("auram.smoke.jeiSearchParity")) JeiSearchParity.capture(runtime, join);
             if (Boolean.getBoolean("auram.smoke.stoneWorkParity")) StoneWorkRecipeParity.capture(runtime, join);
         } finally {
             filter.setFilterText(previous);
