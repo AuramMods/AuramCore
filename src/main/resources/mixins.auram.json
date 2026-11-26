@@ -20,6 +20,7 @@
     "tweak.UtilSchedulingMixin",
     "forge.LocalConfigSyncMixin",
     "forge.FurnaceFuelUseMixin",
+    "regionsunexplored.FurnaceFuelLookupMixin",
     "worldedit.ForgePropertyCacheMixin",
     "verdant.WoodRecipeGenerationMixin",
     "veinst.VeinstToolMixin",
