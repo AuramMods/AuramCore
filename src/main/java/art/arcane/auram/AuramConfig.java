@@ -21,6 +21,10 @@ public class AuramConfig {
         public final ForgeConfigSpec.BooleanValue surfaceMapEnabled;
         public final ForgeConfigSpec.IntValue nearbyTilesPerSecond;
         public final ForgeConfigSpec.DoubleValue backgroundTilesPerSecond;
+        public final ForgeConfigSpec.BooleanValue weatherEnabled;
+        public final ForgeConfigSpec.IntValue weatherRadius;
+        public final ForgeConfigSpec.IntValue weatherIntervalMillis;
+        public final ForgeConfigSpec.IntValue weatherChasePercent;
 
         private Server(ForgeConfigSpec.Builder builder) {
             builder.push("surfaceMap");
@@ -30,6 +34,16 @@ public class AuramConfig {
                     .defineInRange("nearbyTilesPerSecond", 10, 1, 20);
             backgroundTilesPerSecond = builder.comment("Per-player tile uploads per second outside the visible map.")
                     .defineInRange("backgroundTilesPerSecond", 1.0, 0.05, 20.0);
+            builder.pop();
+
+            builder.push("weather");
+            weatherEnabled = builder.define("enabled", true);
+            weatherRadius = builder.comment("Radius in chunks around each Overworld player.")
+                    .defineInRange("radius", 64, 5, 256);
+            weatherIntervalMillis = builder.comment("Weather pass deadline and interval, in milliseconds.")
+                    .defineInRange("intervalMillis", 1000, 250, 10000);
+            weatherChasePercent = builder.comment("Percent of the distance to the target covered per second.")
+                    .defineInRange("chasePercent", 15, 1, 100);
             builder.pop();
         }
     }

@@ -189,6 +189,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "weather.WeatherDebugMixin",
     "apotheosis.BossSpawnBeamMixin",
     "fastanim.AllayEntityModelMixin",
     "fastanim.ArmorStandArmorEntityModelMixin",
