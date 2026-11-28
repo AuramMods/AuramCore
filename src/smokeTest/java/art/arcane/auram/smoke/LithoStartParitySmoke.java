@@ -52,11 +52,13 @@ public final class LithoStartParitySmoke {
         LithoStartProbe.start();
         List<Result> results = new ArrayList<>();
         var workers = Executors.newFixedThreadPool(3);
+        long started = System.nanoTime();
         try {
             for (var future : workers.invokeAll(cases)) results.add(future.get());
         } finally {
             workers.shutdownNow();
         }
+        long startNanos = System.nanoTime() - started;
         long accepted = results.stream().flatMap(result -> result.attempts().stream())
                 .filter(attempt -> !attempt.point().isEmpty()).count();
         long total = results.stream().mapToLong(result -> result.attempts().size()).sum();
@@ -65,7 +67,7 @@ public final class LithoStartParitySmoke {
         List<Complete> complete = Boolean.getBoolean("auram.smoke.fullLithoStarts") ? completeChunks(level) : List.of();
         Files.writeString(Path.of("litho-start-parity.json"), new GsonBuilder().setPrettyPrinting().create()
                 .toJson(Map.of("results", results, "accepted", accepted, "rejected", total - accepted,
-                        "trace", trace, "full_chunks", complete)) + "\n");
+                        "start_workload_ns", startNanos, "trace", trace, "full_chunks", complete)) + "\n");
     }
 
     private static List<Complete> completeChunks(ServerLevel level) throws Exception {
