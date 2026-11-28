@@ -22,6 +22,7 @@ public final class ThaumcraftResearchTask extends AbstractBooleanTask {
     private String research = "";
     private boolean discovered;
     private boolean firstInfusion;
+    private boolean chapterMilestone;
     private ResourceLocation researchId;
 
     private ThaumcraftResearchTask(long id, Quest quest) {
@@ -51,12 +52,14 @@ public final class ThaumcraftResearchTask extends AbstractBooleanTask {
     @Override
     public boolean canSubmit(TeamData data, ServerPlayer player) {
         if (player instanceof FakePlayer || !data.canStartTasks(getQuest())) return false;
+        if (chapterMilestone) return getQuest().hasDependencies() && data.areDependenciesComplete(getQuest());
         if (firstInfusion) return ThaumcraftProgress.hasInfused(player);
         return researchId != null && ThaumcraftProgress.hasResearch(player, researchId, discovered);
     }
 
     @Override
     public Component getAltTitle() {
+        if (chapterMilestone) return Component.translatable("auram.quest.thaumcraft.chapter_milestone");
         if (firstInfusion) return Component.translatable("auram.quest.thaumcraft.infusion");
         return Component.translatable(discovered ? "auram.quest.thaumcraft.discover" : "auram.quest.thaumcraft.research");
     }
@@ -64,9 +67,10 @@ public final class ThaumcraftResearchTask extends AbstractBooleanTask {
     @Override
     public void writeData(CompoundTag tag) {
         super.writeData(tag);
-        tag.putString("research", research);
+        if (!research.isEmpty()) tag.putString("research", research);
         if (discovered) tag.putBoolean("discovered", true);
         if (firstInfusion) tag.putBoolean("first_infusion", true);
+        if (chapterMilestone) tag.putBoolean("chapter_milestone", true);
     }
 
     @Override
@@ -75,6 +79,7 @@ public final class ThaumcraftResearchTask extends AbstractBooleanTask {
         setResearch(tag.getString("research"));
         discovered = tag.getBoolean("discovered");
         firstInfusion = tag.getBoolean("first_infusion");
+        chapterMilestone = tag.getBoolean("chapter_milestone");
     }
 
     @Override
@@ -83,6 +88,7 @@ public final class ThaumcraftResearchTask extends AbstractBooleanTask {
         buf.writeUtf(research);
         buf.writeBoolean(discovered);
         buf.writeBoolean(firstInfusion);
+        buf.writeBoolean(chapterMilestone);
     }
 
     @Override
@@ -91,6 +97,7 @@ public final class ThaumcraftResearchTask extends AbstractBooleanTask {
         setResearch(buf.readUtf());
         discovered = buf.readBoolean();
         firstInfusion = buf.readBoolean();
+        chapterMilestone = buf.readBoolean();
     }
 
     @Override
@@ -100,6 +107,7 @@ public final class ThaumcraftResearchTask extends AbstractBooleanTask {
         config.addString("research", research, this::setResearch, "");
         config.addBool("discovered", discovered, value -> discovered = value, false);
         config.addBool("first_infusion", firstInfusion, value -> firstInfusion = value, false);
+        config.addBool("chapter_milestone", chapterMilestone, value -> chapterMilestone = value, false);
     }
 
     private void setResearch(String value) {
