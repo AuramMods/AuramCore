@@ -140,7 +140,7 @@ final class VaporWorker implements AutoCloseable {
                                 List<WindField.Source> gusts, List<WindField.Source> windEmitters) {
         computeHasWind |= !gusts.isEmpty() || !windEmitters.isEmpty();
         if (occupancy != computeOccupancy) {
-            computeOpen = occupancy.openBlocks();
+            computeOpen = occupancy.updateOpenBlocks(computeOccupancy, computeOpen);
             computeTopology = null;
             computeOccupancy = occupancy;
         }

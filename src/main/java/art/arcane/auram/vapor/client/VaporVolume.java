@@ -280,7 +280,7 @@ final class VaporVolume {
     }
 
     private void replaceOccupancy(VoxelOccupancy updated) {
-        BitSet newOpen = updated.openBlocks();
+        BitSet newOpen = updated.updateOpenBlocks(occupancy, open);
         Position origin = updated.origin();
         if (occupancy != null && !active.empty()) {
             Position previous = occupancy.origin();

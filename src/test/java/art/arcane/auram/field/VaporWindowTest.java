@@ -67,6 +67,27 @@ public class VaporWindowTest {
         }
     }
 
+    @Test
+    public void incrementalMaskMatchesRebuildAfterAddRemoveEditAndMove() {
+        var empty = new VoxelOccupancy.SectionOccupancy(new BitSet());
+        var origin = new VoxelGrid.Position(-3, -7, 5);
+        var edited = new VoxelGrid.Position(0, 0, 1);
+        var removed = new VoxelGrid.Position(0, 1, 1);
+        var added = new VoxelGrid.Position(1, 0, 1);
+        var before = new VoxelOccupancy(origin, Map.of(edited, empty, removed, empty));
+        var previousOpen = before.openBlocks();
+        var previousBytes = previousOpen.toLongArray();
+        var after = new VoxelOccupancy(origin, Map.of(edited, empty.with(15, 7, 5, true), added, empty));
+        var updated = after.updateOpenBlocks(before, previousOpen);
+        assertEquals(after.openBlocks(), updated);
+        assertArrayEquals(previousBytes, previousOpen.toLongArray());
+
+        var identical = new VoxelOccupancy(origin, after.sections());
+        assertSame(updated, identical.updateOpenBlocks(after, updated));
+        var moved = new VoxelOccupancy(new VoxelGrid.Position(-5, -7, 7), after.sections());
+        assertEquals(moved.openBlocks(), moved.updateOpenBlocks(after, updated));
+    }
+
     private static BitSet referenceOpen(VoxelGrid grid, VoxelGrid.Position origin,
                                         Map<VoxelGrid.Position, VoxelOccupancy.SectionOccupancy> sections) {
         var open = new BitSet();
