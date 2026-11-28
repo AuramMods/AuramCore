@@ -135,7 +135,8 @@ final class WeatherModel {
         float pressureBase = noise(pressureSeed, x / 40 + px, z / 40 + pz);
         float pressureFine = noise(pressureSeed ^ 0x581b7a3bL, x / 12 + px * 2.5, z / 12 + pz * 2.5);
         // Keep broad low-pressure cores deep enough to survive wind transport and diffusion.
-        float pressure = fade(unit((mix(pressureBase, pressureFine, 0.20f) - 0.15f) / 0.70f));
+        float pressureField = mix(pressureBase, pressureFine, 0.20f);
+        float pressure = mix(pressureField, fade(unit((pressureField - 0.15f) / 0.70f)), 0.70f);
 
         double humidityTime = weatherSeconds * 1.5;
         float humidityBase = noise(humiditySeed, x / 27 + humidityTime / 720, z / 27 - humidityTime / 940);
