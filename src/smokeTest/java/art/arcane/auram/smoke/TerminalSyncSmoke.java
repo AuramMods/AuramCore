@@ -134,14 +134,15 @@ public final class TerminalSyncSmoke {
         result.put("control_provider_comparisons",oldCalls);result.put("candidate_provider_comparisons",newCalls);
         result.put("control_median_10_updates_ms",a[12]);result.put("candidate_median_10_updates_ms",b[12]);
         result.put("control_batch_ms",oldTimes);result.put("candidate_batch_ms",newTimes);
-        result.put("live_terminal", exerciseLiveTerminal(server, player, terminal, receive, asList, stored, inventory));
+        result.put("live_terminal", exerciseLiveTerminal(server, player, terminal, receive, asList, stored, inventory, payloads));
         result.put("scope","128 real Mekanism powered items plus mutable capability payloads; alternating paired update order; 5 warmup and 25 measured batches.");
         Files.writeString(Path.of("terminal-benchmark.json"),new GsonBuilder().setPrettyPrinting().create().toJson(result)+"\n");
         LogUtils.getLogger().info("[AURAM TERMINAL] PASS {} paired packet checks and 2 live viewers", paired);
     }
 
     private static Map<String, Object> exerciseLiveTerminal(MinecraftServer server, ServerPlayer first,
-            Class<?> syncType, Method receive, Method asList, Class<?> stored, ItemStack[] inventory) throws Exception {
+            Class<?> syncType, Method receive, Method asList, Class<?> stored, ItemStack[] inventory,
+            Map<ItemStack, Payload> payloads) throws Exception {
         var level = server.overworld();
         BlockPos pos = level.getSharedSpawnPos().above(16);
         var block = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("toms_storage:ts.storage_terminal")).orElseThrow();
@@ -198,6 +199,19 @@ public final class TerminalSyncSmoke {
             check(observed.getOrDefault("minecraft:stone:null", 0L) == (step < 2 ? 2L : 0L), "removal or stack distinction changed");
             states.add(observed);
         }
+        // A live slot can change comparison semantics without notifying its inventory wrapper.
+        var sameSlot = chest.getItem(0);
+        sameSlot.getCapability(ForgeCapabilities.ENERGY).resolve();
+        var ordinaryTag = sameSlot.getTag().copy();
+        int unchangedCount = sameSlot.getCount();
+        var copy = stored.getConstructor(ItemStack.class);
+        Object beforeCapabilityEdit = copy.newInstance(sameSlot);
+        payloads.get(sameSlot).value++;
+        Object afterCapabilityEdit = copy.newInstance(sameSlot);
+        check(chest.getItem(0) == sameSlot && sameSlot.getCount() == unchangedCount && ordinaryTag.equals(sameSlot.getTag()),
+                "the capability edit leaves the ordinary inventory view unchanged");
+        check(!beforeCapabilityEdit.equals(afterCapabilityEdit), "terminal keys detect a silent capability-only mutation");
+
         var batches = new double[21];
         for (int batch = -5; batch < batches.length; batch++) {
             long start = System.nanoTime();
@@ -208,7 +222,8 @@ public final class TerminalSyncSmoke {
             if (batch >= 0) batches[batch] = (System.nanoTime() - start) / 1e6;
         }
         Arrays.sort(batches);
-        return Map.of("views", 2, "paired_states", states, "median_300_rebuilds_ms", batches[10]);
+        return Map.of("views", 2, "paired_states", states, "median_300_rebuilds_ms", batches[10],
+                "same_slot_capability_change_detected", true);
     }
 
     private static Map<Object,Long> snapshot(ItemStack[] stacks,Constructor<?> copy,int step) throws Exception {
