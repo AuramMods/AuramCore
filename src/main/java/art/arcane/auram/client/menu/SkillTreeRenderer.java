@@ -34,7 +34,6 @@ final class SkillTreeRenderer {
         var client = Minecraft.getInstance();
         graphics.fillGradient(0, AuramMenu.BAR_HEIGHT, viewport.width(), graphics.guiHeight(), 0xca101724, 0xf0060d17);
         graphics.fill(0, viewport.top() - 1, viewport.width(), viewport.top(), 0x43597282);
-        graphics.fill(0, viewport.bottom(), viewport.width(), viewport.bottom() + 1, 0x43597282);
         if (viewport.bottom() <= viewport.top()) return;
         graphics.enableScissor(0, viewport.top(), viewport.width(), viewport.bottom());
         graphics.flush();
@@ -103,24 +102,12 @@ final class SkillTreeRenderer {
         if (!root) graphics.fill(0, viewport.top(), viewport.width(), viewport.bottom(), 0x78080c15);
         graphics.disableScissor();
 
-        if (root) {
-            var hint = Component.translatable("gui.auram.skills.navigation");
-            graphics.drawString(client.font, hint, 12, viewport.bottom() + 7, 0xffadbfca, false);
-            boolean resetHovered = viewport.recenterContains(mouseX, mouseY);
-            int resetX = viewport.recenterX();
-            int resetY = viewport.bottom() + 3;
-            int resetEnd = viewport.width() - 12;
-            graphics.fill(resetX, resetY, resetEnd, resetY + 16, resetHovered ? 0xff304653 : 0xff1b2a36);
-            graphics.hLine(resetX, resetEnd - 1, resetY, resetHovered ? 0xff92c6c8 : 0xff3e5868);
-            graphics.drawCenteredString(client.font, Component.translatable("gui.auram.skills.recenter"),
-                    (resetX + resetEnd) / 2, resetY + 4, 0xffd9e9e9);
-            if (waiting || nodes.size() <= 1
-                    || !query.isEmpty() && nodes.stream().noneMatch(node -> node.route() != null && node.matches(query))) {
-                String key = waiting ? "gui.auram.menu.opening_skills"
-                        : nodes.size() <= 1 ? "gui.auram.skills.no_skills" : "gui.auram.skills.no_results";
-                graphics.drawCenteredString(client.font, Component.translatable(key), viewport.width() / 2,
-                        viewport.top() + 8, 0xffcfdbdf);
-            }
+        if (root && (waiting || nodes.size() <= 1
+                || !query.isEmpty() && nodes.stream().noneMatch(node -> node.route() != null && node.matches(query)))) {
+            String key = waiting ? "gui.auram.menu.opening_skills"
+                    : nodes.size() <= 1 ? "gui.auram.skills.no_skills" : "gui.auram.skills.no_results";
+            graphics.drawCenteredString(client.font, Component.translatable(key), viewport.width() / 2,
+                    viewport.top() + 8, 0xffcfdbdf);
         }
         if (hovered != null) tooltip(graphics, hovered, mouseX, mouseY);
     }
