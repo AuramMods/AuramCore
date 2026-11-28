@@ -64,6 +64,7 @@ public final class TuningSmoke {
         final int measuredBatches=Integer.getInteger("auram.tuning.measuredBatches",20);
         final int measuredOrigin=Integer.getInteger("auram.tuning.measuredOrigin",80);
         final int minimumMeasuredTicks = Integer.getInteger("auram.tuning.minimumMeasuredTicks", 0);
+        final boolean fixedBatches = Boolean.getBoolean("auram.tuning.fixedBatches");
         final TicketType<ChunkPos> replayTicket = TicketType.create("auram_tuning", Comparator.comparingLong(ChunkPos::toLong));
         final int entities=Integer.getInteger("auram.tuning.entities",128);
         final List<Job> pending=new ArrayList<>();
@@ -120,7 +121,8 @@ public final class TuningSmoke {
             }
             int total=(phase==1?warmupBatches:measuredBatches)*batchSize;
             ChunkPos firstRequest = null;
-            while(pending.size()<batchSize && queued<total) {
+            int batchLimit = fixedBatches && !pending.isEmpty() ? pending.size() : batchSize;
+            while(pending.size()<batchLimit && queued<total) {
                 int origin = phase == 1 ? 20 : measuredOrigin;
                 int x = origin + queued % 10, z = origin + queued / 10;
                 var position = new ChunkPos(x, z);
@@ -199,13 +201,15 @@ public final class TuningSmoke {
             result.put("measured_full_chunks",completed);result.put("elapsed_seconds",seconds);
             result.put("cold_chunk_seconds", chunkSeconds);result.put("full_chunks_per_second",completed/chunkSeconds);
             result.put("warmup_batches",warmupBatches);result.put("measured_batches",measuredBatches);result.put("chunks_per_batch",batchSize);
+            result.put("fixed_batches", fixedBatches);
             result.put("tick_ms",statistics(ticks));result.put("tick_interval_ms",statistics(intervals));result.put("chunk_batch_seconds",statistics(batches));
-            result.put("individual_chunk_ready_ms", statistics(chunkReadinessMs));
-            Map<Integer, Long> over = new LinkedHashMap<>();
-            for (int threshold : new int[]{50, 100, 250, 1000}) {
-                over.put(threshold, ticks.stream().filter(time -> time > threshold).count());
+            if (minimumMeasuredTicks > 0) {
+                var fixedWindow = ticks.subList(0, minimumMeasuredTicks);
+                result.put("common_tick_window_ms", statistics(fixedWindow));
+                result.put("common_tick_window_counts_above_ms", countsAbove(fixedWindow));
             }
-            result.put("tick_counts_above_ms", over);
+            result.put("individual_chunk_ready_ms", statistics(chunkReadinessMs));
+            result.put("tick_counts_above_ms", countsAbove(ticks));
             Files.writeString(Path.of("tuning-slow-ticks.csv"), "tick,end_epoch_ms,tick_ms\n"
                     + String.join("\n", slowTicks) + "\n");
             result.put("process_cpu_seconds",cpu/1e9);result.put("server_thread_cpu_seconds",mainCpu/1e9);
@@ -275,6 +279,14 @@ public final class TuningSmoke {
         return values.entrySet().stream().sorted(Map.Entry.<String,Long>comparingByValue().reversed()).limit(15)
                 .map(entry->Map.<String,Object>of("name",entry.getKey(),"sampled_weight_bytes",entry.getValue())).toList();
     }
+    private static Map<Integer, Long> countsAbove(List<Double> values) {
+        Map<Integer, Long> counts = new LinkedHashMap<>();
+        for (int threshold : new int[]{50, 100, 250, 1000}) {
+            counts.put(threshold, values.stream().filter(time -> time > threshold).count());
+        }
+        return counts;
+    }
+
     private static Map<String,Object> statistics(List<Double> values) {
         if(values.isEmpty())return Map.of("count",0,"median",0,"p95",0,"p99",0,"p99_9",0,"max",0);
         double[] sorted=values.stream().mapToDouble(Double::doubleValue).sorted().toArray();
