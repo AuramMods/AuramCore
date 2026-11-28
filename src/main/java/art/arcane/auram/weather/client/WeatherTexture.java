@@ -13,6 +13,8 @@ import org.lwjgl.system.MemoryUtil;
 import java.nio.FloatBuffer;
 
 import static art.arcane.auram.weather.client.WeatherClient.CELL_STRIDE;
+import static art.arcane.auram.weather.client.WeatherClient.PRESSURE;
+import static art.arcane.auram.weather.client.WeatherClient.SNOW;
 import static art.arcane.auram.weather.client.WeatherClient.TEXTURE_CHANNELS;
 import static net.irisshaders.iris.gl.uniform.UniformUpdateFrequency.PER_FRAME;
 import static org.lwjgl.opengl.GL11C.*;
@@ -31,6 +33,7 @@ public final class WeatherTexture {
     };
     private static final int[] PRIOR_UNPACK = new int[UNPACK_PARAMETERS.length];
     private static final FloatBuffer ROOF_BUFFER = BufferUtils.createFloatBuffer(ROOF_SIDE * ROOF_SIDE * 4);
+    private static final FloatBuffer CLOCK_BUFFER = BufferUtils.createFloatBuffer(4);
     private static final FloatBuffer TILE_BUFFER = BufferUtils.createFloatBuffer(TILE * TILE * 4);
     private static final Long2ObjectOpenHashMap<WeatherClient.Frame> UPLOADED = new Long2ObjectOpenHashMap<>();
     private static final Vector3f GRID = new Vector3f();
@@ -142,7 +145,7 @@ public final class WeatherTexture {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         int width = Math.max(ROOF_SIDE, side);
-        int height = side * 3 + ROOF_SIDE;
+        int height = clockStart() + side / TILE;
         FloatBuffer empty = MemoryUtil.memCallocFloat(width * height * 4);
         try {
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, width, height, 0, GL_RGBA, GL_FLOAT, empty);
@@ -185,14 +188,21 @@ public final class WeatherTexture {
             upload(x, z + side, frame.values());
             TILE_BUFFER.clear();
             for (int cell = 0; cell < TILE * TILE; cell++) {
-                int pressure = cell * CELL_STRIDE + TEXTURE_CHANNELS;
-                TILE_BUFFER.put(frame.arrived()).put(1 / frame.duration())
-                        .put(frame.previous()[pressure]).put(frame.values()[pressure]);
+                int offset = cell * CELL_STRIDE;
+                TILE_BUFFER.put(frame.previous()[offset + PRESSURE]).put(frame.values()[offset + PRESSURE])
+                        .put(frame.previous()[offset + SNOW]).put(frame.values()[offset + SNOW]);
             }
             TILE_BUFFER.flip();
             glTexSubImage2D(GL_TEXTURE_2D, 0, x, z + side * 2, TILE, TILE, GL_RGBA, GL_FLOAT, TILE_BUFFER);
+            CLOCK_BUFFER.clear();
+            CLOCK_BUFFER.put(frame.arrived()).put(1 / frame.duration()).put(0.0f).put(0.0f).flip();
+            glTexSubImage2D(GL_TEXTURE_2D, 0, x / TILE, clockStart() + z / TILE, 1, 1, GL_RGBA, GL_FLOAT, CLOCK_BUFFER);
             UPLOADED.put(key, frame);
         }
+    }
+
+    private static int clockStart() {
+        return side * 3 + ROOF_SIDE;
     }
 
     private static void upload(int x, int z, float[] values) {

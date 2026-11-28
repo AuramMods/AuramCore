@@ -20,7 +20,10 @@ import java.util.Arrays;
 public final class WeatherClient {
     static final int TILE = WeatherNetwork.TILE_SIZE;
     static final int TEXTURE_CHANNELS = 4;
-    static final int CELL_STRIDE = TEXTURE_CHANNELS + 1;
+    static final int RAIN = 3;
+    static final int PRESSURE = 4;
+    static final int SNOW = 5;
+    static final int CELL_STRIDE = 6;
     private static final long START = System.nanoTime();
     static final Long2ObjectOpenHashMap<Frame> FRAMES = new Long2ObjectOpenHashMap<>();
     static WeatherNetwork.Window window;
@@ -30,6 +33,19 @@ public final class WeatherClient {
     record Frame(int x, int z, float[] previous, float arrived, float duration, float[] values, int[] packedCells) {
         float fraction(float time) {
             return Math.max(0, Math.min(1, (time - arrived) / duration));
+        }
+
+        void copyAt(float time, float[] destination) {
+            float blend = fraction(time);
+            for (int i = 0; i < destination.length; i++) {
+                destination[i] = previous[i] + (values[i] - previous[i]) * blend;
+            }
+        }
+
+        float precipitation(int offset, float time) {
+            float before = previous[offset + RAIN] + previous[offset + SNOW];
+            float after = values[offset + RAIN] + values[offset + SNOW];
+            return before + (after - before) * fraction(time);
         }
     }
 
@@ -85,9 +101,8 @@ public final class WeatherClient {
         if (frame == null) {
             return 0;
         }
-        int slot = (Math.floorMod(chunkZ, TILE) * TILE + Math.floorMod(chunkX, TILE)) * CELL_STRIDE + 3;
-        float previous = Math.abs(frame.previous[slot]);
-        return previous + (Math.abs(frame.values[slot]) - previous) * frame.fraction(seconds());
+        int offset = (Math.floorMod(chunkZ, TILE) * TILE + Math.floorMod(chunkX, TILE)) * CELL_STRIDE;
+        return frame.precipitation(offset, seconds());
     }
 
     /** Sample the shared wind at chunk centers using the same snapshot timing as the weather texture. */
@@ -142,22 +157,21 @@ public final class WeatherClient {
                 continue;
             }
             int offset = i * CELL_STRIDE;
-            values[offset] = WeatherCellEncoding.windX(cell);
-            values[offset + 1] = WeatherCellEncoding.windZ(cell);
-            values[offset + 2] = 1 + WeatherCellEncoding.humidity(cell);
-            values[offset + 3] = WeatherCellEncoding.precipitation(cell) * (WeatherCellEncoding.snow(cell) ? -1 : 1);
-            values[offset + TEXTURE_CHANNELS] = 1 - WeatherCellEncoding.pressure(cell);
+            decodeCell(cell, values, offset);
         }
 
         float[] previous = new float[values.length];
-        if (current != null) {
-            float fraction = current.fraction(now);
-            for (int i = 0; i < previous.length; i++) {
-                previous[i] = current.previous[i] + (current.values[i] - current.previous[i]) * fraction;
-            }
-        }
+        if (current != null) current.copyAt(now, previous);
         FRAMES.put(key, new Frame(tile.x(), tile.z(), previous, now, window.interval() / 1000f, values, tile.cells()));
         revision++;
+    }
+
+    static void decodeCell(int cell, float[] values, int offset) {
+        values[offset] = WeatherCellEncoding.windX(cell);
+        values[offset + 1] = WeatherCellEncoding.windZ(cell);
+        values[offset + 2] = WeatherCellEncoding.humidity(cell);
+        values[offset + PRESSURE] = 1 - WeatherCellEncoding.pressure(cell);
+        values[offset + (WeatherCellEncoding.snow(cell) ? SNOW : RAIN)] = WeatherCellEncoding.precipitation(cell);
     }
 
     private static boolean overlaps(int tileX, int tileZ) {
