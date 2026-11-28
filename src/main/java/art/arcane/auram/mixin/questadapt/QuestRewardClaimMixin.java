@@ -1,6 +1,6 @@
 package art.arcane.auram.mixin.questadapt;
 
-import art.arcane.auram.compat.quests.AdaptQuestReward;
+import art.arcane.auram.compat.quests.PersonalQuestReward;
 import dev.ftb.mods.ftbquests.quest.TeamData;
 import dev.ftb.mods.ftbquests.quest.reward.Reward;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,6 +15,6 @@ public abstract class QuestRewardClaimMixin {
             + "Ldev/ftb/mods/ftbquests/quest/reward/Reward;ZJ)V", at = @At("HEAD"), cancellable = true, require = 1)
     private void auram$keepUnavailableAdaptRewardUnclaimed(ServerPlayer player, Reward reward, boolean notify,
                                                             long time, CallbackInfo callback) {
-        if (reward instanceof AdaptQuestReward adapt && !adapt.canClaim(player, notify)) callback.cancel();
+        if (reward instanceof PersonalQuestReward personal && !personal.canClaim(player, notify)) callback.cancel();
     }
 }

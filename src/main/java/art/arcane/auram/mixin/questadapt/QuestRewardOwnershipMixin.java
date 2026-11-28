@@ -1,6 +1,6 @@
 package art.arcane.auram.mixin.questadapt;
 
-import art.arcane.auram.compat.quests.AdaptQuestReward;
+import art.arcane.auram.compat.quests.PersonalQuestReward;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.ftb.mods.ftbquests.quest.reward.Reward;
 import org.spongepowered.asm.mixin.Mixin;
@@ -10,6 +10,6 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class QuestRewardOwnershipMixin {
     @ModifyReturnValue(method = "isTeamReward", at = @At("RETURN"), require = 1)
     private boolean auram$usePersonalClaim(boolean teamReward) {
-        return teamReward && !((Object) this instanceof AdaptQuestReward);
+        return teamReward && !((Object) this instanceof PersonalQuestReward);
     }
 }

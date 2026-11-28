@@ -4,6 +4,7 @@ import art.arcane.auram.commands.AuramCommands;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.quests.AdaptQuestTypes;
 import art.arcane.auram.compat.thaumcraft.ThaumcraftProgress;
+import art.arcane.auram.compat.thaumcraft.ThaumcraftAspectReward;
 import art.arcane.auram.compat.thaumcraft.ThaumcraftResearchTask;
 import art.arcane.auram.enchantment.ChiselEnchantment;
 import art.arcane.auram.item.*;
@@ -124,7 +125,10 @@ public class Auram {
                 boolean thaumaturgeLoaded = ModList.get().isLoaded("thaumaturge");
                 if (thaumaturgeLoaded) ThaumcraftProgress.install(questsLoaded);
                 AuramAdapt.install(questsLoaded, thaumaturgeLoaded);
-                if (questsLoaded && thaumaturgeLoaded) ThaumcraftResearchTask.register();
+                if (questsLoaded && thaumaturgeLoaded) {
+                    ThaumcraftResearchTask.register();
+                    ThaumcraftAspectReward.register();
+                }
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }

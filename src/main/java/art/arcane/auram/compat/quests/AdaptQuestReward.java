@@ -22,7 +22,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import java.util.List;
 import java.util.UUID;
 
-public abstract class AdaptQuestReward extends Reward {
+public abstract class AdaptQuestReward extends Reward implements PersonalQuestReward {
     enum Kind {
         XP("adapt_skill_xp"),
         KNOWLEDGE("adapt_knowledge"),
@@ -100,6 +100,7 @@ public abstract class AdaptQuestReward extends Reward {
         return Component.translatable("auram.quest.reward." + kind().path, amount, skill);
     }
 
+    @Override
     public boolean canClaim(ServerPlayer player, boolean notify) {
         var profile = AuramAdapt.profile(player);
         if (profile == null) return unavailable(player, notify, "auram.quest.adapt.waiting");
