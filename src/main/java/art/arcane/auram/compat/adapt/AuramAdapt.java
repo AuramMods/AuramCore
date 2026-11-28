@@ -1,0 +1,46 @@
+package art.arcane.auram.compat.adapt;
+
+import art.arcane.adapt.api.AdaptApi;
+import art.arcane.adapt.api.addon.AdaptAddon;
+import art.arcane.adapt.api.addon.ContentRegistrar;
+import art.arcane.adapt.api.player.PlayerProfile;
+import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.auram.compat.quests.AdaptQuestProgress;
+import art.arcane.auram.compat.thaumcraft.ThaumcraftProgress;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.common.util.FakePlayer;
+
+import java.util.UUID;
+
+public final class AuramAdapt {
+    private AuramAdapt() {}
+
+    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded) {
+        AdaptApi.addons().install(new AdaptAddon() {
+            @Override
+            public String namespace() {
+                return "auram";
+            }
+
+            @Override
+            public void register(ContentRegistrar registrar) {
+                AuramSkills.registerContent(registrar);
+                if (questsLoaded) AdaptQuestProgress.register(registrar);
+                if (thaumaturgeLoaded) ThaumcraftProgress.register(registrar);
+            }
+        });
+    }
+
+    public static PlayerProfile profile(ServerPlayer player) {
+        return player instanceof FakePlayer ? null : profile(player.getUUID());
+    }
+
+    static PlayerProfile profile(PlayerRef player) {
+        return player == null || player.isFakePlayer() ? null : profile(player.uuid());
+    }
+
+    private static PlayerProfile profile(UUID player) {
+        if (!AdaptApi.isRunning() || AdaptApi.isStopping()) return null;
+        return AdaptApi.players().find(player).filter(PlayerProfile::isReady).orElse(null);
+    }
+}

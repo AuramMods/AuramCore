@@ -61,6 +61,9 @@ Source of truth: `gradle.properties` and `build.gradle`.
 
 ### 6. Quest Generation
 
+Auram integrations can declare skill lines and manage player access using the
+[Auram skill line API](docs/SKILL_API.md).
+
 - Command: `/auram chaos gen quests`
 - Generates FTB Quests SNBT chapters and reward tables from recipe graphs and mob-kill ladders.
 - Writes under:

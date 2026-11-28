@@ -1,0 +1,20 @@
+package art.arcane.auram.mixin.questadapt;
+
+import art.arcane.auram.compat.quests.AdaptQuestReward;
+import dev.ftb.mods.ftbquests.quest.TeamData;
+import dev.ftb.mods.ftbquests.quest.reward.Reward;
+import net.minecraft.server.level.ServerPlayer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(value = TeamData.class, remap = false)
+public abstract class QuestRewardClaimMixin {
+    @Inject(method = "claimReward(Lnet/minecraft/server/level/ServerPlayer;"
+            + "Ldev/ftb/mods/ftbquests/quest/reward/Reward;ZJ)V", at = @At("HEAD"), cancellable = true, require = 1)
+    private void auram$keepUnavailableAdaptRewardUnclaimed(ServerPlayer player, Reward reward, boolean notify,
+                                                            long time, CallbackInfo callback) {
+        if (reward instanceof AdaptQuestReward adapt && !adapt.canClaim(player, notify)) callback.cancel();
+    }
+}
