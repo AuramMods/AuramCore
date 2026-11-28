@@ -36,6 +36,8 @@ import net.minecraft.util.AbortableIterationConsumer;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import jdk.jfr.Recording;
+import jdk.jfr.consumer.RecordingFile;
 import java.util.*;
 
 /** Actual installed functions plus live selector semantics; no persistent NBT cache. */
@@ -108,6 +110,9 @@ public final class SelectorSmoke {
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("semantic_comparisons",comparisons);result.put("functions",functions);
         result.put("exact_type_lookup", exactTypeLookup(player));
+        if (Boolean.getBoolean("auram.smoke.functionJfr")) {
+            result.put("function_jfr", checkFunctionRecording(server, source));
+        }
         result.put("scope","Installed datapacks, one live server player with tagged inventory and 32 armor stands; not a hosted-server speedup estimate.");
         if (droppedItems) {
             result.put("dropped_item_comparisons", dropComparisons);
@@ -120,6 +125,39 @@ public final class SelectorSmoke {
         result.put("attachment_and_shield_checks", attachmentAndShieldChecks(player, source));
         Files.writeString(Path.of("selector-benchmark.json"),new GsonBuilder().setPrettyPrinting().create().toJson(result)+"\n");
         channel.finishAndReleaseAll();
+    }
+
+    private static List<Map<String, Object>> checkFunctionRecording(MinecraftServer server, CommandSourceStack source)
+            throws Exception {
+        var manager = server.getFunctions();
+        var file = Path.of("selector-functions.jfr");
+        var expected = new LinkedHashMap<String, Integer>();
+        var tick = server.getTickCount();
+        try (var recording = new Recording()) {
+            recording.enable("auram.DatapackFunction").withoutStackTrace();
+            recording.start();
+            for (String id : List.of("ggunz:loop", "scorched:tick", "incendium:clocks/main")) {
+                var function = manager.get(ResourceLocation.tryParse(id)).orElseThrow();
+                expected.put(id, manager.execute(function, source));
+            }
+            recording.stop();
+            recording.dump(file);
+        }
+        var actual = new LinkedHashMap<String, Integer>();
+        var summaries = new ArrayList<Map<String, Object>>();
+        try (var recording = new RecordingFile(file)) {
+            while (recording.hasMoreEvents()) {
+                var event = recording.readEvent();
+                if (!event.getEventType().getName().equals("auram.DatapackFunction")) continue;
+                String id = event.getString("function");
+                int commands = event.getInt("commands");
+                check(event.getInt("tick") == tick && event.getDuration().toNanos() > 0, "root function timing " + id);
+                check(actual.put(id, commands) == null, "one timing per top-level invocation " + id);
+                summaries.add(Map.of("function", id, "commands", commands, "elapsed_ns", event.getDuration().toNanos()));
+            }
+        }
+        check(actual.equals(expected), "JFR preserves root IDs and command counts: " + actual);
+        return summaries;
     }
 
     private static Map<String, Object> exactTypeLookup(ServerPlayer player) {
