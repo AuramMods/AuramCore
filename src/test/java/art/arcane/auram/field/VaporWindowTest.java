@@ -1,7 +1,9 @@
 package art.arcane.auram.field;
 
 import java.util.BitSet;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Random;
 import org.junit.Test;
 
 import static art.arcane.auram.field.VoxelGrid.VAPOR;
@@ -33,5 +35,50 @@ public class VaporWindowTest {
         assertTrue(open.get(VAPOR.index(67, 67, 67)));
         assertFalse(open.get(VAPOR.index(2, 2, 2)));
         assertEquals(new VoxelGrid.Position(16, 16, 16), VAPOR.lastSection(origin));
+    }
+
+    @Test
+    public void packedRowsMatchBlockByBlockAcrossWordAndWindowBoundaries() {
+        var random = new Random(1128);
+        var sections = new HashMap<VoxelGrid.Position, VoxelOccupancy.SectionOccupancy>();
+        for (int z = -2; z <= 2; z++) {
+            for (int y = -2; y <= 2; y++) {
+                for (int x = -2; x <= 2; x++) {
+                    int variant = random.nextInt(5);
+                    if (variant == 0) continue;
+                    var blocked = new BitSet();
+                    for (int cell = 0; cell < VoxelGrid.SECTIONS.cells(); cell++) {
+                        if (variant == 1 || variant > 2 && random.nextInt(3) < variant - 2) blocked.set(cell);
+                    }
+                    sections.put(new VoxelGrid.Position(x, y, z), new VoxelOccupancy.SectionOccupancy(blocked));
+                }
+            }
+        }
+        var edited = new VoxelGrid.Position(-1, 0, 1);
+        sections.put(edited, new VoxelOccupancy.SectionOccupancy(new BitSet()));
+        var origin = new VoxelGrid.Position(-19, -7, -23);
+        var shifted = new VoxelGrid.Position(-17, -9, -20);
+        for (var grid : new VoxelGrid[]{VAPOR, VoxelGrid.WIND_BLOCKS, new VoxelGrid(23, 1)}) {
+            assertEquals(referenceOpen(grid, origin, sections),
+                    new VoxelOccupancy(origin, sections).openBlocks(grid, origin));
+            sections.put(edited, sections.get(edited).with(15, 2, 0, true));
+            assertEquals(referenceOpen(grid, shifted, sections),
+                    new VoxelOccupancy(shifted, sections).openBlocks(grid, shifted));
+        }
+    }
+
+    private static BitSet referenceOpen(VoxelGrid grid, VoxelGrid.Position origin,
+                                        Map<VoxelGrid.Position, VoxelOccupancy.SectionOccupancy> sections) {
+        var open = new BitSet();
+        sections.forEach((section, occupancy) -> {
+            BitSet blocked = occupancy.occupied();
+            for (int cell = 0; cell < VoxelGrid.SECTIONS.cells(); cell++) {
+                int x = section.x() * 16 + cell % 16 - origin.x();
+                int y = section.y() * 16 + cell / 16 % 16 - origin.y();
+                int z = section.z() * 16 + cell / 256 - origin.z();
+                if (grid.contains(x, y, z) && !blocked.get(cell)) open.set(grid.index(x, y, z));
+            }
+        });
+        return open;
     }
 }

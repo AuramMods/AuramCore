@@ -1,5 +1,6 @@
 package art.arcane.auram.field;
 
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Map;
 
@@ -28,16 +29,18 @@ public record VoxelOccupancy(Position origin, Map<Position, SectionOccupancy> se
             int fromY = Math.max(0, -y0), toY = Math.min(SECTION, side - y0);
             int fromZ = Math.max(0, -z0), toZ = Math.min(SECTION, side - z0);
             if (fromX >= toX || fromY >= toY || fromZ >= toZ) continue;
-            boolean air = occupancy.occupied.isEmpty();
+            int width = toX - fromX;
+            int rowMask = (1 << width) - 1;
             for (int z = fromZ; z < toZ; z++) {
                 for (int y = fromY; y < toY; y++) {
                     int row = grid.index(x0 + fromX, y0 + y, z0 + z);
-                    if (air) {
-                        open.set(row, row + toX - fromX);
-                    } else {
-                        for (int x = fromX; x < toX; x++) {
-                            if (!occupancy.blocked(x, y, z)) open.set(row + x - fromX);
-                        }
+                    int available = (occupancy.openRow(y, z) >>> fromX) & rowMask;
+                    // Transfer contiguous free spans from the packed 16-block row.
+                    while (available != 0) {
+                        int first = Integer.numberOfTrailingZeros(available);
+                        int end = first + Integer.numberOfTrailingZeros(~(available >>> first));
+                        open.set(row + first, row + end);
+                        available &= -1 << end;
                     }
                 }
             }
@@ -45,26 +48,52 @@ public record VoxelOccupancy(Position origin, Map<Position, SectionOccupancy> se
         return open;
     }
 
-    public record SectionOccupancy(BitSet occupied) {
-        public SectionOccupancy {
-            occupied = (BitSet) occupied.clone();
+    public static final class SectionOccupancy {
+        private final long[] occupiedWords;
+        private final int occupiedHash;
+
+        public SectionOccupancy(BitSet occupied) {
+            this.occupiedWords = occupied.toLongArray();
+            this.occupiedHash = occupied.hashCode();
         }
 
-        boolean blocked(int x, int y, int z) {
-            return occupied.get(SECTIONS.index(x, y, z));
+        private int openRow(int y, int z) {
+            // A section row is 16 bits, so it never crosses a source word boundary.
+            int first = SECTIONS.index(0, y, z);
+            int word = first >>> 6;
+            return word < occupiedWords.length ? (int) ~(occupiedWords[word] >>> (first & 63)) : -1;
         }
 
         public SectionOccupancy with(int x, int y, int z, boolean blocked) {
             int index = SECTIONS.index(x, y, z);
-            if (occupied.get(index) == blocked) return this;
-            BitSet updated = (BitSet) occupied.clone();
+            if (index < 0) throw new IndexOutOfBoundsException(index);
+            int word = index >>> 6;
+            long mask = 1L << (index & 63);
+            boolean wasBlocked = word < occupiedWords.length && (occupiedWords[word] & mask) != 0;
+            if (wasBlocked == blocked) return this;
+
+            BitSet updated = occupied();
             updated.set(index, blocked);
             return new SectionOccupancy(updated);
         }
 
-        @Override
         public BitSet occupied() {
-            return (BitSet) occupied.clone();
+            return BitSet.valueOf(occupiedWords);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof SectionOccupancy section && Arrays.equals(occupiedWords, section.occupiedWords);
+        }
+
+        @Override
+        public int hashCode() {
+            return occupiedHash;
+        }
+
+        @Override
+        public String toString() {
+            return "SectionOccupancy[occupied=" + occupied() + "]";
         }
     }
 }
