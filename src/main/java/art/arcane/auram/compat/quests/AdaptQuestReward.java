@@ -3,6 +3,8 @@ package art.arcane.auram.compat.quests;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.xp.XpAward;
 import art.arcane.adapt.platform.value.Id;
+import art.arcane.auram.compat.adapt.AuramAdapt;
+import art.arcane.auram.compat.adapt.AuramSkills;
 import dev.ftb.mods.ftblibrary.config.ConfigGroup;
 import dev.ftb.mods.ftbquests.quest.Quest;
 import dev.ftb.mods.ftbquests.quest.reward.Reward;
@@ -99,20 +101,24 @@ public abstract class AdaptQuestReward extends Reward {
     }
 
     public boolean canClaim(ServerPlayer player, boolean notify) {
-        var profile = AdaptQuestProgress.profile(player);
+        var profile = AuramAdapt.profile(player);
         if (profile == null) return unavailable(player, notify, "auram.quest.adapt.waiting");
         var rewards = AdaptQuestProgress.rewards(profile);
         if (rewards == null) return unavailable(player, notify, "auram.quest.adapt.waiting");
         if (rewards.hasClaimed(id)) return true;
-        if (amount <= 0 || (kind() != Kind.POWER && skillId(profile) == null)) {
+        Id target = kind() == Kind.POWER ? null : skillId(profile);
+        if (amount <= 0 || (kind() != Kind.POWER && target == null)) {
             return unavailable(player, notify, "auram.quest.adapt.invalid_reward");
+        }
+        if (target != null && !AuramSkills.permits(profile, target)) {
+            return unavailable(player, notify, "auram.quest.adapt.unassigned");
         }
         return true;
     }
 
     @Override
     public void claim(ServerPlayer player, boolean notify) {
-        var profile = AdaptQuestProgress.profile(player);
+        var profile = AuramAdapt.profile(player);
         if (profile == null || amount <= 0) return;
         var rewards = AdaptQuestProgress.rewards(profile);
         if (rewards == null || rewards.hasClaimed(id)) return;
@@ -120,7 +126,7 @@ public abstract class AdaptQuestReward extends Reward {
         Kind kind = kind();
         if (kind != Kind.POWER) {
             Id target = skillId(profile);
-            if (target == null) return;
+            if (target == null || !AuramSkills.permits(profile, target)) return;
             var line = profile.skill(target);
             if (kind == Kind.XP) line.award(XpAward.of(amount).from("quest:" + Long.toUnsignedString(id, 16)));
             else line.addKnowledge(amount);

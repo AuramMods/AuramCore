@@ -1,6 +1,8 @@
 package art.arcane.auram.compat.quests;
 
 import art.arcane.adapt.platform.value.Id;
+import art.arcane.auram.compat.adapt.AuramAdapt;
+import art.arcane.auram.compat.adapt.AuramSkills;
 import dev.ftb.mods.ftblibrary.config.ConfigGroup;
 import dev.ftb.mods.ftblibrary.config.StringConfig;
 import dev.ftb.mods.ftblibrary.util.TooltipList;
@@ -48,11 +50,12 @@ final class AdaptSkillLevelTask extends AbstractBooleanTask {
     @Override
     public boolean canSubmit(TeamData data, ServerPlayer player) {
         if (requirements.isEmpty() || !data.canStartTasks(getQuest())) return false;
-        var profile = AdaptQuestProgress.profile(player);
+        var profile = AuramAdapt.profile(player);
         if (profile == null) return false;
         for (Requirement requirement : requirements) {
             var line = profile.skill(requirement.skill());
-            if (!line.isAvailable() || line.level() < requirement.level()) return false;
+            if (!line.isAvailable() || !AuramSkills.permits(profile, requirement.skill())
+                    || line.level() < requirement.level()) return false;
         }
         return true;
     }
