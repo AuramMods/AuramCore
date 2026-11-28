@@ -1,6 +1,7 @@
 package art.arcane.auram;
 
 import art.arcane.auram.commands.AuramCommands;
+import art.arcane.auram.compat.quests.AdaptQuestTypes;
 import art.arcane.auram.enchantment.ChiselEnchantment;
 import art.arcane.auram.item.*;
 import art.arcane.auram.field.FieldNetwork;
@@ -29,6 +30,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.loot.IGlobalLootModifier;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -111,6 +113,9 @@ public class Auram {
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
         LogRetention.onStartup();
+        if (ModList.get().isLoaded("adapt") && ModList.get().isLoaded("ftbquests")) {
+            event.enqueueWork(AdaptQuestTypes::register);
+        }
     }
 
     @SubscribeEvent

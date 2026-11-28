@@ -16,7 +16,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (optionalTarget == null) return true;
         try {
             var provider = MixinService.getService().getBytecodeProvider();
-            if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling."))
+            if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
+                    || mixinClassName.startsWith("art.arcane.auram.mixin.questadapt."))
                     && !optionalTarget.equals(targetClassName)) {
                 provider.getClassNode(targetClassName);
             }
@@ -77,6 +78,10 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         }
         // Some mixins depend on a second mod or target vanilla classes directly.
         return switch (mixinClassName) {
+            case "art.arcane.auram.mixin.questadapt.AdaptPowerCapacityMixin" ->
+                    "dev.ftb.mods.ftbquests.quest.TeamData";
+            case "art.arcane.auram.mixin.questadapt.QuestRewardClaimMixin", "art.arcane.auram.mixin.questadapt.QuestRewardOwnershipMixin" ->
+                    "art.arcane.adapt.api.AdaptApi";
             case "art.arcane.auram.mixin.felling.PlayerTreeCutMixin", "art.arcane.auram.mixin.felling.TreeRemovalMixin" ->
                     "art.arcane.adapt.content.skill.SkillAxes";
             case "art.arcane.auram.mixin.felling.AdaptBlockSnapshotMixin", "art.arcane.auram.mixin.felling.AdaptAxesCuttingToolMixin" ->
