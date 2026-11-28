@@ -105,6 +105,12 @@ public final class PatchSmokeMod {
                 Files.writeString(Path.of("auram-chunkproviding-pass.txt"), "PASS combined proximity, fluid readiness and biome command regressions\n");
                 return;
             }
+            if (smokeMode.equals("snowy-biomes")) {
+                BetterSnowyBiomeSmoke.run(event.getServer());
+                Files.writeString(Path.of("auram-snowy-biomes-pass.txt"),
+                        "PASS scheduled snow batches, pending chunks, overlap, weather, reload and admin command\n");
+                return;
+            }
             if (System.getProperty("auram.smoke", "").startsWith("biomes")) {
                 String mode = System.getProperty("auram.smoke");
                 BiomeFillSmoke.run(event.getServer(), mode.equals("biomesreference"));
