@@ -43,6 +43,29 @@ public class FullscreenMapAnimationTest {
     }
 
     @Test
+    public void wheelZoomRetainsFractionalTargetsAndSettlesAfterOneSecond() {
+        long startedAt = 100;
+        var zoom = new FullscreenMapZoom(16);
+        double target = MapAnimation.wheelZoom(zoom.targetSize(), 0.5);
+        assertEquals(16 * Math.sqrt(1.18), target, 1e-12);
+        zoom.retarget(target, 70, 100, startedAt);
+
+        assertTrue(zoom.advance(startedAt + 100_000_000));
+        assertEquals(16 * Math.pow(target / 16, MapAnimation.easeOut(100_000_000)), zoom.size(), 1e-12);
+        assertTrue(zoom.advance(startedAt + 999_999_999));
+        assertTrue(zoom.size() < target);
+        assertTrue(zoom.advance(startedAt + 1_000_000_000));
+        assertEquals(target, zoom.size(), 0);
+
+        zoom.retarget(MapAnimation.wheelZoom(zoom.targetSize(), -1), 70, 100, startedAt + 1_000_000_000);
+        zoom.advance(startedAt + 1_050_000_000);
+        double interrupted = zoom.size();
+        zoom.stop();
+        assertFalse(zoom.advance(startedAt + 2_000_000_000));
+        assertEquals(interrupted, zoom.targetSize(), 0);
+    }
+
+    @Test
     public void onlyFirstUploadsFadeAndPreviousUploadsStayOpaque() {
         var fades = new MapTileFades();
         int[] alphas = new int[MapTileFades.CHUNK_COUNT];

@@ -4,7 +4,7 @@ package art.arcane.auram.map.client;
 public final class FullscreenMapZoom {
     private double size;
     private double startSize;
-    private int targetSize;
+    private double targetSize;
     private double cursorX;
     private double cursorY;
     private long startedAt;
@@ -13,7 +13,7 @@ public final class FullscreenMapZoom {
         this.size = this.targetSize = size;
     }
 
-    public void retarget(int size, double mouseX, double mouseY, long now) {
+    public void retarget(double size, double mouseX, double mouseY, long now) {
         startSize = this.size;
         targetSize = size;
         cursorX = mouseX;
@@ -41,6 +41,14 @@ public final class FullscreenMapZoom {
 
     public double size() {
         return size;
+    }
+
+    public double targetSize() {
+        return targetSize;
+    }
+
+    public void stop() {
+        targetSize = size;
     }
 
     public double cursorX() {

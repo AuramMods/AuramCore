@@ -327,6 +327,8 @@
     "menu.AdvancementWidgetCanvasMixin",
     "menu.TipsOverlayMixin",
     "menu.FtbJournalLayoutMixin",
+    "menu.FtbJournalNavigationMixin",
+    "menu.FtbJournalPanelMixin",
     "menu.MenuGameRendererMixin",
     "menu.OptionsBackToSystemMixin",
     "menu.EnderTrigonConfigButtonMixin",

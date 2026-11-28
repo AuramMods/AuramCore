@@ -7,6 +7,10 @@ public final class MapAnimation {
 
     private MapAnimation() {}
 
+    public static double wheelZoom(double target, double wheel) {
+        return target * Math.pow(1.18, wheel);
+    }
+
     public static double easeOut(long elapsed) {
         if (elapsed <= 0) return 0;
         if (elapsed >= DURATION) return 1;

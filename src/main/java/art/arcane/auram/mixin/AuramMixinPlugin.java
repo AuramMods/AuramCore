@@ -104,6 +104,10 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.ftbessentials.SavedTeleportManagerAccess",
                     "art.arcane.auram.mixin.ftbessentials.SavedTeleportManagerSyncMixin" ->
                     "dev.ftb.mods.ftbessentials.util.SavedTeleportManager";
+            case "art.arcane.auram.mixin.menu.FtbJournalNavigationMixin" ->
+                    "dev.ftb.mods.ftbquests.client.gui.quests.QuestScreen";
+            case "art.arcane.auram.mixin.menu.FtbJournalPanelMixin" ->
+                    "dev.ftb.mods.ftbquests.client.gui.quests.QuestPanel";
             case "art.arcane.auram.mixin.menu.FtbJournalLayoutMixin" ->
                     "dev.ftb.mods.ftbquests.client.gui.quests.QuestScreen";
             case "art.arcane.auram.mixin.supplementaries.CartographerPreviewMixin",

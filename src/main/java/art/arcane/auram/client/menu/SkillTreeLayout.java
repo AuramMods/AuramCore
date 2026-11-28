@@ -168,7 +168,7 @@ final class SkillTreeLayout {
 
         void zoom(double x, double y, double centerX, double centerY, double wheel, long now) {
             advance(now);
-            double next = Mth.clamp(targetScale * Math.pow(1.18, wheel), MIN_SCALE, MAX_SCALE);
+            double next = Mth.clamp(MapAnimation.wheelZoom(targetScale, wheel), MIN_SCALE, MAX_SCALE);
             if (next == targetScale) return;
             double ratio = next / scale;
             animateTo(next, x - centerX - (x - centerX - offsetX) * ratio,
