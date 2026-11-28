@@ -1,6 +1,7 @@
 package art.arcane.auram;
 
 import art.arcane.auram.commands.AuramCommands;
+import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.quests.AdaptQuestTypes;
 import art.arcane.auram.enchantment.ChiselEnchantment;
 import art.arcane.auram.item.*;
@@ -115,8 +116,12 @@ public class Auram {
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
         LogRetention.onStartup();
-        if (ModList.get().isLoaded("adapt") && ModList.get().isLoaded("ftbquests")) {
-            event.enqueueWork(AdaptQuestTypes::register);
+        if (ModList.get().isLoaded("adapt")) {
+            event.enqueueWork(() -> {
+                boolean questsLoaded = ModList.get().isLoaded("ftbquests");
+                AuramAdapt.install(questsLoaded);
+                if (questsLoaded) AdaptQuestTypes.register();
+            });
         }
     }
 

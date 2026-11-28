@@ -16,6 +16,7 @@ public final class SkillTreeProgression {
 
     static boolean discovered(PlayerView player, SkillView skill) {
         if (!skill.enabled() || !player.access().canOpen(skill.id())) return false;
+        if (skill.id().startsWith("auram:")) return true;
         var line = CatalogIndex.line(player, skill.id());
         return line != null && (line.xp() > 0 || line.level() > 0 || line.knowledge() > 0)
                 || skill.adaptations().stream().anyMatch(adaptation -> CatalogIndex.level(player, adaptation.id()) > 0);
