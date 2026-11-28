@@ -121,6 +121,8 @@
     "thaumaturge.AdaptWarpGainMixin",
     "thaumaturge.AdaptWarpDecayMixin",
     "thaumaturge.AdaptInfusionStabilityMixin",
+    "thaumaturge.AdaptWandCastMixin",
+    "thaumaturge.AdaptGolemTaskMixin",
     "thaumaturge.ArcaneBoreVaporMixin",
     "thaumaturge.CentrifugeVaporMixin",
     "thaumaturge.CrucibleVaporMixin",
@@ -202,6 +204,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "thaumaturge.AdaptGogglesAccessMixin",
     "weather.WeatherDebugMixin",
     "weather.ClientWeatherRendererMixin",
     "weather.IrisLocalWeatherUniformsMixin",

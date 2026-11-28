@@ -10,10 +10,14 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.entity.player.PlayerContainerEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.fml.DistExecutor;
 
 public final class ThaumcraftProgress {
     private static final ResourceLocation CRYSTALS = ResourceLocation.fromNamespaceAndPath("thaumaturge", "gotcrystals");
@@ -28,12 +32,20 @@ public final class ThaumcraftProgress {
                 "Read the aura, distill essentia, and follow arcane research into the Outer Lands.",
                 ResourceLocation.fromNamespaceAndPath("thaumaturge", "thaumonomicon"), 0x9367C8);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, ThaumcraftProgress::onInfusion);
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, ThaumcraftAdaptations::onPedestalPlaced);
+        MinecraftForge.EVENT_BUS.addListener(ThaumcraftAdaptations::onDimensionChanged);
+        MinecraftForge.EVENT_BUS.addListener(RiftCartographer::examined);
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, ThaumicDiscovery::openedChest);
+        MinecraftForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> EssentiaAccountant.register(event.getDispatcher()));
         MinecraftForge.EVENT_BUS.addListener(ThaumcraftProgress::onPlayerTick);
+        ThaumicSight.register();
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> ThaumicSightClient::install);
     }
 
     public static void register(ContentRegistrar registrar) {
         enrollment = registrar.playerSection("thaumcraft_enrollment", Enrollment.class, Enrollment::new);
         ThaumcraftAdaptations.register(registrar);
+        registrar.listener(new ThaumicDiscovery());
     }
 
     static boolean hasResearch(ServerPlayer player, ResourceLocation id, boolean discovered) {
@@ -55,7 +67,13 @@ public final class ThaumcraftProgress {
 
     private static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
-                || player instanceof FakePlayer || player.tickCount % 40 != 0) return;
+                || player instanceof FakePlayer) return;
+        if (player.tickCount % 10 == 0) {
+            ThaumicSight.sync(player);
+            ThaumicDiscovery.tick(player);
+        }
+        if (player.tickCount % 15 == 0) showFieldNotes(player);
+        if (player.tickCount % 40 != 0) return;
         var profile = AuramAdapt.profile(player);
         var section = enrollment;
         if (profile == null || section == null) return;
@@ -67,6 +85,20 @@ public final class ThaumcraftProgress {
             access.granted = true;
             profile.requestSave();
         }
+    }
+
+    private static void showFieldNotes(ServerPlayer player) {
+        int foreman = ThaumcraftAdaptations.rank(player, ThaumcraftAdaptations.Ability.FOREMAN);
+        var note = foreman > 0 ? GolemForeman.inspect(player, foreman) : null;
+        if (note == null) {
+            int accountant = ThaumcraftAdaptations.rank(player, ThaumcraftAdaptations.Ability.ACCOUNTANT);
+            if (accountant > 0) note = EssentiaAccountant.inspect(player, accountant);
+        }
+        if (note == null) {
+            int cartographer = ThaumcraftAdaptations.rank(player, ThaumcraftAdaptations.Ability.CARTOGRAPHER);
+            if (cartographer > 0) note = RiftCartographer.inspect(player, cartographer);
+        }
+        if (note != null) player.displayClientMessage(note, true);
     }
 
     public static final class Enrollment {

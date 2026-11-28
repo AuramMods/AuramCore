@@ -19,8 +19,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.level.BlockEvent;
 
 import java.util.Objects;
 
@@ -96,6 +99,20 @@ public final class ThaumcraftAdaptations {
         registrar.listener(new Unlocks());
     }
 
+    static void onPedestalPlaced(BlockEvent.EntityPlaceEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && !(player instanceof FakePlayer)
+                && research("recharge_pedestal").equals(BuiltInRegistries.BLOCK.getKey(event.getPlacedBlock().getBlock()))) {
+            mark(player, "placed_pedestal");
+        }
+    }
+
+    static void onDimensionChanged(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && !(player instanceof FakePlayer)
+                && OUTER_LANDS.equals(event.getFrom().location()) && knows(player, "enter_outer_lands")) {
+            mark(player, "returned_from_outer_lands");
+        }
+    }
+
     public static int rank(ServerPlayer player, Ability ability) {
         var profile = AuramAdapt.profile(player);
         if (profile == null || !AuramSkills.permits(profile, SKILL_ID)) return 0;
@@ -144,9 +161,13 @@ public final class ThaumcraftAdaptations {
     }
 
     public static void markWarp(ServerPlayer player) {
+        mark(player, "experienced_warp");
+    }
+
+    private static void mark(ServerPlayer player, String key) {
         var state = playerData(player);
-        if (!state.getBoolean("experienced_warp")) {
-            state.putBoolean("experienced_warp", true);
+        if (!state.getBoolean(key)) {
+            state.putBoolean(key, true);
             save(player, state);
         }
     }
