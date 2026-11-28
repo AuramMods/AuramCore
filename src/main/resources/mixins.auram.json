@@ -73,6 +73,7 @@
     "minecraft.FluidReadinessMixin",
     "minecraft.DatapackFunctionTimingMixin",
     "minecraft.BetterSnowyCallbackMixin",
+    "minecraft.ExistingChunkFutureAccess",
     "minecraft.FillBiomeCommandMixin",
     "minecraft.ChunkBiomeRangeMixin",
     "minecraft.BiomeManagerAccess",

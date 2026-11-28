@@ -1,6 +1,7 @@
 package art.arcane.auram.util;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.mixin.minecraft.ExistingChunkFutureAccess;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -8,6 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraftforge.event.OnDatapackSyncEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -70,6 +72,16 @@ public final class BetterSnowyBiomeFills {
         }
 
         var queue = SERVERS.computeIfAbsent(level.getServer(), server -> new BetterSnowyBiomeFills());
+        for (ChunkKey key : keys) {
+            int x = ChunkPos.getX(key.position);
+            int z = ChunkPos.getZ(key.position);
+            // The public future API also waits on the main thread.
+            // Request the existing ticket's work through the native scheduling step.
+            if (!queue.byChunk.containsKey(key) && cache.getChunkNow(x, z) == null) {
+                ((ExistingChunkFutureAccess) cache).auram$scheduleChunkFuture(x, z, ChunkStatus.FULL, false);
+            }
+        }
+
         var job = new Fill(level, keys, call);
         queue.jobs.addLast(job);
         for (ChunkKey key : keys) {
