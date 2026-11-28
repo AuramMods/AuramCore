@@ -6,7 +6,6 @@ import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import com.leclowndu93150.thaumaturge.api.capability.PlayerResearchAccess;
 import com.leclowndu93150.thaumaturge.api.infusion.InfusionCraftedEvent;
-import dev.ftb.mods.ftbquests.quest.ServerQuestFile;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,22 +17,18 @@ import net.minecraftforge.eventbus.api.EventPriority;
 
 public final class ThaumcraftProgress {
     private static final ResourceLocation CRYSTALS = ResourceLocation.fromNamespaceAndPath("thaumaturge", "gotcrystals");
-    private static final ResourceLocation BOOK = ResourceLocation.fromNamespaceAndPath("thaumaturge", "gotthaumonomicon");
     private static final String INFUSED = "auram.thaumcraft.infused";
-    // The freely startable welcome in the pack's thaumcraft.snbt.
-    private static final long WELCOME_QUEST = 0x7A4A000000000100L;
-    private static final long WELCOME_TASK = 0x7A4A000000000101L;
     private static ResourceLocation skill;
     private static volatile PlayerSection<Enrollment> enrollment;
 
     private ThaumcraftProgress() {}
 
-    public static void install(boolean questsLoaded) {
+    public static void install() {
         skill = AuramSkills.register("thaumaturge", "Thaumaturge",
                 "Read the aura, distill essentia, and follow arcane research into the Outer Lands.",
                 ResourceLocation.fromNamespaceAndPath("thaumaturge", "thaumonomicon"), 0x9367C8);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, ThaumcraftProgress::onInfusion);
-        MinecraftForge.EVENT_BUS.addListener((TickEvent.PlayerTickEvent event) -> onPlayerTick(event, questsLoaded));
+        MinecraftForge.EVENT_BUS.addListener(ThaumcraftProgress::onPlayerTick);
     }
 
     public static void register(ContentRegistrar registrar) {
@@ -57,7 +52,7 @@ public final class ThaumcraftProgress {
         data.put(Player.PERSISTED_NBT_TAG, persisted);
     }
 
-    private static void onPlayerTick(TickEvent.PlayerTickEvent event, boolean questsLoaded) {
+    private static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
                 || player instanceof FakePlayer || player.tickCount % 40 != 0) return;
         var profile = AuramAdapt.profile(player);
@@ -65,16 +60,11 @@ public final class ThaumcraftProgress {
         if (profile == null || section == null) return;
 
         var access = profile.section(section);
-        if (access.granted && !questsLoaded) return;
-        boolean started = hasResearch(player, CRYSTALS, true) || hasResearch(player, BOOK, true);
-        // Adapt can keep a profile across worlds. Reconcile against the current FTB team even after assignment.
-        boolean welcome = questsLoaded && WelcomeQuest.reconcile(player, started);
-        if (!access.granted && (started || welcome)) {
-            var result = AuramSkills.assign(player, skill);
-            if (result == AuramSkills.Change.CHANGED || result == AuramSkills.Change.UNCHANGED) {
-                access.granted = true;
-                profile.requestSave();
-            }
+        if (access.granted || !hasResearch(player, CRYSTALS, true)) return;
+        var result = AuramSkills.assign(player, skill);
+        if (result == AuramSkills.Change.CHANGED || result == AuramSkills.Change.UNCHANGED) {
+            access.granted = true;
+            profile.requestSave();
         }
     }
 
@@ -82,18 +72,4 @@ public final class ThaumcraftProgress {
         private boolean granted;
     }
 
-    // This class is reached only when FTB Quests is present.
-    private static final class WelcomeQuest {
-        private static boolean reconcile(ServerPlayer player, boolean started) {
-            var file = ServerQuestFile.INSTANCE;
-            if (file == null) return false;
-            var welcome = file.getQuest(WELCOME_QUEST);
-            if (welcome == null) return false;
-            var team = file.getOrCreateTeamData(player);
-            if (team.isCompleted(welcome)) return true;
-            var task = file.getTask(WELCOME_TASK);
-            if (started && task != null && task.getQuest() == welcome) task.submitTask(team, player);
-            return team.isCompleted(welcome);
-        }
-    }
 }

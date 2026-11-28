@@ -124,7 +124,7 @@ public class Auram {
             event.enqueueWork(() -> {
                 boolean questsLoaded = ModList.get().isLoaded("ftbquests");
                 boolean thaumaturgeLoaded = ModList.get().isLoaded("thaumaturge");
-                if (thaumaturgeLoaded) ThaumcraftProgress.install(questsLoaded);
+                if (thaumaturgeLoaded) ThaumcraftProgress.install();
                 AuramAdapt.install(questsLoaded, thaumaturgeLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
