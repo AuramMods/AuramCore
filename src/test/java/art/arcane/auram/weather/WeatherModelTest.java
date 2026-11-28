@@ -43,6 +43,31 @@ public class WeatherModelTest {
     }
 
     @Test
+    public void passingFrontsBringAfternoonRainToPlains() {
+        var model = new WeatherModel(42);
+        var plains = new WeatherModel.Climate(0.4f, 0.8f, 1);
+        var desert = new WeatherModel.Climate(0, 1, 0);
+        float minHumidity = 1;
+        float maxHumidity = 0;
+        int rainy = 0;
+        int samples = 0;
+        for (int second = 0; second < 3600; second += 120) {
+            for (int x = -96; x <= 96; x += 12) {
+                for (int z = -96; z <= 96; z += 12) {
+                    var weather = model.sample(x, z, 8_000, second, plains);
+                    minHumidity = Math.min(minHumidity, weather.humidity());
+                    maxHumidity = Math.max(maxHumidity, weather.humidity());
+                    if (weather.precipitation() >= 0.035f) rainy++;
+                    assertEquals(0, model.sample(x, z, 8_000, second, desert).precipitation(), 0);
+                    samples++;
+                }
+            }
+        }
+        assertTrue(maxHumidity - minHumidity > 0.4f);
+        assertTrue(rainy > samples * 0.015 && rainy < samples * 0.25);
+    }
+
+    @Test
     public void visitsOverlappingPlayersNearestFirstWithoutDuplicates() {
         var first = new WeatherSweep.Center(0, 0);
         var second = new WeatherSweep.Center(1, 0);

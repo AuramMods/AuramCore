@@ -128,27 +128,29 @@ final class WeatherModel {
         // 8000 is early afternoon and 20000 is late evening.
         double day = (Math.floorMod(dayTime, 24000L) - 8000.0) * (Math.PI / 12000.0);
         float evening = (float) ((1 - Math.cos(day)) * 0.5);
-        double humidityTime = weatherSeconds * 1.5;
-        double hx = x / 27 + humidityTime / 1080;
-        double hz = z / 27 - humidityTime / 1450;
-        float humidityBase = noise(humiditySeed, hx, hz);
-        float humidityFine = noise(humiditySeed ^ 0x632ae584L, hx * 2.25, hz * 2.25);
-        float humidityNoise = mix(humidityBase, humidityFine, 0.25f) - 0.5f;
-        float downfall = unit(climate.downfall);
-        float wetness = unit(climate.wetFraction);
-        float lower = mix(0.025f, 0.30f, downfall);
-        float upper = mix(0.15f, 0.99f, (float) Math.sqrt(downfall) * wetness);
-        lower = Math.min(lower, upper);
-        float dailyHumidity = mix(0.28f, 0.75f, evening);
-        float fluctuation = mix(0.52f, 1.18f, downfall) * mix(0.90f, 1.15f, evening);
-        float humidity = mix(lower, upper, unit(dailyHumidity + humidityNoise * fluctuation));
 
         double pressureTime = weatherSeconds * 2;
         double px = pressureTime / 1900;
         double pz = pressureTime / 2600;
         float pressureBase = noise(pressureSeed, x / 40 + px, z / 40 + pz);
         float pressureFine = noise(pressureSeed ^ 0x581b7a3bL, x / 12 + px * 2.5, z / 12 + pz * 2.5);
-        float pressure = unit((mix(pressureBase, pressureFine, 0.30f) - 0.5f) * 1.5f + 0.49f);
+        // Keep broad low-pressure cores deep enough to survive wind transport and diffusion.
+        float pressure = fade(unit((mix(pressureBase, pressureFine, 0.20f) - 0.15f) / 0.70f));
+
+        double humidityTime = weatherSeconds * 1.5;
+        float humidityBase = noise(humiditySeed, x / 27 + humidityTime / 720, z / 27 - humidityTime / 940);
+        float humidityFine = noise(humiditySeed ^ 0x632ae584L, x / 12 - humidityTime / 280, z / 12 + humidityTime / 390);
+        float humidityNoise = mix(humidityBase, humidityFine, 0.38f) - 0.5f;
+        float downfall = unit(climate.downfall);
+        float wetness = (float) Math.sqrt(downfall) * unit(climate.wetFraction);
+        float lower = mix(0.025f, 0.30f, downfall);
+        float upper = mix(0.15f, 0.99f, wetness);
+        lower = Math.min(lower, upper);
+        float dailyHumidity = mix(0.25f, 0.83f, evening);
+        float fluctuation = mix(0.82f, 1.65f, downfall) * mix(1.40f, 1.00f, evening);
+        // Moist air can build as a low passes, even during the part of the day that is usually dry.
+        float frontMoisture = 0.25f * wetness * fade(unit((0.48f - pressure) / 0.38f));
+        float humidity = mix(lower, upper, unit(dailyHumidity + humidityNoise * fluctuation + frontMoisture));
 
         double windTime = weatherSeconds * 3;
         double wx = x / 48 + windTime / 680;
