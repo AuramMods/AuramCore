@@ -2,6 +2,7 @@ package art.arcane.auram.weather;
 
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
@@ -50,5 +51,52 @@ public class WeatherModelTest {
         assertEquals(WeatherSweep.key(0, 0), coverage.order().getLong(0));
         assertEquals(WeatherSweep.key(1, 0), coverage.order().getLong(1));
         assertEquals(12, coverage.regions().values().stream().mapToInt(java.util.BitSet::cardinality).sum());
+    }
+    @Test
+    public void aForcedStormLeavesARainyTailThatFollowsTheWind() {
+        for (int interval : new int[]{250, 1000, 10000}) {
+            assertTail(1, interval);
+            assertTail(-1, interval);
+        }
+    }
+
+    private static void assertTail(int direction, int interval) {
+        var model = new WeatherModel(42);
+        var pass = WeatherModel.Transport.forPass(1.0, interval);
+        var natural = new WeatherModel.Sample(0.22f, 0.52f, direction, 0);
+        var forced = new WeatherAnomaly(0, 0, 2, Long.MAX_VALUE, 1, -1, 0, 0);
+        int halfWidth = 28;
+        int halfDepth = 8;
+        int width = halfWidth * 2 + 1;
+        int depth = halfDepth * 2 + 1;
+        WeatherModel.Sample[] field = new WeatherModel.Sample[width * depth];
+        Arrays.fill(field, natural);
+        int passes = Math.max(5, 12000 / interval);
+        for (int tick = 0; tick < passes; tick++) {
+            var previous = field;
+            WeatherModel.Snapshot snapshot = (x, z) -> Math.abs(x) > halfWidth || Math.abs(z) > halfDepth
+                    ? null : previous[x + halfWidth + width * (z + halfDepth)];
+            field = new WeatherModel.Sample[field.length];
+            for (int z = -halfDepth; z <= halfDepth; z++) {
+                for (int x = -halfWidth; x <= halfWidth; x++) {
+                    float source = forced.weight(x, z, tick);
+                    var target = natural.withAnomaly(source, -source, 0, 0);
+                    var transported = model.transport(target, target, x, z, tick * interval / 1000.0, pass, snapshot);
+                    field[x + halfWidth + width * (z + halfDepth)] = transported.retainForcing(target, source, -source, 0, 0);
+                }
+            }
+        }
+
+        int distance = 7 * direction;
+        assertEquals(0, forced.weight(distance, 0, 0), 0);
+        assertEquals(1, field[halfWidth + width * halfDepth].precipitation(), 0);
+        float tail = 0;
+        for (int z = 0; z < depth; z++) {
+            var downwind = field[halfWidth + distance + width * z];
+            tail = Math.max(tail, downwind.precipitation());
+            assertEquals(direction, downwind.windX(), 0);
+            assertEquals(0, field[halfWidth - distance + width * z].precipitation(), 0);
+        }
+        assertTrue("Expected a rainy tail seven chunks downwind at " + interval + " ms, found " + tail, tail > 0.03f);
     }
 }

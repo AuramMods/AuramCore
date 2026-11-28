@@ -178,7 +178,8 @@ final class WeatherSimulation implements AutoCloseable {
         }
 
         float alpha = WeatherModel.alpha(frame.chase, frame.intervalMillis);
-        float spread = WeatherModel.alpha(0.88, frame.intervalMillis);
+        var transport = WeatherModel.Transport.forPass(frame.chase, frame.intervalMillis);
+        WeatherModel.Snapshot previous = this::previousSample;
         double weatherSeconds = frame.gameTime / 20.0;
         long now = System.currentTimeMillis();
         int refreshed = 0;
@@ -188,7 +189,7 @@ final class WeatherSimulation implements AutoCloseable {
                 break;
             }
             try {
-                if (update(next, key, frame, alpha, spread, weatherSeconds, now)) {
+                if (update(next, key, frame, alpha, transport, previous, weatherSeconds, now)) {
                     refreshed++;
                 }
             } catch (IOException ex) {
@@ -219,7 +220,8 @@ final class WeatherSimulation implements AutoCloseable {
     }
 
     private boolean update(Long2ObjectOpenHashMap<Cell> next, long key, Input frame, float alpha,
-                           float spread, double weatherSeconds, long now)
+                           WeatherModel.Transport transport, WeatherModel.Snapshot previous,
+                           double weatherSeconds, long now)
             throws IOException {
         int x = WeatherSweep.x(key);
         int z = WeatherSweep.z(key);
@@ -253,8 +255,7 @@ final class WeatherSimulation implements AutoCloseable {
         WeatherModel.Sample value = last == 0 ? target : new WeatherModel.Sample(
                 region.getFloat(HUMIDITY, slot, 0), region.getFloat(PRESSURE, slot, 0.5f),
                 region.getFloat(WIND_X, slot, 0), region.getFloat(WIND_Z, slot, 0)).chase(target, alpha);
-        WeatherModel.Sample transported = model.spread(value, previousSample(x - 1, z), previousSample(x + 1, z),
-                previousSample(x, z - 1), previousSample(x, z + 1), x, z, weatherSeconds, spread);
+        WeatherModel.Sample transported = model.transport(value, target, x, z, weatherSeconds, transport, previous);
         value = forced ? transported.retainForcing(value, humidity, pressure, windX, windZ) : transported;
         float precipitation = value.precipitation();
         region.putFloat(HUMIDITY, slot, value.humidity(), 0);

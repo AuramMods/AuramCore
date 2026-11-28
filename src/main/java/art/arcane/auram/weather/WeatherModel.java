@@ -43,37 +43,72 @@ final class WeatherModel {
         transportSeed = hash(dimensionSeed ^ 0x243f6a8885a308d3L);
     }
 
-    Sample spread(Sample center, Sample west, Sample east, Sample north, Sample south,
-                  int chunkX, int chunkZ, double weatherSeconds, float rate) {
-        if (west == null && east == null && north == null && south == null) return center;
-        double x = (chunkX + 0.5) / 12;
-        double z = (chunkZ + 0.5) / 12;
-        float flowNoiseX = noise(transportSeed, x + weatherSeconds / 70, z - weatherSeconds / 103);
-        float flowNoiseZ = noise(transportSeed ^ 0x13198a2e03707344L, x - weatherSeconds / 93, z + weatherSeconds / 61);
-        float flowX = mix(flowNoiseX * 2 - 1, center.windX, 0.35f);
-        float flowZ = mix(flowNoiseZ * 2 - 1, center.windZ, 0.35f);
-        float flow = Math.abs(flowX) + Math.abs(flowZ);
-        float advection = 0.74f / (flow + 0.15f);
-        float diffusion = (1 - flow * advection) * 0.25f;
-        float amount = rate * mix(0.70f, 1.0f, flowNoiseX);
-        float fromWest = west == null ? 0 : (diffusion + Math.max(flowX, 0) * advection) * amount;
-        float fromEast = east == null ? 0 : (diffusion + Math.max(-flowX, 0) * advection) * amount;
-        float fromNorth = north == null ? 0 : (diffusion + Math.max(flowZ, 0) * advection) * amount;
-        float fromSouth = south == null ? 0 : (diffusion + Math.max(-flowZ, 0) * advection) * amount;
-        float stay = 1 - fromWest - fromEast - fromNorth - fromSouth;
-        west = west == null ? center : west;
-        east = east == null ? center : east;
-        north = north == null ? center : north;
-        south = south == null ? center : south;
-        return new Sample(
-                unit(center.humidity * stay + west.humidity * fromWest + east.humidity * fromEast
-                        + north.humidity * fromNorth + south.humidity * fromSouth),
-                unit(center.pressure * stay + west.pressure * fromWest + east.pressure * fromEast
-                        + north.pressure * fromNorth + south.pressure * fromSouth),
-                center.windX * stay + west.windX * fromWest + east.windX * fromEast
-                        + north.windX * fromNorth + south.windX * fromSouth,
-                center.windZ * stay + west.windZ * fromWest + east.windZ * fromEast
-                        + north.windZ * fromNorth + south.windZ * fromSouth);
+    @FunctionalInterface
+    interface Snapshot {
+        Sample at(int x, int z);
+    }
+
+    record Transport(float reach, float relaxation, float diffusion) {
+        static Transport forPass(double chase, int intervalMillis) {
+            // Keep the maximum backtrace to four chunks, even with a long update interval.
+            int windMillis = Math.min(intervalMillis, 4_000 / 3);
+            float reach = 3.0f * windMillis / 1000.0f;
+            // Mix transported air over the time represented by the backtrace.
+            return new Transport(reach, alpha(Math.min(chase, 0.15), windMillis), alpha(0.32, intervalMillis));
+        }
+    }
+
+    Sample transport(Sample local, Sample target, int chunkX, int chunkZ, double weatherSeconds,
+                     Transport pass, Snapshot previous) {
+        Sample center = previous.at(chunkX, chunkZ);
+        if (center == null) return local;
+
+        float strength = unit((float) Math.sqrt(local.windX * local.windX + local.windZ * local.windZ));
+        float windWeight = unit(strength * 1.65f);
+        float localHumidity = local.humidity;
+        float localPressure = local.pressure;
+        if (windWeight < 1.0f) {
+            // A weaker exchange with immediate neighbors keeps calm fronts from forming hard borders.
+            Sample w = sampleOr(previous, chunkX - 1, chunkZ, center);
+            Sample e = sampleOr(previous, chunkX + 1, chunkZ, center);
+            Sample n = sampleOr(previous, chunkX, chunkZ - 1, center);
+            Sample s = sampleOr(previous, chunkX, chunkZ + 1, center);
+            float diffusion = pass.diffusion * mix(1.0f, 0.16f, strength);
+            localHumidity = mix(local.humidity, (w.humidity + e.humidity + n.humidity + s.humidity) * 0.25f, diffusion);
+            localPressure = mix(local.pressure, (w.pressure + e.pressure + n.pressure + s.pressure) * 0.25f, diffusion);
+        }
+        if (windWeight == 0.0f) return new Sample(localHumidity, localPressure, local.windX, local.windZ);
+
+        // Follow the procedural wind's curls, with a small varying crosswind in wet air.
+        double x = (chunkX + 0.5) / 15.0 + weatherSeconds / 83.0;
+        double z = (chunkZ + 0.5) / 15.0 - weatherSeconds / 109.0;
+        float turn = (noise(transportSeed, x, z) - 0.5f) * (0.34f + 0.48f * center.precipitation());
+        float dx = (turn * local.windZ - local.windX) * pass.reach;
+        float dz = (-turn * local.windX - local.windZ) * pass.reach;
+        int west = (int) Math.floor(dx);
+        int north = (int) Math.floor(dz);
+        float fx = dx - west;
+        float fz = dz - north;
+        west += chunkX;
+        north += chunkZ;
+
+        // Trace back into the previous sweep. Interpolation makes the tail continuous across cells.
+        Sample nw = sampleOr(previous, west, north, center);
+        Sample ne = sampleOr(previous, west + 1, north, center);
+        Sample sw = sampleOr(previous, west, north + 1, center);
+        Sample se = sampleOr(previous, west + 1, north + 1, center);
+        float humidity = mix(mix(nw.humidity, ne.humidity, fx), mix(sw.humidity, se.humidity, fx), fz);
+        float pressure = mix(mix(nw.pressure, ne.pressure, fx), mix(sw.pressure, se.pressure, fx), fz);
+
+        humidity = mix(humidity, target.humidity, pass.relaxation);
+        pressure = mix(pressure, target.pressure, pass.relaxation);
+        return new Sample(unit(mix(localHumidity, humidity, windWeight)),
+                unit(mix(localPressure, pressure, windWeight)), local.windX, local.windZ);
+    }
+
+    private static Sample sampleOr(Snapshot previous, int x, int z, Sample fallback) {
+        Sample sample = previous.at(x, z);
+        return sample == null ? fallback : sample;
     }
 
     Sample sample(int chunkX, int chunkZ, long dayTime, double weatherSeconds, Climate climate) {
