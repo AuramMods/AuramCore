@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class WeatherSimulationTest {
@@ -40,6 +41,35 @@ public class WeatherSimulationTest {
             assertEquals(121, reopened.stats().requested());
             assertEquals(1, reopened.stats().eligible());
             assertEquals(1, reopened.stats().refreshed());
+        }
+    }
+
+    @Test(timeout = 10000)
+    public void spreadsForcedHumidityAndPressureBeyondTheModifier() throws Exception {
+        var center = new WeatherSweep.Center(0, 0);
+        long wet = WeatherClimate.pack(64, 0.8f, 0.7f, true);
+        var climate = new WeatherClimate(wet, wet, wet, wet);
+        try (var simulation = new WeatherSimulation(world.getRoot().toPath(), 42, null)) {
+            for (int x = -3; x <= 3; x++) simulation.capture(x, 0, climate);
+            simulation.input(new WeatherSimulation.Input(List.of(center), 8000, 0, 5, 250, 1, true, List.of()));
+            // Wait for the starting field to finish its own neighbor exchange before comparing.
+            Thread.sleep(800);
+            float humidity = awaitCell(simulation, 2, 0).sample().humidity();
+            float pressure = simulation.cell(2, 0).sample().pressure();
+            var storm = new WeatherAnomaly(0, 0, 0, 1000, 1, -1, 0, 0);
+            assertEquals(0, storm.weight(2, 0, 0), 0);
+            simulation.input(new WeatherSimulation.Input(List.of(center), 8000, 0, 5, 250, 1, true, List.of(storm)));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            WeatherModel.Sample fringe;
+            do {
+                Thread.sleep(20);
+                fringe = simulation.cell(2, 0).sample();
+            } while ((fringe.humidity() <= humidity + 0.001f || fringe.pressure() >= pressure - 0.001f)
+                    && System.nanoTime() < deadline);
+            assertTrue(fringe.humidity() > humidity + 0.001f);
+            assertTrue(fringe.pressure() < pressure - 0.001f);
+            assertEquals(1, simulation.cell(0, 0).precipitation(), 0);
+            assertNull(simulation.cell(2, 1));
         }
     }
 

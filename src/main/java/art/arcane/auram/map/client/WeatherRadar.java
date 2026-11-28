@@ -24,7 +24,7 @@ import net.minecraft.world.level.Level;
 public final class WeatherRadar extends Widget {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "weather_radar");
     private static final long REFRESH_NANOS = 2_000_000_000L;
-    private static final int MAX_ALPHA = 127;
+    private static final int MAX_ALPHA = 204;
     private final LargeMapScreen map;
     private Layer layer;
     private DynamicTexture texture;

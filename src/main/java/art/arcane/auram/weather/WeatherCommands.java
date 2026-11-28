@@ -22,7 +22,7 @@ public final class WeatherCommands {
             new SimpleCommandExceptionType(Component.literal("Personal shader weather requires AuramCore on the client."));
 
     private enum Field {
-        HUMIDITY, PRESSURE, WIND
+        HUMIDITY, PRESSURE, PRECIPITATION, WIND
     }
 
     private WeatherCommands() {}
@@ -32,6 +32,8 @@ public final class WeatherCommands {
                 .requires(source -> source.hasPermission(2))
                 .then(literal("humidity").then(withRange(argument("change", FloatArgumentType.floatArg(-100, 100)), Field.HUMIDITY)))
                 .then(literal("pressure").then(withRange(argument("change", FloatArgumentType.floatArg(-100, 100)), Field.PRESSURE)))
+                .then(literal("precipitation").then(withRange(argument("change", FloatArgumentType.floatArg(-100, 100)),
+                        Field.PRECIPITATION)))
                 .then(literal("wind").then(argument("x", FloatArgumentType.floatArg(-100, 100))
                         .then(withRange(argument("z", FloatArgumentType.floatArg(-100, 100)), Field.WIND))))
                 .then(literal("reset").executes(context -> {
@@ -65,8 +67,10 @@ public final class WeatherCommands {
         float change = field == Field.WIND ? 0 : FloatArgumentType.getFloat(context, "change") / 100f;
         float windX = field == Field.WIND ? FloatArgumentType.getFloat(context, "x") / 100f : 0;
         float windZ = field == Field.WIND ? FloatArgumentType.getFloat(context, "z") / 100f : 0;
+        float humidity = field == Field.HUMIDITY || field == Field.PRECIPITATION ? change : 0;
+        float pressure = field == Field.PRECIPITATION ? -change : field == Field.PRESSURE ? change : 0;
         var anomaly = new WeatherAnomaly(chunk.x, chunk.z, radius, player.serverLevel().getGameTime() + seconds * 20L,
-                field == Field.HUMIDITY ? change : 0, field == Field.PRESSURE ? change : 0, windX, windZ);
+                humidity, pressure, windX, windZ);
         if (!OverworldWeather.addAnomaly(player, anomaly)) {
             throw UNAVAILABLE.create();
         }

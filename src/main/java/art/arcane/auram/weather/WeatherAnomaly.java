@@ -8,16 +8,14 @@ record WeatherAnomaly(int x, int z, int radius, long expiresAt, float humidity, 
         int dz = Math.abs(z - chunkZ);
         int feather = Math.max(2, Math.min(8, (radius + 3) / 4));
         int outer = radius + feather;
-        if (Math.max(dx, dz) >= outer) return 0;
+        if (dx >= outer || dz >= outer) return 0;
+        int distanceSquared = dx * dx + dz * dz;
+        int outerSquared = outer * outer;
+        if (distanceSquared >= outerSquared) return 0;
         int inner = Math.max(0, radius - feather);
-        if (Math.max(dx, dz) <= inner) return 1;
-        // Separable interpolation feathers the edges and corners on the chunk grid.
-        float width = outer - inner;
-        return fade((outer - dx) / width) * fade((outer - dz) / width);
-    }
-
-    private static float fade(float strength) {
-        float t = Math.min(1, strength);
+        int innerSquared = inner * inner;
+        if (distanceSquared <= innerSquared) return 1;
+        float t = (float) (outerSquared - distanceSquared) / (outerSquared - innerSquared);
         return t * t * (3 - 2 * t);
     }
 }

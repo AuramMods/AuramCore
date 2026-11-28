@@ -1,6 +1,7 @@
 package art.arcane.auram.weather;
 
 import com.mojang.logging.LogUtils;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -46,7 +47,7 @@ final class WeatherSimulation implements AutoCloseable {
     private final Thread worker;
     private final ConcurrentLinkedQueue<Runnable> fieldRequests = new ConcurrentLinkedQueue<>();
     private final ConcurrentHashMap<Long, WeatherClimate> captures = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<Long, Cell> visible = new ConcurrentHashMap<>();
+    private volatile Long2ObjectOpenHashMap<Cell> visible = new Long2ObjectOpenHashMap<>();
     private volatile Input input;
     private volatile Stats stats;
     private volatile boolean stopping;
@@ -128,7 +129,7 @@ final class WeatherSimulation implements AutoCloseable {
                     pass(frame, start, start + interval);
                     nextPass = start + interval;
                 } else if (frame == null || !frame.enabled || frame.players.isEmpty()) {
-                    visible.clear();
+                    if (!visible.isEmpty()) visible = new Long2ObjectOpenHashMap<>();
                     stats = null;
                     nextPass = 0;
                     drainCaptures(System.nanoTime() + IDLE_NANOS);
@@ -166,15 +167,19 @@ final class WeatherSimulation implements AutoCloseable {
 
     private void pass(Input frame, long started, long deadline) {
         drainCaptures(Math.min(deadline, started + TimeUnit.MILLISECONDS.toNanos(12)));
+        // Published snapshots are read-only. A separate map keeps propagation independent of sweep order.
+        var next = visible.clone();
         if (frame.radius != previousRadius || !frame.players.equals(previousPlayers)) {
             coverage = WeatherSweep.coverage(frame.players, frame.radius);
-            visible.keySet().removeIf(key -> !inRange(key, frame.players, frame.radius));
+            next.keySet().removeIf((long key) -> !inRange(key, frame.players, frame.radius));
             previousPlayers = frame.players;
             previousRadius = frame.radius;
             voxyCursor = 0;
         }
 
         float alpha = WeatherModel.alpha(frame.chase, frame.intervalMillis);
+        float spread = WeatherModel.alpha(0.88, frame.intervalMillis);
+        double weatherSeconds = frame.gameTime / 20.0;
         long now = System.currentTimeMillis();
         int refreshed = 0;
         for (var cells = coverage.order().iterator(); cells.hasNext();) {
@@ -183,13 +188,14 @@ final class WeatherSimulation implements AutoCloseable {
                 break;
             }
             try {
-                if (update(key, frame, alpha, now)) {
+                if (update(next, key, frame, alpha, spread, weatherSeconds, now)) {
                     refreshed++;
                 }
             } catch (IOException ex) {
                 logIoFailure(ex);
             }
         }
+        visible = next;
         backfillVoxy(deadline);
         int eligible = 0;
         long oldest = Long.MAX_VALUE;
@@ -212,7 +218,9 @@ final class WeatherSimulation implements AutoCloseable {
                 oldest == Long.MAX_VALUE ? -1 : Math.max(0, now - oldest));
     }
 
-    private boolean update(long key, Input frame, float alpha, long now) throws IOException {
+    private boolean update(Long2ObjectOpenHashMap<Cell> next, long key, Input frame, float alpha,
+                           float spread, double weatherSeconds, long now)
+            throws IOException {
         int x = WeatherSweep.x(key);
         int z = WeatherSweep.z(key);
         WeatherRegionStore.Region region = regions.region(x, z);
@@ -223,7 +231,7 @@ final class WeatherSimulation implements AutoCloseable {
         }
 
         var localClimate = climate.average();
-        WeatherModel.Sample target = model.sample(x, z, frame.dayTime, frame.gameTime / 20.0, localClimate);
+        WeatherModel.Sample target = model.sample(x, z, frame.dayTime, weatherSeconds, localClimate);
         float humidity = 0;
         float pressure = 0;
         float windX = 0;
@@ -237,13 +245,17 @@ final class WeatherSimulation implements AutoCloseable {
                 windZ += weight * anomaly.windZ();
             }
         }
-        if (humidity != 0 || pressure != 0 || windX != 0 || windZ != 0) {
+        boolean forced = humidity != 0 || pressure != 0 || windX != 0 || windZ != 0;
+        if (forced) {
             target = target.withAnomaly(humidity, pressure, windX, windZ);
         }
         long last = region.get(UPDATED, slot, 0);
         WeatherModel.Sample value = last == 0 ? target : new WeatherModel.Sample(
                 region.getFloat(HUMIDITY, slot, 0), region.getFloat(PRESSURE, slot, 0.5f),
                 region.getFloat(WIND_X, slot, 0), region.getFloat(WIND_Z, slot, 0)).chase(target, alpha);
+        WeatherModel.Sample transported = model.spread(value, previousSample(x - 1, z), previousSample(x + 1, z),
+                previousSample(x, z - 1), previousSample(x, z + 1), x, z, weatherSeconds, spread);
+        value = forced ? transported.retainForcing(value, humidity, pressure, windX, windZ) : transported;
         float precipitation = value.precipitation();
         region.putFloat(HUMIDITY, slot, value.humidity(), 0);
         region.putFloat(PRESSURE, slot, value.pressure(), 0.5f);
@@ -251,8 +263,13 @@ final class WeatherSimulation implements AutoCloseable {
         region.putFloat(WIND_Z, slot, value.windZ(), 0);
         region.putFloat(PRECIPITATION, slot, precipitation, 0);
         region.put(UPDATED, slot, now, 0);
-        visible.put(key, new Cell(value, precipitation, now, localClimate.warm() < 0.15f));
+        next.put(key, new Cell(value, precipitation, now, localClimate.warm() < 0.15f));
         return true;
+    }
+
+    private WeatherModel.Sample previousSample(int x, int z) {
+        Cell cell = cell(x, z);
+        return cell == null ? null : cell.sample;
     }
 
     private void backfillVoxy(long deadline) {
