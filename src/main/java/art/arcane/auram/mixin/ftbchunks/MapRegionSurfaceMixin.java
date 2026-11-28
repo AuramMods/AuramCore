@@ -1,6 +1,5 @@
 package art.arcane.auram.mixin.ftbchunks;
 
-import art.arcane.auram.map.client.FtbChunksSurface;
 import art.arcane.auram.map.client.MapRegionSurfaceAccess;
 import art.arcane.auram.map.client.MapTileFades;
 import art.arcane.auram.map.SurfaceTile;
@@ -72,14 +71,6 @@ abstract class MapRegionSurfaceMixin implements MapRegionSurfaceAccess {
     @Override
     public SurfaceTile[] auram$tiles() {
         return auram$surfaceTiles;
-    }
-
-    @Inject(method = "setRenderedMapImageRGBA", at = @At("HEAD"), cancellable = true)
-    private void auram$preserveSurfaceUntilComposite(int x, int z, int color, CallbackInfo ci) {
-        var tiles = auram$surfaceTiles;
-        if (tiles != null && SurfaceMapClient.active() && FtbChunksSurface.hasChunk(tiles, x >> 4, z >> 4)) {
-            ci.cancel();
-        }
     }
 
     @Inject(method = "releaseMapImage", at = @At("HEAD"))

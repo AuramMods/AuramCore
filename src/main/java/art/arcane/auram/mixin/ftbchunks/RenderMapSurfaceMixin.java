@@ -25,10 +25,12 @@ abstract class RenderMapSurfaceMixin {
     @Shadow @Final private MapRegion region;
     @Shadow private static boolean alwaysRenderChunksOnMap;
     @Unique private SurfaceTile[] auram$tiles;
+    @Unique private boolean auram$drawShared;
 
     @Inject(method = "runMapTask", at = @At("HEAD"))
     private void auram$readSurface(CallbackInfo ci) {
         auram$tiles = SurfaceMapClient.active() ? ((MapRegionSurfaceAccess) region).auram$tiles() : null;
+        auram$drawShared = false;
     }
 
     @ModifyVariable(method = "runMapTask", at = @At("STORE"), ordinal = 0)
@@ -38,9 +40,17 @@ abstract class RenderMapSurfaceMixin {
 
     @WrapOperation(method = "runMapTask", at = @At(value = "INVOKE",
             target = "Ldev/ftb/mods/ftbchunks/client/map/MapRegion;getMapChunk(Ldev/ftb/mods/ftblibrary/math/XZ;)Ldev/ftb/mods/ftbchunks/client/map/MapChunk;"))
-    private MapChunk auram$skipCoveredRaster(MapRegion region, XZ chunk, Operation<MapChunk> original) {
-        return auram$tiles != null && FtbChunksSurface.hasChunk(auram$tiles, chunk.x(), chunk.z())
-                ? null : original.call(region, chunk);
+    private MapChunk auram$preferNativeTerrain(MapRegion region, XZ chunk, Operation<MapChunk> original) {
+        MapChunk nativeChunk = original.call(region, chunk);
+        auram$drawShared = auram$tiles != null && !FtbChunksSurface.hasNativeTerrain(nativeChunk)
+                && FtbChunksSurface.hasChunk(auram$tiles, chunk.x(), chunk.z());
+        return auram$drawShared ? null : nativeChunk;
+    }
+
+    @WrapOperation(method = "runMapTask", at = @At(value = "INVOKE",
+            target = "Ldev/ftb/mods/ftbchunks/client/map/MapRegion;setRenderedMapImageRGBA(III)V"))
+    private void auram$keepSharedPixelsUntilPaint(MapRegion region, int x, int z, int color, Operation<Void> original) {
+        if (!auram$drawShared) original.call(region, x, z, color);
     }
 
     @Inject(method = "runMapTask", at = @At(value = "INVOKE",

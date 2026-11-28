@@ -292,7 +292,6 @@
     "supplementaries.AdventurerMapPreviewMixin",
     "psychedelicraft.JeiFluidFocusMixin",
     "botania.ManaPoolRendererMixin",
-    "ftbchunks.ChunkUpdateSurfaceMixin",
     "ftbchunks.LargeMapSurfaceAccess",
     "ftbchunks.LargeMapNavigationMixin",
     "ftbchunks.MapRegionSurfaceMixin",

@@ -9,6 +9,7 @@ import dev.ftb.mods.ftbchunks.client.FTBChunksClient;
 import dev.ftb.mods.ftbchunks.client.FTBChunksClientConfig;
 import dev.ftb.mods.ftbchunks.client.gui.ChunkScreen;
 import dev.ftb.mods.ftbchunks.client.gui.LargeMapScreen;
+import dev.ftb.mods.ftbchunks.client.map.MapChunk;
 import dev.ftb.mods.ftbchunks.client.map.MapDimension;
 import dev.ftb.mods.ftbchunks.client.map.MapRegion;
 import dev.ftb.mods.ftblibrary.icon.Color4I;
@@ -98,6 +99,11 @@ public final class FtbChunksSurface implements SurfaceMapRenderer {
         return tile != null && tile.contains(SurfaceTile.slot(x, z));
     }
 
+    public static boolean hasNativeTerrain(MapChunk chunk) {
+        // Claims can create a MapChunk before FTB has recorded any terrain for it.
+        return chunk != null && chunk.getVersion() > 0;
+    }
+
     public static void paint(MapRegion region, SurfaceTile[] tiles, boolean showAllClaims) {
         var ownTeam = FTBTeamsAPI.api().getClientManager().selfTeam().getTeamId();
         boolean ownClaims = showAllClaims || FTBChunksClientConfig.OWN_CLAIMED_CHUNKS_ON_MAP.get();
@@ -123,6 +129,7 @@ public final class FtbChunksSurface implements SurfaceMapRenderer {
     private static void paintChunk(MapRegion region, NativeImage image, SurfaceTile tile, int slot, int cx, int cz,
                                    UUID ownTeam, boolean ownClaims, boolean otherClaims, boolean grid) {
         var chunk = region.getMapChunk(XZ.of(cx, cz));
+        if (hasNativeTerrain(chunk)) return;
         var team = chunk == null ? null : chunk.getTeam().orElse(null);
         boolean claimed = team != null && chunk.getClaimedDate().isPresent()
                 && (ownTeam.equals(team.getTeamId()) ? ownClaims : otherClaims);
@@ -134,7 +141,7 @@ public final class FtbChunksSurface implements SurfaceMapRenderer {
         int loaded = region.dimension.getLoadedView(region, cx, cz);
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
-                int pixel = tile.pixel(slot, x, z);
+                int pixel = FtbSurfacePalette.color(tile.pixel(slot, x, z));
                 if ((top && z == 0) || (bottom && z == 15) || (left && x == 0) || (right && x == 15)) {
                     pixel = swapChannels(0xff000000 | color.rgb());
                 } else if (claimed || loaded != 0 || (grid && (x == 0 || z == 0))) {
