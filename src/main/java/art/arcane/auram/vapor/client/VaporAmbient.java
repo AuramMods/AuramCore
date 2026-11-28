@@ -8,6 +8,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
@@ -28,6 +29,7 @@ final class VaporAmbient {
     private static final float MAGMA_PUFF = 0.25f;
     private static final float TORCH_PUFF = 0.03f;
     private static final float BURNING_ENTITY_RATE = 0.15f;
+    private static final float BURNING_PLAYER_RATE = BURNING_ENTITY_RATE * 0.5f;
     private static final RandomSource RANDOM = RandomSource.create();
     private static final EntityTypeTest<Entity, Entity> ALL_ENTITIES = EntityTypeTest.forClass(Entity.class);
 
@@ -65,7 +67,8 @@ final class VaporAmbient {
                 entities, MAX_BURNING_ENTITIES);
         List<VaporVolume.Source> burning = new ArrayList<>(entities.size());
         for (Entity entity : entities) {
-            burning.add(new VaporVolume.Source(VaporClient.position(entity.blockPosition()), BURNING_ENTITY_RATE, 0));
+            float rate = entity instanceof Player ? BURNING_PLAYER_RATE : BURNING_ENTITY_RATE;
+            burning.add(new VaporVolume.Source(VaporClient.position(entity.blockPosition()), rate, 0));
         }
         VanillaEntityEffects.addVapor(level, window, puffs, burning);
         if (ModList.get().isLoaded("botania")) BotaniaEffects.addVapor(level, window, burning);
