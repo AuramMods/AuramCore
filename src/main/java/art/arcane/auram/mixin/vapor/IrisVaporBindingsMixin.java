@@ -3,6 +3,7 @@ package art.arcane.auram.mixin.vapor;
 import art.arcane.auram.rf.client.RfFieldTexture;
 import art.arcane.auram.tconstruct.client.TinkersFluidLightTexture;
 import art.arcane.auram.vapor.client.VaporTexture;
+import art.arcane.auram.weather.client.WeatherTexture;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import net.irisshaders.iris.gl.sampler.SamplerHolder;
 import net.irisshaders.iris.gl.texture.TextureAccess;
@@ -24,6 +25,10 @@ abstract class IrisVaporBindingsMixin {
         }
         if (samplers.hasSampler(RfFieldTexture.SAMPLER)) {
             samplers.addDynamicSampler(TextureType.TEXTURE_3D, RfFieldTexture::texture, null, RfFieldTexture.SAMPLER);
+        }
+        if (samplers.hasSampler(WeatherTexture.SAMPLER)) {
+            samplers.addDynamicSampler(TextureType.TEXTURE_2D, WeatherTexture::texture, null,
+                    WeatherTexture.SAMPLER);
         }
         if (samplers.hasSampler(VaporTexture.SAMPLER)) {
             samplers.addDynamicSampler(TextureType.TEXTURE_3D, VaporTexture::texture, null, VaporTexture.SAMPLER);

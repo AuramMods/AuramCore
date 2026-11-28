@@ -1,0 +1,128 @@
+package art.arcane.auram.weather.client;
+
+import art.arcane.auram.Auram;
+import art.arcane.auram.weather.WeatherCellEncoding;
+import art.arcane.auram.weather.WeatherNetwork;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+
+
+@Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT)
+public final class WeatherClient {
+    static final int TILE = WeatherNetwork.TILE_SIZE;
+    private static final long START = System.nanoTime();
+    static final Long2ObjectOpenHashMap<Frame> FRAMES = new Long2ObjectOpenHashMap<>();
+    static WeatherNetwork.Window window;
+    static boolean clear;
+
+    record Frame(int x, int z, float[] previous, float arrived, float duration, float[] values) {
+        float fraction(float time) {
+            return Math.max(0, Math.min(1, (time - arrived) / duration));
+        }
+    }
+
+    private WeatherClient() {}
+
+    static float seconds() {
+        return (System.nanoTime() - START) / 1_000_000_000f;
+    }
+
+    public static boolean hasWeather() {
+        var level = Minecraft.getInstance().level;
+        return window != null && window.radius() > 0 && level != null && level.dimension() == Level.OVERWORLD;
+    }
+
+    public static float shaderPrecipitation(double x, double z) {
+        return clear ? 0 : Math.max(0, precipitation(x, z));
+    }
+
+    public static float precipitation(double blockX, double blockZ) {
+        if (!hasWeather()) {
+            return -1;
+        }
+        int chunkX = ((int) Math.floor(blockX)) >> 4;
+        int chunkZ = ((int) Math.floor(blockZ)) >> 4;
+        int tileX = Math.floorDiv(chunkX, TILE);
+        int tileZ = Math.floorDiv(chunkZ, TILE);
+        Frame frame = FRAMES.get(key(tileX, tileZ));
+        if (frame == null) {
+            return 0;
+        }
+        int slot = (Math.floorMod(chunkZ, TILE) * TILE + Math.floorMod(chunkX, TILE)) * 4 + 3;
+        float previous = Math.abs(frame.previous[slot]);
+        return previous + (Math.abs(frame.values[slot]) - previous) * frame.fraction(seconds());
+    }
+
+    private static void receive(WeatherNetwork.Window next) {
+        if (window != null && next.id() < window.id()) {
+            return;
+        }
+        if (window == null || window.id() != next.id()) {
+            FRAMES.clear();
+        }
+        window = next;
+        FRAMES.values().removeIf(frame -> !overlaps(frame.x, frame.z));
+    }
+
+    private static void receive(WeatherNetwork.Tile tile) {
+        if (window == null || window.id() != tile.window() || !overlaps(tile.x(), tile.z())) {
+            return;
+        }
+        float now = seconds();
+        long key = key(tile.x(), tile.z());
+        Frame current = FRAMES.get(key);
+        float[] values = new float[WeatherNetwork.TILE_CELLS * 4];
+        for (int i = 0; i < tile.cells().length; i++) {
+            int cell = tile.cells()[i];
+            if (!WeatherCellEncoding.valid(cell)) {
+                continue;
+            }
+            values[i * 4] = WeatherCellEncoding.windX(cell);
+            values[i * 4 + 1] = WeatherCellEncoding.windZ(cell);
+            values[i * 4 + 2] = 1 + WeatherCellEncoding.humidity(cell);
+            values[i * 4 + 3] = WeatherCellEncoding.precipitation(cell) * (WeatherCellEncoding.snow(cell) ? -1 : 1);
+        }
+
+        float[] previous = new float[values.length];
+        if (current != null) {
+            float fraction = current.fraction(now);
+            for (int i = 0; i < previous.length; i++) {
+                previous[i] = current.previous[i] + (current.values[i] - current.previous[i]) * fraction;
+            }
+        }
+        FRAMES.put(key, new Frame(tile.x(), tile.z(), previous, now, window.interval() / 1000f, values));
+    }
+
+    private static boolean overlaps(int tileX, int tileZ) {
+        return window.radius() > 0 && tileX * TILE <= window.x() + window.radius()
+                && tileX * TILE + TILE > window.x() - window.radius()
+                && tileZ * TILE <= window.z() + window.radius()
+                && tileZ * TILE + TILE > window.z() - window.radius();
+    }
+
+    private static long key(int x, int z) {
+        return (long) x << 32 | Integer.toUnsignedLong(z);
+    }
+
+    @SubscribeEvent
+    public static void loggedOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        window = null;
+        clear = false;
+        FRAMES.clear();
+    }
+
+    @Mod.EventBusSubscriber(modid = Auram.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static final class Bootstrap {
+        @SubscribeEvent
+        public static void setup(FMLClientSetupEvent event) {
+            event.enqueueWork(() -> WeatherNetwork.receivers(WeatherClient::receive, WeatherClient::receive,
+                    enabled -> clear = enabled));
+        }
+    }
+}

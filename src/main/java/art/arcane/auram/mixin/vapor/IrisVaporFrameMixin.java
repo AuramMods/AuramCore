@@ -3,6 +3,7 @@ package art.arcane.auram.mixin.vapor;
 import art.arcane.auram.rf.client.RfFieldTexture;
 import art.arcane.auram.tconstruct.client.TinkersFluidLightTexture;
 import art.arcane.auram.vapor.client.VaporTexture;
+import art.arcane.auram.weather.client.WeatherTexture;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -13,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class IrisVaporFrameMixin {
     @Inject(method = "beginLevelRendering", at = @At("HEAD"))
     private void auram$prepareVapor(CallbackInfo callback) {
+        WeatherTexture.prepareFrame();
         VaporTexture.prepareFrame();
         RfFieldTexture.prepareFrame();
         TinkersFluidLightTexture.prepareFrame();

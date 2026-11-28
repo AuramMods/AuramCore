@@ -2,7 +2,13 @@ package art.arcane.auram.weather;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.AuramConfig;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -13,21 +19,41 @@ import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = Auram.MODID)
 public final class OverworldWeather {
     private static volatile Session active;
 
-    private record Session(ServerLevel level, WeatherSimulation simulation) {}
+    private record Session(ServerLevel level, WeatherSimulation simulation, WeatherStreaming streaming, List<OwnedAnomaly> anomalies) {}
+    private record OwnedAnomaly(UUID player, WeatherAnomaly anomaly) {}
 
     private OverworldWeather() {}
 
     @SubscribeEvent
     public static void onLevelLoad(LevelEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
-            var path = level.getServer().getWorldPath(LevelResource.ROOT).resolve("auram-weather").resolve("overworld");
-            active = new Session(level, new WeatherSimulation(path, level.getSeed() ^ 0x1d5aedbbcf12af1dL));
+            var root = level.getServer().getWorldPath(LevelResource.ROOT);
+            var path = root.resolve("auram-weather").resolve("overworld");
+            Map<ResourceLocation, Biome.ClimateSettings> climate = new HashMap<>();
+            if (ModList.get().isLoaded("voxy")) {
+                for (var entry : level.registryAccess().registryOrThrow(Registries.BIOME).entrySet()) {
+                    climate.put(entry.getKey().location(), entry.getValue().getModifiedClimateSettings());
+                }
+            }
+            VoxyWeatherBaseline voxy = climate.isEmpty() ? null : VoxyWeatherBaseline.discover(
+                    root.resolve("voxy-server").resolve("lod.sqlite"), level.getMinBuildHeight(),
+                    level.getMaxBuildHeight(), Map.copyOf(climate));
+            active = new Session(level, new WeatherSimulation(path, level.getSeed() ^ 0x1d5aedbbcf12af1dL, voxy),
+                    new WeatherStreaming(), new ArrayList<>());
         }
     }
 
@@ -41,9 +67,18 @@ public final class OverworldWeather {
         var config = AuramConfig.SERVER;
         var centers = level.players().stream().map(player -> player.chunkPosition())
                 .map(pos -> new WeatherSweep.Center(pos.x, pos.z)).toList();
+        session.anomalies.removeIf(entry -> entry.anomaly.expiresAt() <= level.getGameTime());
+        var anomalies = session.anomalies.stream().map(OwnedAnomaly::anomaly).toList();
+        boolean enabled = config.weatherEnabled.get();
+        int radius = config.weatherRadius.get();
+        int interval = config.weatherIntervalMillis.get();
         session.simulation.input(new WeatherSimulation.Input(centers, level.getDayTime(), level.getGameTime(),
-                config.weatherRadius.get(), config.weatherIntervalMillis.get(), config.weatherChasePercent.get() / 100.0,
-                config.weatherEnabled.get()));
+                radius, interval, config.weatherChasePercent.get() / 100.0, enabled, anomalies));
+        if (enabled) {
+            session.streaming.tick(level.players(), session.simulation, radius, interval);
+        } else {
+            session.streaming.reset(level.players());
+        }
     }
 
     @SubscribeEvent
@@ -59,6 +94,78 @@ public final class OverworldWeather {
             var pos = chunk.getPos();
             session.simulation.capture(pos.x, pos.z, WeatherClimate.capture(chunk));
         }
+    }
+
+    public static boolean enabled(Level level) {
+        Session session = active;
+        return session != null && session.level == level && AuramConfig.SERVER.weatherEnabled.get();
+    }
+
+    static WeatherSimulation.Cell cell(ServerLevel level, int x, int z) {
+        Session session = active;
+        return session != null && session.level == level ? session.simulation.cell(x, z) : null;
+    }
+
+    public static boolean precipitating(ServerLevel level, ChunkPos position) {
+        WeatherSimulation.Cell cell = cell(level, position.x, position.z);
+        return cell != null && cell.precipitation() > 0.001f;
+    }
+
+    public static boolean precipitating(ServerLevel level, BlockPos position) {
+        WeatherSimulation.Cell cell = cell(level, position.getX() >> 4, position.getZ() >> 4);
+        return cell != null && cell.precipitation() > 0.001f;
+    }
+
+    public static boolean storm(ServerLevel level, ChunkPos position) {
+        WeatherSimulation.Cell cell = cell(level, position.x, position.z);
+        if (cell == null || cell.precipitation() < 0.33f) {
+            return false;
+        }
+        var sample = cell.sample();
+        return sample.humidity() > 0.72f && sample.pressure() < 0.30f
+                && sample.windX() * sample.windX() + sample.windZ() * sample.windZ() >= 0.16f;
+    }
+
+    static boolean addAnomaly(ServerPlayer player, WeatherAnomaly anomaly) {
+        Session session = active;
+        if (session == null || session.level != player.serverLevel()
+                || !AuramConfig.SERVER.weatherEnabled.get() || session.anomalies.size() >= 128) {
+            return false;
+        }
+        return session.anomalies.add(new OwnedAnomaly(player.getUUID(), anomaly));
+    }
+
+    static int clearAnomalies(ServerPlayer player) {
+        Session session = active;
+        if (session == null || session.level != player.serverLevel()) {
+            return 0;
+        }
+        int previous = session.anomalies.size();
+        session.anomalies.removeIf(entry -> entry.player.equals(player.getUUID()));
+        return previous - session.anomalies.size();
+    }
+
+    /** Read an independent field by chunk coordinate. Complete callbacks run on the weather worker. */
+    public static CompletableFuture<Float> readField(ServerLevel level, ResourceLocation field,
+                                                      int chunkX, int chunkZ, float resting) {
+        Session session = active;
+        if (session == null || session.level != level) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Overworld weather storage is unavailable"));
+        }
+        return session.simulation.readField("field/" + field, chunkX, chunkZ, resting);
+    }
+
+    /** Writing the resting value removes the entry. No terrain or chunk access is performed. */
+    public static CompletableFuture<Void> writeField(ServerLevel level, ResourceLocation field,
+                                                      int chunkX, int chunkZ, float value, float resting) {
+        if (!Float.isFinite(value) || !Float.isFinite(resting)) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Weather field values must be finite"));
+        }
+        Session session = active;
+        if (session == null || session.level != level) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Overworld weather storage is unavailable"));
+        }
+        return session.simulation.writeField("field/" + field, chunkX, chunkZ, value, resting);
     }
 
     public static String debugLine(MinecraftServer server) {

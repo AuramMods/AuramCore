@@ -44,6 +44,9 @@
     "minecraft.SurfaceMapGenerationMixin",
     "minecraft.SurfaceMapBlockUpdateMixin",
     "minecraft.SnowAccumulationMixin",
+    "weather.LocalWeatherLevelMixin",
+    "weather.LocalWeatherServerMixin",
+    "weather.WeatherCommandMixin",
     "minecraft.VaporFurnaceMixin",
     "minecraft.FireworkVaporMixin",
     "minecraft.VaporDeathPuffMixin",
@@ -190,6 +193,8 @@
   ],
   "client": [
     "weather.WeatherDebugMixin",
+    "weather.ClientWeatherRendererMixin",
+    "weather.IrisLocalWeatherUniformsMixin",
     "apotheosis.BossSpawnBeamMixin",
     "fastanim.AllayEntityModelMixin",
     "fastanim.ArmorStandArmorEntityModelMixin",

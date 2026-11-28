@@ -1,0 +1,108 @@
+package art.arcane.auram.weather;
+
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.IntStream;
+
+final class WeatherStreaming {
+    private static final AtomicLong WINDOWS = new AtomicLong(System.nanoTime());
+    private static final int SIZE = WeatherNetwork.TILE_SIZE;
+    private static final int MAX_TILES_EXAMINED = 8;
+    private static final int MAX_TILES_SENT = 3;
+    private final java.util.Map<UUID, View> views = new java.util.HashMap<>();
+
+    private static final class View {
+        private WeatherNetwork.Window window;
+        private long[] tiles;
+        private int cursor;
+        private final Long2ObjectOpenHashMap<int[]> delivered = new Long2ObjectOpenHashMap<>();
+
+        private void move(ServerPlayer player, int x, int z, int radius, int interval) {
+            var next = new WeatherNetwork.Window(WINDOWS.incrementAndGet(), x, z, radius, interval);
+            int minX = Math.floorDiv(x - radius, SIZE);
+            int maxX = Math.floorDiv(x + radius, SIZE);
+            int minZ = Math.floorDiv(z - radius, SIZE);
+            int maxZ = Math.floorDiv(z + radius, SIZE);
+            int centerX = Math.floorDiv(x, SIZE);
+            int centerZ = Math.floorDiv(z, SIZE);
+            var near = Comparator.<Long>comparingInt(key -> Math.max(Math.abs(WeatherSweep.x(key) - centerX),
+                    Math.abs(WeatherSweep.z(key) - centerZ)));
+            tiles = IntStream.rangeClosed(minZ, maxZ).boxed()
+                    .flatMap(row -> IntStream.rangeClosed(minX, maxX).mapToObj(column -> WeatherSweep.key(column, row)))
+                    .sorted(near).mapToLong(Long::longValue).toArray();
+            boolean reset = window == null || Math.abs(x - window.x()) > SIZE * 2 || Math.abs(z - window.z()) > SIZE * 2;
+            if (reset) {
+                delivered.clear();
+                cursor = 0;
+            } else {
+                delivered.keySet().removeIf(key -> WeatherSweep.x(key) < minX || WeatherSweep.x(key) > maxX
+                        || WeatherSweep.z(key) < minZ || WeatherSweep.z(key) > maxZ);
+                cursor %= tiles.length;
+                next = new WeatherNetwork.Window(window.id(), x, z, radius, interval);
+            }
+            window = next;
+            WeatherNetwork.send(player, window);
+        }
+    }
+
+    void tick(List<ServerPlayer> players, WeatherSimulation simulation, int radius, int interval) {
+        views.keySet().removeIf(id -> players.stream().noneMatch(player -> player.getUUID().equals(id)));
+        for (ServerPlayer player : players) {
+            if (!WeatherNetwork.supported(player)) {
+                continue;
+            }
+            View view = views.computeIfAbsent(player.getUUID(), ignored -> new View());
+            var pos = player.chunkPosition();
+            if (view.window == null || view.window.x() != pos.x || view.window.z() != pos.z
+                    || view.window.radius() != radius || view.window.interval() != interval) {
+                view.move(player, pos.x, pos.z, radius, interval);
+            }
+            sendTiles(player, simulation, view);
+        }
+    }
+
+    void reset(List<ServerPlayer> players) {
+        for (ServerPlayer player : players) {
+            if (views.containsKey(player.getUUID())) {
+                WeatherNetwork.send(player, new WeatherNetwork.Window(WINDOWS.incrementAndGet(), 0, 0, 0, 0));
+            }
+        }
+        views.clear();
+    }
+
+    private static void sendTiles(ServerPlayer player, WeatherSimulation simulation, View view) {
+        int sent = 0;
+        int count = Math.min(MAX_TILES_EXAMINED, view.tiles.length);
+        int[] cells = new int[WeatherNetwork.TILE_CELLS];
+        for (int examined = 0; examined < count && sent < MAX_TILES_SENT; examined++) {
+            long key = view.tiles[view.cursor];
+            view.cursor = (view.cursor + 1) % view.tiles.length;
+            int tileX = WeatherSweep.x(key);
+            int tileZ = WeatherSweep.z(key);
+            boolean any = false;
+            for (int z = 0; z < SIZE; z++) {
+                for (int x = 0; x < SIZE; x++) {
+                    int chunkX = tileX * SIZE + x;
+                    int chunkZ = tileZ * SIZE + z;
+                    int value = WeatherCellEncoding.encode(simulation.cell(chunkX, chunkZ));
+                    cells[z * SIZE + x] = value;
+                    any |= value != 0;
+                }
+            }
+            int[] previous = view.delivered.get(key);
+            if ((previous == null && !any) || Arrays.equals(previous, cells)) {
+                continue;
+            }
+            WeatherNetwork.send(player, new WeatherNetwork.Tile(view.window.id(), tileX, tileZ, cells));
+            view.delivered.put(key, cells);
+            cells = new int[WeatherNetwork.TILE_CELLS];
+            sent++;
+        }
+    }
+}

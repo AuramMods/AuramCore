@@ -1,0 +1,181 @@
+package art.arcane.auram.weather.client;
+
+import com.mojang.blaze3d.platform.GlStateManager;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.irisshaders.iris.gl.uniform.UniformHolder;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.levelgen.Heightmap;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.system.MemoryUtil;
+
+import java.nio.FloatBuffer;
+
+import static net.irisshaders.iris.gl.uniform.UniformUpdateFrequency.PER_FRAME;
+import static org.lwjgl.opengl.GL11C.*;
+import static org.lwjgl.opengl.GL12C.GL_CLAMP_TO_EDGE;
+import static org.lwjgl.opengl.GL15C.glBindBuffer;
+import static org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER;
+import static org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER_BINDING;
+import static org.lwjgl.opengl.GL30C.GL_RGBA32F;
+
+public final class WeatherTexture {
+    public static final String SAMPLER = "auramWeather";
+    private static final int TILE = WeatherClient.TILE;
+    private static final int ROOF_SIDE = 128;
+    private static final FloatBuffer ROOF_BUFFER = BufferUtils.createFloatBuffer(ROOF_SIDE * ROOF_SIDE * 4);
+    private static final FloatBuffer TILE_BUFFER = BufferUtils.createFloatBuffer(TILE * TILE * 4);
+    private static final Long2ObjectOpenHashMap<WeatherClient.Frame> UPLOADED = new Long2ObjectOpenHashMap<>();
+    private static final Vector3f GRID = new Vector3f();
+    private static final Vector3f ROOF = new Vector3f();
+    private static float nextRoofRefresh;
+    private static final Vector4f BOUNDS = new Vector4f();
+    private static int texture;
+    private static int originX;
+    private static int originZ;
+    private static int side;
+    private static long windowId;
+    private static boolean active;
+    private static boolean hasField;
+    private static float time;
+
+    private WeatherTexture() {}
+
+    public static void uniforms(UniformHolder uniforms) {
+        uniforms.uniform1b(PER_FRAME, "auramWeatherActive", () -> active);
+        uniforms.uniform1b(PER_FRAME, "auramWeatherHasField", () -> hasField);
+        uniforms.uniform3f(PER_FRAME, "auramWeatherGrid", () -> GRID);
+        uniforms.uniform4f(PER_FRAME, "auramWeatherBounds", () -> BOUNDS);
+        uniforms.uniform1f(PER_FRAME, "auramWeatherTime", () -> time);
+        uniforms.uniform3f(PER_FRAME, "auramWeatherRoof", () -> ROOF);
+    }
+
+    public static int texture() {
+        return texture;
+    }
+
+    public static void prepareFrame() {
+        hasField = WeatherClient.hasWeather();
+        active = hasField && !WeatherClient.clear;
+        if (!hasField) {
+            if (texture != 0) {
+                GlStateManager._deleteTexture(texture);
+                texture = 0;
+                UPLOADED.clear();
+                side = 0;
+                ROOF.zero();
+            }
+            return;
+        }
+
+        var window = WeatherClient.window;
+        int minX = window.x() - window.radius();
+        int minZ = window.z() - window.radius();
+        int nextX = Math.floorDiv(minX, TILE) * TILE;
+        int nextZ = Math.floorDiv(minZ, TILE) * TILE;
+        int nextSide = ((2 * window.radius() + 1 + (TILE - 1) * 2) / TILE) * TILE;
+        int bound = glGetInteger(GL_TEXTURE_BINDING_2D);
+        int unpack = glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING);
+        if (texture == 0) {
+            texture = GlStateManager._genTexture();
+        }
+        try {
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+            GlStateManager._bindTexture(texture);
+            if (side != nextSide || originX != nextX || originZ != nextZ || windowId != window.id()
+                    || UPLOADED.keySet().longStream().anyMatch(key -> !WeatherClient.FRAMES.containsKey(key))) {
+                originX = nextX;
+                originZ = nextZ;
+                side = nextSide;
+                windowId = window.id();
+                UPLOADED.clear();
+                allocate();
+                nextRoofRefresh = 0;
+            }
+            uploadChangedTiles();
+            updateRoof();
+        } finally {
+            GlStateManager._bindTexture(bound);
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpack);
+        }
+        GRID.set(originX, originZ, side);
+        BOUNDS.set(minX, minZ, window.x() + window.radius() + 1, window.z() + window.radius() + 1);
+        time = WeatherClient.seconds();
+    }
+
+    private static void allocate() {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        int width = Math.max(ROOF_SIDE, side);
+        int height = side * 3 + ROOF_SIDE;
+        FloatBuffer empty = MemoryUtil.memCallocFloat(width * height * 4);
+        try {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, width, height, 0, GL_RGBA, GL_FLOAT, empty);
+        } finally {
+            MemoryUtil.memFree(empty);
+        }
+    }
+
+    private static void updateRoof() {
+        Minecraft client = Minecraft.getInstance();
+        var camera = client.getCameraEntity();
+        if (camera == null) {
+            ROOF.zero();
+            return;
+        }
+        int x = ((int) Math.floor(camera.getX()) & ~15) - ROOF_SIDE / 2;
+        int z = ((int) Math.floor(camera.getZ()) & ~15) - ROOF_SIDE / 2;
+        float now = WeatherClient.seconds();
+        if (now < nextRoofRefresh && ROOF.x == x && ROOF.y == z) {
+            return;
+        }
+        var source = client.level.getChunkSource();
+        ROOF_BUFFER.clear();
+        for (int dz = 0; dz < ROOF_SIDE; dz += TILE) {
+            for (int dx = 0; dx < ROOF_SIDE; dx += TILE) {
+                var column = source.getChunkNow((x + dx) >> 4, (z + dz) >> 4);
+                for (int j = 0; j < TILE; j++) {
+                    for (int i = 0; i < TILE; i++) {
+                        int index = ((dz + j) * ROOF_SIDE + dx + i) * 4;
+                        float ceiling = column == null ? -32768 :
+                                column.getHeight(Heightmap.Types.MOTION_BLOCKING, i, j) + 1;
+                        ROOF_BUFFER.put(index, ceiling);
+                    }
+                }
+            }
+        }
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, side * 3, ROOF_SIDE, ROOF_SIDE, GL_RGBA, GL_FLOAT, ROOF_BUFFER);
+        ROOF.set(x, z, 1);
+        nextRoofRefresh = now + 0.25f;
+    }
+
+    private static void uploadChangedTiles() {
+        for (var entry : WeatherClient.FRAMES.long2ObjectEntrySet()) {
+            long key = entry.getLongKey();
+            WeatherClient.Frame frame = entry.getValue();
+            if (UPLOADED.get(key) == frame) {
+                continue;
+            }
+            int x = frame.x() * TILE - originX;
+            int z = frame.z() * TILE - originZ;
+            upload(x, z, frame.previous());
+            upload(x, z + side, frame.values());
+            TILE_BUFFER.clear();
+            for (int cell = 0; cell < TILE * TILE; cell++) {
+                TILE_BUFFER.put(frame.arrived()).put(1 / frame.duration()).put(0).put(0);
+            }
+            TILE_BUFFER.flip();
+            glTexSubImage2D(GL_TEXTURE_2D, 0, x, z + side * 2, TILE, TILE, GL_RGBA, GL_FLOAT, TILE_BUFFER);
+            UPLOADED.put(key, frame);
+        }
+    }
+
+    private static void upload(int x, int z, float[] values) {
+        TILE_BUFFER.clear();
+        TILE_BUFFER.put(values).flip();
+        glTexSubImage2D(GL_TEXTURE_2D, 0, x, z, TILE, TILE, GL_RGBA, GL_FLOAT, TILE_BUFFER);
+    }
+}

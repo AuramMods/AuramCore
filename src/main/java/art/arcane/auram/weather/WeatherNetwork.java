@@ -1,0 +1,95 @@
+package art.arcane.auram.weather;
+
+import art.arcane.auram.Auram;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkHooks;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+import java.util.function.Consumer;
+
+public final class WeatherNetwork {
+    public static final int TILE_SIZE = 16;
+    public static final int TILE_CELLS = TILE_SIZE * TILE_SIZE;
+    private static final String VERSION = "1";
+    private static final ResourceLocation NAME = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "weather");
+    private static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder.named(NAME)
+            .networkProtocolVersion(() -> VERSION)
+            .clientAcceptedVersions(NetworkRegistry.acceptMissingOr(VERSION))
+            .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(VERSION))
+            .simpleChannel();
+
+    public record Window(long id, int x, int z, int radius, int interval) {}
+    public record Tile(long window, int x, int z, int[] cells) {}
+    private record ShaderOverride(boolean clear) {}
+
+    private static volatile Consumer<Window> windowConsumer = window -> {};
+    private static volatile Consumer<Tile> tileConsumer = tile -> {};
+    private static volatile Consumer<Boolean> overrideConsumer = clear -> {};
+
+    private WeatherNetwork() {}
+
+    public static void register() {
+        CHANNEL.messageBuilder(Window.class, 0, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((window, buf) -> {
+                    buf.writeLong(window.id);
+                    buf.writeInt(window.x);
+                    buf.writeInt(window.z);
+                    buf.writeShort(window.radius);
+                    buf.writeShort(window.interval);
+                })
+                .decoder(buf -> new Window(buf.readLong(), buf.readInt(), buf.readInt(),
+                        buf.readUnsignedShort(), buf.readUnsignedShort()))
+                .consumerMainThread((window, context) -> windowConsumer.accept(window))
+                .add();
+        CHANNEL.messageBuilder(Tile.class, 1, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((tile, buf) -> {
+                    buf.writeLong(tile.window);
+                    buf.writeInt(tile.x);
+                    buf.writeInt(tile.z);
+                    for (int cell : tile.cells) {
+                        buf.writeInt(cell);
+                    }
+                })
+                .decoder(buf -> {
+                    long id = buf.readLong();
+                    int x = buf.readInt();
+                    int z = buf.readInt();
+                    int[] cells = new int[TILE_CELLS];
+                    for (int i = 0; i < cells.length; i++) {
+                        cells[i] = buf.readInt();
+                    }
+                    return new Tile(id, x, z, cells);
+                })
+                .consumerMainThread((tile, context) -> tileConsumer.accept(tile))
+                .add();
+        CHANNEL.messageBuilder(ShaderOverride.class, 2, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((override, buf) -> buf.writeBoolean(override.clear))
+                .decoder(buf -> new ShaderOverride(buf.readBoolean()))
+                .consumerMainThread((override, context) -> overrideConsumer.accept(override.clear))
+                .add();
+    }
+
+    public static void receivers(Consumer<Window> windowReceiver, Consumer<Tile> tileReceiver,
+                                 Consumer<Boolean> overrideReceiver) {
+        windowConsumer = windowReceiver;
+        tileConsumer = tileReceiver;
+        overrideConsumer = overrideReceiver;
+    }
+
+    static boolean supported(ServerPlayer player) {
+        var connection = player.connection.connection;
+        var peer = NetworkHooks.getConnectionData(connection);
+        return connection.isMemoryConnection() || (peer != null && VERSION.equals(peer.getChannels().get(NAME)));
+    }
+
+    static void send(ServerPlayer player, Object message) {
+        CHANNEL.sendTo(message, player.connection.connection, NetworkDirection.PLAY_TO_CLIENT);
+    }
+
+    static void override(ServerPlayer player, boolean clear) {
+        send(player, new ShaderOverride(clear));
+    }
+}

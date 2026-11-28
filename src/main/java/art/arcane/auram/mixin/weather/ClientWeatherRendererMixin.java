@@ -1,0 +1,34 @@
+package art.arcane.auram.mixin.weather;
+
+import art.arcane.auram.weather.client.WeatherClient;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.Camera;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+@Mixin(LevelRenderer.class)
+abstract class ClientWeatherRendererMixin {
+    @WrapOperation(method = "renderSnowAndRain", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/ClientLevel;getRainLevel(F)F"))
+    private float auram$localPrecipitationVisual(ClientLevel level, float partialTick, Operation<Float> vanilla,
+                                                LightTexture light, float tickFraction, double x, double y, double z) {
+        return auram$samplePrecipitation(level, partialTick, vanilla, x, z);
+    }
+
+    @WrapOperation(method = "tickRain", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/ClientLevel;getRainLevel(F)F"))
+    private float auram$localRainSound(ClientLevel level, float partialTick, Operation<Float> vanilla, Camera camera) {
+        var position = camera.getPosition();
+        return auram$samplePrecipitation(level, partialTick, vanilla, position.x, position.z);
+    }
+
+    private static float auram$samplePrecipitation(ClientLevel level, float partialTick, Operation<Float> vanilla,
+                                                   double x, double z) {
+        float local = WeatherClient.precipitation(x, z);
+        return local < 0 ? vanilla.call(level, partialTick) : local;
+    }
+}

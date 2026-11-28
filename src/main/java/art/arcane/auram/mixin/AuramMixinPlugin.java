@@ -44,7 +44,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.equals("art.arcane.auram.mixin.derenderpatcher.ShaderCompatAccess")) {
             return "com.derenderpatcher.compat.ShaderCompat";
         }
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.vapor.")) {
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.vapor.")
+                || mixinClassName.startsWith("art.arcane.auram.mixin.weather.Iris")) {
             return "net.irisshaders.iris.api.v0.IrisApi";
         }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.") && mixinClassName.endsWith("VaporMixin")) {

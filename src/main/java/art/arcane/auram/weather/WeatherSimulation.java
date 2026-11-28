@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
@@ -24,8 +26,8 @@ final class WeatherSimulation implements AutoCloseable {
     private static final int MAX_CAPTURES_PER_PASS = 4096;
 
     record Input(List<WeatherSweep.Center> players, long dayTime, long gameTime,
-                 int radius, int intervalMillis, double chase, boolean enabled) {}
-    record Cell(WeatherModel.Sample sample, float precipitation, long updated) {}
+                 int radius, int intervalMillis, double chase, boolean enabled, List<WeatherAnomaly> anomalies) {}
+    record Cell(WeatherModel.Sample sample, float precipitation, long updated, boolean snow) {}
 
     record Stats(double passMillis, int intervalMillis, int requested, int eligible, int refreshed, long oldestMillis) {
         String debugLine() {
@@ -39,7 +41,10 @@ final class WeatherSimulation implements AutoCloseable {
 
     private final WeatherRegionStore regions;
     private final WeatherModel model;
+    private final VoxyWeatherBaseline voxy;
+    private int voxyCursor;
     private final Thread worker;
+    private final ConcurrentLinkedQueue<Runnable> fieldRequests = new ConcurrentLinkedQueue<>();
     private final ConcurrentHashMap<Long, WeatherClimate> captures = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Cell> visible = new ConcurrentHashMap<>();
     private volatile Input input;
@@ -50,7 +55,8 @@ final class WeatherSimulation implements AutoCloseable {
     private WeatherSweep.Coverage coverage = WeatherSweep.coverage(List.of(), 0);
     private long nextErrorLog;
 
-    WeatherSimulation(Path directory, long seed) {
+    WeatherSimulation(Path directory, long seed, VoxyWeatherBaseline voxy) {
+        this.voxy = voxy;
         regions = new WeatherRegionStore(directory, 144);
         model = new WeatherModel(seed);
         worker = new Thread(this::run, "Auram Overworld weather");
@@ -70,6 +76,38 @@ final class WeatherSimulation implements AutoCloseable {
         captures.putIfAbsent(WeatherSweep.key(x, z), climate);
     }
 
+    @FunctionalInterface
+    private interface FieldOperation<T> {
+        T run(WeatherRegionStore.Region region, int slot);
+    }
+
+    synchronized CompletableFuture<Float> readField(String field, int x, int z, float resting) {
+        return request(x, z, (region, slot) -> region.getFloat(field, slot, resting));
+    }
+
+    synchronized CompletableFuture<Void> writeField(String field, int x, int z, float value, float resting) {
+        return request(x, z, (region, slot) -> {
+            region.putFloat(field, slot, value, resting);
+            return null;
+        });
+    }
+
+    private <T> CompletableFuture<T> request(int x, int z, FieldOperation<T> action) {
+        if (stopping) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Weather storage is closing"));
+        }
+        var result = new CompletableFuture<T>();
+        fieldRequests.add(() -> {
+            try {
+                result.complete(action.run(regions.region(x, z), WeatherRegionStore.slot(x, z)));
+            } catch (IOException | RuntimeException ex) {
+                result.completeExceptionally(ex);
+            }
+        });
+        LockSupport.unpark(worker);
+        return result;
+    }
+
     Cell cell(int chunkX, int chunkZ) {
         return visible.get(WeatherSweep.key(chunkX, chunkZ));
     }
@@ -81,7 +119,7 @@ final class WeatherSimulation implements AutoCloseable {
     private void run() {
         long nextPass = 0;
         long nextFlush = System.nanoTime() + FLUSH_NANOS;
-        try (regions) {
+        try (regions; voxy) {
             while (!stopping) {
                 Input frame = input;
                 long start = System.nanoTime();
@@ -95,6 +133,7 @@ final class WeatherSimulation implements AutoCloseable {
                     nextPass = 0;
                     drainCaptures(System.nanoTime() + IDLE_NANOS);
                 }
+                drainFieldRequests(32);
                 if (System.nanoTime() >= nextFlush) {
                     try {
                         regions.flush();
@@ -106,11 +145,22 @@ final class WeatherSimulation implements AutoCloseable {
                 long untilPass = nextPass == 0 ? IDLE_NANOS : Math.max(1, nextPass - System.nanoTime());
                 LockSupport.parkNanos(this, Math.min(untilPass, IDLE_NANOS));
             }
+            drainFieldRequests(Integer.MAX_VALUE);
             while (!captures.isEmpty() && drainCaptures(Long.MAX_VALUE) > 0) {
                 // Preserve already captured terrain even if shutdown occurs before the next weather pass.
             }
         } catch (IOException ex) {
             LOGGER.error("Could not close Auram weather storage", ex);
+        }
+    }
+
+    private void drainFieldRequests(int limit) {
+        for (int i = 0; i < limit; i++) {
+            Runnable request = fieldRequests.poll();
+            if (request == null) {
+                break;
+            }
+            request.run();
         }
     }
 
@@ -121,6 +171,7 @@ final class WeatherSimulation implements AutoCloseable {
             visible.keySet().removeIf(key -> !inRange(key, frame.players, frame.radius));
             previousPlayers = frame.players;
             previousRadius = frame.radius;
+            voxyCursor = 0;
         }
 
         float alpha = WeatherModel.alpha(frame.chase, frame.intervalMillis);
@@ -139,6 +190,7 @@ final class WeatherSimulation implements AutoCloseable {
                 logIoFailure(ex);
             }
         }
+        backfillVoxy(deadline);
         int eligible = 0;
         long oldest = Long.MAX_VALUE;
         for (var entry : coverage.regions().long2ObjectEntrySet()) {
@@ -170,7 +222,23 @@ final class WeatherSimulation implements AutoCloseable {
             return false;
         }
 
-        WeatherModel.Sample target = model.sample(x, z, frame.dayTime, frame.gameTime / 20.0, climate.average());
+        var localClimate = climate.average();
+        WeatherModel.Sample target = model.sample(x, z, frame.dayTime, frame.gameTime / 20.0, localClimate);
+        float humidity = 0;
+        float pressure = 0;
+        float windX = 0;
+        float windZ = 0;
+        for (WeatherAnomaly anomaly : frame.anomalies) {
+            if (anomaly.includes(x, z, frame.gameTime)) {
+                humidity += anomaly.humidity();
+                pressure += anomaly.pressure();
+                windX += anomaly.windX();
+                windZ += anomaly.windZ();
+            }
+        }
+        if (humidity != 0 || pressure != 0 || windX != 0 || windZ != 0) {
+            target = target.withAnomaly(humidity, pressure, windX, windZ);
+        }
         long last = region.get(UPDATED, slot, 0);
         WeatherModel.Sample value = last == 0 ? target : new WeatherModel.Sample(
                 region.getFloat(HUMIDITY, slot, 0), region.getFloat(PRESSURE, slot, 0.5f),
@@ -182,8 +250,36 @@ final class WeatherSimulation implements AutoCloseable {
         region.putFloat(WIND_Z, slot, value.windZ(), 0);
         region.putFloat(PRECIPITATION, slot, precipitation, 0);
         region.put(UPDATED, slot, now, 0);
-        visible.put(key, new Cell(value, precipitation, now));
+        visible.put(key, new Cell(value, precipitation, now, localClimate.warm() < 0.15f));
         return true;
+    }
+
+    private void backfillVoxy(long deadline) {
+        if (voxy == null || coverage.order().isEmpty() || System.nanoTime() >= deadline) {
+            return;
+        }
+        try {
+            if (!voxy.ready()) {
+                return;
+            }
+            long stop = Math.min(deadline, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(12));
+            for (int examined = 0; examined < 96 && System.nanoTime() < stop; examined++) {
+                long key = coverage.order().getLong(voxyCursor);
+                voxyCursor = (voxyCursor + 1) % coverage.order().size();
+                int x = WeatherSweep.x(key);
+                int z = WeatherSweep.z(key);
+                var region = regions.region(x, z);
+                int slot = WeatherRegionStore.slot(x, z);
+                if (region.get(WeatherClimate.FIRST_SAMPLE, slot, 0) == 0) {
+                    WeatherClimate climate = voxy.readColumn(x, z);
+                    if (climate != null) {
+                        climate.save(region, slot);
+                    }
+                }
+            }
+        } catch (IOException ex) {
+            logIoFailure(ex);
+        }
     }
 
     private int drainCaptures(long deadline) {
@@ -196,9 +292,7 @@ final class WeatherSimulation implements AutoCloseable {
             try {
                 var region = regions.region(x, z);
                 int slot = WeatherRegionStore.slot(x, z);
-                if (WeatherClimate.load(region, slot) == null) {
-                    entry.getValue().save(region, slot);
-                }
+                entry.getValue().save(region, slot);
                 captures.remove(entry.getKey(), entry.getValue());
                 count++;
             } catch (IOException ex) {
@@ -229,7 +323,9 @@ final class WeatherSimulation implements AutoCloseable {
 
     @Override
     public void close() {
-        stopping = true;
+        synchronized (this) {
+            stopping = true;
+        }
         LockSupport.unpark(worker);
         try {
             worker.join();
