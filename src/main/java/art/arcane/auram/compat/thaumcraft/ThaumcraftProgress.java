@@ -65,13 +65,10 @@ public final class ThaumcraftProgress {
         if (profile == null || section == null) return;
 
         var access = profile.section(section);
-        if (access.granted && (!questsLoaded || access.welcomeSeen)) return;
+        if (access.granted && !questsLoaded) return;
         boolean started = hasResearch(player, CRYSTALS, true) || hasResearch(player, BOOK, true);
+        // Adapt can keep a profile across worlds. Reconcile against the current FTB team even after assignment.
         boolean welcome = questsLoaded && WelcomeQuest.reconcile(player, started);
-        if (welcome && !access.welcomeSeen) {
-            access.welcomeSeen = true;
-            profile.requestSave();
-        }
         if (!access.granted && (started || welcome)) {
             var result = AuramSkills.assign(player, skill);
             if (result == AuramSkills.Change.CHANGED || result == AuramSkills.Change.UNCHANGED) {
@@ -83,16 +80,16 @@ public final class ThaumcraftProgress {
 
     public static final class Enrollment {
         private boolean granted;
-        private boolean welcomeSeen;
     }
 
     // This class is reached only when FTB Quests is present.
     private static final class WelcomeQuest {
         private static boolean reconcile(ServerPlayer player, boolean started) {
             var file = ServerQuestFile.INSTANCE;
-            if (file == null || file.getQuest(WELCOME_QUEST) == null) return false;
-            var team = file.getOrCreateTeamData(player);
+            if (file == null) return false;
             var welcome = file.getQuest(WELCOME_QUEST);
+            if (welcome == null) return false;
+            var team = file.getOrCreateTeamData(player);
             if (team.isCompleted(welcome)) return true;
             var task = file.getTask(WELCOME_TASK);
             if (started && task != null && task.getQuest() == welcome) task.submitTask(team, player);
