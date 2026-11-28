@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -66,10 +67,11 @@ public final class GunsDroppedItemSmoke {
         return comparisons;
     }
 
-    static Map<String,Object> exercise(ServerPlayer player, CommandSourceStack source) {
+    static Map<String,Object> exercise(ServerPlayer player, CommandSourceStack source) throws Exception {
         ServerLevel level = player.serverLevel();
         level.getEntitiesOfClass(ItemEntity.class, new AABB(new BlockPos(8, -61, 8)).inflate(5),
                 item -> item.getTags().contains("auram_item_fixture")).forEach(ItemEntity::discard);
+        var lightningRodScan = Boolean.getBoolean("auram.smoke.lightningRodScan") ? lightningRodScan(player, source) : List.of();
         BlockPos rod = new BlockPos(4, -62, 4);
         level.setBlockAndUpdate(rod, Blocks.LIGHTNING_ROD.defaultBlockState());
         ItemEntity charging = onRod(level, rod, 150);
@@ -91,7 +93,89 @@ public final class GunsDroppedItemSmoke {
                 .map(item -> item.getItem().save(new CompoundTag()).toString()).sorted().toList();
         check(!stackIds.isEmpty(), "lightning rod conversion spawned the gun");
         return Map.of("commands", result, "cleanup_commands", cleanupCommands,
-                "consumed", charging.isRemoved(), "bullet_age", bullets, "remaining_stacks", stackIds);
+                "consumed", charging.isRemoved(), "bullet_age", bullets, "remaining_stacks", stackIds,
+                "lightning_rod_scan", lightningRodScan);
+    }
+
+    private static List<Map<String, Object>> lightningRodScan(ServerPlayer player, CommandSourceStack source) throws Exception {
+        var level = player.serverLevel();
+        var server = source.getServer();
+        var dispatcher = server.getCommands().getDispatcher();
+        var loop = server.getFunctions().get(ResourceLocation.parse("ggunz:loop")).orElseThrow();
+        var installed = Arrays.stream(loop.getEntries()).map(Object::toString)
+                .filter(command -> command.contains("minecraft:lightning_rod") && command.endsWith("{Invulnerable:1b}"))
+                .findFirst().orElseThrow();
+        var selector = "@e[type=minecraft:item,nbt={Item:{tag:{CustomModelData:88918}}}]";
+        var control = "execute at " + selector + " as " + selector
+                + " if block ~ ~-1 ~ minecraft:lightning_rod run data merge entity "
+                + selector.substring(0, selector.length() - 1) + ",limit=1] {Invulnerable:1b}";
+        check(installed.contains("minecraft:lightning_rod as"), "installed loop uses the early lightning rod check");
+        var original = dispatcher.parse(control, source);
+        var candidate = dispatcher.parse(installed, source);
+        var items = new ArrayList<ItemEntity>();
+        var positions = new ArrayList<BlockPos>();
+        var reports = new ArrayList<Map<String, Object>>();
+        try {
+            for (int i = 0; i < 12; i++) {
+                var position = new BlockPos(8 + i % 4, -61, 4 + i / 4);
+                check(level.getBlockState(position).isAir(), "clear block under fixture item");
+                positions.add(position);
+                items.add(onRod(level, position, 0));
+            }
+            var itemsBySelector = new EntitySelectorParser(new StringReader(selector)).parse().findEntities(source);
+            check(itemsBySelector.size() == items.size() && itemsBySelector.containsAll(items),
+                    "matched " + itemsBySelector.size() + " items and expected " + items.size() + " before conversion");
+            for (int rodCount : List.of(0, 1, 2)) {
+                if (rodCount > 0) level.setBlockAndUpdate(positions.get(rodCount - 1), Blocks.LIGHTNING_ROD.defaultBlockState());
+                items.forEach(item -> item.setInvulnerable(false));
+                int originalResult = dispatcher.execute(original);
+                var originalTargets = items.stream().map(ItemEntity::isInvulnerable).toList();
+                check(originalTargets.contains(true) == (rodCount != 0), "original only mutates items when a rod matches");
+                items.forEach(item -> item.setInvulnerable(false));
+                int candidateResult = dispatcher.execute(candidate);
+                check(originalResult == candidateResult, "lightning rod command result matches at " + rodCount);
+                check(originalTargets.equals(items.stream().map(ItemEntity::isInvulnerable).toList()),
+                        "lightning rod mutation targets match at " + rodCount);
+
+                long[] controlTimes = new long[9];
+                long[] candidateTimes = new long[9];
+                long controlScans = 0;
+                long candidateScans = 0;
+                for (int batch = -3; batch < controlTimes.length; batch++) {
+                    for (int arm = 0; arm < 2; arm++) {
+                        boolean baseline = (batch + arm) % 2 == 0;
+                        var command = baseline ? original : candidate;
+                        SelectorProbe.start();
+                        long start = System.nanoTime();
+                        for (int i = 0; i < 8; i++) dispatcher.execute(command);
+                        long elapsed = System.nanoTime() - start;
+                        long scans = SelectorProbe.globalScans();
+                        SelectorProbe.stop();
+                        if (batch < 0) continue;
+                        if (baseline) {
+                            controlTimes[batch] = elapsed;
+                            controlScans += scans;
+                        } else {
+                            candidateTimes[batch] = elapsed;
+                            candidateScans += scans;
+                        }
+                    }
+                }
+                Arrays.sort(controlTimes);
+                Arrays.sort(candidateTimes);
+                reports.add(Map.of("rods", rodCount, "matched_items", items.size(), "command_result", candidateResult,
+                        "control_median_8_calls_ns", controlTimes[4], "candidate_median_8_calls_ns", candidateTimes[4],
+                        "control_scans_72_calls", controlScans, "candidate_scans_72_calls", candidateScans));
+            }
+            return reports;
+        } finally {
+            items.forEach(ItemEntity::discard);
+            for (var position : positions) {
+                if (level.getBlockState(position).is(Blocks.LIGHTNING_ROD)) {
+                    level.setBlockAndUpdate(position, Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
     }
 
     private static ItemEntity onRod(ServerLevel level, BlockPos rod, int fireTicks) {
