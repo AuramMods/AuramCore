@@ -1,7 +1,6 @@
 package art.arcane.auram.weather;
 
 import art.arcane.auram.Auram;
-import art.arcane.auram.AuramConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -17,6 +16,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
@@ -37,6 +37,11 @@ public final class OverworldWeather {
     private record OwnedAnomaly(UUID player, WeatherAnomaly anomaly) {}
 
     private OverworldWeather() {}
+
+    @SubscribeEvent
+    public static void onServerStarting(ServerAboutToStartEvent event) {
+        WeatherSettings.start(event.getServer());
+    }
 
     @SubscribeEvent
     public static void onLevelLoad(LevelEvent.Load event) {
@@ -64,16 +69,19 @@ public final class OverworldWeather {
             return;
         }
         var level = session.level;
-        var config = AuramConfig.SERVER;
+        var config = WeatherSettings.forServer(event.getServer());
+        if (config == null) {
+            return;
+        }
         var centers = level.players().stream().map(player -> player.chunkPosition())
                 .map(pos -> new WeatherSweep.Center(pos.x, pos.z)).toList();
         session.anomalies.removeIf(entry -> entry.anomaly.expiresAt() <= level.getGameTime());
         var anomalies = session.anomalies.stream().map(OwnedAnomaly::anomaly).toList();
-        boolean enabled = config.weatherEnabled.get();
-        int radius = config.weatherRadius.get();
-        int interval = config.weatherIntervalMillis.get();
+        boolean enabled = config.enabled();
+        int radius = config.radius();
+        int interval = config.intervalMillis();
         session.simulation.input(new WeatherSimulation.Input(centers, level.getDayTime(), level.getGameTime(),
-                radius, interval, config.weatherChasePercent.get() / 100.0, enabled, anomalies));
+                radius, interval, config.chase(), enabled, anomalies));
         if (enabled) {
             session.streaming.tick(level.players(), session.simulation, radius, interval);
         } else {
@@ -98,7 +106,11 @@ public final class OverworldWeather {
 
     public static boolean enabled(Level level) {
         Session session = active;
-        return session != null && session.level == level && AuramConfig.SERVER.weatherEnabled.get();
+        if (session == null || session.level != level) {
+            return false;
+        }
+        var settings = WeatherSettings.forServer(session.level.getServer());
+        return settings != null && settings.enabled();
     }
 
     static WeatherSimulation.Cell cell(ServerLevel level, int x, int z) {
@@ -129,7 +141,7 @@ public final class OverworldWeather {
     static boolean addAnomaly(ServerPlayer player, WeatherAnomaly anomaly) {
         Session session = active;
         if (session == null || session.level != player.serverLevel()
-                || !AuramConfig.SERVER.weatherEnabled.get() || session.anomalies.size() >= 128) {
+                || !enabled(player.serverLevel()) || session.anomalies.size() >= 128) {
             return false;
         }
         return session.anomalies.add(new OwnedAnomaly(player.getUUID(), anomaly));
@@ -179,6 +191,7 @@ public final class OverworldWeather {
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        WeatherSettings.stop(event.getServer());
         Session session = active;
         if (session != null && session.level.getServer() == event.getServer()) {
             active = null;
