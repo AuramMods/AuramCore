@@ -5,9 +5,11 @@ import art.arcane.auram.weather.WeatherCellEncoding;
 import art.arcane.auram.weather.WeatherNetwork;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -20,6 +22,7 @@ public final class WeatherClient {
     static final Long2ObjectOpenHashMap<Frame> FRAMES = new Long2ObjectOpenHashMap<>();
     static WeatherNetwork.Window window;
     static boolean clear;
+    static int revision;
 
     record Frame(int x, int z, float[] previous, float arrived, float duration, float[] values) {
         float fraction(float time) {
@@ -68,6 +71,7 @@ public final class WeatherClient {
         }
         window = next;
         FRAMES.values().removeIf(frame -> !overlaps(frame.x, frame.z));
+        revision++;
     }
 
     private static void receive(WeatherNetwork.Tile tile) {
@@ -97,6 +101,7 @@ public final class WeatherClient {
             }
         }
         FRAMES.put(key, new Frame(tile.x(), tile.z(), previous, now, window.interval() / 1000f, values));
+        revision++;
     }
 
     private static boolean overlaps(int tileX, int tileZ) {
@@ -112,9 +117,21 @@ public final class WeatherClient {
 
     @SubscribeEvent
     public static void loggedOut(ClientPlayerNetworkEvent.LoggingOut event) {
-        window = null;
         clear = false;
+        resetWindow();
+    }
+
+    @SubscribeEvent
+    public static void unload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ClientLevel level && level.dimension() == Level.OVERWORLD) {
+            resetWindow();
+        }
+    }
+
+    private static void resetWindow() {
+        window = null;
         FRAMES.clear();
+        revision++;
     }
 
     @Mod.EventBusSubscriber(modid = Auram.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)

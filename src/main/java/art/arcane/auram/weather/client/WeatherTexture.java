@@ -24,6 +24,10 @@ public final class WeatherTexture {
     public static final String SAMPLER = "auramWeather";
     private static final int TILE = WeatherClient.TILE;
     private static final int ROOF_SIDE = 128;
+    private static final int[] UNPACK_PARAMETERS = {
+            GL_UNPACK_ALIGNMENT, GL_UNPACK_ROW_LENGTH, GL_UNPACK_SKIP_PIXELS, GL_UNPACK_SKIP_ROWS
+    };
+    private static final int[] PRIOR_UNPACK = new int[UNPACK_PARAMETERS.length];
     private static final FloatBuffer ROOF_BUFFER = BufferUtils.createFloatBuffer(ROOF_SIDE * ROOF_SIDE * 4);
     private static final FloatBuffer TILE_BUFFER = BufferUtils.createFloatBuffer(TILE * TILE * 4);
     private static final Long2ObjectOpenHashMap<WeatherClient.Frame> UPLOADED = new Long2ObjectOpenHashMap<>();
@@ -36,6 +40,7 @@ public final class WeatherTexture {
     private static int originZ;
     private static int side;
     private static long windowId;
+    private static int uploadedRevision;
     private static boolean active;
     private static boolean hasField;
     private static float time;
@@ -75,33 +80,58 @@ public final class WeatherTexture {
         int nextX = Math.floorDiv(minX, TILE) * TILE;
         int nextZ = Math.floorDiv(minZ, TILE) * TILE;
         int nextSide = ((2 * window.radius() + 1 + (TILE - 1) * 2) / TILE) * TILE;
+        time = WeatherClient.seconds();
+        var camera = Minecraft.getInstance().getCameraEntity();
+        int roofX = camera == null ? 0 : (((int) Math.floor(camera.getX()) & ~15) - ROOF_SIDE / 2);
+        int roofZ = camera == null ? 0 : (((int) Math.floor(camera.getZ()) & ~15) - ROOF_SIDE / 2);
+        boolean needsRoof = camera != null && (time >= nextRoofRefresh || ROOF.x != roofX || ROOF.y != roofZ);
+        boolean changed = uploadedRevision != WeatherClient.revision;
+        boolean allocate = texture == 0 || side != nextSide || originX != nextX || originZ != nextZ
+                || windowId != window.id()
+                || changed && UPLOADED.keySet().longStream().anyMatch(key -> !WeatherClient.FRAMES.containsKey(key));
+        GRID.set(nextX, nextZ, nextSide);
+        BOUNDS.set(minX, minZ, window.x() + window.radius() + 1, window.z() + window.radius() + 1);
+        if (camera == null) {
+            ROOF.zero();
+        }
+        if (!allocate && !changed && !needsRoof) {
+            return;
+        }
+
         int bound = glGetInteger(GL_TEXTURE_BINDING_2D);
         int unpack = glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING);
         if (texture == 0) {
             texture = GlStateManager._genTexture();
         }
+        for (int i = 0; i < UNPACK_PARAMETERS.length; i++) {
+            PRIOR_UNPACK[i] = glGetInteger(UNPACK_PARAMETERS[i]);
+            glPixelStorei(UNPACK_PARAMETERS[i], i == 0 ? 4 : 0);
+        }
         try {
             glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
             GlStateManager._bindTexture(texture);
-            if (side != nextSide || originX != nextX || originZ != nextZ || windowId != window.id()
-                    || UPLOADED.keySet().longStream().anyMatch(key -> !WeatherClient.FRAMES.containsKey(key))) {
+            if (allocate) {
                 originX = nextX;
                 originZ = nextZ;
                 side = nextSide;
                 windowId = window.id();
                 UPLOADED.clear();
                 allocate();
-                nextRoofRefresh = 0;
             }
-            uploadChangedTiles();
-            updateRoof();
+            if (allocate || changed) {
+                uploadChangedTiles();
+                uploadedRevision = WeatherClient.revision;
+            }
+            if (camera != null && (allocate || needsRoof)) {
+                updateRoof(roofX, roofZ);
+            }
         } finally {
+            for (int i = 0; i < UNPACK_PARAMETERS.length; i++) {
+                glPixelStorei(UNPACK_PARAMETERS[i], PRIOR_UNPACK[i]);
+            }
             GlStateManager._bindTexture(bound);
             glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpack);
         }
-        GRID.set(originX, originZ, side);
-        BOUNDS.set(minX, minZ, window.x() + window.radius() + 1, window.z() + window.radius() + 1);
-        time = WeatherClient.seconds();
     }
 
     private static void allocate() {
@@ -119,20 +149,8 @@ public final class WeatherTexture {
         }
     }
 
-    private static void updateRoof() {
-        Minecraft client = Minecraft.getInstance();
-        var camera = client.getCameraEntity();
-        if (camera == null) {
-            ROOF.zero();
-            return;
-        }
-        int x = ((int) Math.floor(camera.getX()) & ~15) - ROOF_SIDE / 2;
-        int z = ((int) Math.floor(camera.getZ()) & ~15) - ROOF_SIDE / 2;
-        float now = WeatherClient.seconds();
-        if (now < nextRoofRefresh && ROOF.x == x && ROOF.y == z) {
-            return;
-        }
-        var source = client.level.getChunkSource();
+    private static void updateRoof(int x, int z) {
+        var source = Minecraft.getInstance().level.getChunkSource();
         ROOF_BUFFER.clear();
         for (int dz = 0; dz < ROOF_SIDE; dz += TILE) {
             for (int dx = 0; dx < ROOF_SIDE; dx += TILE) {
@@ -149,7 +167,7 @@ public final class WeatherTexture {
         }
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, side * 3, ROOF_SIDE, ROOF_SIDE, GL_RGBA, GL_FLOAT, ROOF_BUFFER);
         ROOF.set(x, z, 1);
-        nextRoofRefresh = now + 0.25f;
+        nextRoofRefresh = time + 0.25f;
     }
 
     private static void uploadChangedTiles() {
