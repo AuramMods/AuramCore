@@ -90,6 +90,32 @@ public final class WeatherClient {
         return previous + (Math.abs(frame.values[slot]) - previous) * frame.fraction(seconds());
     }
 
+    /** Sample the shared wind at chunk centers using the same snapshot timing as the weather texture. */
+    public static float[] sampleWindCenters(int minChunkX, int minChunkZ, int side) {
+        float[] wind = new float[side * side * 2];
+        WeatherNetwork.Window view = window;
+        if (view == null) return wind;
+        float time = seconds();
+        int minX = view.x() - view.radius(), maxX = view.x() + view.radius();
+        int minZ = view.z() - view.radius(), maxZ = view.z() + view.radius();
+        for (int z = 0; z < side; z++) {
+            int chunkZ = minChunkZ + z;
+            if (chunkZ < minZ || chunkZ > maxZ) continue;
+            for (int x = 0; x < side; x++) {
+                int chunkX = minChunkX + x;
+                if (chunkX < minX || chunkX > maxX) continue;
+                Frame frame = FRAMES.get(key(Math.floorDiv(chunkX, TILE), Math.floorDiv(chunkZ, TILE)));
+                if (frame == null) continue;
+                int slot = (Math.floorMod(chunkZ, TILE) * TILE + Math.floorMod(chunkX, TILE)) * CELL_STRIDE;
+                int index = 2 * (x + side * z);
+                float fraction = frame.fraction(time);
+                wind[index] = frame.previous[slot] + (frame.values[slot] - frame.previous[slot]) * fraction;
+                wind[index + 1] = frame.previous[slot + 1] + (frame.values[slot + 1] - frame.previous[slot + 1]) * fraction;
+            }
+        }
+        return wind;
+    }
+
     private static void receive(WeatherNetwork.Window next) {
         if (window != null && next.id() < window.id()) {
             return;

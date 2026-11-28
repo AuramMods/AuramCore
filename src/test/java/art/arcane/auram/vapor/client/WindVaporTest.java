@@ -8,6 +8,7 @@ import art.arcane.auram.field.WindTopology;
 import org.junit.Test;
 
 import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
@@ -92,6 +93,37 @@ public class WindVaporTest {
             assertTrue(density(volume, 7, 6, 6) > .99f);
             assertTrue(density(volume, 6, 6, 6) >= .28f - 1e-5f);
         }
+    }
+
+    @Test
+    public void weatherWindSpreadsExposedSmokeInProportionToItsStrength() throws Exception {
+        float[] calm = weatherDrift(0.0f, 6);
+        float[] weak = weatherDrift(0.35f, 6);
+        float[] strong = weatherDrift(1.0f, 6);
+        float[] reversed = weatherDrift(-1.0f, 6);
+        float[] covered = weatherDrift(1.0f, 7);
+        float[] unknown = weatherDrift(1.0f, Integer.MAX_VALUE);
+
+        assertTrue(strong[0] > weak[0] && weak[0] > calm[0]);
+        assertTrue(strong[0] > strong[1]);
+        assertEquals(strong[0], reversed[1], 1e-6f);
+        assertEquals(strong[1], reversed[0], 1e-6f);
+        assertArrayEquals(calm, covered, 1e-6f);
+        assertArrayEquals(calm, unknown, 1e-6f);
+    }
+
+    private static float[] weatherDrift(float windX, int firstExposedY) throws Exception {
+        var terrain = new VoxelOccupancy(ORIGIN, Map.of(ORIGIN, new SectionOccupancy(new BitSet())));
+        var volume = new VaporVolume();
+        int[] roof = new int[VaporWeatherWind.ROOF_WORDS];
+        Arrays.fill(roof, firstExposedY);
+        float[] wind = new float[VaporWeatherWind.WIND_WORDS];
+        for (int i = 0; i < wind.length; i += 2) wind[i] = windX;
+        var outdoor = new VaporWeatherWind(new VaporWeatherWind.Roof(0, 0, roof), wind);
+
+        volume.step(terrain, VaporVolume.Erosion.CLEAR, List.of(SOURCE), List.of());
+        volume.step(terrain, VaporVolume.Erosion.CLEAR, List.of(), List.of(), null, outdoor, null);
+        return new float[]{density(volume, 8, 6, 7), density(volume, 6, 6, 7)};
     }
 
     private static float density(VaporVolume volume, int x, int y, int z) throws Exception {

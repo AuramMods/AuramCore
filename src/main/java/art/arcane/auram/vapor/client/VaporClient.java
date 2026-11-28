@@ -15,6 +15,7 @@ import art.arcane.auram.light.LightClient;
 import art.arcane.auram.vapor.VaporNetwork;
 import art.arcane.auram.vapor.VaporObstacles;
 import art.arcane.auram.vapor.VaporState;
+import art.arcane.auram.weather.client.WeatherClient;
 import art.arcane.auram.wind.WindNetwork;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
@@ -286,6 +287,8 @@ public final class VaporClient {
         private VoxelOccupancy input;
         private VaporVolume.Erosion erosion = VaporVolume.Erosion.CLEAR;
         private VaporAtmosphere atmosphere;
+        private VaporWeatherWind.Roof weatherRoof;
+        private int nextRoofSample;
         private VaporAtmosphere.Sample weather;
         private boolean refreshWeather = true;
         private boolean changed;
@@ -311,7 +314,7 @@ public final class VaporClient {
         private void tick(Position next, BlockPos camera, boolean paused, VaporAmbient.Sources local,
                           Map<Key, VaporNetwork.Emitter> machines, Object lodWorld) {
             if (paused) {
-                worker.submit(input, erosion, List.of(), true, List.of(), List.of(), List.of());
+                worker.submit(input, erosion, VaporWeatherWind.CALM, List.of(), true, List.of(), List.of(), List.of());
                 return;
             }
             ticks++;
@@ -340,7 +343,19 @@ public final class VaporClient {
                 continuous = new ArrayList<>(continuous);
                 continuous.addAll(local.burning());
             }
-            if (!continuous.isEmpty() || !ready.isEmpty() || worker.frames().current() != null || VaporTexture.computeActive()) updateErosion();
+            boolean movingVapor = !continuous.isEmpty() || !ready.isEmpty()
+                    || worker.frames().current() != null || VaporTexture.computeActive();
+            VaporWeatherWind weatherWind = VaporWeatherWind.CALM;
+            if (movingVapor) {
+                updateErosion();
+                if (WeatherClient.hasWeather()) {
+                    if (weatherRoof == null || !weatherRoof.covers(origin) || ticks - nextRoofSample >= 0) {
+                        weatherRoof = VaporWeatherWind.Roof.capture(level, origin);
+                        nextRoofSample = ticks + 5;
+                    }
+                    weatherWind = VaporWeatherWind.sample(weatherRoof);
+                }
+            }
             List<WindField.Source> readyGusts = List.of();
             if (!gusts.isEmpty()) {
                 readyGusts = new ArrayList<>();
@@ -356,7 +371,7 @@ public final class VaporClient {
                     }
                 }
             }
-            worker.submit(input, erosion, continuous, false, ready, wind, readyGusts);
+            worker.submit(input, erosion, weatherWind, continuous, false, ready, wind, readyGusts);
         }
 
         private void mergeSources(Map<Key, VaporNetwork.Emitter> machines) {

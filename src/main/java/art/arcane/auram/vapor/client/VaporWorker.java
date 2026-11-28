@@ -32,6 +32,7 @@ final class VaporWorker implements AutoCloseable {
     private final FieldTicker ticker = new FieldTicker("Auram Vapor", this::run);
     private VoxelOccupancy input;
     private VaporVolume.Erosion erosion = VaporVolume.Erosion.CLEAR;
+    private VaporWeatherWind weatherWind = VaporWeatherWind.CALM;
     private boolean paused;
     private volatile boolean closed;
     private volatile FieldFrames<VaporVolume.Snapshot> frames = FieldFrames.empty();
@@ -42,12 +43,13 @@ final class VaporWorker implements AutoCloseable {
         ticker.start();
     }
 
-    synchronized void submit(VoxelOccupancy occupancy, VaporVolume.Erosion erosion,
+    synchronized void submit(VoxelOccupancy occupancy, VaporVolume.Erosion erosion, VaporWeatherWind weatherWind,
                              List<VaporVolume.Source> continuous, boolean paused, List<VaporVolume.Source> additions,
                              List<WindField.Source> windEmitters, List<WindField.Source> gusts) {
         if (closed) return;
         this.input = occupancy;
         this.erosion = erosion;
+        this.weatherWind = weatherWind;
         this.paused = paused;
         sources.submit(continuous, additions);
         windSources.submit(windEmitters, gusts);
@@ -89,6 +91,7 @@ final class VaporWorker implements AutoCloseable {
     private void tick() {
         VoxelOccupancy occupancy;
         VaporVolume.Erosion atmosphere;
+        VaporWeatherWind outdoorWind;
         List<VaporVolume.Source> pending;
         List<VaporVolume.Source> continuous;
         List<WindField.Source> windEmitters;
@@ -100,6 +103,7 @@ final class VaporWorker implements AutoCloseable {
             if (gpu && computeInputs.size() >= 2) return;
             occupancy = input;
             atmosphere = erosion;
+            outdoorWind = weatherWind;
             pending = sources.takePulses();
             continuous = sources.continuous();
             windEmitters = windSources.continuous();
@@ -109,7 +113,7 @@ final class VaporWorker implements AutoCloseable {
             if (!computeStarted && pending.isEmpty() && continuous.isEmpty()
                     && gusts.isEmpty() && windEmitters.isEmpty()) return;
             computeStarted = true;
-            prepareCompute(occupancy, atmosphere, pending, continuous, gusts, windEmitters);
+            prepareCompute(occupancy, atmosphere, outdoorWind, pending, continuous, gusts, windEmitters);
             return;
         }
         if (volume == null && pending.isEmpty() && continuous.isEmpty()
@@ -126,7 +130,7 @@ final class VaporWorker implements AutoCloseable {
             }
         }
         if (probe != null) probe.positionOutlet(occupancy.origin());
-        VaporVolume.Snapshot snapshot = volume.step(occupancy, atmosphere, pending, continuous, wind, probe);
+        VaporVolume.Snapshot snapshot = volume.step(occupancy, atmosphere, pending, continuous, wind, outdoorWind, probe);
         if (probe != null && probe.measure(start)) probe.log(wind);
         synchronized (this) {
             if (!closed) {
@@ -135,7 +139,7 @@ final class VaporWorker implements AutoCloseable {
         }
     }
 
-    private void prepareCompute(VoxelOccupancy occupancy, VaporVolume.Erosion erosion,
+    private void prepareCompute(VoxelOccupancy occupancy, VaporVolume.Erosion erosion, VaporWeatherWind outdoorWind,
                                 List<VaporVolume.Source> pulses, List<VaporVolume.Source> emitters,
                                 List<WindField.Source> gusts, List<WindField.Source> windEmitters) {
         computeHasWind |= !gusts.isEmpty() || !windEmitters.isEmpty();
@@ -147,7 +151,7 @@ final class VaporWorker implements AutoCloseable {
         if (computeHasWind && computeTopology == null) {
             computeTopology = WindTopology.around(occupancy);
         }
-        var commands = new VaporCompute.Inputs(occupancy, computeOpen, computeTopology, erosion,
+        var commands = new VaporCompute.Inputs(occupancy, computeOpen, computeTopology, erosion, outdoorWind,
                 pulses, emitters, gusts, windEmitters);
         synchronized (this) {
             if (closed) return;

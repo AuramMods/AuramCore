@@ -32,13 +32,16 @@ final class VaporCompute implements AutoCloseable {
     private static final int WIND_WORDS = WIND_BLOCKS.cells();
     private static final int WEATHER_SIDE = VaporVolume.Erosion.SIDE_SAMPLES;
     private static final int WEATHER_CELLS = WEATHER_SIDE * WEATHER_SIDE * WEATHER_SIDE;
-    // std430 aligns the uvec2 additions after the float weather array to two words.
-    private static final int WEATHER_WORDS = (WEATHER_CELLS + 1) & ~1;
+    // std430 aligns both vec2 wind vectors and uvec2 source entries to two words.
+    private static final int WIND_OFFSET = (WEATHER_CELLS + 1) & ~1;
+    private static final int ROOF_OFFSET = WIND_OFFSET + VaporWeatherWind.WIND_WORDS;
+    private static final int ADDITIONS_OFFSET = (ROOF_OFFSET + VaporWeatherWind.ROOF_WORDS + 1) & ~1;
     private static final int WIND_TAIL_TICKS = 280;
     private static final int REPORT_INTS = 8;
     private static final int[] INITIAL_REPORT = {VAPOR.side(), VAPOR.side(), VAPOR.side(), 0, 0, 0, 0, 0};
 
     record Inputs(VoxelOccupancy occupancy, BitSet open, WindTopology topology, VaporVolume.Erosion erosion,
+                  VaporWeatherWind weatherWind,
                   List<VaporVolume.Source> pulses, List<VaporVolume.Source> emitters,
                   List<WindField.Source> gusts, List<WindField.Source> windEmitters) {}
 
@@ -71,6 +74,8 @@ final class VaporCompute implements AutoCloseable {
     private VoxelOccupancy occupancy;
     private WindTopology topology;
     private VaporVolume.Erosion weather;
+    private VaporWeatherWind.Roof weatherRoof;
+    private float[] weatherVectors;
     private Bounds stored = Bounds.EMPTY;
     private Bounds bounds = Bounds.EMPTY;
     private Bounds latestReport = Bounds.EMPTY;
@@ -239,6 +244,7 @@ final class VaporCompute implements AutoCloseable {
     private void advanceVapor(Inputs input, int volumeTexture, int sx, int sy, int sz) {
         ensureInputCapacity();
         updateWeather(input.erosion);
+        updateWeatherWind(input.weatherWind);
         uploadAdditions();
         Bounds padded = bounds.expand(VAPOR.side());
         Bounds region = new Bounds(padded.minX() & ~3, padded.minY() & ~3, padded.minZ() & ~3,
@@ -256,6 +262,12 @@ final class VaporCompute implements AutoCloseable {
         bind(7, report.buffer);
         glUniform1i(vaporProgram.additionCount, additionCount);
         glUniform1i(vaporProgram.hasWind, windTail > 0 ? 1 : 0);
+        boolean outdoors = input.weatherWind.active();
+        glUniform1i(vaporProgram.hasWeatherWind, outdoors ? 1 : 0);
+        if (outdoors) {
+            var roof = input.weatherWind.roof();
+            glUniform3i(vaporProgram.weatherOrigin, origin.x() - roof.x(), origin.y(), origin.z() - roof.z());
+        }
         glUniform3i(vaporProgram.shift, sx, sy, sz);
         glUniform3i(vaporProgram.regionMin, region.minX(), region.minY(), region.minZ());
         glUniform3i(vaporProgram.regionMax, region.maxX(), region.maxY(), region.maxZ());
@@ -308,16 +320,18 @@ final class VaporCompute implements AutoCloseable {
         }
         additions.clear();
         upload.flip();
-        upload(vaporInput, WEATHER_WORDS * Integer.BYTES, upload);
+        upload(vaporInput, ADDITIONS_OFFSET * Integer.BYTES, upload);
     }
 
     private void ensureInputCapacity() {
-        int words = WEATHER_WORDS + additionCount * 2;
+        int words = ADDITIONS_OFFSET + additionCount * 2;
         if (words <= inputCapacity) return;
         inputCapacity = grownCapacity(words);
         allocate(vaporInput, inputCapacity * Integer.BYTES, GL_DYNAMIC_DRAW);
         if (upload.capacity() < inputCapacity) upload = MemoryUtil.memRealloc(upload, inputCapacity);
         weather = null;
+        weatherRoof = null;
+        weatherVectors = null;
     }
 
     private void ensureWorkingCapacity(int cells) {
@@ -356,6 +370,23 @@ final class VaporCompute implements AutoCloseable {
         upload.flip();
         upload(vaporInput, 0, upload);
         weather = updated;
+    }
+
+    private void updateWeatherWind(VaporWeatherWind updated) {
+        if (!updated.active()) return;
+        if (updated.roof() != weatherRoof) {
+            upload.clear();
+            upload.put(updated.roof().firstExposedY()).flip();
+            upload(vaporInput, ROOF_OFFSET * Integer.BYTES, upload);
+            weatherRoof = updated.roof();
+        }
+        if (updated.vectors() != weatherVectors) {
+            upload.clear();
+            for (float component : updated.vectors()) upload.put(Float.floatToRawIntBits(component));
+            upload.flip();
+            upload(vaporInput, WIND_OFFSET * Integer.BYTES, upload);
+            weatherVectors = updated.vectors();
+        }
     }
 
     private void readReports() {
@@ -476,6 +507,8 @@ final class VaporCompute implements AutoCloseable {
         final int sourceCount;
         final int additionCount;
         final int hasWind;
+        final int hasWeatherWind;
+        final int weatherOrigin;
         final int regionMin;
         final int regionMax;
         final int previousMin;
@@ -490,6 +523,8 @@ final class VaporCompute implements AutoCloseable {
             sourceCount = glGetUniformLocation(id, "sourceCount");
             additionCount = glGetUniformLocation(id, "additionCount");
             hasWind = glGetUniformLocation(id, "hasWind");
+            hasWeatherWind = glGetUniformLocation(id, "hasWeatherWind");
+            weatherOrigin = glGetUniformLocation(id, "weatherOrigin");
             regionMin = glGetUniformLocation(id, "regionMin");
             regionMax = glGetUniformLocation(id, "regionMax");
             previousMin = glGetUniformLocation(id, "previousMin");
@@ -514,7 +549,10 @@ final class VaporCompute implements AutoCloseable {
                         + "\n#define WIND_BLOCK_SIDE " + WIND_BLOCKS.side()
                         + "\n#define WIND_SIDE " + WindTopology.GRID.side()
                         + "\n#define WEATHER_SIDE " + WEATHER_SIDE
-                        + "\n#define WEATHER_SHIFT " + VaporVolume.Erosion.SHIFT + "\n";
+                        + "\n#define WEATHER_SHIFT " + VaporVolume.Erosion.SHIFT
+                        + "\n#define WEATHER_WIND_SIDE " + VaporWeatherWind.WIND_SIDE
+                        + "\n#define WEATHER_ROOF_SIDE " + VaporWeatherWind.ROOF_SIDE
+                        + "\n#define WEATHER_FORCE " + VaporWeatherWind.FORCE + "\n";
                 glShaderSource(shader, source.substring(0, header) + dimensions + source.substring(header));
                 glCompileShader(shader);
                 if (glGetShaderi(shader, GL_COMPILE_STATUS) == GL_FALSE) {

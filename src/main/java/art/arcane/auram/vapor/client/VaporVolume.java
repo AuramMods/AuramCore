@@ -156,15 +156,20 @@ final class VaporVolume {
 
     Snapshot step(VoxelOccupancy updated, Erosion erosion, List<Source> pulses, List<Source> emitters,
                   WindField wind, FlowMeter meter) {
+        return step(updated, erosion, pulses, emitters, wind, VaporWeatherWind.CALM, meter);
+    }
+
+    Snapshot step(VoxelOccupancy updated, Erosion erosion, List<Source> pulses, List<Source> emitters,
+                  WindField wind, VaporWeatherWind outdoorWind, FlowMeter meter) {
         updateOccupancy(updated);
-        if (!active.empty()) spread(erosion, wind != null && wind.active() ? wind : null, meter);
+        if (!active.empty()) spread(erosion, wind != null && wind.active() ? wind : null, outdoorWind, meter);
         for (Source pulse : pulses) inject(pulse);
         for (Source emitter : emitters) inject(emitter);
         if (active.empty()) return null;
         return capture();
     }
 
-    private void spread(Erosion erosion, WindField wind, FlowMeter meter) {
+    private void spread(Erosion erosion, WindField wind, VaporWeatherWind outdoorWind, FlowMeter meter) {
         next.clear();
         Bounds area = active;
         // Reserve space for the density that already occupies each cell after erosion.
@@ -179,6 +184,7 @@ final class VaporVolume {
                 }
             }
         }
+        boolean hasWind = wind != null || outdoorWind.active();
         // Upper cells can free space before lower cells try to rise into it.
         for (int y = area.maxY() - 1; y >= area.minY(); y--) {
             for (int z = area.minZ(); z < area.maxZ(); z++) {
@@ -186,7 +192,7 @@ final class VaporVolume {
                     int index = index(x, y, z);
                     float amount = density.get(index);
                     if (amount == 0.0f) continue;
-                    if (wind == null || !offerWind(index, x, y, z, amount, wind, meter)) {
+                    if (!hasWind || !offerWind(index, x, y, z, amount, wind, outdoorWind, meter)) {
                         offer(index, x, y, z, amount, 0, 0, 0, meter);
                     }
                 }
@@ -198,11 +204,17 @@ final class VaporVolume {
         active = area.expand(SIDE);
     }
 
-    private boolean offerWind(int from, int x, int y, int z, float amount, WindField wind, FlowMeter meter) {
+    private boolean offerWind(int from, int x, int y, int z, float amount, WindField wind,
+                              VaporWeatherWind outdoorWind, FlowMeter meter) {
         var vaporOrigin = occupancy.origin();
-        var windOrigin = wind.topology().origin();
-        wind.sample(x + vaporOrigin.x() - windOrigin.x(), y + vaporOrigin.y() - windOrigin.y(),
-                z + vaporOrigin.z() - windOrigin.z(), windVector);
+        if (wind == null) {
+            Arrays.fill(windVector, 0.0f);
+        } else {
+            var windOrigin = wind.topology().origin();
+            wind.sample(x + vaporOrigin.x() - windOrigin.x(), y + vaporOrigin.y() - windOrigin.y(),
+                    z + vaporOrigin.z() - windOrigin.z(), windVector);
+        }
+        if (outdoorWind.active()) outdoorWind.addForce(vaporOrigin, x, y, z, windVector);
         float wx = windVector[0], wy = windVector[1], wz = windVector[2];
         float lengthSquared = wx * wx + wy * wy + wz * wz;
         if (lengthSquared < WindField.MIN_WIND * WindField.MIN_WIND) return false;
