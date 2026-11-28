@@ -229,11 +229,12 @@ final class WeatherSimulation implements AutoCloseable {
         float windX = 0;
         float windZ = 0;
         for (WeatherAnomaly anomaly : frame.anomalies) {
-            if (anomaly.includes(x, z, frame.gameTime)) {
-                humidity += anomaly.humidity();
-                pressure += anomaly.pressure();
-                windX += anomaly.windX();
-                windZ += anomaly.windZ();
+            float weight = anomaly.weight(x, z, frame.gameTime);
+            if (weight > 0) {
+                humidity += weight * anomaly.humidity();
+                pressure += weight * anomaly.pressure();
+                windX += weight * anomaly.windX();
+                windZ += weight * anomaly.windZ();
             }
         }
         if (humidity != 0 || pressure != 0 || windX != 0 || windZ != 0) {

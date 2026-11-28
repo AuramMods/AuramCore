@@ -14,4 +14,6 @@ public interface RegionMapSurfaceAccess {
     SurfaceMapView auram$view();
 
     void auram$addedRegion();
+
+    WeatherRadar auram$weatherRadar();
 }

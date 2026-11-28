@@ -14,6 +14,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
+import java.util.Arrays;
 
 @Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT)
 public final class WeatherClient {
@@ -24,7 +25,7 @@ public final class WeatherClient {
     static boolean clear;
     static int revision;
 
-    record Frame(int x, int z, float[] previous, float arrived, float duration, float[] values) {
+    record Frame(int x, int z, float[] previous, float arrived, float duration, float[] values, int[] packedCells) {
         float fraction(float time) {
             return Math.max(0, Math.min(1, (time - arrived) / duration));
         }
@@ -39,6 +40,31 @@ public final class WeatherClient {
     public static boolean hasWeather() {
         var level = Minecraft.getInstance().level;
         return window != null && window.radius() > 0 && level != null && level.dimension() == Level.OVERWORLD;
+    }
+
+    public static WeatherNetwork.Window radarWindow() {
+        return hasWeather() ? window : null;
+    }
+
+    /** Copy the latest server values into the radar grid in chunk order, from northwest to southeast. */
+    public static void copyRadarCells(WeatherNetwork.Window view, int[] destination) {
+        Arrays.fill(destination, 0);
+        int width = view.radius() * 2 + 1;
+        int minX = view.x() - view.radius();
+        int minZ = view.z() - view.radius();
+        int maxX = minX + width;
+        int maxZ = minZ + width;
+        for (Frame frame : FRAMES.values()) {
+            int tileX = frame.x() * TILE;
+            int tileZ = frame.z() * TILE;
+            int left = Math.max(minX, tileX);
+            int right = Math.min(maxX, tileX + TILE);
+            for (int row = Math.max(minZ, tileZ); row < Math.min(maxZ, tileZ + TILE) && left < right; row++) {
+                int source = (row - tileZ) * TILE + left - tileX;
+                int target = (row - minZ) * width + left - minX;
+                System.arraycopy(frame.packedCells(), source, destination, target, right - left);
+            }
+        }
     }
 
     public static float shaderPrecipitation(double x, double z) {
@@ -100,7 +126,7 @@ public final class WeatherClient {
                 previous[i] = current.previous[i] + (current.values[i] - current.previous[i]) * fraction;
             }
         }
-        FRAMES.put(key, new Frame(tile.x(), tile.z(), previous, now, window.interval() / 1000f, values));
+        FRAMES.put(key, new Frame(tile.x(), tile.z(), previous, now, window.interval() / 1000f, values, tile.cells()));
         revision++;
     }
 

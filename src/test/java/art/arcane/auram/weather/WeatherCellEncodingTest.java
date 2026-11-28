@@ -24,9 +24,12 @@ public class WeatherCellEncodingTest {
     @Test
     public void anomalyIsLocalAndExpiresAtTheSpecifiedTick() {
         var modifier = new WeatherAnomaly(-2, 3, 5, 25, 0.5f, -0.7f, -0.5f, 0.5f);
-        assertTrue(modifier.includes(-7, 8, 24));
-        assertFalse(modifier.includes(-8, 8, 24));
-        assertFalse(modifier.includes(-7, 8, 25));
+        assertEquals(1, modifier.weight(-2, 3, 24), 0);
+        assertEquals(0.5f, modifier.weight(-7, 3, 24), 0);
+        assertEquals(0.25f, modifier.weight(-7, 8, 24), 0);
+        assertTrue(modifier.weight(-8, 8, 24) > 0);
+        assertEquals(0, modifier.weight(-9, 3, 24), 0);
+        assertEquals(0, modifier.weight(-2, 3, 25), 0);
         var dry = new WeatherModel.Sample(0.4f, 0.4f, 0, 0);
         var target = dry.withAnomaly(modifier.humidity(), modifier.pressure(), modifier.windX(), modifier.windZ());
         assertEquals(0, dry.precipitation(), 0);

@@ -4,6 +4,7 @@ import art.arcane.auram.map.client.RegionMapSurfaceAccess;
 import art.arcane.auram.map.SurfaceMapView;
 import art.arcane.auram.map.client.FtbChunksSurface;
 import art.arcane.auram.map.client.FullscreenMapZoom;
+import art.arcane.auram.map.client.WeatherRadar;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -28,6 +29,7 @@ abstract class RegionMapSurfaceMixin extends Panel implements RegionMapSurfaceAc
     @Unique private boolean auram$regionsChanged;
     @Unique private boolean auram$hasDrawn;
     @Unique private FullscreenMapZoom auram$zoom;
+    @Unique private WeatherRadar auram$radar;
 
     protected RegionMapSurfaceMixin(Panel parent) {
         super(parent);
@@ -131,6 +133,25 @@ abstract class RegionMapSurfaceMixin extends Panel implements RegionMapSurfaceAc
     @Override
     public void auram$addedRegion() {
         auram$regionsChanged = true;
+    }
+
+    @Override
+    public WeatherRadar auram$weatherRadar() {
+        if (auram$radar == null) auram$radar = new WeatherRadar((RegionMapPanel) (Object) this, largeMap);
+        return auram$radar;
+    }
+
+    @Inject(method = "addWidgets", at = @At(value = "FIELD",
+            target = "Ldev/ftb/mods/ftbchunks/api/client/event/MapIconEvent;LARGE_MAP:Ldev/architectury/event/Event;"))
+    private void auram$addWeatherBetweenTilesAndIcons(CallbackInfo ci) {
+        add(auram$weatherRadar());
+    }
+
+    @Inject(method = "draw", at = @At(value = "INVOKE",
+            target = "Ldev/ftb/mods/ftblibrary/ui/Panel;draw(Lnet/minecraft/client/gui/GuiGraphics;Ldev/ftb/mods/ftblibrary/ui/Theme;IIII)V"))
+    private void auram$alignWeatherRadar(GuiGraphics graphics, Theme theme, int x, int y, int w, int h,
+                                        CallbackInfo ci) {
+        auram$weatherRadar().align(regionMinX, regionMinZ, largeMap.getRegionTileSize());
     }
 
     @Inject(method = "draw", at = @At("HEAD"))

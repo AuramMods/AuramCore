@@ -3,6 +3,7 @@ package art.arcane.auram.mixin.ftbchunks;
 import art.arcane.auram.client.menu.AuramMenu;
 import art.arcane.auram.map.client.FullscreenMapFling;
 import art.arcane.auram.map.client.RegionMapSurfaceAccess;
+import art.arcane.auram.map.client.WeatherRadar;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -46,6 +47,7 @@ abstract class LargeMapNavigationMixin extends BaseScreen {
     @Unique private final FullscreenMapFling auram$fling = new FullscreenMapFling();
     @Unique private boolean auram$seededView;
     @Unique private int auram$maximumZoom = 1024;
+    @Unique private Button[] auram$radarButtons;
 
     @Inject(method = "drawDefaultBackground", at = @At("HEAD"))
     private void auram$useMenuView(GuiGraphics graphics, CallbackInfoReturnable<Boolean> result) {
@@ -194,6 +196,17 @@ abstract class LargeMapNavigationMixin extends BaseScreen {
         return (RegionMapSurfaceAccess) regionPanel;
     }
 
+    @Inject(method = "addWidgets", at = @At("RETURN"))
+    private void auram$addRadarButtons(CallbackInfo ci) {
+        var radar = auram$mapSurface().auram$weatherRadar();
+        var layers = WeatherRadar.Layer.values();
+        auram$radarButtons = new Button[layers.length];
+        for (int i = 0; i < layers.length; i++) {
+            auram$radarButtons[i] = radar.button(layers[i]);
+            add(auram$radarButtons[i]);
+        }
+    }
+
     @Inject(method = "alignWidgets", at = @At("RETURN"))
     private void auram$placeMapToolsBelowHeader(CallbackInfo ci) {
         auram$shift(claimChunksButton);
@@ -201,6 +214,11 @@ abstract class LargeMapNavigationMixin extends BaseScreen {
         auram$shift(infoButton);
         auram$shift(infoSortScreen);
         auram$shift(clearDeathpointsButton);
+        if (auram$radarButtons != null) {
+            for (int i = 0; i < auram$radarButtons.length; i++) {
+                auram$radarButtons[i].setPosAndSize(width - 20, AuramMenu.BAR_HEIGHT + 2 + i * 20, 18, 18);
+            }
+        }
     }
 
     @Unique
