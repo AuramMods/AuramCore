@@ -6,9 +6,12 @@ import art.arcane.adapt.platform.value.Id;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import dev.ftb.mods.ftblibrary.config.ConfigGroup;
+import dev.ftb.mods.ftblibrary.icon.Icon;
+import dev.ftb.mods.ftblibrary.icon.ItemIcon;
 import dev.ftb.mods.ftbquests.quest.Quest;
 import dev.ftb.mods.ftbquests.quest.reward.Reward;
 import dev.ftb.mods.ftbquests.quest.reward.RewardType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -97,7 +100,18 @@ public abstract class AdaptQuestReward extends Reward implements PersonalQuestRe
 
     @Override
     public Component getAltTitle() {
-        return Component.translatable("auram.quest.reward." + kind().path, amount, skill);
+        String key = "auram.quest.reward." + kind().path;
+        if (kind() == Kind.POWER) return Component.translatable(key, amount);
+        return Component.translatable(key, amount, AuramSkills.displayName(skill).orElse(skill));
+    }
+
+    @Override
+    public Icon getAltIcon() {
+        if (kind() == Kind.POWER) return super.getAltIcon();
+        return AuramSkills.itemIcon(skill)
+                .flatMap(BuiltInRegistries.ITEM::getOptional)
+                .<Icon>map(ItemIcon::getItemIcon)
+                .orElseGet(super::getAltIcon);
     }
 
     @Override

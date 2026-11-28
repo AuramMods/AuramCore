@@ -1,7 +1,7 @@
 package art.arcane.auram.compat.thaumcraft;
 
 import dev.ftb.mods.ftblibrary.config.ConfigGroup;
-import dev.ftb.mods.ftblibrary.icon.ItemIcon;
+import dev.ftb.mods.ftblibrary.icon.ImageIcon;
 import dev.ftb.mods.ftbquests.quest.Quest;
 import dev.ftb.mods.ftbquests.quest.TeamData;
 import dev.ftb.mods.ftbquests.quest.task.AbstractBooleanTask;
@@ -12,7 +12,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Items;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.common.util.FakePlayer;
@@ -31,7 +30,8 @@ public final class ThaumcraftResearchTask extends AbstractBooleanTask {
 
     public static void register() {
         type = TaskTypes.register(ResourceLocation.fromNamespaceAndPath("auram", "thaumcraft_research"),
-                ThaumcraftResearchTask::new, () -> ItemIcon.getItemIcon(Items.BOOK));
+                ThaumcraftResearchTask::new, () -> new ImageIcon(ResourceLocation.fromNamespaceAndPath(
+                        "thaumaturge", "textures/research/r_researcher1.png")));
     }
 
     @Override

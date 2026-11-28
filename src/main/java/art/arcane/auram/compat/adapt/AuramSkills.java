@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -101,6 +102,16 @@ public final class AuramSkills {
         }
         registrar.messages(messages.build());
         registrar.listener(new ProgressGuard());
+    }
+
+    /** The same public-facing metadata used to register the Adapt line. */
+    public static Optional<String> displayName(String id) {
+        return Optional.ofNullable(LINES.get(id)).map(Definition::name);
+    }
+
+    /** The item used as the Adapt line's icon. */
+    public static Optional<ResourceLocation> itemIcon(String id) {
+        return Optional.ofNullable(LINES.get(id)).map(Definition::icon);
     }
 
     public static boolean isManaged(String id) {
