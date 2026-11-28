@@ -2,6 +2,7 @@ package art.arcane.auram.mixin.ftbchunks;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.client.MinimapFeather;
+import art.arcane.auram.weather.client.WeatherRadarTexture;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -35,21 +36,37 @@ abstract class MinimapOverlayMixin {
             from = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;setShaderTexture(II)V"),
             to = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;disableDepthTest()V")),
             at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/Tesselator;end()V", remap = true))
-    private void auram$featherCircularTerrain(Tesselator tessellator, Operation<Void> draw,
-                                             @Local(name = "offX") float centerU,
-                                             @Local(name = "offZ") float centerV,
-                                             @Local(name = "zws") float uvRadius) {
-        if (auram$useFeather()) {
+    private void auram$drawRadarWithTerrain(Tesselator tessellator, Operation<Void> draw,
+                                            @Local(name = "offX") float centerU,
+                                            @Local(name = "offZ") float centerV,
+                                            @Local(name = "zws") float uvRadius,
+                                            @Local(name = "playerX") double playerX,
+                                            @Local(name = "playerZ") double playerZ,
+                                            @Local(name = "zoom0") float zoom) {
+        boolean circular = auram$useFeather();
+        var radar = MinimapFeather.isLoaded() ? WeatherRadarTexture.snapshot() : null;
+        if (circular || radar != null) {
             // The terrain quad's UVs already carry its moving center and zoom. The shader clips
             // the circle itself, so this draw does not need FTB's depth-only hard mask.
-            RenderSystem.disableDepthTest();
+            if (circular) RenderSystem.disableDepthTest();
             // Other HUD draws can change blending without invalidating the cached shader blend mode.
             RenderSystem.enableBlend();
             RenderSystem.blendEquation(GL14.GL_FUNC_ADD);
             RenderSystem.defaultBlendFunc();
-            MinimapFeather.use(centerU, centerV, uvRadius);
+            MinimapFeather.use(centerU, centerV, uvRadius, circular);
         }
-        draw.call(tessellator);
+        if (radar == null) {
+            draw.call(tessellator);
+            return;
+        }
+        int previousTexture = RenderSystem.getShaderTexture(1);
+        MinimapFeather.setRadarBounds(radar, playerX, playerZ, zoom);
+        RenderSystem.setShaderTexture(1, WeatherRadarTexture.textureId());
+        try {
+            draw.call(tessellator);
+        } finally {
+            RenderSystem.setShaderTexture(1, previousTexture);
+        }
     }
 
     @WrapOperation(method = "renderHud", slice = @Slice(

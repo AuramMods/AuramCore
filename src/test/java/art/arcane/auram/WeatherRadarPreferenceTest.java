@@ -1,0 +1,43 @@
+package art.arcane.auram;
+
+import art.arcane.auram.weather.WeatherRadarLayer;
+import art.arcane.auram.weather.client.WeatherRadarTexture;
+import com.electronwill.nightconfig.core.file.CommentedFileConfig;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import static org.junit.Assert.assertEquals;
+
+public class WeatherRadarPreferenceTest {
+    @Rule
+    public final TemporaryFolder directory = new TemporaryFolder();
+
+    @Test
+    public void retainsTheSelectedLayerAndOffAcrossConfigReloads() throws Exception {
+        var file = directory.getRoot().toPath().resolve("auram-client.toml");
+        var setting = AuramConfig.CLIENT.weatherRadarLayer;
+        var spec = AuramConfig.CLIENT_SPEC;
+        try {
+            try (var config = CommentedFileConfig.builder(file).sync().build()) {
+                config.load();
+                spec.setConfig(config);
+                assertEquals(WeatherRadarLayer.OFF, setting.get());
+                WeatherRadarTexture.toggle(WeatherRadarLayer.WIND);
+            }
+            try (var config = CommentedFileConfig.builder(file).sync().build()) {
+                config.load();
+                spec.setConfig(config);
+                assertEquals(WeatherRadarLayer.WIND, setting.get());
+                WeatherRadarTexture.toggle(WeatherRadarLayer.WIND);
+            }
+            try (var config = CommentedFileConfig.builder(file).sync().build()) {
+                config.load();
+                spec.setConfig(config);
+                assertEquals(WeatherRadarLayer.OFF, setting.get());
+            }
+        } finally {
+            spec.setConfig(null);
+        }
+    }
+}

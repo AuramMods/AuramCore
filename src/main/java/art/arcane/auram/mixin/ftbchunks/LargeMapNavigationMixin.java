@@ -3,7 +3,7 @@ package art.arcane.auram.mixin.ftbchunks;
 import art.arcane.auram.client.menu.AuramMenu;
 import art.arcane.auram.map.client.FullscreenMapFling;
 import art.arcane.auram.map.client.RegionMapSurfaceAccess;
-import art.arcane.auram.map.client.WeatherRadar;
+import art.arcane.auram.weather.WeatherRadarLayer;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -199,11 +199,14 @@ abstract class LargeMapNavigationMixin extends BaseScreen {
     @Inject(method = "addWidgets", at = @At("RETURN"))
     private void auram$addRadarButtons(CallbackInfo ci) {
         var radar = auram$mapSurface().auram$weatherRadar();
-        var layers = WeatherRadar.Layer.values();
-        auram$radarButtons = new Button[layers.length];
-        for (int i = 0; i < layers.length; i++) {
-            auram$radarButtons[i] = radar.button(layers[i]);
-            add(auram$radarButtons[i]);
+        var layers = WeatherRadarLayer.values();
+        auram$radarButtons = new Button[layers.length - 1];
+        int index = 0;
+        for (var layer : layers) {
+            if (layer == WeatherRadarLayer.OFF) continue;
+            Button button = radar.button(layer);
+            auram$radarButtons[index++] = button;
+            add(button);
         }
     }
 

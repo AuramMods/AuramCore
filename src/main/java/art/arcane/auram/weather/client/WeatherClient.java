@@ -201,6 +201,7 @@ public final class WeatherClient {
     private static void resetWindow() {
         window = null;
         FRAMES.clear();
+        WeatherRadarTexture.release();
         revision++;
     }
 

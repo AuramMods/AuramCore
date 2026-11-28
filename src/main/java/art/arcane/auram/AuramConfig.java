@@ -1,11 +1,16 @@
 package art.arcane.auram;
 
+import art.arcane.auram.weather.WeatherRadarLayer;
 import net.minecraftforge.common.ForgeConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
 
 public class AuramConfig {
     public static final Common COMMON;
     public static final ForgeConfigSpec COMMON_SPEC;
+    private static final Pair<Client, ForgeConfigSpec> CLIENT_CONFIG =
+            new ForgeConfigSpec.Builder().configure(Client::new);
+    public static final Client CLIENT = CLIENT_CONFIG.getLeft();
+    public static final ForgeConfigSpec CLIENT_SPEC = CLIENT_CONFIG.getRight();
     private static final Pair<Server, ForgeConfigSpec> SERVER_CONFIG =
             new ForgeConfigSpec.Builder().configure(Server::new);
     public static final Server SERVER = SERVER_CONFIG.getLeft();
@@ -15,6 +20,15 @@ public class AuramConfig {
         final Pair<Common, ForgeConfigSpec> specPair = new ForgeConfigSpec.Builder().configure(Common::new);
         COMMON_SPEC = specPair.getRight();
         COMMON = specPair.getLeft();
+    }
+
+    public static final class Client {
+        public final ForgeConfigSpec.EnumValue<WeatherRadarLayer> weatherRadarLayer;
+
+        private Client(ForgeConfigSpec.Builder builder) {
+            weatherRadarLayer = builder.comment("Selected weather overlay for the fullscreen map and minimap.")
+                    .defineEnum("weatherRadarLayer", WeatherRadarLayer.OFF);
+        }
     }
 
     public static final class Server {

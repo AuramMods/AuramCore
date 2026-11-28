@@ -1,6 +1,7 @@
 package art.arcane.auram.client;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.weather.WeatherNetwork;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -29,8 +30,18 @@ public final class MinimapFeather {
         return shader != null;
     }
 
-    public static void use(float centerU, float centerV, float uvRadius) {
+    public static void use(float centerU, float centerV, float uvRadius, boolean circular) {
         shader.safeGetUniform("MinimapBounds").set(centerU, centerV, uvRadius);
+        shader.safeGetUniform("CircularMinimap").set(circular ? 1 : 0);
+        shader.safeGetUniform("RadarBounds").set(0f, 0f, 0f);
         RenderSystem.setShader(() -> shader);
+    }
+
+    public static void setRadarBounds(WeatherNetwork.Window snapshot, double blockX, double blockZ, float zoom) {
+        int side = snapshot.radius() * 2 + 1;
+        float centerU = (float) ((blockX / 16.0 - (snapshot.x() - snapshot.radius())) / side);
+        float centerV = (float) ((blockZ / 16.0 - (snapshot.z() - snapshot.radius())) / side);
+        // FTB shows seven chunks of radius at zoom 1, around its interpolated player position.
+        shader.safeGetUniform("RadarBounds").set(centerU, centerV, 7f / (zoom * side));
     }
 }

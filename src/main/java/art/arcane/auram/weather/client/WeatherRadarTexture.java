@@ -1,0 +1,129 @@
+package art.arcane.auram.weather.client;
+
+import art.arcane.auram.Auram;
+import art.arcane.auram.AuramConfig;
+import art.arcane.auram.weather.WeatherCellEncoding;
+import art.arcane.auram.weather.WeatherNetwork;
+import art.arcane.auram.weather.WeatherRadarLayer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+
+/** Shared colorized weather snapshot for the fullscreen map and minimap. */
+public final class WeatherRadarTexture {
+    public static final ResourceLocation LOCATION = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "weather_radar");
+    private static final long REFRESH_NANOS = 2_000_000_000L;
+    private static final int MAX_ALPHA = 204;
+    private static DynamicTexture texture;
+    private static int[] cells;
+    private static WeatherNetwork.Window sampled;
+    private static WeatherRadarLayer sampledLayer;
+    private static long nextRefresh;
+
+    private WeatherRadarTexture() {}
+
+    public static void toggle(WeatherRadarLayer requested) {
+        var preference = AuramConfig.CLIENT.weatherRadarLayer;
+        var layer = preference.get() == requested ? WeatherRadarLayer.OFF : requested;
+        preference.set(layer);
+        preference.save();
+        if (layer == WeatherRadarLayer.OFF) release();
+    }
+
+    public static WeatherNetwork.Window snapshot() {
+        var layer = AuramConfig.CLIENT.weatherRadarLayer.get();
+        var view = layer == WeatherRadarLayer.OFF ? null : WeatherClient.radarWindow();
+        if (view == null) {
+            release();
+            return null;
+        }
+        long now = System.nanoTime();
+        if (sampled == null || sampledLayer != layer || sampled.id() != view.id()
+                || sampled.radius() != view.radius() || now >= nextRefresh) {
+            refresh(view, layer);
+            nextRefresh = now + REFRESH_NANOS;
+        }
+        return sampled;
+    }
+
+    public static int textureId() {
+        return texture.getId();
+    }
+
+    private static void refresh(WeatherNetwork.Window view, WeatherRadarLayer layer) {
+        int radius = view.radius();
+        int side = radius * 2 + 1;
+        if (texture == null || cells.length != side * side) {
+            release();
+            cells = new int[side * side];
+            texture = new DynamicTexture(side, side, false);
+            Minecraft.getInstance().getTextureManager().register(LOCATION, texture);
+        }
+        WeatherClient.copyRadarCells(view, cells);
+        var image = texture.getPixels();
+        for (int z = 0; z < side; z++) {
+            for (int x = 0; x < side; x++) {
+                image.setPixelRGBA(x, z, pixel(layer, cells[z * side + x], x - radius, z - radius, radius));
+            }
+        }
+        texture.upload();
+        texture.setFilter(true, false);
+        sampled = view;
+        sampledLayer = layer;
+    }
+
+    static int pixel(WeatherRadarLayer layer, int cell, int dx, int dz, int radius) {
+        if (!WeatherCellEncoding.valid(cell)) return 0;
+        float limit = radius;
+        float inner = limit - Math.max(2.5f, limit * 0.20f);
+        float distance = Mth.sqrt(dx * dx + dz * dz);
+        float feather = Mth.clamp((limit - distance) / (limit - inner), 0, 1);
+        feather *= feather * (3 - 2 * feather);
+        float intensity;
+        int color;
+        switch (layer) {
+            case HUMIDITY -> {
+                float humidity = WeatherCellEncoding.humidity(cell);
+                intensity = 0.30f + 0.70f * humidity;
+                color = gradient(0xb07a43, 0x45eadf, humidity);
+            }
+            case PRESSURE -> {
+                float pressure = WeatherCellEncoding.pressure(cell);
+                intensity = 0.45f + 0.55f * Math.abs(pressure * 2 - 1);
+                color = gradient(0x8957fa, 0xffc050, pressure);
+            }
+            case WIND -> {
+                float x = WeatherCellEncoding.windX(cell);
+                float z = WeatherCellEncoding.windZ(cell);
+                intensity = Math.min(1, Mth.sqrt(x * x + z * z));
+                // Hue proceeds clockwise from east through south, west and north.
+                float hue = (float) (Mth.atan2(z, x) / (2 * Math.PI) + 1) % 1;
+                color = Mth.hsvToRgb(hue, 0.75f, 1);
+            }
+            case PRECIPITATION -> {
+                intensity = WeatherCellEncoding.precipitation(cell);
+                color = gradient(0x44bdeb, 0xff8156, intensity);
+            }
+            default -> throw new AssertionError(layer);
+        }
+        int alpha = Math.round(MAX_ALPHA * intensity * feather);
+        return (alpha << 24) | ((color & 255) << 16) | (color & 0xff00) | (color >>> 16);
+    }
+
+    private static int gradient(int from, int to, float amount) {
+        int red = (int) Mth.lerp(amount, from >>> 16, to >>> 16);
+        int green = (int) Mth.lerp(amount, from >>> 8 & 255, to >>> 8 & 255);
+        int blue = (int) Mth.lerp(amount, from & 255, to & 255);
+        return (red << 16) | (green << 8) | blue;
+    }
+
+    static void release() {
+        if (texture != null) {
+            Minecraft.getInstance().getTextureManager().release(LOCATION);
+            texture = null;
+        }
+        cells = null;
+        sampled = null;
+    }
+}
