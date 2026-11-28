@@ -78,12 +78,14 @@ public final class TuningSmoke {
         CompoundTag expected;
         int phase,queued,completed,tickNumber,peakPool,peakActive;
         final Map<String, Object> schedulingAtStart;
+        final BetterSnowyBiomeSmoke.Replay snowy;
         long tickStart,lastTickStart,start,lastBatch,chunkFinishedAt,cpuStart,allocatedStart,mainCpuStart,peakHeap,nbtSaves;
         Recording recording;
 
         Run(MinecraftServer server) throws Exception {
             this.server=server;level=server.overworld();
             schedulingAtStart = SchedulingSmoke.capture();
+            snowy = Boolean.getBoolean("auram.tuning.snowy") ? new BetterSnowyBiomeSmoke.Replay(server) : null;
             threads.setThreadAllocatedMemoryEnabled(true);threads.setThreadCpuTimeEnabled(true);
             level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false,server);
             level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false,server);
@@ -117,15 +119,18 @@ public final class TuningSmoke {
                 lastTickStart=tickStart;
             }
             int total=(phase==1?warmupBatches:measuredBatches)*batchSize;
+            ChunkPos firstRequest = null;
             while(pending.size()<batchSize && queued<total) {
                 int origin = phase == 1 ? 20 : measuredOrigin;
                 int x = origin + queued % 10, z = origin + queued / 10;
                 var position = new ChunkPos(x, z);
+                if (firstRequest == null) firstRequest = position;
                 long requestedAt = System.nanoTime();
                 level.getChunkSource().addRegionTicket(replayTicket, position, 0, position);
                 pending.add(new Job(position, requestedAt));
                 queued++;
             }
+            if (phase == 2 && firstRequest != null && snowy != null) snowy.onColdRequest(firstRequest);
         }
         void initializeEntities() throws Exception {
             for(int i=0;i<entities;i++) {
@@ -221,6 +226,7 @@ public final class TuningSmoke {
             result.put("core_version",ModList.get().getModContainerById("auram").orElseThrow().getModInfo().getVersion().toString());
             result.put("loaded_mod_count",ModList.get().getMods().size());
             result.put("jfr",summarizeRecording());
+            if (snowy != null) result.put("snowy_biomes", snowy.metrics());
             if (!lithoStarts.isEmpty()) result.put("lithostitched_starts", lithoStarts);
             // Fingerprinting is outside the timed/allocation measurement window.
             MessageDigest digest=MessageDigest.getInstance("SHA-256");ByteBuffer integer=ByteBuffer.allocate(4);
@@ -231,7 +237,9 @@ public final class TuningSmoke {
                 }
             }
             result.put("generated_block_fingerprint",HexFormat.of().formatHex(digest.digest()));
-            result.put("scope","Playerless disposable server, contiguous vanilla generation tickets, forced origin and fixed entity NBT serialization load. Chunk throughput ends at the last completed request. Startup, fingerprinting and shutdown are outside workload metrics.");
+            result.put("scope", "Disposable server with contiguous vanilla generation tickets, forced origin and fixed entity NBT serialization load. "
+                    + (snowy == null ? "" : "Two player positions are present only during installed Better Snowy Biomes callbacks. ")
+                    + "Chunk throughput ends at the last completed request. Startup, fingerprinting and shutdown are outside workload metrics.");
             Files.writeString(Path.of("tuning-benchmark.json"),new GsonBuilder().setPrettyPrinting().create().toJson(result)+"\n");
             Files.writeString(Path.of("auram-tuning-pass.txt"),"PASS live FULL chunk workload, tick/allocation/GC metrics and block fingerprint\n");
             LogUtils.getLogger().info("[AURAM TUNING] PASS {} chunks/s, {} ticks",completed/chunkSeconds,ticks.size());

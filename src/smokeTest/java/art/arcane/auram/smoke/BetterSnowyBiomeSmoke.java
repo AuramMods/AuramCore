@@ -124,6 +124,46 @@ final class BetterSnowyBiomeSmoke {
                         "synchronous_pending_lookups_forbidden", !control, "cases", coldTimes.size())));
     }
 
+    static final class Replay {
+        private final MinecraftServer server;
+        private final ServerLevel level;
+        private final List<ServerPlayer> players;
+        private final List<Double> times = new ArrayList<>();
+        private int readyDuringCallback;
+
+        Replay(MinecraftServer server) {
+            this.server = server;
+            level = server.overworld();
+            players = List.of(new ServerPlayer(server, level, new GameProfile(new UUID(0, 611), "SnowyReplayA")),
+                    new ServerPlayer(server, level, new GameProfile(new UUID(0, 612), "SnowyReplayB")));
+            server.getFunctions().get(NORMAL).orElseThrow();
+            server.getFunctions().get(SNOWY).orElseThrow();
+        }
+
+        void onColdRequest(ChunkPos request) {
+            var cache = level.getChunkSource();
+            ((ChunkCacheProbe) cache).auramSmoke$runDistanceManagerUpdates();
+            if (!cache.hasChunk(request.x, request.z) || cache.getChunkNow(request.x, request.z) != null) return;
+
+            // The first scheduled box from each position is inside this newly requested chunk.
+            double x = request.getMinBlockX() + 256.5;
+            double z = request.getMinBlockZ() + 256.5;
+            players.get(0).setPos(x, Y, z);
+            players.get(1).setPos(x + 4, Y, z);
+            var callback = new FunctionCallback(times.size() % 2 == 0 ? NORMAL : SNOWY);
+            var events = server.getWorldData().overworldData().getScheduledEvents();
+            long start = System.nanoTime();
+            playersPresent(server, players, () -> callback.handle(server, events, level.getGameTime()));
+            times.add((System.nanoTime() - start) / 1e6);
+            if (cache.getChunkNow(request.x, request.z) != null) readyDuringCallback++;
+        }
+
+        Map<String, Object> metrics() {
+            return Map.of("cold_batches", times.size(), "full_chunk_ready_during_callback", readyDuringCallback,
+                    "callback_ms", times);
+        }
+    }
+
     private static void tickEnd(MinecraftServer server) {
         MinecraftForge.EVENT_BUS.post(new TickEvent.ServerTickEvent(TickEvent.Phase.END, () -> true, server));
     }
