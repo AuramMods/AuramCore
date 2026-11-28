@@ -50,9 +50,9 @@ final class WeatherModel {
 
     record Transport(float reach, float relaxation, float diffusion) {
         static Transport forPass(double chase, int intervalMillis) {
-            // Keep the maximum backtrace to four chunks, even with a long update interval.
-            int windMillis = Math.min(intervalMillis, 4_000 / 3);
-            float reach = 3.0f * windMillis / 1000.0f;
+            // Move up to six chunks per second before the crosswind, with an eight-chunk cap per pass.
+            int windMillis = Math.min(intervalMillis, 8_000 / 6);
+            float reach = 6.0f * windMillis / 1000.0f;
             // Mix transported air over the time represented by the backtrace.
             return new Transport(reach, alpha(Math.min(chase, 0.15), windMillis), alpha(0.32, intervalMillis));
         }
@@ -65,45 +65,56 @@ final class WeatherModel {
 
         float strength = unit((float) Math.sqrt(local.windX * local.windX + local.windZ * local.windZ));
         float windWeight = unit(strength * 1.65f);
-        float localHumidity = local.humidity;
-        float localPressure = local.pressure;
-        if (windWeight < 1.0f) {
-            // A weaker exchange with immediate neighbors keeps calm fronts from forming hard borders.
-            Sample w = sampleOr(previous, chunkX - 1, chunkZ, center);
-            Sample e = sampleOr(previous, chunkX + 1, chunkZ, center);
-            Sample n = sampleOr(previous, chunkX, chunkZ - 1, center);
-            Sample s = sampleOr(previous, chunkX, chunkZ + 1, center);
-            float diffusion = pass.diffusion * mix(1.0f, 0.16f, strength);
-            localHumidity = mix(local.humidity, (w.humidity + e.humidity + n.humidity + s.humidity) * 0.25f, diffusion);
-            localPressure = mix(local.pressure, (w.pressure + e.pressure + n.pressure + s.pressure) * 0.25f, diffusion);
+        // Exchange a little air with immediate neighbors even while the storm is being carried downwind.
+        Sample w = sampleOr(previous, chunkX - 1, chunkZ, center);
+        Sample e = sampleOr(previous, chunkX + 1, chunkZ, center);
+        Sample n = sampleOr(previous, chunkX, chunkZ - 1, center);
+        Sample s = sampleOr(previous, chunkX, chunkZ + 1, center);
+        float nearbyHumidity = (w.humidity + e.humidity + n.humidity + s.humidity) * 0.25f;
+        float nearbyPressure = (w.pressure + e.pressure + n.pressure + s.pressure) * 0.25f;
+        float diffusion = pass.diffusion * mix(1.0f, 0.30f, strength);
+        if (windWeight == 0.0f) {
+            return new Sample(mix(local.humidity, nearbyHumidity, diffusion),
+                    mix(local.pressure, nearbyPressure, diffusion), local.windX, local.windZ);
         }
-        if (windWeight == 0.0f) return new Sample(localHumidity, localPressure, local.windX, local.windZ);
 
         // Follow the procedural wind's curls, with a small varying crosswind in wet air.
         double x = (chunkX + 0.5) / 15.0 + weatherSeconds / 83.0;
         double z = (chunkZ + 0.5) / 15.0 - weatherSeconds / 109.0;
         float turn = (noise(transportSeed, x, z) - 0.5f) * (0.34f + 0.48f * center.precipitation());
+        float halfReach = pass.reach * 0.5f;
+        Sample midway = center;
+        if (halfReach * strength > 0.5f) {
+            midway = sampleLinear(previous, chunkX, chunkZ, -local.windX * halfReach, -local.windZ * halfReach, center);
+            float shear = local.windX * midway.windZ - local.windZ * midway.windX;
+            turn += 0.72f * Math.max(-0.75f, Math.min(0.75f, shear / Math.max(0.15f, strength * strength)));
+        }
         float dx = (turn * local.windZ - local.windX) * pass.reach;
         float dz = (-turn * local.windX - local.windZ) * pass.reach;
+
+        // Follow the stronger flow and spread a share of it along the path on longer sweeps.
+        Sample upstream = sampleLinear(previous, chunkX, chunkZ, dx, dz, center);
+        float smear = 0.32f * unit((Math.max(Math.abs(dx), Math.abs(dz)) - 2.0f) / 4.0f);
+        if (smear > 0.0f) upstream = upstream.chase(midway, smear);
+        float humidity = mix(upstream.humidity, target.humidity, pass.relaxation);
+        float pressure = mix(upstream.pressure, target.pressure, pass.relaxation);
+        return new Sample(unit(mix(mix(local.humidity, humidity, windWeight), nearbyHumidity, diffusion)),
+                unit(mix(mix(local.pressure, pressure, windWeight), nearbyPressure, diffusion)), local.windX, local.windZ);
+    }
+
+    private static Sample sampleLinear(Snapshot previous, int x, int z, float dx, float dz, Sample fallback) {
+        // Keep the fractional offset separate from the world coordinates at large distances.
         int west = (int) Math.floor(dx);
         int north = (int) Math.floor(dz);
         float fx = dx - west;
         float fz = dz - north;
-        west += chunkX;
-        north += chunkZ;
-
-        // Trace back into the previous sweep. Interpolation makes the tail continuous across cells.
-        Sample nw = sampleOr(previous, west, north, center);
-        Sample ne = sampleOr(previous, west + 1, north, center);
-        Sample sw = sampleOr(previous, west, north + 1, center);
-        Sample se = sampleOr(previous, west + 1, north + 1, center);
-        float humidity = mix(mix(nw.humidity, ne.humidity, fx), mix(sw.humidity, se.humidity, fx), fz);
-        float pressure = mix(mix(nw.pressure, ne.pressure, fx), mix(sw.pressure, se.pressure, fx), fz);
-
-        humidity = mix(humidity, target.humidity, pass.relaxation);
-        pressure = mix(pressure, target.pressure, pass.relaxation);
-        return new Sample(unit(mix(localHumidity, humidity, windWeight)),
-                unit(mix(localPressure, pressure, windWeight)), local.windX, local.windZ);
+        west += x;
+        north += z;
+        Sample nw = sampleOr(previous, west, north, fallback);
+        Sample ne = sampleOr(previous, west + 1, north, fallback);
+        Sample sw = sampleOr(previous, west, north + 1, fallback);
+        Sample se = sampleOr(previous, west + 1, north + 1, fallback);
+        return nw.chase(ne, fx).chase(sw.chase(se, fx), fz);
     }
 
     private static Sample sampleOr(Snapshot previous, int x, int z, Sample fallback) {

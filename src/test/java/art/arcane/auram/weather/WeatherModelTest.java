@@ -60,6 +60,25 @@ public class WeatherModelTest {
         }
     }
 
+    @Test
+    public void fasterWindsBendMoistureAndPressureIntoTheShear() {
+        var model = new WeatherModel(9);
+        var pass = WeatherModel.Transport.forPass(0.15, 1000);
+        assertEquals(6.0f, pass.reach(), 0);
+        assertEquals(8.0f, WeatherModel.Transport.forPass(0.15, 10000).reach(), 0.005f);
+        var dry = new WeatherModel.Sample(0.25f, 0.60f, 1, 0);
+        var bent = new WeatherModel.Sample(0.25f, 0.60f, 0, 1);
+        var wet = new WeatherModel.Sample(1, 0, 1, 0);
+        WeatherModel.Snapshot straight = (x, z) -> x <= -4 && z <= -2 ? wet : dry;
+        WeatherModel.Snapshot shear = (x, z) -> x <= -4 && z <= -2 ? wet : x <= -1 ? bent : dry;
+        var straightResult = model.transport(dry, dry, 0, 0, 0, pass, straight);
+        var bentResult = model.transport(dry, dry, 0, 0, 0, pass, shear);
+        assertTrue(bentResult.humidity() > straightResult.humidity() + 0.20f);
+        assertTrue(bentResult.pressure() < straightResult.pressure() - 0.15f);
+        assertEquals(dry.windX(), bentResult.windX(), 0);
+        assertEquals(dry.windZ(), bentResult.windZ(), 0);
+    }
+
     private static void assertTail(int direction, int interval) {
         var model = new WeatherModel(42);
         var pass = WeatherModel.Transport.forPass(1.0, interval);
