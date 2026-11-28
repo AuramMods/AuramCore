@@ -16,6 +16,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (optionalTarget == null) return true;
         try {
             var provider = MixinService.getService().getBytecodeProvider();
+            if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")) {
+                provider.getClassNode("art.arcane.adapt.api.AdaptApi");
+            }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
                     || mixinClassName.startsWith("art.arcane.auram.mixin.questadapt."))
                     && !optionalTarget.equals(targetClassName)) {
@@ -54,6 +57,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.") && mixinClassName.endsWith("VaporMixin")) {
             return "com.leclowndu93150.thaumaturge.content.crucible.BlockEntityCrucible";
+        }
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")) {
+            return "com.leclowndu93150.thaumaturge.api.capability.PlayerResearchAccess";
         }
         if (mixinClassName.equals("art.arcane.auram.mixin.tconstruct.BlissCastingPreviewMixin")) {
             return "net.irisshaders.iris.uniforms.CapturedRenderingState";

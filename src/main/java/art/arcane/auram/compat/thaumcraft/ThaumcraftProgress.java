@@ -33,6 +33,7 @@ public final class ThaumcraftProgress {
 
     public static void register(ContentRegistrar registrar) {
         enrollment = registrar.playerSection("thaumcraft_enrollment", Enrollment.class, Enrollment::new);
+        ThaumcraftAdaptations.register(registrar);
     }
 
     static boolean hasResearch(ServerPlayer player, ResourceLocation id, boolean discovered) {
