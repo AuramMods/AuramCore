@@ -71,6 +71,7 @@
     "customnetherportals.PortalChunkReadMixin",
     "minecraft.StarterBookRewardsMixin",
     "minecraft.FluidReadinessMixin",
+    "minecraft.DatapackFunctionTimingMixin",
     "minecraft.BetterSnowyCallbackMixin",
     "minecraft.FillBiomeCommandMixin",
     "minecraft.ChunkBiomeRangeMixin",
