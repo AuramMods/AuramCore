@@ -21,7 +21,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         boolean mysticism = mixinClassName.startsWith("art.arcane.auram.mixin.mysticism.");
         boolean psionic = mixinClassName.startsWith("art.arcane.auram.mixin.psionic.");
         boolean integrator = mixinClassName.startsWith("art.arcane.auram.mixin.integrator.");
-        String optionalTarget = integrator ? "org.cyclops.integrateddynamics.IntegratedDynamics" : psionic ? "vazkii.psi.common.Psi" : mysticism ? "com.blakebr0.mysticalagriculture.MysticalAgriculture" : electrician
+        boolean pneumatics = mixinClassName.startsWith("art.arcane.auram.mixin.pneumatics.");
+        String optionalTarget = pneumatics ? "me.desht.pneumaticcraft.PneumaticCraftRepressurized" : integrator ? "org.cyclops.integrateddynamics.IntegratedDynamics" : psionic ? "vazkii.psi.common.Psi" : mysticism ? "com.blakebr0.mysticalagriculture.MysticalAgriculture" : electrician
                 ? mixinClassName.endsWith(".MenuClickMixin") ? "mrtjp.projectred.core.ProjectRedCore" : targetClassName
                 : optionalTarget(mixinClassName);
         if (optionalTarget == null) return true;
@@ -46,11 +47,11 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || isCreationistMixin(mixinClassName)
                     || isWickedMixin(mixinClassName)
                     || isDraconicMixin(mixinClassName)
-                    || isButcherMixin(mixinClassName) || electrician || mysticism || psionic || integrator) {
+                    || isButcherMixin(mixinClassName) || electrician || mysticism || psionic || integrator || pneumatics) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
-                    || mixinClassName.startsWith("art.arcane.auram.mixin.questadapt.") || mysticism || psionic || integrator)
+                    || mixinClassName.startsWith("art.arcane.auram.mixin.questadapt.") || mysticism || psionic || integrator || pneumatics)
                     && !optionalTarget.equals(targetClassName)) {
                 provider.getClassNode(targetClassName);
             }

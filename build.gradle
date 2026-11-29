@@ -189,6 +189,7 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:butchery:S1yv9ghB') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:cyclops-core:bZO776yV') { transitive = false })
     compileOnly(fg.deobf('curse.maven:common-capabilities-247007:7229322') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:pneumaticcraft-repressurized-281849:7307654') { transitive = false })
     compileOnly(fg.deobf('curse.maven:integrated-dynamics-236307:7473316') { transitive = false })
     compileOnly(fg.deobf('curse.maven:integrated-crafting-287357:7473345') { transitive = false })
     compileOnly(fg.deobf('curse.maven:integrated-terminals-295910:7473410') { transitive = false })

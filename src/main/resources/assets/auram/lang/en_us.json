@@ -1,4 +1,7 @@
 {
+  "auram.quest.pneumatics.discovery": "Hold the PneumaticCraft guide or complete your first Pneumatics fieldwork",
+  "auram.quest.pneumatics.gear": "Obtain %s",
+  "auram.quest.pneumatics.milestone": "Complete the Pneumatics fieldwork described below",
   "auram.quest.integrator.discovery": "Hold On the Dynamics of Integration or complete your first Integrator work",
   "auram.quest.integrator.gear": "Make, find, or carry: %s",
   "auram.quest.integrator.milestone": "Complete the Integrator fieldwork described below",
