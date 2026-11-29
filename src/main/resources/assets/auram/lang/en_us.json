@@ -129,6 +129,9 @@
   "auram.accounting.survey.usage": "Network Survey · %s%% of slots occupied",
   "auram.accounting.survey.endpoints": "Network Survey · %s%% occupied · %s inventory endpoints",
   "auram.accounting.survey.largest": "Network Survey · %s%% occupied · %s inventory endpoints · largest has %s slots",
+  "auram.quest.industrialist.discovery": "Hold Industrial Foregoing’s Manual or begin native machine work",
+  "auram.quest.industrialist.milestone": "Complete the Industrial Foregoing work described below",
+  "auram.industrialist.commissioned": "Machine commissioned for Industrialist work",
   "auram.quest.apotheology.discovery": "Hold the Chronicle of Shadows or begin Apotheosis work",
   "auram.quest.apotheology.milestone": "Complete the Chronicle work described below"
 }

@@ -35,7 +35,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || isMekanistMixin(mixinClassName)
                     || isForgingMixin(mixinClassName)
                     || isAccountingMixin(mixinClassName)
-                    || isApotheologyMixin(mixinClassName)) {
+                    || isApotheologyMixin(mixinClassName)
+                    || isIndustrialistMixin(mixinClassName)) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
@@ -106,7 +107,12 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         return mixinClassName.startsWith("art.arcane.auram.mixin.apotheosis.progression.");
     }
 
+    private static boolean isIndustrialistMixin(String mixinClassName) {
+        return mixinClassName.startsWith("art.arcane.auram.mixin.industrialforegoing.progression.");
+    }
+
     private static String optionalTarget(String mixinClassName) {
+        if (isIndustrialistMixin(mixinClassName)) return "com.buuz135.industrial.IndustrialForegoing";
         if (isApotheologyMixin(mixinClassName)) return "dev.shadowsoffire.apotheosis.Apotheosis";
         if (isAccountingMixin(mixinClassName)) return "com.tom.storagemod.StorageMod";
         if (isForgingMixin(mixinClassName)) return "slimeknights.tconstruct.TConstruct";
