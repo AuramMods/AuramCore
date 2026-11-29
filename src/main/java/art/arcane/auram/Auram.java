@@ -10,6 +10,8 @@ import art.arcane.auram.compat.embers.EmbersProgress;
 import art.arcane.auram.compat.malum.MalumMilestoneTask;
 import art.arcane.auram.compat.malum.MalumProgress;
 import art.arcane.auram.compat.ars.ArsMilestoneTask;
+import art.arcane.auram.compat.enderio.EnderMilestoneTask;
+import art.arcane.auram.compat.enderio.EnderProgress;
 import art.arcane.auram.compat.ars.ArsProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicMilestoneTask;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
@@ -149,7 +151,9 @@ public class Auram {
                 if (malumLoaded) MalumProgress.install();
                 boolean arsLoaded = ModList.get().isLoaded("arsmagicalegacy");
                 if (arsLoaded) ArsProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded);
+                boolean enderIoLoaded = ModList.get().isLoaded("enderio");
+                if (enderIoLoaded) EnderProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -160,6 +164,7 @@ public class Auram {
                 if (questsLoaded && embersLoaded) EmbersMilestoneTask.register();
                 if (questsLoaded && malumLoaded) MalumMilestoneTask.register();
                 if (questsLoaded && arsLoaded) ArsMilestoneTask.register();
+                if (questsLoaded && enderIoLoaded) EnderMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }

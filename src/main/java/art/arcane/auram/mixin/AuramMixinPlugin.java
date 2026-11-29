@@ -28,7 +28,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || mixinClassName.startsWith("art.arcane.auram.mixin.bloodmagic.")
                     || mixinClassName.startsWith("art.arcane.auram.mixin.embers.")
                     || mixinClassName.startsWith("art.arcane.auram.mixin.malum.progression.")
-                    || isArsProgressionMixin(mixinClassName)) {
+                    || isArsProgressionMixin(mixinClassName)
+                    || isEnderIoProgressionMixin(mixinClassName)) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
@@ -67,7 +68,14 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         return mixinClassName.startsWith("art.arcane.auram.mixin.arsmagicalegacy.progression.");
     }
 
+    private static boolean isEnderIoProgressionMixin(String mixinClassName) {
+        return mixinClassName.startsWith("art.arcane.auram.mixin.enderio.progression.");
+    }
+
     private static String optionalTarget(String mixinClassName) {
+        if (isEnderIoProgressionMixin(mixinClassName)) {
+            return "com.enderio.enderio.foundation.block.entity.MachineBlockEntity";
+        }
         if (isArsProgressionMixin(mixinClassName)) {
             return "com.github.minecraftschurlimods.arsmagicalegacy.api.ArsMagicaAPI";
         }
