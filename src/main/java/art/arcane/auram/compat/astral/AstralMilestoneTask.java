@@ -65,6 +65,7 @@ public final class AstralMilestoneTask extends AbstractBooleanTask {
             case "charted" -> !AstralProgress.research(player).getSeenConstellations().isEmpty();
             case "memorized" -> !AstralProgress.research(player).getKnownConstellations().isEmpty();
             case "focal_point" -> !AstralProgress.research(player).getSeenFocalPoints().isEmpty();
+            case "bound_lumen" -> AstralProgress.foundBinding(player);
             case "artifact" -> AstralProgress.research(player).isFlagSet(ResearchFlag.HAS_OBTAINED_ARTIFACT);
             case "attuned" -> AstralProgress.research(player).wasOnceAttuned()
                     || AstralProgress.advancement(player, AstralProgress.id("attune_player"));

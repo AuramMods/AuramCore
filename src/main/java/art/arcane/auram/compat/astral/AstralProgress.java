@@ -4,13 +4,16 @@ import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
+import hellfirepvp.astralsorcery.common.component.StoredLumenComponent;
 import hellfirepvp.astralsorcery.common.event.RecipeEvent;
 import hellfirepvp.astralsorcery.common.lib.BlocksAS;
+import hellfirepvp.astralsorcery.common.lib.DataComponentsAS;
 import hellfirepvp.astralsorcery.common.lib.ItemsAS;
 import hellfirepvp.astralsorcery.common.research.PlayerProgress;
 import hellfirepvp.astralsorcery.common.research.ResearchManager;
 import hellfirepvp.astralsorcery.common.research.ResearchTier;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -18,6 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -29,6 +33,8 @@ import java.util.UUID;
 public final class AstralProgress {
     public static final ResourceLocation SKILL = ResourceLocation.fromNamespaceAndPath("auram", "astrosorcerer");
     static final String ASTRA = "astralsorcery";
+    private static final String MORPHED = "akashictome:is_morphing";
+    private static final String TOME_DATA = "akashictome:data";
     private static final String DATA = "auram.astrosorcery";
 
     private static PlayerSection<Enrollment> enrollment;
@@ -42,6 +48,7 @@ public final class AstralProgress {
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(EventPriority.LOWEST, AstralProgress::onBreak);
         bus.addListener(AstralProgress::onPickup);
+        bus.addListener(AstralProgress::onEquipmentChanged);
         bus.addListener(AstralProgress::onLogin);
         bus.addListener(AstralProgress::onPlayerTick);
         bus.addListener(AstralProgress::onAltar);
@@ -98,7 +105,13 @@ public final class AstralProgress {
     }
 
     private static boolean discoveryItem(ItemStack stack) {
-        return stack.is(ItemsAS.AQUAMARINE.get());
+        return stack.is(ItemsAS.AQUAMARINE.get()) || isMorphedAstralTome(stack);
+    }
+
+    private static boolean isMorphedAstralTome(ItemStack stack) {
+        var tag = stack.getTag();
+        return stack.is(ItemsAS.TOME.get()) && tag != null && tag.getBoolean(MORPHED)
+                && tag.contains(TOME_DATA, Tag.TAG_COMPOUND);
     }
 
     private static void onBreak(BlockEvent.BreakEvent event) {
@@ -109,6 +122,23 @@ public final class AstralProgress {
 
     private static void onPickup(PlayerEvent.ItemPickupEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && discoveryItem(event.getStack())) discover(player);
+    }
+
+    private static void onEquipmentChanged(LivingEquipmentChangeEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && isMorphedAstralTome(event.getTo())) discover(player);
+    }
+
+    static boolean foundBinding(ServerPlayer player) {
+        if (flag(player, "bound_lumen")) return true;
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!DataComponentsAS.STORED_LUMEN.getOrDefault(stack, StoredLumenComponent.EMPTY).boundLumen().isEmpty()) {
+                mark(player, "bound_lumen");
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
