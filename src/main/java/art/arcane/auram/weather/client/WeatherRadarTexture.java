@@ -5,16 +5,30 @@ import art.arcane.auram.AuramConfig;
 import art.arcane.auram.weather.WeatherCellEncoding;
 import art.arcane.auram.weather.WeatherNetwork;
 import art.arcane.auram.weather.WeatherRadarLayer;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterShadersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.io.IOException;
 
 /** Shared colorized weather snapshot for the fullscreen map and minimap. */
+@Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class WeatherRadarTexture {
-    public static final ResourceLocation LOCATION = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "weather_radar");
+    private static final ResourceLocation LOCATION = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "weather_radar");
     private static final long REFRESH_NANOS = 2_000_000_000L;
     private static final int MAX_ALPHA = 204;
+    private static ShaderInstance mapShader;
     private static DynamicTexture texture;
     private static int[] cells;
     private static WeatherNetwork.Window sampled;
@@ -22,6 +36,30 @@ public final class WeatherRadarTexture {
     private static long nextRefresh;
 
     private WeatherRadarTexture() {}
+
+    @SubscribeEvent
+    public static void registerShader(RegisterShadersEvent event) throws IOException {
+        event.registerShader(new ShaderInstance(event.getResourceProvider(), LOCATION, DefaultVertexFormat.POSITION_TEX),
+                loaded -> mapShader = loaded);
+    }
+
+    public static void drawMapPixels(GuiGraphics graphics, int side) {
+        if (mapShader == null) {
+            graphics.blit(LOCATION, 0, 0, side, side, 0, 0, side, side, side, side);
+            return;
+        }
+        RenderSystem.setShader(() -> mapShader);
+        RenderSystem.setShaderTexture(0, LOCATION);
+        var pose = graphics.pose().last().pose();
+        var tessellator = Tesselator.getInstance();
+        var buffer = tessellator.getBuilder();
+        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        buffer.vertex(pose, 0, 0, 0).uv(0, 0).endVertex();
+        buffer.vertex(pose, 0, side, 0).uv(0, 1).endVertex();
+        buffer.vertex(pose, side, side, 0).uv(1, 1).endVertex();
+        buffer.vertex(pose, side, 0, 0).uv(1, 0).endVertex();
+        tessellator.end();
+    }
 
     public static void toggle(WeatherRadarLayer requested) {
         var preference = AuramConfig.CLIENT.weatherRadarLayer;

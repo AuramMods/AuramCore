@@ -23,7 +23,10 @@ void main() {
     vec4 color = texture(Sampler0, texCoord0);
     color.rgb *= TerrainBrightness;
     if (RadarBounds.z > 0.0) {
-        vec2 radarUV = RadarBounds.xy + offset * RadarBounds.z;
+        // Snap in terrain UV space so the radar texels turn and move with the map.
+        vec2 terrainSize = vec2(textureSize(Sampler0, 0));
+        vec2 mapPixel = (floor(texCoord0 * terrainSize) + 0.5) / terrainSize;
+        vec2 radarUV = RadarBounds.xy + (mapPixel - MinimapBounds.xy) * (RadarBounds.z / MinimapBounds.z);
         if (all(greaterThanEqual(radarUV, vec2(0.0))) && all(lessThanEqual(radarUV, vec2(1.0)))) {
             vec4 radar = texture(Sampler1, radarUV);
             float terrainCoverage = color.a * (1.0 - radar.a);

@@ -62,7 +62,7 @@ public final class WeatherRadar extends Widget {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         try {
-            graphics.blit(WeatherRadarTexture.LOCATION, 0, 0, side, side, 0, 0, side, side, side, side);
+            WeatherRadarTexture.drawMapPixels(graphics, side);
         } finally {
             RenderSystem.disableBlend();
             pose.popPose();
