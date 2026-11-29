@@ -30,11 +30,12 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         boolean networking = mixinClassName.startsWith("art.arcane.auram.mixin.networking.");
         boolean arcane = mixinClassName.startsWith("art.arcane.auram.mixin.arcane.");
         boolean engineer = mixinClassName.startsWith("art.arcane.auram.mixin.engineer.");
+        boolean equivalence = mixinClassName.startsWith("art.arcane.auram.mixin.projecte.progression.");
         boolean occult = mixinClassName.startsWith("art.arcane.auram.mixin.occult.");
         boolean nomadic = mixinClassName.startsWith("art.arcane.auram.mixin.nomadic.");
         boolean drugs = mixinClassName.startsWith("art.arcane.auram.mixin.drugs.");
         boolean quantum = mixinClassName.startsWith("art.arcane.auram.mixin.quantum.");
-        String optionalTarget = occult ? "com.klikli_dev.occultism.Occultism" : nomadic ? "nomadictents.NomadicTents" : drugs ? "ivorius.psychedelicraft.Psychedelicraft" : quantum ? "com.acikek.qcraft.QCraft" : engineer ? targetClassName : arcane ? "com.stal111.forbidden_arcanus.ForbiddenArcanus" : networking ? "appeng.core.AppEng" : wicken ? "net.joefoxe.hexerei.Hexerei" : storagous ? "com.refinedmods.refinedstorage.RS" : chef ? "vectorwing.farmersdelight.FarmersDelight" : trinkster ? "com.mcjty.fancytrinkets.FancyTrinkets" : nuclear ? "nc.NuclearCraft" : pneumatics ? "me.desht.pneumaticcraft.PneumaticCraftRepressurized" : integrator ? "org.cyclops.integrateddynamics.IntegratedDynamics" : psionic ? "vazkii.psi.common.Psi" : mysticism ? "com.blakebr0.mysticalagriculture.MysticalAgriculture" : electrician
+        String optionalTarget = equivalence ? "moze_intel.projecte.PECore" : occult ? "com.klikli_dev.occultism.Occultism" : nomadic ? "nomadictents.NomadicTents" : drugs ? "ivorius.psychedelicraft.Psychedelicraft" : quantum ? "com.acikek.qcraft.QCraft" : engineer ? targetClassName : arcane ? "com.stal111.forbidden_arcanus.ForbiddenArcanus" : networking ? "appeng.core.AppEng" : wicken ? "net.joefoxe.hexerei.Hexerei" : storagous ? "com.refinedmods.refinedstorage.RS" : chef ? "vectorwing.farmersdelight.FarmersDelight" : trinkster ? "com.mcjty.fancytrinkets.FancyTrinkets" : nuclear ? "nc.NuclearCraft" : pneumatics ? "me.desht.pneumaticcraft.PneumaticCraftRepressurized" : integrator ? "org.cyclops.integrateddynamics.IntegratedDynamics" : psionic ? "vazkii.psi.common.Psi" : mysticism ? "com.blakebr0.mysticalagriculture.MysticalAgriculture" : electrician
                 ? mixinClassName.endsWith(".MenuClickMixin") ? "mrtjp.projectred.core.ProjectRedCore" : targetClassName
                 : optionalTarget(mixinClassName);
         if (optionalTarget == null) return true;
@@ -59,7 +60,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || isCreationistMixin(mixinClassName)
                     || isWickedMixin(mixinClassName)
                     || isDraconicMixin(mixinClassName)
-                    || isButcherMixin(mixinClassName) || electrician || mysticism || psionic || integrator || pneumatics || nuclear || trinkster || chef || storagous || wicken || networking || arcane || engineer || quantum || drugs || nomadic || occult) {
+                    || isButcherMixin(mixinClassName) || electrician || mysticism || psionic || integrator || pneumatics || nuclear || trinkster || chef || storagous || wicken || networking || arcane || engineer || quantum || drugs || nomadic || occult || equivalence) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
@@ -233,6 +234,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         }
         // Some mixins depend on a second mod or target vanilla classes directly.
         return switch (mixinClassName) {
+            case "art.arcane.auram.mixin.projecte.UnitFractionArithmeticMixin" -> "moze_intel.projecte.PECore";
             case "art.arcane.auram.mixin.mekanism.WindGeneratorWeatherMixin" ->
                     "mekanism.generators.common.tile.TileEntityWindGenerator";
             case "art.arcane.auram.mixin.mekanism.EnergyCubeShadowMixin" ->

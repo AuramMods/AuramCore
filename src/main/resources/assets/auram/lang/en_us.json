@@ -1,4 +1,7 @@
 {
+  "auram.quest.equivalence.discovery": "Hold the Philosopher’s Stone or begin real ProjectE work",
+  "auram.quest.equivalence.gear": "Acquire %s",
+  "auram.quest.equivalence.milestone": "Complete the ProjectE work described below",
   "auram.quest.occult.discovery": "Hold the Dictionary of Spirits or begin Occultism fieldwork",
   "auram.quest.occult.milestone": "Complete the spirit work described below",
   "auram.quest.occult.gear": "Obtain %s",

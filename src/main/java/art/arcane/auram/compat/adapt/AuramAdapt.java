@@ -37,6 +37,7 @@ import art.arcane.auram.compat.quantum.QuantumProgress;
 import art.arcane.auram.compat.drugs.DrugsProgress;
 import art.arcane.auram.compat.nomadictents.NomadicProgress;
 import art.arcane.auram.compat.occultism.OccultProgress;
+import art.arcane.auram.compat.projecte.EquivalenceProgress;
 import art.arcane.auram.compat.create.progression.CreationistProgress;
 import art.arcane.auram.compat.astral.AstralProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
@@ -53,7 +54,7 @@ import java.util.UUID;
 public final class AuramAdapt {
     private AuramAdapt() {}
 
-    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded, boolean embersLoaded, boolean malumLoaded, boolean arsLoaded, boolean enderIoLoaded, boolean archiveLoaded, boolean imperiumLoaded, boolean nouveauLoaded, boolean mekanismLoaded, boolean tinkersLoaded, boolean tomsLoaded, boolean apotheosisLoaded, boolean industrialForegoingLoaded, boolean createLoaded, boolean bewitchmentLoaded, boolean draconicLoaded, boolean butcheryLoaded, boolean projectRedLoaded, boolean mysticalLoaded, boolean psiLoaded, boolean dynamicsLoaded, boolean pneumaticcraftLoaded, boolean nuclearcraftLoaded, boolean fancyTrinketsLoaded, boolean farmersDelightLoaded, boolean refinedStorageLoaded, boolean hexereiLoaded, boolean ae2Loaded, boolean forbiddenArcanusLoaded, boolean immersiveEngineeringLoaded, boolean qCraftLoaded, boolean psychedelicraftLoaded, boolean nomadicTentsLoaded, boolean occultismLoaded) {
+    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded, boolean embersLoaded, boolean malumLoaded, boolean arsLoaded, boolean enderIoLoaded, boolean archiveLoaded, boolean imperiumLoaded, boolean nouveauLoaded, boolean mekanismLoaded, boolean tinkersLoaded, boolean tomsLoaded, boolean apotheosisLoaded, boolean industrialForegoingLoaded, boolean createLoaded, boolean bewitchmentLoaded, boolean draconicLoaded, boolean butcheryLoaded, boolean projectRedLoaded, boolean mysticalLoaded, boolean psiLoaded, boolean dynamicsLoaded, boolean pneumaticcraftLoaded, boolean nuclearcraftLoaded, boolean fancyTrinketsLoaded, boolean farmersDelightLoaded, boolean refinedStorageLoaded, boolean hexereiLoaded, boolean ae2Loaded, boolean forbiddenArcanusLoaded, boolean immersiveEngineeringLoaded, boolean qCraftLoaded, boolean psychedelicraftLoaded, boolean nomadicTentsLoaded, boolean occultismLoaded, boolean projectELoaded) {
         AdaptApi.addons().install(new AdaptAddon() {
             @Override
             public String namespace() {
@@ -108,7 +109,8 @@ public final class AuramAdapt {
                 if (psychedelicraftLoaded) DrugsProgress.register(registrar);
                 if (nomadicTentsLoaded) NomadicProgress.register(registrar);
                 if (occultismLoaded) OccultProgress.register(registrar);
-                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded || imperiumLoaded || nouveauLoaded || mekanismLoaded || tinkersLoaded || tomsLoaded || apotheosisLoaded || industrialForegoingLoaded || createLoaded || bewitchmentLoaded || draconicLoaded || butcheryLoaded || projectRedLoaded || mysticalLoaded || psiLoaded || dynamicsLoaded || pneumaticcraftLoaded || fancyTrinketsLoaded || farmersDelightLoaded || refinedStorageLoaded || hexereiLoaded || ae2Loaded || forbiddenArcanusLoaded || psychedelicraftLoaded || nomadicTentsLoaded || occultismLoaded) {
+                if (projectELoaded) EquivalenceProgress.register(registrar);
+                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded || imperiumLoaded || nouveauLoaded || mekanismLoaded || tinkersLoaded || tomsLoaded || apotheosisLoaded || industrialForegoingLoaded || createLoaded || bewitchmentLoaded || draconicLoaded || butcheryLoaded || projectRedLoaded || mysticalLoaded || psiLoaded || dynamicsLoaded || pneumaticcraftLoaded || fancyTrinketsLoaded || farmersDelightLoaded || refinedStorageLoaded || hexereiLoaded || ae2Loaded || forbiddenArcanusLoaded || psychedelicraftLoaded || nomadicTentsLoaded || occultismLoaded || projectELoaded) {
                     registrar.assets(AssetBundle.resources(AuramAdapt.class, "adapt-assets/auram"));
                 }
             }

@@ -62,6 +62,8 @@ import art.arcane.auram.compat.quantum.QuantumProgress;
 import art.arcane.auram.compat.drugs.DrugsProgress;
 import art.arcane.auram.compat.nomadictents.NomadicProgress;
 import art.arcane.auram.compat.occultism.OccultProgress;
+import art.arcane.auram.compat.projecte.EquivalenceMilestoneTask;
+import art.arcane.auram.compat.projecte.EquivalenceProgress;
 import art.arcane.auram.compat.occultism.OccultMilestoneTask;
 import art.arcane.auram.compat.nomadictents.NomadicMilestoneTask;
 import art.arcane.auram.compat.drugs.DrugsMilestoneTask;
@@ -272,7 +274,9 @@ public class Auram {
                 if (nomadicTentsLoaded) NomadicProgress.install();
                 boolean occultismLoaded = ModList.get().isLoaded("occultism");
                 if (occultismLoaded) OccultProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded, fancyTrinketsLoaded, farmersDelightLoaded, refinedStorageLoaded, hexereiLoaded, ae2Loaded, forbiddenArcanusLoaded, immersiveEngineeringLoaded, qCraftLoaded, psychedelicraftLoaded, nomadicTentsLoaded, occultismLoaded);
+                boolean projectELoaded = ModList.get().isLoaded("projecte");
+                if (projectELoaded) EquivalenceProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded, fancyTrinketsLoaded, farmersDelightLoaded, refinedStorageLoaded, hexereiLoaded, ae2Loaded, forbiddenArcanusLoaded, immersiveEngineeringLoaded, qCraftLoaded, psychedelicraftLoaded, nomadicTentsLoaded, occultismLoaded, projectELoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -313,6 +317,7 @@ public class Auram {
                 if (questsLoaded && psychedelicraftLoaded) DrugsMilestoneTask.register();
                 if (questsLoaded && nomadicTentsLoaded) NomadicMilestoneTask.register();
                 if (questsLoaded && occultismLoaded) OccultMilestoneTask.register();
+                if (questsLoaded && projectELoaded) EquivalenceMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }
