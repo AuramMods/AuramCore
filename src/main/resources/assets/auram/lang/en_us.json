@@ -1,4 +1,7 @@
 {
+  "auram.quest.arcane.discovery": "Prospect arcane materials or begin Forbidden & Arcanus fieldwork",
+  "auram.quest.arcane.milestone": "Complete the arcane work described below",
+  "auram.quest.arcane.gear": "Obtain %s",
   "auram.quest.networking.discovery": "Hold the AE2 Guide or complete Applied Energistics fieldwork",
   "auram.quest.networking.milestone": "Complete the ME network work described below",
   "auram.quest.networking.gear": "Obtain %s",

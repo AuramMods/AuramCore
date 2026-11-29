@@ -149,6 +149,12 @@ repositories {
             includeModule "maven.modrinth", "project-red-integration"
             includeModule "maven.modrinth", "project-red-transmission"
             includeModule "maven.modrinth", "cb-multipart"
+            includeModule "maven.modrinth", "ae2"
+            includeModule "maven.modrinth", "fancy-trinkets"
+            includeModule "maven.modrinth", "farmers-delight"
+            includeModule "maven.modrinth", "hexerei"
+            includeModule "maven.modrinth", "forbidden-arcanus"
+            includeModule "maven.modrinth", "valhelsia-core"
         }
     }
     maven { url "https://maven.bawnorton.com/releases" }
@@ -203,6 +209,8 @@ dependencies {
     compileOnly(fg.deobf('curse.maven:refined-storage-243076:4844585') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:hexerei:z5SfvrzM') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:ae2:7KVs6HMQ') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:forbidden-arcanus:1GswR5qC') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:valhelsia-core:eP3L8E7C') { transitive = false })
     compileOnly(fg.deobf('curse.maven:mcjtylib-233105:6586028') { transitive = false })
     compileOnly(fg.deobf('auram.releases:nuclearcraft:2o.9.7-forge') { transitive = false })
     compileOnly(fg.deobf('curse.maven:pneumaticcraft-repressurized-281849:7307654') { transitive = false })
