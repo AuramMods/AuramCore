@@ -20,7 +20,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || mixinClassName.startsWith("art.arcane.auram.mixin.astral.")
                     || isElvenMixin(mixinClassName)
                     || mixinClassName.startsWith("art.arcane.auram.mixin.bloodmagic.")
-                    || mixinClassName.startsWith("art.arcane.auram.mixin.embers.")) {
+                    || mixinClassName.startsWith("art.arcane.auram.mixin.embers.")
+                    || mixinClassName.startsWith("art.arcane.auram.mixin.malum.progression.")) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
@@ -60,6 +61,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             return "wayoftime.bloodmagic.common.item.BloodMagicItems";
         }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.embers.")) return "com.rekindled.embers.RegistryManager";
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.malum.progression.")) return "com.sammy.malum.registry.common.item.ItemRegistry";
         if (isElvenMixin(mixinClassName)) return "vazkii.botania.common.item.BotaniaItems";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.astral.")) {
             return "hellfirepvp.astralsorcery.common.research.ResearchManager";

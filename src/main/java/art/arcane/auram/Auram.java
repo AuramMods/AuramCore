@@ -7,6 +7,8 @@ import art.arcane.auram.compat.astral.AstralMilestoneTask;
 import art.arcane.auram.compat.astral.AstralProgress;
 import art.arcane.auram.compat.embers.EmbersMilestoneTask;
 import art.arcane.auram.compat.embers.EmbersProgress;
+import art.arcane.auram.compat.malum.MalumMilestoneTask;
+import art.arcane.auram.compat.malum.MalumProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicMilestoneTask;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
 import art.arcane.auram.compat.botania.BotaniaMilestoneTask;
@@ -141,7 +143,9 @@ public class Auram {
                 if (bloodMagicLoaded) BloodMagicProgress.install();
                 boolean embersLoaded = ModList.get().isLoaded("embers");
                 if (embersLoaded) EmbersProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded);
+                boolean malumLoaded = ModList.get().isLoaded("malum");
+                if (malumLoaded) MalumProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -150,6 +154,7 @@ public class Auram {
                 if (questsLoaded && botaniaLoaded) BotaniaMilestoneTask.register();
                 if (questsLoaded && bloodMagicLoaded) BloodMagicMilestoneTask.register();
                 if (questsLoaded && embersLoaded) EmbersMilestoneTask.register();
+                if (questsLoaded && malumLoaded) MalumMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }
