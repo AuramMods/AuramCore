@@ -3,6 +3,7 @@ package art.arcane.auram.client.menu;
 import art.arcane.auram.map.client.MapAnimation;
 
 final class AdaptBookAnimation {
+    private static final long DURATION = 250_000_000L;
     static final Frame FULL = new Frame(0, 0, 1, 1);
 
     record Anchor(double x, double y, double radius) {}
@@ -25,7 +26,7 @@ final class AdaptBookAnimation {
     }
 
     private static Frame between(Frame start, Frame end, long elapsed) {
-        double progress = MapAnimation.easeOut(elapsed);
+        double progress = MapAnimation.easeOut(elapsed, DURATION);
         if (progress == 0) return start;
         if (progress == 1) return end;
         return new Frame(lerp(start.x(), end.x(), progress), lerp(start.y(), end.y(), progress),

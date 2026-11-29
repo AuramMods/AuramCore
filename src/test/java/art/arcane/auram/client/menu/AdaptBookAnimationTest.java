@@ -8,7 +8,7 @@ public class AdaptBookAnimationTest {
     private static final int WIDTH = 640;
     private static final int TOP = 30;
     private static final int HEIGHT = 360;
-    private static final long SECOND = 1_000_000_000L;
+    private static final long DURATION = 250_000_000L;
 
     @Test
     public void openingStartsAtTheNodeAndLandsExactlyOnTheViewport() {
@@ -19,16 +19,17 @@ public class AdaptBookAnimationTest {
         assertEquals(32, start.scale() * WIDTH, 0.0001);
         assertEquals(0, start.opacity(), 0);
 
-        var early = AdaptBookAnimation.opening(anchor, WIDTH, TOP, HEIGHT, SECOND / 4);
-        var late = AdaptBookAnimation.opening(anchor, WIDTH, TOP, HEIGHT, SECOND / 2);
+        var early = AdaptBookAnimation.opening(anchor, WIDTH, TOP, HEIGHT, DURATION / 4);
+        var late = AdaptBookAnimation.opening(anchor, WIDTH, TOP, HEIGHT, DURATION / 2);
         assertTrue(early.scale() - start.scale() > late.scale() - early.scale());
         assertTrue(early.opacity() > 0 && early.opacity() < late.opacity() && late.opacity() < 1);
-        assertEquals(AdaptBookAnimation.FULL, AdaptBookAnimation.opening(anchor, WIDTH, TOP, HEIGHT, SECOND));
+        assertTrue(AdaptBookAnimation.opening(anchor, WIDTH, TOP, HEIGHT, 249_000_000L).opacity() < 1);
+        assertEquals(AdaptBookAnimation.FULL, AdaptBookAnimation.opening(anchor, WIDTH, TOP, HEIGHT, DURATION));
     }
 
     @Test
     public void openingWithoutANodeFadesAtFullSize() {
-        var frame = AdaptBookAnimation.opening(null, WIDTH, TOP, HEIGHT, SECOND / 4);
+        var frame = AdaptBookAnimation.opening(null, WIDTH, TOP, HEIGHT, DURATION / 4);
         assertEquals(1, frame.scale(), 0);
         assertEquals(0, frame.x(), 0);
         assertEquals(0, frame.y(), 0);
@@ -38,9 +39,10 @@ public class AdaptBookAnimationTest {
     @Test
     public void closingExpandsFromItsCurrentFrameAndFadesAroundTheViewportCenter() {
         var start = AdaptBookAnimation.opening(new AdaptBookAnimation.Anchor(125, 190, 16),
-                WIDTH, TOP, HEIGHT, SECOND / 6);
+                WIDTH, TOP, HEIGHT, DURATION / 6);
         assertEquals(start, AdaptBookAnimation.closing(start, WIDTH, TOP, HEIGHT, 0));
-        var end = AdaptBookAnimation.closing(start, WIDTH, TOP, HEIGHT, SECOND);
+        assertTrue(AdaptBookAnimation.closing(start, WIDTH, TOP, HEIGHT, 249_000_000L).opacity() > 0);
+        var end = AdaptBookAnimation.closing(start, WIDTH, TOP, HEIGHT, DURATION);
         assertEquals(1.25, end.scale(), 0);
         assertEquals(0, end.opacity(), 0);
         assertEquals(WIDTH / 2, end.screenX(WIDTH / 2), 0);

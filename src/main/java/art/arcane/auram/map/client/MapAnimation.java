@@ -19,7 +19,7 @@ public final class MapAnimation {
         return easeOut(elapsed, DURATION);
     }
 
-    static double easeOut(long elapsed, long duration) {
+    public static double easeOut(long elapsed, long duration) {
         if (elapsed <= 0) return 0;
         if (elapsed >= duration) return 1;
         return -Math.expm1(-EXPONENT * elapsed / duration) / END;
