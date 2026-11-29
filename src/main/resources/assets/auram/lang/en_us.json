@@ -1,4 +1,7 @@
 {
+  "auram.quest.wicken.discovery": "Hold the Hexerei Book of Shadows or complete Hexerei fieldwork",
+  "auram.quest.wicken.milestone": "Complete the witchwork described below",
+  "auram.quest.wicken.gear": "Obtain %s",
   "auram.quest.storagous.discovery": "Craft a Refined Storage device or operate a working storage network",
   "auram.quest.storagous.milestone": "Complete the Refined Storage fieldwork described below",
   "auram.quest.storagous.gear": "Obtain %s",
