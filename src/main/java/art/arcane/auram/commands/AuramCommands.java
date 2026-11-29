@@ -23,8 +23,8 @@ public class AuramCommands {
     public void onCommandsRegister(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         dispatcher.register(Commands.literal("auram")
-                .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("chaos")
+                        .requires(source -> source.hasPermission(2))
                         .then(Commands.literal("clear")
                                 .executes(context -> runChaosClear(context.getSource()))
                         )
