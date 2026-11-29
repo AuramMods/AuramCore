@@ -61,12 +61,14 @@ public final class WeatherTexture {
     private static boolean active;
     private static boolean hasField;
     private static float time;
+    private static float fluxTime;
 
     private WeatherTexture() {}
 
     public static void uniforms(UniformHolder uniforms) {
         uniforms.uniform1b(PER_FRAME, "auramWeatherActive", () -> active);
         uniforms.uniform1b(PER_FRAME, "auramFluxActive", () -> !FLUX_TILES.isEmpty());
+        uniforms.uniform1f(PER_FRAME, "auramFluxTime", () -> fluxTime);
         uniforms.uniform1b(PER_FRAME, "auramWeatherHasField", () -> hasField);
         uniforms.uniform1b(PER_FRAME, "auramWeatherDry", PRECIPITATING_TILES::isEmpty);
         uniforms.uniform3f(PER_FRAME, "auramWeatherGrid", () -> GRID);
@@ -108,7 +110,10 @@ public final class WeatherTexture {
         int nextZ = Math.floorDiv(minZ, TILE) * TILE;
         int nextSide = ((2 * window.radius() + 1 + (TILE - 1) * 2) / TILE) * TILE;
         time = WeatherClient.seconds();
-        var camera = Minecraft.getInstance().getCameraEntity();
+        var client = Minecraft.getInstance();
+        // Both cloud pulse wavelengths repeat at 180 seconds. Game time freezes with the world.
+        fluxTime = (Math.floorMod(client.level.getGameTime(), 3600) + client.getFrameTime()) / 20f;
+        var camera = client.getCameraEntity();
         int roofX = camera == null ? 0 : (((int) Math.floor(camera.getX()) & ~15) - ROOF_SIDE / 2);
         int roofZ = camera == null ? 0 : (((int) Math.floor(camera.getZ()) & ~15) - ROOF_SIDE / 2);
         boolean needsRoof = camera != null && (ROOF.z == 0 || time >= nextRoofRefresh || ROOF.x != roofX || ROOF.y != roofZ);

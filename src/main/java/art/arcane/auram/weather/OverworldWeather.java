@@ -32,6 +32,8 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = Auram.MODID)
 public final class OverworldWeather {
+    private static final int FLUX_REFRESH_RADIUS = 4;
+    private static final int FLUX_REFRESH_TICKS = 5;
     private static volatile Session active;
     private static volatile Session activeAtum;
 
@@ -92,6 +94,9 @@ public final class OverworldWeather {
         session.simulation.input(new WeatherSimulation.Input(centers, level.getDayTime(), level.getGameTime(),
                 radius, interval, config.chase(), enabled, anomalies, session.speed));
         if (enabled) {
+            if (!atum && level.getGameTime() % FLUX_REFRESH_TICKS == 0 && ModList.get().isLoaded("thaumaturge")) {
+                refreshNearbyFlux(session);
+            }
             int streamInterval = session.speed.intervalMillis(interval, System.nanoTime());
             session.streaming.tick(level.players(), session.simulation, radius, streamInterval, atum);
         } else {
@@ -122,7 +127,26 @@ public final class OverworldWeather {
                 || !(event.getChunk() instanceof LevelChunk chunk)
                 || !ModList.get().isLoaded("thaumaturge")) return;
 
-        // Only the owning thread may read the live attachment. The weather worker handles storage and spread.
+        captureFlux(session, chunk);
+    }
+
+    private static void refreshNearbyFlux(Session session) {
+        var level = session.level;
+        int width = 2 * FLUX_REFRESH_RADIUS + 1;
+        int row = Math.floorMod(level.getGameTime() / FLUX_REFRESH_TICKS, width) - FLUX_REFRESH_RADIUS;
+        // Read one strip of already-loaded chunks per player. Storage and falloff stay on the weather thread.
+        var source = level.getChunkSource();
+        for (var player : level.players()) {
+            var center = player.chunkPosition();
+            int z = center.z + row;
+            for (int x = center.x - FLUX_REFRESH_RADIUS; x <= center.x + FLUX_REFRESH_RADIUS; x++) {
+                LevelChunk chunk = source.getChunkNow(x, z);
+                if (chunk != null) captureFlux(session, chunk);
+            }
+        }
+    }
+
+    private static void captureFlux(Session session, LevelChunk chunk) {
         float intensity = ThaumcraftFlux.capture(session.level, chunk);
         if (Float.isFinite(intensity)) {
             var pos = chunk.getPos();
