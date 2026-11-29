@@ -8,15 +8,19 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -39,6 +43,10 @@ public final class AuramMenu {
     public static final int BAR_HEIGHT = 30;
     private static final int ICON_SIZE = 16;
     private static final int ICON_TAB_WIDTH = 36;
+    private static final int MIN_ICON_TAB_WIDTH = 24;
+    private static final int LABEL_ICON_GAP = 4;
+    private static final int LABEL_PADDING = 7;
+    private static final FormattedText ELLIPSIS = FormattedText.of("…");
     private static final int TAB_GAP = 4;
     private static final String BOOKS_BINDING = "key.auram.books";
     private static final KeyMapping BOOKS_KEY = new KeyMapping(BOOKS_BINDING, GLFW.GLFW_KEY_B, "key.categories.auram");
@@ -61,22 +69,24 @@ public final class AuramMenu {
     private AuramMenu() {}
 
     enum Tab {
-        SYSTEM("gui.auram.menu.system", "", "menu_gear"),
-        BOOKS("gui.auram.menu.books", BOOKS_BINDING, "menu_books"),
-        MAP("gui.auram.menu.map", "key.ftbchunks.map", null),
-        JOURNAL("gui.auram.menu.journal", "key.ftbquests.quests", null),
-        SKILLS("gui.auram.menu.skills", "key.adapt.open_skills", null),
-        SOCIAL("gui.auram.menu.social", SOCIAL_BINDING, "menu_social"),
-        ADVANCEMENTS("gui.advancements", "key.advancements", "menu_trophy");
+        SYSTEM("gui.auram.menu.system", "", "menu_gear", false),
+        BOOKS("gui.auram.menu.books", BOOKS_BINDING, "menu_books", false),
+        MAP("gui.auram.menu.map", "key.ftbchunks.map", "menu_map", true),
+        JOURNAL("gui.auram.menu.journal", "key.ftbquests.quests", "menu_journal", true),
+        SKILLS("gui.auram.menu.skills", "key.adapt.open_skills", "menu_skills", true),
+        SOCIAL("gui.auram.menu.social", SOCIAL_BINDING, "menu_social", false),
+        ADVANCEMENTS("gui.advancements", "key.advancements", "menu_trophy", false);
 
         private final Component title;
         private final String binding;
         private final ResourceLocation icon;
+        private final boolean showLabel;
 
-        Tab(String titleKey, String binding, String icon) {
+        Tab(String titleKey, String binding, String icon, boolean showLabel) {
             title = Component.translatable(titleKey);
             this.binding = binding;
-            this.icon = icon == null ? null : new ResourceLocation(Auram.MODID, "textures/gui/" + icon + ".png");
+            this.icon = new ResourceLocation(Auram.MODID, "textures/gui/" + icon + ".png");
+            this.showLabel = showLabel;
         }
     }
 
@@ -258,7 +268,7 @@ public final class AuramMenu {
         for (var slot : tabSlots(client, screen.width)) {
             boolean hovered = enabled && slot.contains(event.getMouseX(), event.getMouseY());
             drawTab(graphics, client, slot, slot.tab() == selected, hovered);
-            if (hovered && slot.tab().icon != null) tooltip = slot.tab().title;
+            if (hovered && slot.needsTooltip()) tooltip = slot.tab().title;
         }
         if (screen instanceof AuramAdvancementsScreen advancements) {
             advancements.renderCategoryRail(graphics, event.getMouseX(), event.getMouseY());
@@ -290,24 +300,33 @@ public final class AuramMenu {
                                 boolean selected, boolean hovered) {
         int left = slot.left();
         int right = slot.right();
+        int width = right - left;
+        if (width == 0) return;
+
         int text = 0xd0dce4;
-        if (selected || hovered) {
+        if ((selected || hovered) && width > 4) {
             graphics.fillGradient(left + 2, 1, right - 2, BAR_HEIGHT - 1, 0x05308ca0,
                     selected ? 0x633aa2aa : 0x3a54b3ba);
-            graphics.hLine(left + 9, right - 10, BAR_HEIGHT - 2, selected ? 0xff9feee5 : 0x9059bec1);
-            graphics.hLine(left + 13, right - 14, BAR_HEIGHT - 3, selected ? 0x55a6ede4 : 0x3059bec1);
+            int underlineInset = Math.min(9, (width - 1) / 2);
+            graphics.hLine(left + underlineInset, right - 1 - underlineInset, BAR_HEIGHT - 2,
+                    selected ? 0xff9feee5 : 0x9059bec1);
+            if (width > 26) {
+                graphics.hLine(left + 13, right - 14, BAR_HEIGHT - 3, selected ? 0x55a6ede4 : 0x3059bec1);
+            }
             text = selected ? 0xe6fffa : 0xffffff;
         }
-        int center = (left + right) / 2;
-        if (slot.tab().icon == null) {
-            graphics.drawCenteredString(client.font, slot.tab().title, center,
+
+        int iconSize = Math.min(ICON_SIZE, width);
+        int labelWidth = slot.label() == null ? 0 : LABEL_ICON_GAP + client.font.width(slot.label());
+        int iconX = left + (width - iconSize - labelWidth) / 2;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        graphics.blit(slot.tab().icon, iconX, (BAR_HEIGHT - iconSize) / 2, iconSize, iconSize,
+                0, 0, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
+        RenderSystem.disableBlend();
+        if (slot.label() != null) {
+            graphics.drawString(client.font, slot.label(), iconX + iconSize + LABEL_ICON_GAP,
                     (BAR_HEIGHT - client.font.lineHeight) / 2, text);
-        } else {
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            graphics.blit(slot.tab().icon, center - ICON_SIZE / 2, (BAR_HEIGHT - ICON_SIZE) / 2,
-                    0, 0, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
-            RenderSystem.disableBlend();
         }
     }
 
@@ -469,27 +488,54 @@ public final class AuramMenu {
 
     private static List<TabSlot> tabSlots(Minecraft client, int width) {
         var visible = visibleTabs(client);
+        var labeled = visible.stream().filter(tab -> tab.showLabel).toList();
         var slots = new ArrayList<TabSlot>(visible.size());
+        Font font = client.font;
         boolean social = visible.contains(Tab.SOCIAL);
-        int rightIconCount = social ? 2 : 1;
-        int iconCount = 2 + rightIconCount;
-        int labelStart = 2 * ICON_TAB_WIDTH + TAB_GAP;
-        int rightIcons = width - ICON_TAB_WIDTH * rightIconCount;
-        int labelWidth = Mth.clamp((rightIcons - TAB_GAP - labelStart) / Math.max(1, visible.size() - iconCount), 1, 94);
-        slots.add(new TabSlot(Tab.SYSTEM, 0, ICON_TAB_WIDTH));
-        slots.add(new TabSlot(Tab.BOOKS, ICON_TAB_WIDTH, 2 * ICON_TAB_WIDTH));
-        int left = labelStart;
-        for (var tab : visible) {
-            if (tab.icon != null) continue;
-            slots.add(new TabSlot(tab, left, left + labelWidth));
-            left += labelWidth;
+        int rightIcons = social ? 2 : 1;
+        int iconCount = 2 + rightIcons;
+        int fullTextWidth = labeled.stream().mapToInt(tab -> font.width(tab.title)).sum();
+        int labelChrome = ICON_SIZE + LABEL_ICON_GAP + 2 * LABEL_PADDING;
+        int preferredLabelWidth = labeled.size() * labelChrome + fullTextWidth;
+        int minIconWidth = Math.min(MIN_ICON_TAB_WIDTH, width / visible.size());
+        int iconWidth = Mth.clamp((width - preferredLabelWidth - 2 * TAB_GAP) / iconCount, minIconWidth, ICON_TAB_WIDTH);
+        int rightStart = width - rightIcons * iconWidth;
+        slots.add(new TabSlot(Tab.SYSTEM, 0, iconWidth));
+        slots.add(new TabSlot(Tab.BOOKS, iconWidth, 2 * iconWidth));
+
+        if (!labeled.isEmpty()) {
+            int left = 2 * iconWidth + TAB_GAP;
+            int availableWidth = Math.max(0, rightStart - TAB_GAP - left);
+            int chromeWidth = Math.min(labelChrome, availableWidth / labeled.size());
+            int textBudget = Math.min(fullTextWidth, availableWidth - labeled.size() * chromeWidth);
+            for (var tab : labeled) {
+                int textWidth = font.width(tab.title);
+                int labelWidth = fullTextWidth == 0 ? 0 : textBudget * textWidth / fullTextWidth;
+                int right = left + chromeWidth + labelWidth;
+                boolean clipped = labelWidth < textWidth;
+                FormattedCharSequence label = clipped ? fitLabel(font, tab.title, labelWidth) : tab.title.getVisualOrderText();
+                slots.add(new TabSlot(tab, left, right, label, clipped));
+                left = right;
+            }
         }
-        if (social) slots.add(new TabSlot(Tab.SOCIAL, rightIcons, rightIcons + ICON_TAB_WIDTH));
-        slots.add(new TabSlot(Tab.ADVANCEMENTS, width - ICON_TAB_WIDTH, width));
+
+        if (social) slots.add(new TabSlot(Tab.SOCIAL, rightStart, rightStart + iconWidth));
+        slots.add(new TabSlot(Tab.ADVANCEMENTS, width - iconWidth, width));
         return slots;
     }
 
-    private record TabSlot(Tab tab, int left, int right) {
+    private static FormattedCharSequence fitLabel(Font font, Component title, int width) {
+        int ellipsisWidth = font.width(ELLIPSIS);
+        if (width < ellipsisWidth) return null;
+        return Language.getInstance().getVisualOrder(FormattedText.composite(
+                font.substrByWidth(title, width - ellipsisWidth), ELLIPSIS));
+    }
+
+    private record TabSlot(Tab tab, int left, int right, FormattedCharSequence label, boolean needsTooltip) {
+        TabSlot(Tab tab, int left, int right) {
+            this(tab, left, right, null, true);
+        }
+
         boolean contains(double x, double y) {
             return x >= left && x < right && y >= 0 && y < BAR_HEIGHT;
         }
