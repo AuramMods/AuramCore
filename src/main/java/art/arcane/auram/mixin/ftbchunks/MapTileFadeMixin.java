@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.ftbchunks;
 
+import art.arcane.auram.map.client.MapLighting;
 import art.arcane.auram.map.client.MapRegionSurfaceAccess;
 import art.arcane.auram.map.client.MapTileFadeRenderer;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -22,8 +23,13 @@ abstract class MapTileFadeMixin {
     private void auram$fadeNewTiles(GuiGraphics graphics, int x, int y, int width, int height, Color4I color,
                                     float u0, float v0, float u1, float v1, Operation<Void> original) {
         var fades = ((MapRegionSurfaceAccess) region).auram$tileFades();
-        if (!MapTileFadeRenderer.draw(fades, graphics, x, y, width, height)) {
-            original.call(graphics, x, y, width, height, color, u0, v0, u1, v1);
+        int shade = MapLighting.fullscreenShade(region.dimension.dimension);
+        if (!MapTileFadeRenderer.draw(fades, graphics, x, y, width, height, shade)) {
+            var tint = shade == 255 ? color : Color4I.rgba(
+                    (color.redi() * shade + 127) / 255,
+                    (color.greeni() * shade + 127) / 255,
+                    (color.bluei() * shade + 127) / 255, color.alphai());
+            original.call(graphics, x, y, width, height, tint, u0, v0, u1, v1);
         }
     }
 }

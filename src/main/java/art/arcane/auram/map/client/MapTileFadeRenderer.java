@@ -15,7 +15,7 @@ public final class MapTileFadeRenderer {
 
     private MapTileFadeRenderer() {}
 
-    public static boolean draw(MapTileFades fades, GuiGraphics graphics, int x, int y, int width, int height) {
+    public static boolean draw(MapTileFades fades, GuiGraphics graphics, int x, int y, int width, int height, int shade) {
         if (!fades.fillAlphas(ALPHAS, System.nanoTime())) return false;
         RenderSystem.setShader(GameRenderer::getPositionColorTexShader);
         RenderSystem.setShaderColor(1, 1, 1, 1);
@@ -36,7 +36,7 @@ public final class MapTileFadeRenderer {
                 float u0 = (float) first / size;
                 float u1 = (float) end / size;
                 addQuad(buffer, pose, x + u0 * width, y + v0 * height, x + u1 * width, y + v1 * height,
-                        u0, v0, u1, v1, alpha);
+                        u0, v0, u1, v1, shade, alpha);
                 first = end;
             }
         }
@@ -45,10 +45,10 @@ public final class MapTileFadeRenderer {
     }
 
     private static void addQuad(BufferBuilder buffer, Matrix4f pose, float x0, float y0, float x1, float y1,
-                                float u0, float v0, float u1, float v1, int alpha) {
-        buffer.vertex(pose, x0, y1, 0).color(255, 255, 255, alpha).uv(u0, v1).endVertex();
-        buffer.vertex(pose, x1, y1, 0).color(255, 255, 255, alpha).uv(u1, v1).endVertex();
-        buffer.vertex(pose, x1, y0, 0).color(255, 255, 255, alpha).uv(u1, v0).endVertex();
-        buffer.vertex(pose, x0, y0, 0).color(255, 255, 255, alpha).uv(u0, v0).endVertex();
+                                float u0, float v0, float u1, float v1, int shade, int alpha) {
+        buffer.vertex(pose, x0, y1, 0).color(shade, shade, shade, alpha).uv(u0, v1).endVertex();
+        buffer.vertex(pose, x1, y1, 0).color(shade, shade, shade, alpha).uv(u1, v1).endVertex();
+        buffer.vertex(pose, x1, y0, 0).color(shade, shade, shade, alpha).uv(u1, v0).endVertex();
+        buffer.vertex(pose, x0, y0, 0).color(shade, shade, shade, alpha).uv(u0, v0).endVertex();
     }
 }

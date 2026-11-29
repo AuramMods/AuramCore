@@ -6,6 +6,7 @@ uniform vec4 ColorModulator;
 uniform vec3 MinimapBounds;
 uniform vec3 RadarBounds;
 uniform int CircularMinimap;
+uniform float TerrainBrightness;
 
 in vec4 vertexColor;
 in vec2 texCoord0;
@@ -20,6 +21,7 @@ void main() {
     }
 
     vec4 color = texture(Sampler0, texCoord0);
+    color.rgb *= TerrainBrightness;
     if (RadarBounds.z > 0.0) {
         vec2 radarUV = RadarBounds.xy + offset * RadarBounds.z;
         if (all(greaterThanEqual(radarUV, vec2(0.0))) && all(lessThanEqual(radarUV, vec2(1.0)))) {

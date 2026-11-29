@@ -2,6 +2,7 @@ package art.arcane.auram.mixin.ftbchunks;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.client.MinimapFeather;
+import art.arcane.auram.map.client.MapLighting;
 import art.arcane.auram.weather.client.WeatherRadarTexture;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -45,7 +46,7 @@ abstract class MinimapOverlayMixin {
                                             @Local(name = "zoom0") float zoom) {
         boolean circular = auram$useFeather();
         var radar = MinimapFeather.isLoaded() ? WeatherRadarTexture.snapshot() : null;
-        if (circular || radar != null) {
+        if (MinimapFeather.isLoaded()) {
             // The terrain quad's UVs already carry its moving center and zoom. The shader clips
             // the circle itself, so this draw does not need FTB's depth-only hard mask.
             if (circular) RenderSystem.disableDepthTest();
@@ -53,7 +54,7 @@ abstract class MinimapOverlayMixin {
             RenderSystem.enableBlend();
             RenderSystem.blendEquation(GL14.GL_FUNC_ADD);
             RenderSystem.defaultBlendFunc();
-            MinimapFeather.use(centerU, centerV, uvRadius, circular);
+            MinimapFeather.use(centerU, centerV, uvRadius, circular, MapLighting.minimapBrightness());
         }
         if (radar == null) {
             draw.call(tessellator);

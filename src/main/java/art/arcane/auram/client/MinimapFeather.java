@@ -30,7 +30,8 @@ public final class MinimapFeather {
         return shader != null;
     }
 
-    public static void use(float centerU, float centerV, float uvRadius, boolean circular) {
+    public static void use(float centerU, float centerV, float uvRadius, boolean circular, float terrainBrightness) {
+        shader.safeGetUniform("TerrainBrightness").set(terrainBrightness);
         shader.safeGetUniform("MinimapBounds").set(centerU, centerV, uvRadius);
         shader.safeGetUniform("CircularMinimap").set(circular ? 1 : 0);
         shader.safeGetUniform("RadarBounds").set(0f, 0f, 0f);

@@ -16,8 +16,12 @@ public final class MapAnimation {
     }
 
     public static double easeOut(long elapsed) {
+        return easeOut(elapsed, DURATION);
+    }
+
+    static double easeOut(long elapsed, long duration) {
         if (elapsed <= 0) return 0;
-        if (elapsed >= DURATION) return 1;
-        return -Math.expm1(-EXPONENT * elapsed / DURATION) / END;
+        if (elapsed >= duration) return 1;
+        return -Math.expm1(-EXPONENT * elapsed / duration) / END;
     }
 }
