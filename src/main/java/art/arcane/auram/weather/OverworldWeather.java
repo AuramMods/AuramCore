@@ -1,5 +1,6 @@
 package art.arcane.auram.weather;
 
+import art.arcane.auram.compat.nomadictents.TentDimensions;
 import art.arcane.auram.Auram;
 import art.arcane.auram.compat.thaumcraft.ThaumcraftFlux;
 import net.minecraft.core.BlockPos;
@@ -53,7 +54,7 @@ public final class OverworldWeather {
 
     @SubscribeEvent
     public static void onLevelLoad(LevelEvent.Load event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        if (!(event.getLevel() instanceof ServerLevel level) || TentDimensions.isTent(level)) return;
         var root = level.getServer().getWorldPath(LevelResource.ROOT);
         if (level.dimension().equals(WeatherNetwork.ATUM)) {
             var path = root.resolve("auram-weather").resolve("atum");
