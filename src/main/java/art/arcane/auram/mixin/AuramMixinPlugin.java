@@ -17,7 +17,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         try {
             var provider = MixinService.getService().getBytecodeProvider();
             if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")
-                    || mixinClassName.startsWith("art.arcane.auram.mixin.astral.")) {
+                    || mixinClassName.startsWith("art.arcane.auram.mixin.astral.")
+                    || isElvenMixin(mixinClassName)) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
@@ -44,7 +45,15 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.equals("art.arcane.auram.mixin.ftbchunks.WaystoneMapIconsMixin");
     }
 
+    private static boolean isElvenMixin(String mixinClassName) {
+        return mixinClassName.equals("art.arcane.auram.mixin.botania.ApothecaryCraftMixin")
+                || mixinClassName.equals("art.arcane.auram.mixin.botania.RunicCraftMixin")
+                || mixinClassName.equals("art.arcane.auram.mixin.botania.AlfheimOpeningMixin")
+                || mixinClassName.equals("art.arcane.auram.mixin.botania.ManasteelArmorWearMixin");
+    }
+
     private static String optionalTarget(String mixinClassName) {
+        if (isElvenMixin(mixinClassName)) return "vazkii.botania.common.item.BotaniaItems";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.astral.")) {
             return "hellfirepvp.astralsorcery.common.research.ResearchManager";
         }
