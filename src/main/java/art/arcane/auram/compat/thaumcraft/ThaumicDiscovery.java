@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.event.entity.player.PlayerContainerEvent;
@@ -106,6 +107,8 @@ public final class ThaumicDiscovery {
                 var key = new BlockObservation(level.dimension().location(), pos.immutable(), level.getBlockState(pos));
                 if (!key.equals(state.target)) {
                     state.target = key;
+                    var blockRef = ModRefs.block(level, pos);
+                    discovery.seeBlock(ModRefs.player(player), blockRef.state(), blockRef.location());
                     inspect(player, ScanTarget.block(pos));
                 }
             } else {
@@ -172,7 +175,7 @@ public final class ThaumicDiscovery {
         };
     }
 
-    private record BlockObservation(ResourceLocation dimension, BlockPos pos, Object state) {}
+    private record BlockObservation(ResourceLocation dimension, BlockPos pos, BlockState state) {}
 
     private static final class Observation {
         private Object target;
