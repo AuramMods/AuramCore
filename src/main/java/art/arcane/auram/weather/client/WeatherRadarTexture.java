@@ -2,6 +2,8 @@ package art.arcane.auram.weather.client;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.AuramConfig;
+import art.arcane.auram.client.adapt.InsightVisibility;
+import art.arcane.auram.compat.adapt.InsightRanks;
 import art.arcane.auram.weather.WeatherCellEncoding;
 import art.arcane.auram.weather.WeatherNetwork;
 import art.arcane.auram.weather.WeatherRadarLayer;
@@ -69,8 +71,16 @@ public final class WeatherRadarTexture {
         if (layer == WeatherRadarLayer.OFF) release();
     }
 
+    public static boolean canUse() {
+        return InsightVisibility.permits(InsightRanks.WEATHER_RADAR);
+    }
+
+    public static WeatherRadarLayer visibleLayer() {
+        return canUse() ? AuramConfig.CLIENT.weatherRadarLayer.get() : WeatherRadarLayer.OFF;
+    }
+
     public static WeatherNetwork.Window snapshot() {
-        var layer = AuramConfig.CLIENT.weatherRadarLayer.get();
+        var layer = visibleLayer();
         var view = layer == WeatherRadarLayer.OFF ? null : WeatherClient.radarWindow();
         if (view == null) {
             release();

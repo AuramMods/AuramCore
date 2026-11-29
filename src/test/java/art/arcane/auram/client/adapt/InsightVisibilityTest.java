@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 public class InsightVisibilityTest {
     private static final String DISCOVERY = "adapt:discovery";
@@ -39,6 +40,17 @@ public class InsightVisibilityTest {
         assertEquals(0, InsightVisibility.rank(player(3, off(PreferenceOwner.SKILL, DISCOVERY)), enabled));
         assertEquals(0, InsightVisibility.rank(player(3, off(PreferenceOwner.ADAPTATION, InsightRanks.INSIGHT)), enabled));
         assertEquals(3, InsightVisibility.rank(player(3, off(PreferenceOwner.SKILL, "adapt:agility")), enabled));
+    }
+
+    @Test
+    public void jadeAndRadarUnlockAtDistinctRanksOrInCreative() {
+        for (int rank = 0; rank <= 5; rank++) {
+            assertEquals(rank >= 2, InsightVisibility.permits(false, rank, InsightRanks.JADE));
+            assertEquals(rank >= 5, InsightVisibility.permits(false, rank, InsightRanks.WEATHER_RADAR));
+        }
+        assertTrue(InsightVisibility.permits(true, 0, InsightRanks.JADE));
+        assertTrue(InsightVisibility.permits(true, 0, InsightRanks.DETAILS));
+        assertTrue(InsightVisibility.permits(true, 0, InsightRanks.WEATHER_RADAR));
     }
 
     private static PreferenceValue off(PreferenceOwner owner, String id) {

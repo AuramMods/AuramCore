@@ -1,5 +1,6 @@
 package art.arcane.auram.client;
 
+import art.arcane.auram.weather.WeatherRadarLayer;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -106,5 +107,6 @@ public final class MinimapWidgetCache {
     }
 
     public record Layout(int x, int y, int size, int windowWidth, int windowHeight,
-                         int guiWidth, int guiHeight, boolean square, boolean rotationLocked, int visibility) {}
+                         int guiWidth, int guiHeight, boolean square, boolean rotationLocked, int visibility,
+                         WeatherRadarLayer radarLayer) {}
 }

@@ -398,6 +398,7 @@
     "ftbchunks.MapTileFadeMixin",
     "ftbchunks.MapDimensionSurfaceMixin",
     "adapt.InsightHudMixin",
+    "jade.JadeOverlayMixin",
     "insight.JadeEntityTooltipMixin",
     "insight.NeatHealthBarMixin",
     "adapt.AdaptScreenAccess",

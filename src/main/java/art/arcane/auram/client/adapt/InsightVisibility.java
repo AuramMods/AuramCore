@@ -6,6 +6,8 @@ import art.arcane.adapt.client.view.CatalogView;
 import art.arcane.adapt.client.view.PlayerView;
 import art.arcane.adapt.client.view.PreferenceOwner;
 import art.arcane.auram.compat.adapt.InsightRanks;
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.fml.ModList;
 
 public final class InsightVisibility {
     private static final String DISCOVERY = "adapt:discovery";
@@ -15,6 +17,19 @@ public final class InsightVisibility {
     private static int lastRank;
 
     private InsightVisibility() {}
+
+    public static boolean permits(int requiredRank) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft == null || minecraft.player == null) return false;
+
+        boolean creative = minecraft.player.isCreative();
+        int rank = !creative && ModList.get().isLoaded("adapt") ? rank() : 0;
+        return permits(creative, rank, requiredRank);
+    }
+
+    static boolean permits(boolean creative, int rank, int requiredRank) {
+        return creative || rank >= requiredRank;
+    }
 
     public static int rank() {
         AdaptClient client = AdaptClient.instance();

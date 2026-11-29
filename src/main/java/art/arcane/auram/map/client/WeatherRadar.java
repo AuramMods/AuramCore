@@ -44,8 +44,8 @@ public final class WeatherRadar extends Widget {
 
     @Override
     public boolean shouldDraw() {
-        return AuramConfig.CLIENT.weatherRadarLayer.get() != WeatherRadarLayer.OFF
-                && map.currentDimension().equals(Level.OVERWORLD);
+        return map.currentDimension().equals(Level.OVERWORLD)
+                && WeatherRadarTexture.visibleLayer() != WeatherRadarLayer.OFF;
     }
 
     @Override
@@ -73,7 +73,7 @@ public final class WeatherRadar extends Widget {
         return new Button(map, Component.translatable(candidate.titleKey), Icon.empty()) {
             @Override
             public boolean shouldDraw() {
-                return map.currentDimension().equals(Level.OVERWORLD);
+                return map.currentDimension().equals(Level.OVERWORLD) && WeatherRadarTexture.canUse();
             }
 
             @Override
@@ -104,7 +104,7 @@ public final class WeatherRadar extends Widget {
 
             @Override
             public void onClicked(MouseButton button) {
-                if (!button.isLeft()) return;
+                if (!button.isLeft() || !isEnabled()) return;
                 playClickSound();
                 WeatherRadarTexture.toggle(candidate);
             }

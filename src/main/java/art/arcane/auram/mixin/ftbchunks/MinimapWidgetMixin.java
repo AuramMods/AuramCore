@@ -2,6 +2,7 @@ package art.arcane.auram.mixin.ftbchunks;
 
 import art.arcane.auram.client.CompassHeading;
 import art.arcane.auram.client.MinimapWidgetCache;
+import art.arcane.auram.weather.client.WeatherRadarTexture;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -81,7 +82,8 @@ abstract class MinimapWidgetMixin {
         if (!MinimapWidgetCache.ready()) return;
         var window = mc.getWindow();
         auram$widget.setLayout(new MinimapWidgetCache.Layout(x, y, size, window.getWidth(), window.getHeight(),
-                width, height, FTBChunksClientConfig.SQUARE_MINIMAP.get(), rotationLocked, alpha));
+                width, height, FTBChunksClientConfig.SQUARE_MINIMAP.get(), rotationLocked, alpha,
+                WeatherRadarTexture.visibleLayer()));
         long now = System.nanoTime();
         if (!auram$widget.canDraw(now)) {
             auram$widget.replay(graphics);
