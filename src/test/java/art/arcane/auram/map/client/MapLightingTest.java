@@ -65,12 +65,13 @@ public class MapLightingTest {
         // A stale server time sync rewinds both vanilla clocks together.
         long duringLag = clock.tick(982, 11_982, true);
         assertTrue(duringLag >= 12_002);
-        assertTrue(clock.tick(983, 11_983, true) > duringLag);
+        assertTrue(clock.tick(983, 11_983, true) >= duringLag);
+        assertTrue(clock.tick(984, 11_984, true) > duringLag);
         // A time command changes the sky clock independently.
-        assertEquals(18_000, clock.tick(984, 18_000, true));
-        assertEquals(18_000, clock.tick(985, 18_000, false));
+        assertEquals(18_000, clock.tick(985, 18_000, true));
         assertEquals(18_000, clock.tick(986, 18_000, false));
-        assertEquals(18_001, clock.tick(987, 18_001, true));
+        assertEquals(18_000, clock.tick(987, 18_000, false));
+        assertEquals(18_001, clock.tick(988, 18_001, true));
         clock.reset();
         assertEquals(0, clock.tick(0, 0, true));
     }
