@@ -11,14 +11,19 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class FtbQuestLayout {
     private static final Logger LOGGER = LogUtils.getLogger();
+    // The workshop chapter has an authored map with named progression regions.
+    private static final Set<Long> AUTHORED_LAYOUTS = Set.of(0x7AAB000000000000L);
 
     private FtbQuestLayout() {}
 
     public static void solve(BaseQuestFile file) {
-        for (Chapter chapter : file.getAllChapters()) solve(chapter, file.isServerSide());
+        for (Chapter chapter : file.getAllChapters()) {
+            if (!AUTHORED_LAYOUTS.contains(chapter.getId())) solve(chapter, file.isServerSide());
+        }
     }
 
     private static void solve(Chapter chapter, boolean server) {
