@@ -104,6 +104,14 @@ public final class AuramMenu {
         return active(screen) && tab(screen) != null;
     }
 
+    public static boolean holdsXpNotifications() {
+        var client = Minecraft.getInstance();
+        if (client.player == null || client.level == null) return false;
+        if (client.screen == null) return motion.isClosing(client);
+        // The menu session also covers native child screens such as Options.
+        return client.level == world || hasTabs(client.screen);
+    }
+
     public static boolean isJournalGui(Object gui) {
         return Minecraft.getInstance().level != null && MenuIntegrations.isJournalGui(gui);
     }

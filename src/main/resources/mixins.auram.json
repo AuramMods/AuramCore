@@ -327,6 +327,7 @@
     "adapt.AdaptOverviewKitMixin",
     "adapt.AdaptOverviewPopoverMixin",
     "adapt.AdaptOverviewSearchMixin",
+    "adapt.AdaptXpNotificationsMixin",
     "darkmodeeverywhere.AdaptOverviewContrastMixin",
     "ftbchunks.MinimapOverlayMixin",
     "ftbchunks.MinimapWidgetMixin",

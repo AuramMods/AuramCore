@@ -116,6 +116,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.adapt.AdaptOverviewKitMixin" -> "art.arcane.adapt.client.ui.kit.KitScreen";
             case "art.arcane.auram.mixin.adapt.AdaptOverviewPopoverMixin" -> "art.arcane.adapt.client.ui.kit.Popover";
             case "art.arcane.auram.mixin.adapt.AdaptOverviewSearchMixin" -> "art.arcane.adapt.client.ui.kit.TextField";
+            case "art.arcane.auram.mixin.adapt.AdaptXpNotificationsMixin" -> "art.arcane.adapt.client.hud.HudModel";
             case "art.arcane.auram.mixin.darkmodeeverywhere.AdaptOverviewContrastMixin" ->
                     "com.buuz135.darkmodeeverywhere.ClientProxy";
             case "art.arcane.auram.mixin.ftbessentials.HomeManagerAccess" ->

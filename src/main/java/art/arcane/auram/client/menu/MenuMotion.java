@@ -49,6 +49,10 @@ final class MenuMotion {
         closedAt = System.nanoTime();
     }
 
+    boolean isClosing(Minecraft client) {
+        return closingLevel != null && client.level == closingLevel && cover(closedAt, System.nanoTime()) > 0;
+    }
+
     void drawClosing(Minecraft client, GuiGraphics graphics) {
         if (closingLevel == null) return;
         float opacity = cover(closedAt, System.nanoTime());
