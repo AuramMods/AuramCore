@@ -114,6 +114,20 @@ public final class OverworldWeather {
         return settings != null && settings.enabled();
     }
 
+    /** Local multiplier relative to peak stock production, or UNAVAILABLE outside the weather field. */
+    public static float windPower(Level level, BlockPos position) {
+        Session session = active;
+        if (session == null || session.level != level) {
+            return WindPower.UNAVAILABLE;
+        }
+        var settings = WeatherSettings.forServer(session.level.getServer());
+        if (settings == null || !settings.enabled()) {
+            return WindPower.UNAVAILABLE;
+        }
+        return session.simulation.windPower(position.getX() >> 4, position.getZ() >> 4,
+                level.getGameTime(), session.speed);
+    }
+
     static WeatherSimulation.Cell cell(ServerLevel level, int x, int z) {
         Session session = active;
         return session != null && session.level == level ? session.simulation.cell(x, z) : null;

@@ -6,6 +6,9 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "auram.refmap.json",
   "mixins": [
+    "mekanism.WindGeneratorWeatherMixin",
+    "immersiveengineering.WindmillWeatherMixin",
+    "create.WindmillWeatherMixin",
     "adapt.DiscoveryInsightMixin",
     "skillassign.AdaptRealPlayerBindingMixin",
     "astral.CrystalWearMixin",
@@ -299,6 +302,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "mekanism.WindGeneratorScreenWeatherMixin",
     "thaumaturge.AdaptGogglesAccessMixin",
     "weather.WeatherDebugMixin",
     "weather.ClientWeatherRendererMixin",

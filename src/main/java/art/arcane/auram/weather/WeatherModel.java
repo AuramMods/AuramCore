@@ -9,6 +9,7 @@ final class WeatherModel {
     private final long transportSeed;
 
     record Climate(float downfall, float warm, float wetFraction, float waterFraction, float oceanFraction) {}
+    record Wind(float x, float z) {}
     record Sample(float humidity, float pressure, float windX, float windZ) {
         float precipitation() {
             return WeatherModel.precipitation(humidity, pressure);
@@ -160,6 +161,11 @@ final class WeatherModel {
         float oceanMoisture = mix(0.18f, 0.25f, unit((climate.warm - 0.45f) / 0.40f));
         humidity = unit(humidity + 0.055f * climate.waterFraction + oceanMoisture * climate.oceanFraction);
 
+        Wind wind = wind(x, z, weatherSeconds);
+        return new Sample(humidity, pressure, wind.x(), wind.z());
+    }
+
+    Wind wind(double x, double z, double weatherSeconds) {
         double windTime = weatherSeconds * 3;
         double wx = x / 48 + windTime / 680;
         double wz = z / 48 - windTime / 1050;
@@ -169,7 +175,11 @@ final class WeatherModel {
         float gust = unit((gustBand - 0.53f) * 4)
                 * noise(gustSeed ^ 0x364a27c1L, wx * 2 + windTime / 31, wz * 2 - windTime / 48);
         float scale = 0.63f + gust * 1.5f;
-        return new Sample(humidity, pressure, curlX * scale, curlZ * scale).withAnomaly(0, 0, 0, 0);
+        float windX = curlX * scale;
+        float windZ = curlZ * scale;
+        float magnitude = (float) Math.sqrt(windX * windX + windZ * windZ);
+        float limiter = magnitude > 1 ? 1 / magnitude : 1;
+        return new Wind(windX * limiter, windZ * limiter);
     }
 
     private float ridge(double x, double z) {

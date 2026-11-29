@@ -162,6 +162,14 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         }
         // Some mixins depend on a second mod or target vanilla classes directly.
         return switch (mixinClassName) {
+            case "art.arcane.auram.mixin.mekanism.WindGeneratorWeatherMixin" ->
+                    "mekanism.generators.common.tile.TileEntityWindGenerator";
+            case "art.arcane.auram.mixin.mekanism.WindGeneratorScreenWeatherMixin" ->
+                    "mekanism.generators.client.gui.GuiWindGenerator";
+            case "art.arcane.auram.mixin.immersiveengineering.WindmillWeatherMixin" ->
+                    "blusunrize.immersiveengineering.common.blocks.wooden.WindmillBlockEntity";
+            case "art.arcane.auram.mixin.create.WindmillWeatherMixin" ->
+                    "com.simibubi.create.content.contraptions.bearing.WindmillBearingBlockEntity";
             case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
             case "art.arcane.auram.mixin.questlayout.QuestFileLayoutMixin" ->
                     "dev.ftb.mods.ftbquests.quest.BaseQuestFile";

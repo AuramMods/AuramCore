@@ -115,6 +115,29 @@ final class WeatherSimulation implements AutoCloseable {
         return visible.get(WeatherSweep.key(chunkX, chunkZ));
     }
 
+    float windPower(int chunkX, int chunkZ, long gameTime, WeatherSpeed speed) {
+        Cell cell = cell(chunkX, chunkZ);
+        if (cell != null) {
+            var sample = cell.sample();
+            return WindPower.multiplier(sample.windX(), sample.windZ());
+        }
+
+        // Loaded machines outside player coverage can use the same deterministic wind target.
+        // This path reads no terrain or persisted weather fields on the server thread.
+        var wind = model.wind(chunkX + 0.5, chunkZ + 0.5, speed.weatherSeconds(gameTime, System.nanoTime()));
+        float x = wind.x();
+        float z = wind.z();
+        Input frame = input;
+        if (frame != null) {
+            for (var anomaly : frame.anomalies()) {
+                float weight = anomaly.weight(chunkX, chunkZ, gameTime);
+                x += weight * anomaly.windX();
+                z += weight * anomaly.windZ();
+            }
+        }
+        return WindPower.multiplier(x, z);
+    }
+
     Stats stats() {
         return stats;
     }
