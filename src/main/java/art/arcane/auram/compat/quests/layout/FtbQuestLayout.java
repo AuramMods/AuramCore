@@ -15,8 +15,8 @@ import java.util.Set;
 
 public final class FtbQuestLayout {
     private static final Logger LOGGER = LogUtils.getLogger();
-    // The workshop chapter has an authored map with named progression regions.
-    private static final Set<Long> AUTHORED_LAYOUTS = Set.of(0x7AAB000000000000L);
+    // These chapters have authored maps with deliberately placed progression regions.
+    private static final Set<Long> AUTHORED_LAYOUTS = Set.of(0x7AAB000000000000L, 0x7AAC000000000000L);
 
     private FtbQuestLayout() {}
 

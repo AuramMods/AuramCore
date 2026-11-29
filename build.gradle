@@ -98,6 +98,15 @@ repositories {
         metadataSources { artifact() }
         content { includeModule 'auram.releases', 'astralsorcery' }
     }
+    ivy {
+        name = 'Arcane Archives Forge releases'
+        url = 'https://github.com/AuramMods/ArcaneArchives/releases/download'
+        patternLayout {
+            artifact 'v[revision]/arcanearchives-1.20.1-[revision].[ext]'
+        }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'arcanearchives' }
+    }
     maven {
         url = "https://maven.ftb.dev/releases"
         content { includeGroup "dev.ftb.mods" }
@@ -181,6 +190,7 @@ dependencies {
     compileOnly fg.deobf('curse.maven:mantle-74924:7414488')
     compileOnly fg.deobf('auram.releases:thaumaturge:1.1.17')
     compileOnly(fg.deobf('auram.releases:astralsorcery:2.0.11') { transitive = false })
+    compileOnly(fg.deobf('auram.releases:arcanearchives:0.2.6') { transitive = false })
     compileOnly fg.deobf('maven.modrinth:mekanism:uxe1WQp4')
     compileOnly fg.deobf('curse.maven:botania-225643:6870713')
     compileOnly(fg.deobf('curse.maven:blood-magic-224791:7253333') { transitive = false })
