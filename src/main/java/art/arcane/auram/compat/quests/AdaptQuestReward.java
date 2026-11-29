@@ -26,6 +26,8 @@ import java.util.List;
 import java.util.UUID;
 
 public abstract class AdaptQuestReward extends Reward implements PersonalQuestReward {
+    private static final double QUEST_XP_MULTIPLIER = 40.0;
+
     enum Kind {
         XP("adapt_skill_xp"),
         KNOWLEDGE("adapt_knowledge"),
@@ -143,8 +145,11 @@ public abstract class AdaptQuestReward extends Reward implements PersonalQuestRe
             Id target = skillId(profile);
             if (target == null || !AuramSkills.permits(profile, target)) return;
             var line = profile.skill(target);
-            if (kind == Kind.XP) line.award(XpAward.of(amount).from("quest:" + Long.toUnsignedString(id, 16)));
-            else line.addKnowledge(amount);
+            if (kind == Kind.XP) {
+                line.award(XpAward.of(amount * QUEST_XP_MULTIPLIER).from("quest:" + Long.toUnsignedString(id, 16)));
+            } else {
+                line.addKnowledge(amount);
+            }
         }
 
         rewards.record(id, kind == Kind.POWER ? amount : 0);
