@@ -416,6 +416,7 @@
   ],
   "client": [
     "books.CarriedBookEditMixin",
+    "mekanism.EnergyCubeShadowMixin",
     "mekanism.WindGeneratorScreenWeatherMixin",
     "thaumaturge.AdaptGogglesAccessMixin",
     "thaumaturge.FluxRiftRendererMixin",

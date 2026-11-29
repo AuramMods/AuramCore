@@ -49,7 +49,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                 provider.getClassNode(targetClassName);
             }
             if (mixinClassName.equals("art.arcane.auram.mixin.weather.AtumStormFogMixin")
-                    || mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.FluxRiftRendererMixin")) {
+                    || mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.FluxRiftRendererMixin")
+                    || mixinClassName.equals("art.arcane.auram.mixin.mekanism.EnergyCubeShadowMixin")) {
                 provider.getClassNode("net.irisshaders.iris.api.v0.IrisApi");
             }
             ClassNode dependency = provider.getClassNode(optionalTarget);
@@ -216,6 +217,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         return switch (mixinClassName) {
             case "art.arcane.auram.mixin.mekanism.WindGeneratorWeatherMixin" ->
                     "mekanism.generators.common.tile.TileEntityWindGenerator";
+            case "art.arcane.auram.mixin.mekanism.EnergyCubeShadowMixin" ->
+                    "mekanism.client.render.tileentity.RenderEnergyCube";
             case "art.arcane.auram.mixin.mekanism.WindGeneratorScreenWeatherMixin" ->
                     "mekanism.generators.client.gui.GuiWindGenerator";
             case "art.arcane.auram.mixin.immersiveengineering.WindmillWeatherMixin" ->
