@@ -110,8 +110,7 @@ public final class WickedProgress {
             String pledge = "pledge.bewitchment." + name;
             if (BewitchmentWorkAccess.auram$pledged(player, pledge)) pledged(player, pledge);
         }
-        if (BewitchmentWorkAccess.auram$vampire(player, true)) work(player, "moon/vampire", 22, 0, 0);
-        if (BewitchmentWorkAccess.auram$werewolf(player, true)) work(player, "moon/werewolf", 22, 0, 0);
+        transformationAcquired(player);
     }
 
     private static void tick(TickEvent.PlayerTickEvent event) {
@@ -201,16 +200,16 @@ public final class WickedProgress {
         }
     }
 
+    public static void transformationAcquired(Player user) {
+        if (!(user instanceof ServerPlayer player) || !isWorker(player)) return;
+        if (BewitchmentWorkAccess.auram$vampire(player, true)) work(player, "moon/vampire", 22, 0, 0);
+        if (BewitchmentWorkAccess.auram$werewolf(player, true)) work(player, "moon/werewolf", 22, 0, 0);
+    }
+
     public static void transformed(Player user) {
-        if (!(user instanceof ServerPlayer player) || !GameplaySkillXp.eligible(player)) return;
-        if (BewitchmentWorkAccess.auram$vampire(player, true)) {
-            work(player, "moon/vampire", 22, 0, 0);
-            work(player, "moon/bat", 14, 0, 0);
-        }
-        if (BewitchmentWorkAccess.auram$werewolf(player, true)) {
-            work(player, "moon/werewolf", 22, 0, 0);
-            work(player, "moon/wolf", 14, 0, 0);
-        }
+        if (!(user instanceof ServerPlayer player) || !isWorker(player)) return;
+        if (BewitchmentWorkAccess.auram$vampire(player, false)) work(player, "moon/bat", 14, 0, 0);
+        if (BewitchmentWorkAccess.auram$werewolf(player, false)) work(player, "moon/wolf", 14, 0, 0);
     }
 
     public static void bottled(Player player, ItemStack result) {

@@ -15,6 +15,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class TransformationWorkMixin {
     @Shadow @Final private Player obj;
 
+    @Inject(method = "setTransformation", at = @At("RETURN"))
+    private void auram$transformationAcquired(CallbackInfo callback) {
+        WickedProgress.transformationAcquired(obj);
+    }
+
     @Inject(method = "setAlternateForm", at = @At("RETURN"))
     private void auram$changedForm(boolean alternate, CallbackInfo callback) {
         if (alternate) WickedProgress.transformed(obj);
