@@ -23,7 +23,7 @@ public class WeatherSimulationTest {
         int z = 0;
         var center = new WeatherSweep.Center(x, z);
         var input = new WeatherSimulation.Input(List.of(center), 20000, 0, 5, 250, 0.15, true, List.of());
-        long wet = WeatherClimate.pack(64, 0.9f, 0.7f, true);
+        long wet = WeatherClimate.pack(64, 0.9f, 0.7f, true, false, false);
         WeatherSimulation.Cell previous;
         try (var simulation = new WeatherSimulation(directory, 3, null)) {
             simulation.capture(x, z, new WeatherClimate(wet, wet, wet, wet));
@@ -47,7 +47,7 @@ public class WeatherSimulationTest {
     @Test(timeout = 10000)
     public void spreadsForcedHumidityAndPressureBeyondTheModifier() throws Exception {
         var center = new WeatherSweep.Center(0, 0);
-        long wet = WeatherClimate.pack(64, 0.8f, 0.7f, true);
+        long wet = WeatherClimate.pack(64, 0.8f, 0.7f, true, false, false);
         var climate = new WeatherClimate(wet, wet, wet, wet);
         try (var simulation = new WeatherSimulation(world.getRoot().toPath(), 42, null)) {
             for (int x = -3; x <= 3; x++) simulation.capture(x, 0, climate);

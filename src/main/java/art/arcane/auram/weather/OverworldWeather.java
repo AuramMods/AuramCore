@@ -4,7 +4,6 @@ import art.arcane.auram.Auram;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.biome.Biome;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
@@ -48,10 +47,10 @@ public final class OverworldWeather {
         if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
             var root = level.getServer().getWorldPath(LevelResource.ROOT);
             var path = root.resolve("auram-weather").resolve("overworld");
-            Map<ResourceLocation, Biome.ClimateSettings> climate = new HashMap<>();
+            Map<ResourceLocation, WeatherClimate.BiomeSurface> climate = new HashMap<>();
             if (ModList.get().isLoaded("voxy")) {
-                for (var entry : level.registryAccess().registryOrThrow(Registries.BIOME).entrySet()) {
-                    climate.put(entry.getKey().location(), entry.getValue().getModifiedClimateSettings());
+                for (var biome : level.registryAccess().registryOrThrow(Registries.BIOME).holders().toList()) {
+                    climate.put(biome.key().location(), WeatherClimate.BiomeSurface.from(biome));
                 }
             }
             VoxyWeatherBaseline voxy = climate.isEmpty() ? null : VoxyWeatherBaseline.discover(

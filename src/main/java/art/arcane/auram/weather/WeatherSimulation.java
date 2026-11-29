@@ -289,7 +289,7 @@ final class WeatherSimulation implements AutoCloseable {
                 int z = WeatherSweep.z(key);
                 var region = regions.region(x, z);
                 int slot = WeatherRegionStore.slot(x, z);
-                if (region.get(WeatherClimate.FIRST_SAMPLE, slot, 0) == 0) {
+                if (!WeatherClimate.hasSurfaceData(region.get(WeatherClimate.FIRST_SAMPLE, slot, 0))) {
                     WeatherClimate climate = voxy.readColumn(x, z);
                     if (climate != null) {
                         climate.save(region, slot);

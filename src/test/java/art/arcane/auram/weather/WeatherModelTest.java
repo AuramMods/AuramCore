@@ -36,8 +36,8 @@ public class WeatherModelTest {
     @Test
     public void climateModulatesHumidityWhilePressureAndWindIgnoreIt() {
         var model = new WeatherModel(42);
-        var dry = new WeatherModel.Climate(0, 1, 0);
-        var forest = new WeatherModel.Climate(0.8f, 0.7f, 1);
+        var dry = new WeatherModel.Climate(0, 1, 0, 0, 0);
+        var forest = new WeatherModel.Climate(0.8f, 0.7f, 1, 0, 0);
         var afternoon = model.sample(-100, 35, 8000, 120, forest);
         var evening = model.sample(-100, 35, 20000, 120, forest);
         var desert = model.sample(-100, 35, 20000, 120, dry);
@@ -53,8 +53,8 @@ public class WeatherModelTest {
     @Test
     public void passingFrontsBringAfternoonRainToPlains() {
         var model = new WeatherModel(42);
-        var plains = new WeatherModel.Climate(0.4f, 0.8f, 1);
-        var desert = new WeatherModel.Climate(0, 1, 0);
+        var plains = new WeatherModel.Climate(0.4f, 0.8f, 1, 0, 0);
+        var desert = new WeatherModel.Climate(0, 1, 0, 0, 0);
         float minHumidity = 1;
         float maxHumidity = 0;
         int rainy = 0;
@@ -73,6 +73,51 @@ public class WeatherModelTest {
         }
         assertTrue(maxHumidity - minHumidity > 0.4f);
         assertTrue(rainy > samples * 0.015 && rainy < samples * 0.25);
+    }
+
+    @Test
+    public void waterAddsLocalMoistureAndTemperateOceansAddMore() {
+        var model = new WeatherModel(42);
+        var drySurface = model.sample(0, 0, 8000, 100, new WeatherModel.Climate(0.5f, 0.5f, 1, 0, 0));
+        var water = model.sample(0, 0, 8000, 100, new WeatherModel.Climate(0.5f, 0.5f, 1, 1, 0));
+        var ocean = model.sample(0, 0, 8000, 100, new WeatherModel.Climate(0.5f, 0.5f, 1, 1, 1));
+        assertEquals(0.055f, water.humidity() - drySurface.humidity(), 0.0001f);
+        assertTrue(ocean.humidity() > water.humidity() + 0.15f);
+        assertEquals(drySurface.pressure(), ocean.pressure(), 0);
+        assertEquals(drySurface.windX(), ocean.windX(), 0);
+        assertEquals(drySurface.windZ(), ocean.windZ(), 0);
+    }
+
+    @Test
+    public void onshoreWindCarriesOceanMoistureFarEnoughForCoastalShowers() {
+        assertTrue(inlandRain(1, true) > 0.05f);
+        assertEquals(0, inlandRain(1, false), 0);
+        assertEquals(0, inlandRain(-1, true), 0);
+    }
+
+    private static float inlandRain(int direction, boolean ocean) {
+        var model = new WeatherModel(42);
+        var water = new WeatherModel.Climate(0.5f, 0.5f, 1, 1, ocean ? 1 : 0);
+        var land = new WeatherModel.Climate(0.4f, 0.65f, 1, 0, 0);
+        float wind = direction * 0.55f;
+        var sea = new WeatherModel.Sample(model.sample(0, 0, 8000, 100, water).humidity(), 0.25f, wind, 0);
+        var coast = new WeatherModel.Sample(model.sample(0, 0, 8000, 100, land).humidity(), 0.25f, wind, 0);
+        var pass = WeatherModel.Transport.forPass(0.15, 1000);
+        int radius = 40;
+        WeatherModel.Sample[] row = new WeatherModel.Sample[radius * 2 + 1];
+        Arrays.fill(row, 0, radius, sea);
+        Arrays.fill(row, radius, row.length, coast);
+        for (int tick = 0; tick < 20; tick++) {
+            var old = row;
+            WeatherModel.Snapshot snapshot = (x, z) -> old[Math.max(0, Math.min(old.length - 1, x + radius))];
+            row = new WeatherModel.Sample[old.length];
+            for (int x = -radius; x <= radius; x++) {
+                var target = x < 0 ? sea : coast;
+                var local = old[x + radius].chase(target, 0.15f);
+                row[x + radius] = model.transport(local, target, x, 0, tick, pass, snapshot);
+            }
+        }
+        return row[radius + 8].precipitation();
     }
 
     @Test

@@ -8,7 +8,7 @@ final class WeatherModel {
     private final long gustSeed;
     private final long transportSeed;
 
-    record Climate(float downfall, float warm, float wetFraction) {}
+    record Climate(float downfall, float warm, float wetFraction, float waterFraction, float oceanFraction) {}
     record Sample(float humidity, float pressure, float windX, float windZ) {
         float precipitation() {
             return WeatherModel.precipitation(humidity, pressure);
@@ -96,9 +96,12 @@ final class WeatherModel {
         Sample upstream = sampleLinear(previous, chunkX, chunkZ, dx, dz, center);
         float smear = 0.32f * unit((Math.max(Math.abs(dx), Math.abs(dz)) - 2.0f) / 4.0f);
         if (smear > 0.0f) upstream = upstream.chase(midway, smear);
-        float humidity = mix(upstream.humidity, target.humidity, pass.relaxation);
+        // Let winds carry moisture inland before it relaxes toward the drier local climate.
+        float moistureWeight = unit(strength * 2.15f);
+        float moistureRelaxation = upstream.humidity > target.humidity ? pass.relaxation * 0.65f : pass.relaxation;
+        float humidity = mix(upstream.humidity, target.humidity, moistureRelaxation);
         float pressure = mix(upstream.pressure, target.pressure, pass.relaxation);
-        return new Sample(unit(mix(mix(local.humidity, humidity, windWeight), nearbyHumidity, diffusion)),
+        return new Sample(unit(mix(mix(local.humidity, humidity, moistureWeight), nearbyHumidity, diffusion)),
                 unit(mix(mix(local.pressure, pressure, windWeight), nearbyPressure, diffusion)), local.windX, local.windZ);
     }
 
@@ -154,6 +157,8 @@ final class WeatherModel {
         // Moist air can build as a low passes, even during the part of the day that is usually dry.
         float frontMoisture = 0.25f * wetness * fade(unit((0.48f - pressure) / 0.38f));
         float humidity = mix(lower, upper, unit(dailyHumidity + humidityNoise * fluctuation + frontMoisture));
+        float oceanMoisture = mix(0.18f, 0.25f, unit((climate.warm - 0.45f) / 0.40f));
+        humidity = unit(humidity + 0.055f * climate.waterFraction + oceanMoisture * climate.oceanFraction);
 
         double windTime = weatherSeconds * 3;
         double wx = x / 48 + windTime / 680;

@@ -1,8 +1,11 @@
 package art.arcane.auram.weather;
 
+import it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.biome.Biome;
+import net.minecraft.tags.FluidTags;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -14,6 +17,7 @@ import java.util.Map;
 
 /** Read-only adapter for Voxy's optional saved LOD0 terrain. Used by the weather worker. */
 final class VoxyWeatherBaseline implements AutoCloseable {
+    private static final int BLOCK_STATE_TYPE = 1;
     private static final int BIOME_TYPE = 2;
     private static final int BIOME_LIMIT = 512;
     private static final int SECTION_CACHE = 48;
@@ -22,7 +26,7 @@ final class VoxyWeatherBaseline implements AutoCloseable {
     private final Path path;
     private final int minY;
     private final int maxY;
-    private final Map<ResourceLocation, Biome.ClimateSettings> climate;
+    private final Map<ResourceLocation, WeatherClimate.BiomeSurface> climate;
     private final Method open;
     private final Method hasColumn;
     private final Method read;
@@ -35,12 +39,14 @@ final class VoxyWeatherBaseline implements AutoCloseable {
     private final Method blockId;
     private final Method biomeId;
     private final Map<Long, Section> sections = new LinkedHashMap<>(16, 0.75f, true);
-    private final Biome.ClimateSettings[] biomeMappings = new Biome.ClimateSettings[BIOME_LIMIT];
+    private final WeatherClimate.BiomeSurface[] biomeMappings = new WeatherClimate.BiomeSurface[BIOME_LIMIT];
+    private final Int2BooleanOpenHashMap waterMappings = new Int2BooleanOpenHashMap();
+    private Map<?, ?> savedMappings = Map.of();
     private AutoCloseable database;
 
     private record Section(long[] voxels, Object coverage) {}
 
-    private VoxyWeatherBaseline(Path path, int minY, int maxY, Map<ResourceLocation, Biome.ClimateSettings> climate)
+    private VoxyWeatherBaseline(Path path, int minY, int maxY, Map<ResourceLocation, WeatherClimate.BiomeSurface> climate)
             throws ReflectiveOperationException {
         this.path = path;
         this.minY = minY;
@@ -68,7 +74,7 @@ final class VoxyWeatherBaseline implements AutoCloseable {
     }
 
     static VoxyWeatherBaseline discover(Path path, int minY, int maxY,
-                                        Map<ResourceLocation, Biome.ClimateSettings> climate) {
+                                        Map<ResourceLocation, WeatherClimate.BiomeSurface> climate) {
         try {
             return new VoxyWeatherBaseline(path, minY, maxY, climate);
         } catch (ReflectiveOperationException | LinkageError unavailable) {
@@ -80,7 +86,7 @@ final class VoxyWeatherBaseline implements AutoCloseable {
         if (database == null && Files.isRegularFile(path)) {
             try {
                 database = (AutoCloseable) open.invoke(null, path);
-                loadBiomeMappings();
+                loadMappings();
             } catch (ReflectiveOperationException ex) {
                 throw new IOException("Opening saved Voxy terrain", ex);
             }
@@ -88,9 +94,9 @@ final class VoxyWeatherBaseline implements AutoCloseable {
         return database != null;
     }
 
-    private void loadBiomeMappings() throws ReflectiveOperationException, IOException {
-        Map<?, ?> mappings = (Map<?, ?>) idMappings.invoke(database);
-        for (var entry : mappings.entrySet()) {
+    private void loadMappings() throws ReflectiveOperationException, IOException {
+        savedMappings = (Map<?, ?>) idMappings.invoke(database);
+        for (var entry : savedMappings.entrySet()) {
             int key = (Integer) entry.getKey();
             int index = key & ((1 << 30) - 1);
             if (key >>> 30 == BIOME_TYPE && index < biomeMappings.length && biomeMappings[index] == null) {
@@ -98,6 +104,22 @@ final class VoxyWeatherBaseline implements AutoCloseable {
                 biomeMappings[index] = climate.get(ResourceLocation.tryParse(tag.getString("biome_id")));
             }
         }
+    }
+
+    private Boolean surfaceWater(int block) throws ReflectiveOperationException, IOException {
+        if (waterMappings.containsKey(block)) return waterMappings.get(block);
+        int key = block | BLOCK_STATE_TYPE << 30;
+        byte[] mapping = (byte[]) savedMappings.get(key);
+        if (mapping == null) {
+            loadMappings();
+            mapping = (byte[]) savedMappings.get(key);
+            if (mapping == null) return null;
+        }
+        var tag = NbtIo.readCompressed(new ByteArrayInputStream(mapping));
+        var state = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), tag.getCompound("block_state"));
+        boolean water = state.getFluidState().is(FluidTags.WATER);
+        waterMappings.put(block, water);
+        return water;
     }
 
     WeatherClimate readColumn(int chunkX, int chunkZ) throws IOException {
@@ -121,23 +143,24 @@ final class VoxyWeatherBaseline implements AutoCloseable {
                     for (int localY = 31; localY >= 0; localY--) {
                         int index = localY << 10 | z << 5 | x;
                         long voxel = section.voxels[index];
-                        if (voxel == 0 || (int) blockId.invoke(null, voxel) == 0) {
-                            continue;
-                        }
+                        if (voxel == 0) continue;
+                        int block = (int) blockId.invoke(null, voxel);
+                        if (block == 0) continue;
                         if (!(boolean) known.invoke(section.coverage, index)) {
                             return null;
                         }
                         int biome = (int) biomeId.invoke(null, voxel);
                         var properties = biomeMappings[biome];
                         if (properties == null) {
-                            loadBiomeMappings();
+                            loadMappings();
                             properties = biomeMappings[biome];
                         }
                         if (properties == null) {
                             return null;
                         }
-                        packed[point] = WeatherClimate.pack((yTile << 5) + localY, properties.downfall(),
-                                properties.temperature(), properties.hasPrecipitation());
+                        Boolean water = surfaceWater(block);
+                        if (water == null) return null;
+                        packed[point] = properties.pack((yTile << 5) + localY, water);
                         break;
                     }
                 }
