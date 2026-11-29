@@ -5,6 +5,7 @@ import art.arcane.adapt.api.addon.AdaptAddon;
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.asset.AssetBundle;
 import art.arcane.adapt.api.player.PlayerProfile;
+import art.arcane.adapt.api.text.MessageBundle;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.auram.compat.astral.AstralProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
@@ -30,6 +31,11 @@ public final class AuramAdapt {
 
             @Override
             public void register(ContentRegistrar registrar) {
+                registrar.messages(MessageBundle.builder()
+                        .message("insight.description", "Rank I reveals creature health and overhead health bars. "
+                                + "Rank II adds armor. Rank III reveals the rest of the creature's details. "
+                                + "Higher ranks extend detection range and eventually mark nearby creatures.")
+                        .build());
                 AuramSkills.registerContent(registrar);
                 GameplaySkillXp.register(registrar);
                 if (questsLoaded) AdaptQuestProgress.register(registrar);

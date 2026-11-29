@@ -23,6 +23,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             var provider = MixinService.getService().getBytecodeProvider();
             if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")
                     || mixinClassName.startsWith("art.arcane.auram.mixin.astral.")
+                    || mixinClassName.startsWith("art.arcane.auram.mixin.insight.")
                     || isElvenMixin(mixinClassName)
                     || mixinClassName.startsWith("art.arcane.auram.mixin.bloodmagic.")
                     || mixinClassName.startsWith("art.arcane.auram.mixin.embers.")
@@ -124,6 +125,11 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "art.arcane.adapt.content.skill.SkillAxes";
             case "art.arcane.auram.mixin.felling.AdaptBlockSnapshotMixin", "art.arcane.auram.mixin.felling.AdaptAxesCuttingToolMixin" ->
                     "me.adda.enhanced_falling_trees.event.EventHandler";
+            case "art.arcane.auram.mixin.adapt.DiscoveryInsightMixin" ->
+                    "art.arcane.adapt.content.adaptation.discovery.DiscoveryInsight";
+            case "art.arcane.auram.mixin.adapt.InsightHudMixin" -> "art.arcane.adapt.client.insight.InsightHud";
+            case "art.arcane.auram.mixin.insight.JadeEntityTooltipMixin" -> "snownee.jade.impl.EntityAccessorClientHandler";
+            case "art.arcane.auram.mixin.insight.NeatHealthBarMixin" -> "vazkii.neat.HealthBarRenderer";
             case "art.arcane.auram.mixin.adapt.AdaptScreenAccess", "art.arcane.auram.mixin.adapt.AdaptScreenMixin" ->
                     "art.arcane.adapt.client.screen.AdaptScreen";
             case "art.arcane.auram.mixin.adapt.AdaptSkillsAccess" -> "art.arcane.adapt.client.screen.SkillsScreen";

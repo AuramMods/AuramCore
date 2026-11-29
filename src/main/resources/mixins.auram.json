@@ -6,6 +6,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "auram.refmap.json",
   "mixins": [
+    "adapt.DiscoveryInsightMixin",
     "astral.CrystalWearMixin",
     "astral.GatewayArrivalMixin",
     "astral.FocalCraftXpMixin",
@@ -359,6 +360,9 @@
     "ftbchunks.MapRegionSurfaceMixin",
     "ftbchunks.MapTileFadeMixin",
     "ftbchunks.MapDimensionSurfaceMixin",
+    "adapt.InsightHudMixin",
+    "insight.JadeEntityTooltipMixin",
+    "insight.NeatHealthBarMixin",
     "adapt.AdaptScreenAccess",
     "adapt.AdaptScreenMixin",
     "adapt.AdaptSkillsAccess",
