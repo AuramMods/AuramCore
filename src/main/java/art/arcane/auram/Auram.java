@@ -22,6 +22,8 @@ import art.arcane.auram.compat.mekanism.MekanistMilestoneTask;
 import art.arcane.auram.compat.mekanism.MekanistProgress;
 import art.arcane.auram.compat.forging.ForgingMilestoneTask;
 import art.arcane.auram.compat.forging.ForgingProgress;
+import art.arcane.auram.compat.accounting.AccountingMilestoneTask;
+import art.arcane.auram.compat.accounting.AccountingProgress;
 import art.arcane.auram.compat.ars.ArsProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicMilestoneTask;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
@@ -173,7 +175,9 @@ public class Auram {
                 if (mekanismLoaded) MekanistProgress.install();
                 boolean tinkersLoaded = ModList.get().isLoaded("tconstruct");
                 if (tinkersLoaded) ForgingProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded);
+                boolean tomsLoaded = ModList.get().isLoaded("toms_storage");
+                if (tomsLoaded) AccountingProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -190,6 +194,7 @@ public class Auram {
                 if (questsLoaded && nouveauLoaded) NouveauMilestoneTask.register();
                 if (questsLoaded && mekanismLoaded) MekanistMilestoneTask.register();
                 if (questsLoaded && tinkersLoaded) ForgingMilestoneTask.register();
+                if (questsLoaded && tomsLoaded) AccountingMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }
