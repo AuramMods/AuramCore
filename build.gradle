@@ -65,13 +65,13 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 repositories {
     ivy {
-        name = 'Auram pack pinned mods'
-        url = 'https://raw.githubusercontent.com/AuramMods/Auram'
+        name = 'Adapt Forge releases'
+        url = 'https://github.com/VolmitSoftware/Adapt/releases/download'
         patternLayout {
-            artifact '[revision]/minecraft/mods/Adapt v3.0.0 [Forge] 1.20.1+47.4.5.[ext]'
+            artifact '[revision]-forge-1.20.1/adapt-[revision]-mc1.20.1-forge.[ext]'
         }
         metadataSources { artifact() }
-        content { includeModule 'auram.pack', 'adapt-forge' }
+        content { includeModule 'auram.releases', 'adapt-forge' }
     }
     ivy {
         name = 'Thaumaturge Forge releases'
@@ -116,7 +116,7 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     // Optional runtime targets; compile against the pack's actual Malum/Lodestone APIs.
     compileOnly fg.deobf('curse.maven:journeymap-32274:5789363')
-    compileOnly('auram.pack:adapt-forge:622e70f555a15802333ad2a00815430c1c51f68c') { transitive = false }
+    compileOnly('auram.releases:adapt-forge:3.0.1') { transitive = false }
     compileOnly(fg.deobf('dev.ftb.mods:ftb-chunks-forge:2001.3.6') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-essentials-forge:2001.2.3') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:waystones:Z7sBfgIR') { transitive = false })
@@ -141,7 +141,7 @@ dependencies {
     // Optional Tinkers' Construct Vapor hooks, built against the pack versions.
     compileOnly fg.deobf('curse.maven:tinkers-construct-74072:7449219')
     compileOnly fg.deobf('curse.maven:mantle-74924:7414488')
-    compileOnly fg.deobf('auram.releases:thaumaturge:1.1.6')
+    compileOnly fg.deobf('auram.releases:thaumaturge:1.1.17')
     compileOnly fg.deobf('maven.modrinth:mekanism:uxe1WQp4')
     compileOnly fg.deobf('curse.maven:botania-225643:6870713')
     // Lucent stays optional at runtime. These mixins only use its own Java types.

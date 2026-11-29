@@ -81,3 +81,17 @@ config = "mixins.auram.json"
     versionRange="[1,)"
     ordering="AFTER"
     side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="adapt"
+    mandatory=false
+    versionRange="[3.0.1,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="thaumaturge"
+    mandatory=false
+    versionRange="[1.1.17,)"
+    ordering="AFTER"
+    side="BOTH"

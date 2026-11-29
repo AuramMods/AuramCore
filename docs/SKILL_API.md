@@ -29,8 +29,23 @@ The ID above is `auram:thaumaturge`. This is an example declaration. Use a
 single-segment lowercase path accepted by Adapt, an item registry ID for the
 icon, and a 24-bit RGB color. Identical declarations return the same ID.
 Conflicting declarations and new declarations after Adapt starts throw an
-exception. Skills registered this way start with no adaptations and grant no
+exception. Register the line's adaptations separately. Assignment grants no
 automatic XP.
+
+## Add ranked adaptations
+
+Inside the `auram` addon's `register(ContentRegistrar)` method, call
+`registrar.adaptation(skillId, abilityId, factory)`. Use an ID such as
+`auram:thaumaturge/thaumic_sense` and a `SimpleAdaptation` supplier that
+declares its Adapt configuration, icon and rank stats. Publish names and
+descriptions through the registrar's messages. Bundle 16×16 sprites under
+`textures/gui/adaptation/<skill>/<ability>.png` in the registered assets.
+
+Check native milestones through `AdaptationLearnEvent` before charging
+the player. For callbacks from Minecraft or another mod, look up the live
+adaptation and use its active level. Apply the mod's normal access checks
+where the ability acts. See [ThaumcraftAdaptations](../src/main/java/art/arcane/auram/compat/thaumcraft/ThaumcraftAdaptations.java)
+for registered ranks, milestone checks and Forge effect hooks.
 
 ## Assign or withdraw a line
 
