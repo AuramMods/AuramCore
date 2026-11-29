@@ -21,6 +21,7 @@
       "id": "astralsorcery:tome",
       "required": false
     },
+    "auram:create_inspiration_book",
     {
       "id": "bewitchment:book_of_shadows",
       "required": false

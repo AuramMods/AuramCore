@@ -99,6 +99,7 @@ public class Auram {
     public static final RegistryObject<Item> ROCK = ITEMS.register("rock", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> BUNDLED_STICKS = ITEMS.register("bundled_sticks", BundledSticks::new);
     public static final RegistryObject<Item> JOURNEY_MAP = ITEMS.register("journey_map", JourneyMap::new);
+    public static final RegistryObject<Item> CREATE_INSPIRATION_BOOK = ITEMS.register("create_inspiration_book", CreateInspirationBook::new);
     public static final RegistryObject<Item> ENDER_JADE = ITEMS.register("ender_jade", EnderJade::new);
     public static final RegistryObject<Item> ROCK_CRATE = ITEMS.register("rock_catalyst", RockCatalyst::new);
     public static final RegistryObject<Item> GEAR = ITEMS.register("gear", GearItem::new);

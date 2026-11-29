@@ -55,6 +55,7 @@
   "auram.map.radar.unavailable": "Waiting for local weather data",
   "gui.auram.menu.journal": "Journal",
   "gui.auram.menu.skills": "Skills",
+  "item.auram.create_inspiration_book": "Create Inspiration Guide",
   "gui.auram.menu.books": "Books",
   "gui.auram.menu.books_search": "Search carried books…",
   "gui.auram.menu.books_empty": "You aren’t carrying any readable books.",
