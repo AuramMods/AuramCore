@@ -10,20 +10,21 @@ import static org.junit.Assert.assertTrue;
 
 public class WeatherModelTest {
     @Test
-    public void enforcesPrecipitationCutoff() {
+    public void moderateHumidityCanRainInDeepLows() {
         assertEquals(0, WeatherModel.precipitation(0.15f, 0), 0);
-        assertEquals(0, WeatherModel.precipitation(0.50f, 0), 0);
-        assertEquals(0, WeatherModel.precipitation(0.50f, 0.10f), 0);
-        assertEquals(0.1466667f, WeatherModel.precipitation(0.60f, 0), 0.000001f);
+        assertEquals(0, WeatherModel.precipitation(0.44f, 0), 0);
+        assertEquals(0.0625f, WeatherModel.precipitation(0.50f, 0.10f), 0.000001f);
+        assertEquals(0.20f, WeatherModel.precipitation(0.60f, 0), 0.000001f);
         assertEquals(1, WeatherModel.precipitation(1, 0), 0);
     }
 
     @Test
-    public void halfThePressureDropProducesTheSameRainIntensity() {
-        assertEquals(0.52f, WeatherModel.precipitation(0.80f, 0.50f), 0.000001f);
-        assertEquals(0.1466667f, WeatherModel.precipitation(0.80f, 0.625f), 0.000001f);
-        assertEquals(1, WeatherModel.precipitation(1, 0.50f), 0);
-        assertEquals(0, WeatherModel.precipitation(1, 0.75f), 0);
+    public void humidAirCanRainAtModeratePressure() {
+        assertEquals(0.55f, WeatherModel.precipitation(0.80f, 0.50f), 0.000001f);
+        assertEquals(0.246125f, WeatherModel.precipitation(0.80f, 0.625f), 0.000001f);
+        assertEquals(0.09453125f, WeatherModel.precipitation(1, 0.75f), 0.000001f);
+        assertEquals(0, WeatherModel.precipitation(1, 0.80f), 0);
+        assertEquals(0, WeatherModel.precipitation(1, 1), 0);
     }
 
     @Test

@@ -180,10 +180,11 @@ final class WeatherModel {
     }
 
     static float precipitation(float humidity, float pressure) {
-        // A low needs half the pressure drop to produce the same rain intensity.
-        float lowPressure = unit(2.0f * (1.0f - pressure));
+        // Moderate lows can bring showers when enough moisture is present.
+        float lowPressure = unit(2.10f * (1.0f - pressure));
         float moisture = humidity * lowPressure;
-        return unit((moisture * moisture - 0.25f) / 0.75f);
+        float cutoff = 0.20f;
+        return unit((moisture * moisture - cutoff) / (1.0f - cutoff));
     }
 
     static float alpha(double chasePerSecond, long intervalMillis) {
