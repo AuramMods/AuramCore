@@ -1,6 +1,7 @@
 package art.arcane.auram.client.menu;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.books.BookNetwork;
 import art.arcane.auram.client.adapt.AdaptBookViewport;
 import art.arcane.auram.mixin.menu.PauseScreenAccess;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -38,6 +39,8 @@ public final class AuramMenu {
     private static final int ICON_SIZE = 16;
     private static final int ICON_TAB_WIDTH = 36;
     private static final int TAB_GAP = 4;
+    private static final String BOOKS_BINDING = "key.auram.books";
+    private static final KeyMapping BOOKS_KEY = new KeyMapping(BOOKS_BINDING, GLFW.GLFW_KEY_B, "key.categories.auram");
     private static final String SOCIAL_BINDING = "key.auram.social";
     private static final KeyMapping SOCIAL_KEY = new KeyMapping(SOCIAL_BINDING, GLFW.GLFW_KEY_P, "key.categories.ftbteams");
     private static final MenuBackdrop backdrop = new MenuBackdrop();
@@ -49,6 +52,8 @@ public final class AuramMenu {
     private static double centerZ;
     private static Tab lastTab;
     private static Screen renderedScreen;
+    private static Screen nativeBookScreen;
+    private static boolean openingNativeBook;
     private static long fadeStart;
     private static int capturedMouseButton = -1;
 
@@ -56,6 +61,7 @@ public final class AuramMenu {
 
     enum Tab {
         SYSTEM("gui.auram.menu.system", "", "menu_gear"),
+        BOOKS("gui.auram.menu.books", BOOKS_BINDING, "menu_books"),
         MAP("gui.auram.menu.map", "key.ftbchunks.map", null),
         JOURNAL("gui.auram.menu.journal", "key.ftbquests.quests", null),
         SKILLS("gui.auram.menu.skills", "key.adapt.open_skills", null),
@@ -74,6 +80,8 @@ public final class AuramMenu {
     }
 
     private static Tab tab(Screen screen) {
+        if (screen == nativeBookScreen) return null;
+        if (screen instanceof BooksScreen) return Tab.BOOKS;
         if (isSystem(screen)) return Tab.SYSTEM;
         if (screen instanceof AdvancementsScreen) return Tab.ADVANCEMENTS;
         if (screen instanceof SkillsStatus) return Tab.SKILLS;
@@ -87,6 +95,11 @@ public final class AuramMenu {
 
     @SubscribeEvent
     public static void opening(ScreenEvent.Opening event) {
+        if (openingNativeBook) {
+            nativeBookScreen = event.getNewScreen();
+            return;
+        }
+        if (event.getCurrentScreen() == nativeBookScreen && event.getNewScreen() != nativeBookScreen) nativeBookScreen = null;
         var client = Minecraft.getInstance();
         if (MenuIntegrations.loaded(Tab.SOCIAL) && FtbSocialMenu.ignoreDelayedOpen(client, event.getNewScreen())) {
             event.setCanceled(true);
@@ -102,6 +115,15 @@ public final class AuramMenu {
     public static void adaptPageOpening(ScreenEvent.Opening event) {
         if (Minecraft.getInstance().level != null && MenuIntegrations.loaded(Tab.SKILLS)) {
             AdaptBookMotion.screenChange(event.getCurrentScreen(), event.getNewScreen());
+        }
+    }
+
+    static void openNativeBook(Runnable action) {
+        openingNativeBook = true;
+        try {
+            action.run();
+        } finally {
+            openingNativeBook = false;
         }
     }
 
@@ -133,7 +155,9 @@ public final class AuramMenu {
     }
 
     public static boolean isJournalGui(Object gui) {
-        return Minecraft.getInstance().level != null && MenuIntegrations.isJournalGui(gui);
+        var client = Minecraft.getInstance();
+        return client.level != null && !openingNativeBook
+                && (nativeBookScreen == null || client.screen != nativeBookScreen) && MenuIntegrations.isJournalGui(gui);
     }
 
     public static MapMenuView mapView() {
@@ -191,8 +215,9 @@ public final class AuramMenu {
     public static void background(ScreenEvent.BackgroundRendered event) {
         if (!active(event.getScreen())) return;
         var currentTab = tab(event.getScreen());
-        if (currentTab == Tab.SYSTEM || currentTab == Tab.SKILLS) {
+        if (currentTab == Tab.SYSTEM || currentTab == Tab.SKILLS || currentTab == Tab.BOOKS) {
             backdrop.render(event.getGuiGraphics(), event.getScreen().width, event.getScreen().height, 1.0F);
+            if (currentTab == Tab.BOOKS) MenuBackdrop.shadeCanvas(event.getGuiGraphics(), event.getScreen().width);
         }
         if (currentTab == Tab.SKILLS && MenuIntegrations.isSkillScreen(event.getScreen())) {
             var client = Minecraft.getInstance();
@@ -368,6 +393,15 @@ public final class AuramMenu {
             client.setScreen(null);
             return;
         }
+        boolean cycle = event.getKeyCode() == GLFW.GLFW_KEY_TAB
+                && (menuModifiers(event.getModifiers()) & GLFW.GLFW_MOD_CONTROL) != 0;
+        if (event.getScreen() instanceof BooksScreen books) {
+            if (books.useKey(event.getKeyCode(), event.getModifiers())) {
+                event.setCanceled(true);
+                return;
+            }
+            if (books.editingText() && !cycle) return;
+        }
         if (nativeModal(event.getScreen(), selected)
                 || selected == Tab.SKILLS && AdaptSkillTree.editingText(event.getScreen())
                 || selected == Tab.SOCIAL && FtbSocialMenu.editingText(event.getScreen())) return;
@@ -376,9 +410,12 @@ public final class AuramMenu {
         if (target != null) {
             event.setCanceled(true);
             openTab(client, selected, target);
+            if (target == Tab.BOOKS && client.screen instanceof BooksScreen books) {
+                books.ignoreOpeningKey(event.getKeyCode(), event.getScanCode());
+            }
             return;
         }
-        if (event.getKeyCode() != GLFW.GLFW_KEY_TAB || (menuModifiers(event.getModifiers()) & GLFW.GLFW_MOD_CONTROL) == 0) return;
+        if (!cycle) return;
         var visible = visibleTabs(client);
         int direction = (event.getModifiers() & GLFW.GLFW_MOD_SHIFT) == 0 ? 1 : -1;
         int index = Math.floorMod(visible.indexOf(selected) + direction, visible.size());
@@ -426,11 +463,13 @@ public final class AuramMenu {
         var visible = visibleTabs(client);
         var slots = new ArrayList<TabSlot>(visible.size());
         boolean social = visible.contains(Tab.SOCIAL);
-        int iconCount = social ? 3 : 2;
-        int labelStart = ICON_TAB_WIDTH + TAB_GAP;
-        int rightIcons = width - ICON_TAB_WIDTH * (iconCount - 1);
+        int rightIconCount = social ? 2 : 1;
+        int iconCount = 2 + rightIconCount;
+        int labelStart = 2 * ICON_TAB_WIDTH + TAB_GAP;
+        int rightIcons = width - ICON_TAB_WIDTH * rightIconCount;
         int labelWidth = Mth.clamp((rightIcons - TAB_GAP - labelStart) / Math.max(1, visible.size() - iconCount), 1, 94);
         slots.add(new TabSlot(Tab.SYSTEM, 0, ICON_TAB_WIDTH));
+        slots.add(new TabSlot(Tab.BOOKS, ICON_TAB_WIDTH, 2 * ICON_TAB_WIDTH));
         int left = labelStart;
         for (var tab : visible) {
             if (tab.icon != null) continue;
@@ -453,6 +492,7 @@ public final class AuramMenu {
         client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
         switch (target) {
             case SYSTEM -> client.setScreen(new PauseScreen(true));
+            case BOOKS -> client.setScreen(new BooksScreen());
             case MAP -> FtbMapMenu.open();
             case JOURNAL -> MenuIntegrations.openJournal();
             case SKILLS -> {
@@ -468,34 +508,42 @@ public final class AuramMenu {
     public static final class KeyRegistration {
         @SubscribeEvent
         public static void register(RegisterKeyMappingsEvent event) {
+            event.register(BOOKS_KEY);
+            BookNetwork.setReceiver(CarriedBookOpening::receive);
             if (MenuIntegrations.loaded(Tab.SOCIAL)) event.register(SOCIAL_KEY);
         }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void socialKeyInWorld(InputEvent.Key event) {
-        if (event.getAction() == GLFW.GLFW_PRESS && SOCIAL_KEY.matches(event.getKey(), event.getScanCode())) {
-            openSocialFromGame();
+    public static void menuKeyInWorld(InputEvent.Key event) {
+        if (event.getAction() != GLFW.GLFW_PRESS) return;
+        var client = Minecraft.getInstance();
+        if (BOOKS_KEY.matches(event.getKey(), event.getScanCode()) && matchesModifier(BOOKS_KEY, event.getModifiers())
+                && openFromGame(client, Tab.BOOKS, BOOKS_KEY) && client.screen instanceof BooksScreen books) {
+            books.ignoreOpeningKey(event.getKey(), event.getScanCode());
+        } else if (SOCIAL_KEY.matches(event.getKey(), event.getScanCode())) {
+            openFromGame(client, Tab.SOCIAL, SOCIAL_KEY);
         }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void socialMouseInWorld(InputEvent.MouseButton.Post event) {
-        if (event.getAction() == GLFW.GLFW_PRESS && SOCIAL_KEY.matchesMouse(event.getButton())) {
-            openSocialFromGame();
-        }
+    public static void menuMouseInWorld(InputEvent.MouseButton.Post event) {
+        if (event.getAction() != GLFW.GLFW_PRESS) return;
+        var client = Minecraft.getInstance();
+        if (BOOKS_KEY.matchesMouse(event.getButton())) openFromGame(client, Tab.BOOKS, BOOKS_KEY);
+        else if (SOCIAL_KEY.matchesMouse(event.getButton())) openFromGame(client, Tab.SOCIAL, SOCIAL_KEY);
     }
 
-    private static void openSocialFromGame() {
-        var client = Minecraft.getInstance();
-        if (client.screen == null && client.player != null && available(client, Tab.SOCIAL) && SOCIAL_KEY.consumeClick()) {
-            // Opening the screen clears queued clicks for other gameplay bindings on the same key.
-            openTab(client, null, Tab.SOCIAL);
-        }
+    private static boolean openFromGame(Minecraft client, Tab tab, KeyMapping binding) {
+        if (client.screen != null || client.player == null || !available(client, tab) || !binding.consumeClick()) return false;
+        openTab(client, null, tab);
+        return true;
     }
 
     @SubscribeEvent
-    public static void disconnectSocial(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
+        CarriedBookOpening.disconnect();
+        nativeBookScreen = null;
         if (MenuIntegrations.loaded(Tab.SOCIAL)) FtbSocialMenu.disconnect();
     }
 

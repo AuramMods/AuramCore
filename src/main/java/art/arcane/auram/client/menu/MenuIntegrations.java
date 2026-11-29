@@ -27,7 +27,7 @@ final class MenuIntegrations {
 
     static boolean loaded(AuramMenu.Tab tab) {
         return switch (tab) {
-            case SYSTEM, ADVANCEMENTS -> true;
+            case SYSTEM, BOOKS, ADVANCEMENTS -> true;
             case MAP -> ModList.get().isLoaded("ftbchunks");
             case JOURNAL -> ModList.get().isLoaded("ftbquests") && !failedJournal;
             case SKILLS -> ModList.get().isLoaded("adapt");

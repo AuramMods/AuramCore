@@ -143,9 +143,17 @@ repositories {
     }
 }
 
+repositories {
+    maven {
+        url = "https://maven.theillusivec4.top/"
+        content { includeGroup "top.theillusivec4.curios" }
+    }
+}
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     testImplementation 'junit:junit:4.13.2'
+    compileOnly(fg.deobf('top.theillusivec4.curios:curios-forge:5.14.1+1.20.1:api') { transitive = false })
     // Optional runtime targets; compile against the pack's actual Malum/Lodestone APIs.
     compileOnly fg.deobf('curse.maven:journeymap-32274:5789363')
     def adaptForge = 'auram.releases:adapt-forge:3.0.1'

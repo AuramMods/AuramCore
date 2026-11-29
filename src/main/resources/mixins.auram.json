@@ -6,6 +6,10 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "auram.refmap.json",
   "mixins": [
+    "books.BookSelectedItemMixin",
+    "books.BookSetHandMixin",
+    "books.BookOpenPacketMixin",
+    "books.BookTextAccess",
     "bewitchment.progression.AthameWorkMixin",
     "bewitchment.progression.BewitchmentWorkAccess",
     "bewitchment.progression.BrazierWorkMixin",
@@ -386,6 +390,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "books.CarriedBookEditMixin",
     "mekanism.WindGeneratorScreenWeatherMixin",
     "thaumaturge.AdaptGogglesAccessMixin",
     "thaumaturge.FluxRiftRendererMixin",

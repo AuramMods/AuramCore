@@ -1,5 +1,6 @@
 package art.arcane.auram;
 
+import art.arcane.auram.books.BookNetwork;
 import art.arcane.auram.commands.AuramCommands;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.quests.AdaptQuestTypes;
@@ -149,6 +150,7 @@ public class Auram {
         RfNetwork.register();
         FieldNetwork.register();
         WeatherNetwork.register();
+        BookNetwork.register();
         MinecraftForge.EVENT_BUS.register(new AuramCommands());
     } 
 

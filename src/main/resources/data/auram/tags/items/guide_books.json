@@ -1,0 +1,127 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "ae2:guide",
+      "required": false
+    },
+    {
+      "id": "aether:book_of_lore",
+      "required": false
+    },
+    {
+      "id": "arcanearchives:tome_arcana",
+      "required": false
+    },
+    {
+      "id": "ars_nouveau:worn_notebook",
+      "required": false
+    },
+    {
+      "id": "astralsorcery:tome",
+      "required": false
+    },
+    {
+      "id": "bewitchment:book_of_shadows",
+      "required": false
+    },
+    {
+      "id": "bloodmagic:experiencebook",
+      "required": false
+    },
+    {
+      "id": "botania:lexicon",
+      "required": false
+    },
+    {
+      "id": "crystalcraft_unlimited_java:crystalopedia",
+      "required": false
+    },
+    {
+      "id": "draconicevolution:info_tablet",
+      "required": false
+    },
+    {
+      "id": "embers:ancient_codex",
+      "required": false
+    },
+    {
+      "id": "ftbquests:book",
+      "required": false
+    },
+    {
+      "id": "guideme:guide",
+      "required": false
+    },
+    {
+      "id": "immersiveengineering:manual",
+      "required": false
+    },
+    {
+      "id": "integrateddynamics:on_the_dynamics_of_integration",
+      "required": false
+    },
+    {
+      "id": "malum:encyclopedia_arcana",
+      "required": false
+    },
+    "minecraft:writable_book",
+    "minecraft:written_book",
+    {
+      "id": "modonomicon:modonomicon",
+      "required": false
+    },
+    {
+      "id": "occultengineering:encyclopedia_of_souls",
+      "required": false
+    },
+    {
+      "id": "open_blocks:info_book",
+      "required": false
+    },
+    {
+      "id": "patchouli:guide_book",
+      "required": false
+    },
+    {
+      "id": "rftoolsbase:manual",
+      "required": false
+    },
+    {
+      "id": "tconstruct:encyclopedia",
+      "required": false
+    },
+    {
+      "id": "tconstruct:fantastic_foundry",
+      "required": false
+    },
+    {
+      "id": "tconstruct:materials_and_you",
+      "required": false
+    },
+    {
+      "id": "tconstruct:mighty_smelting",
+      "required": false
+    },
+    {
+      "id": "tconstruct:puny_smelting",
+      "required": false
+    },
+    {
+      "id": "tconstruct:tinkers_gadgetry",
+      "required": false
+    },
+    {
+      "id": "thaumcraft:thaumonomicon",
+      "required": false
+    },
+    {
+      "id": "tinkersjewelry:book",
+      "required": false
+    },
+    {
+      "id": "witchery:book_herbology",
+      "required": false
+    }
+  ]
+}
