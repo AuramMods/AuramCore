@@ -108,6 +108,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         }
         // Some mixins depend on a second mod or target vanilla classes directly.
         return switch (mixinClassName) {
+            case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
             case "art.arcane.auram.mixin.questadapt.AdaptPowerCapacityMixin" ->
                     "dev.ftb.mods.ftbquests.quest.TeamData";
             case "art.arcane.auram.mixin.questadapt.QuestRewardClaimMixin", "art.arcane.auram.mixin.questadapt.QuestRewardOwnershipMixin" ->

@@ -326,6 +326,8 @@
     "tweak.InventoryScrollMixin",
     "tweak.SelectionListScrollMixin",
     "tweak.ChatScrollMixin",
+    "chat.ChatListenerMixin",
+    "chat.ChatHeadsMixin",
     "tweak.SuggestionScrollMixin",
     "tweak.CreativeContainerScrollMixin",
     "inventoryparticles.ClickParticlesMixin",
