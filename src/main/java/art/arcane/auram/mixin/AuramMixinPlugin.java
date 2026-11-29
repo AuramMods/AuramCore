@@ -37,7 +37,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || isAccountingMixin(mixinClassName)
                     || isApotheologyMixin(mixinClassName)
                     || isIndustrialistMixin(mixinClassName)
-                    || isCreationistMixin(mixinClassName)) {
+                    || isCreationistMixin(mixinClassName)
+                    || isWickedMixin(mixinClassName)) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
@@ -116,7 +117,12 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         return mixinClassName.startsWith("art.arcane.auram.mixin.create.progression.");
     }
 
+    private static boolean isWickedMixin(String mixinClassName) {
+        return mixinClassName.startsWith("art.arcane.auram.mixin.bewitchment.progression.");
+    }
+
     private static String optionalTarget(String mixinClassName) {
+        if (isWickedMixin(mixinClassName)) return "moriyashiine.bewitchment.common.Bewitchment";
         if (isCreationistMixin(mixinClassName)) return "com.simibubi.create.Create";
         if (isIndustrialistMixin(mixinClassName)) return "com.buuz135.industrial.IndustrialForegoing";
         if (isApotheologyMixin(mixinClassName)) return "dev.shadowsoffire.apotheosis.Apotheosis";

@@ -1,4 +1,7 @@
 {
+  "auram.quest.wicked.gear": "Obtain %s",
+  "auram.quest.wicked.discovery": "Discover Bewitchment",
+  "auram.quest.wicked.milestone": "Complete the Bewitchment fieldwork described below",
   "auram.quest.forging.discovery": "Hold a Tinkers’ manual or begin work in a Tinkers’ shop",
   "auram.quest.forging.milestone": "Complete the Tinkers’ Construct work described below",
   "auram.quest.alteration.discovery": "Hold the Imperium guide or begin building a Roh network",
