@@ -22,7 +22,7 @@ public class WeatherSimulationTest {
         int x = -1;
         int z = 0;
         var center = new WeatherSweep.Center(x, z);
-        var input = new WeatherSimulation.Input(List.of(center), 20000, 0, 5, 250, 0.15, true, List.of());
+        var input = new WeatherSimulation.Input(List.of(center), 20000, 0, 5, 250, 0.15, true, List.of(), WeatherSpeed.NORMAL);
         long wet = WeatherClimate.pack(64, 0.9f, 0.7f, true, false, false);
         WeatherSimulation.Cell previous;
         try (var simulation = new WeatherSimulation(directory, 3, null)) {
@@ -34,7 +34,7 @@ public class WeatherSimulationTest {
         }
         try (var reopened = new WeatherSimulation(directory, 3, null)) {
             assertEquals(7.5f, reopened.readField("example:flux", 900, -140, 6.5f).get(2, TimeUnit.SECONDS), 0);
-            reopened.input(new WeatherSimulation.Input(List.of(center), 8000, 0, 5, 250, 0.15, true, List.of()));
+            reopened.input(new WeatherSimulation.Input(List.of(center), 8000, 0, 5, 250, 0.15, true, List.of(), WeatherSpeed.NORMAL));
             var updated = awaitCell(reopened, x, z);
             assertTrue(updated.sample().humidity() < previous.sample().humidity());
             assertTrue(previous.sample().humidity() - updated.sample().humidity() < 0.08f);
@@ -51,14 +51,14 @@ public class WeatherSimulationTest {
         var climate = new WeatherClimate(wet, wet, wet, wet);
         try (var simulation = new WeatherSimulation(world.getRoot().toPath(), 42, null)) {
             for (int x = -3; x <= 3; x++) simulation.capture(x, 0, climate);
-            simulation.input(new WeatherSimulation.Input(List.of(center), 8000, 0, 5, 250, 1, true, List.of()));
+            simulation.input(new WeatherSimulation.Input(List.of(center), 8000, 0, 5, 250, 1, true, List.of(), WeatherSpeed.NORMAL));
             // Wait for the starting field to finish its own neighbor exchange before comparing.
             Thread.sleep(800);
             float humidity = awaitCell(simulation, 2, 0).sample().humidity();
             float pressure = simulation.cell(2, 0).sample().pressure();
             var storm = new WeatherAnomaly(0, 0, 0, 1000, 1, -1, 0, 0);
             assertEquals(0, storm.weight(2, 0, 0), 0);
-            simulation.input(new WeatherSimulation.Input(List.of(center), 8000, 0, 5, 250, 1, true, List.of(storm)));
+            simulation.input(new WeatherSimulation.Input(List.of(center), 8000, 0, 5, 250, 1, true, List.of(storm), WeatherSpeed.NORMAL));
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
             WeatherModel.Sample fringe;
             do {
@@ -70,6 +70,30 @@ public class WeatherSimulationTest {
             assertTrue(fringe.pressure() < pressure - 0.001f);
             assertEquals(1, simulation.cell(0, 0).precipitation(), 0);
             assertNull(simulation.cell(2, 1));
+        }
+    }
+
+    @Test(timeout = 10000)
+    public void aBoostReschedulesTheWorkerAndChasesAtTheFullStepSize() throws Exception {
+        var players = List.of(new WeatherSweep.Center(0, 0));
+        long wet = WeatherClimate.pack(64, 0.9f, 0.7f, true, false, false);
+        var climate = new WeatherClimate(wet, wet, wet, wet);
+        try (var simulation = new WeatherSimulation(world.getRoot().toPath(), 3, null)) {
+            simulation.capture(0, 0, climate);
+            simulation.input(new WeatherSimulation.Input(players, 20_000, 0, 5, 10_000, 0.15,
+                    true, List.of(), WeatherSpeed.NORMAL));
+            float initialHumidity = awaitCell(simulation, 0, 0).sample().humidity();
+
+            var speed = WeatherSpeed.NORMAL.change(10, 5, System.nanoTime());
+            simulation.input(new WeatherSimulation.Input(players, 8_000, 0, 5, 10_000, 0.15,
+                    true, List.of(), speed));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            while (simulation.stats().multiplier() != 10 && System.nanoTime() < deadline) {
+                Thread.sleep(10);
+            }
+            assertEquals(10, simulation.stats().multiplier(), 0);
+            assertEquals(1_000, simulation.stats().intervalMillis());
+            assertTrue(initialHumidity - simulation.cell(0, 0).sample().humidity() > 0.08f);
         }
     }
 

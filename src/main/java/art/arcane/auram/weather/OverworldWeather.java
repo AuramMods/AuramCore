@@ -32,7 +32,8 @@ import net.minecraftforge.fml.common.Mod;
 public final class OverworldWeather {
     private static volatile Session active;
 
-    private record Session(ServerLevel level, WeatherSimulation simulation, WeatherStreaming streaming, List<OwnedAnomaly> anomalies) {}
+    private record Session(ServerLevel level, WeatherSimulation simulation, WeatherStreaming streaming,
+                           List<OwnedAnomaly> anomalies, WeatherSpeed speed) {}
     private record OwnedAnomaly(UUID player, WeatherAnomaly anomaly) {}
 
     private OverworldWeather() {}
@@ -57,7 +58,7 @@ public final class OverworldWeather {
                     root.resolve("voxy-server").resolve("lod.sqlite"), level.getMinBuildHeight(),
                     level.getMaxBuildHeight(), Map.copyOf(climate));
             active = new Session(level, new WeatherSimulation(path, level.getSeed() ^ 0x1d5aedbbcf12af1dL, voxy),
-                    new WeatherStreaming(), new ArrayList<>());
+                    new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
         }
     }
 
@@ -80,9 +81,10 @@ public final class OverworldWeather {
         int radius = config.radius();
         int interval = config.intervalMillis();
         session.simulation.input(new WeatherSimulation.Input(centers, level.getDayTime(), level.getGameTime(),
-                radius, interval, config.chase(), enabled, anomalies));
+                radius, interval, config.chase(), enabled, anomalies, session.speed));
         if (enabled) {
-            session.streaming.tick(level.players(), session.simulation, radius, interval);
+            int streamInterval = session.speed.intervalMillis(interval, System.nanoTime());
+            session.streaming.tick(level.players(), session.simulation, radius, streamInterval);
         } else {
             session.streaming.reset(level.players());
         }
@@ -135,6 +137,16 @@ public final class OverworldWeather {
         var sample = cell.sample();
         return sample.humidity() > 0.72f && sample.pressure() < 0.30f
                 && sample.windX() * sample.windX() + sample.windZ() * sample.windZ() >= 0.16f;
+    }
+
+    static boolean setSpeed(MinecraftServer server, float multiplier, int seconds) {
+        Session session = active;
+        if (session == null || session.level.getServer() != server || !enabled(session.level)) {
+            return false;
+        }
+        var speed = session.speed.change(multiplier, seconds, System.nanoTime());
+        active = new Session(session.level, session.simulation, session.streaming, session.anomalies, speed);
+        return true;
     }
 
     static boolean addAnomaly(ServerPlayer player, WeatherAnomaly anomaly) {

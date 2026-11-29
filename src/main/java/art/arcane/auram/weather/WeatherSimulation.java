@@ -27,13 +27,15 @@ final class WeatherSimulation implements AutoCloseable {
     private static final int MAX_CAPTURES_PER_PASS = 4096;
 
     record Input(List<WeatherSweep.Center> players, long dayTime, long gameTime,
-                 int radius, int intervalMillis, double chase, boolean enabled, List<WeatherAnomaly> anomalies) {}
+                 int radius, int intervalMillis, double chase, boolean enabled,
+                 List<WeatherAnomaly> anomalies, WeatherSpeed speed) {}
     record Cell(WeatherModel.Sample sample, float precipitation, long updated, boolean snow) {}
 
-    record Stats(double passMillis, int intervalMillis, int requested, int eligible, int refreshed, long oldestMillis) {
+    record Stats(double passMillis, int intervalMillis, float multiplier, int requested, int eligible, int refreshed,
+                 long oldestMillis) {
         String debugLine() {
-            return String.format(Locale.ROOT, "Weather %.2f/%d ms | %d/%d updated (%s) | %d/%d climate | oldest %s",
-                    passMillis, intervalMillis, refreshed, eligible,
+            return String.format(Locale.ROOT, "Weather %sx %.2f/%d ms | %d/%d updated (%s) | %d/%d climate | oldest %s",
+                    multiplier, passMillis, intervalMillis, refreshed, eligible,
                     eligible == 0 ? "—" : String.format(Locale.ROOT, "%.1f%%", 100.0 * refreshed / eligible),
                     eligible, requested,
                     oldestMillis < 0 ? "—" : String.format(Locale.ROOT, "%.1f s", oldestMillis / 1000.0));
@@ -68,7 +70,7 @@ final class WeatherSimulation implements AutoCloseable {
         Input previous = input;
         input = frame;
         if (previous == null || previous.enabled != frame.enabled || previous.intervalMillis != frame.intervalMillis
-                || previous.players.isEmpty() != frame.players.isEmpty()) {
+                || previous.speed != frame.speed || previous.players.isEmpty() != frame.players.isEmpty()) {
             LockSupport.unpark(worker);
         }
     }
@@ -118,20 +120,26 @@ final class WeatherSimulation implements AutoCloseable {
     }
 
     private void run() {
-        long nextPass = 0;
+        long lastPass = 0;
         long nextFlush = System.nanoTime() + FLUSH_NANOS;
         try (regions; voxy) {
             while (!stopping) {
                 Input frame = input;
                 long start = System.nanoTime();
-                if (frame != null && frame.enabled && !frame.players.isEmpty() && start >= nextPass) {
-                    long interval = TimeUnit.MILLISECONDS.toNanos(frame.intervalMillis);
-                    pass(frame, start, start + interval);
-                    nextPass = start + interval;
-                } else if (frame == null || !frame.enabled || frame.players.isEmpty()) {
+                long nextPass = 0;
+                if (frame != null && frame.enabled && !frame.players.isEmpty()) {
+                    int intervalMillis = frame.speed.intervalMillis(frame.intervalMillis, start);
+                    long interval = TimeUnit.MILLISECONDS.toNanos(intervalMillis);
+                    nextPass = lastPass == 0 ? start : lastPass + interval;
+                    if (start - nextPass >= 0) {
+                        pass(frame, start, start + interval, intervalMillis);
+                        lastPass = start;
+                        nextPass = start + interval;
+                    }
+                } else {
                     if (!visible.isEmpty()) visible = new Long2ObjectOpenHashMap<>();
                     stats = null;
-                    nextPass = 0;
+                    lastPass = 0;
                     drainCaptures(System.nanoTime() + IDLE_NANOS);
                 }
                 drainFieldRequests(32);
@@ -165,7 +173,7 @@ final class WeatherSimulation implements AutoCloseable {
         }
     }
 
-    private void pass(Input frame, long started, long deadline) {
+    private void pass(Input frame, long started, long deadline, int intervalMillis) {
         drainCaptures(Math.min(deadline, started + TimeUnit.MILLISECONDS.toNanos(12)));
         // Published snapshots are read-only. A separate map keeps propagation independent of sweep order.
         var next = visible.clone();
@@ -177,10 +185,11 @@ final class WeatherSimulation implements AutoCloseable {
             voxyCursor = 0;
         }
 
+        // Each pass still advances one configured interval of cell chasing and wind transport.
         float alpha = WeatherModel.alpha(frame.chase, frame.intervalMillis);
         var transport = WeatherModel.Transport.forPass(frame.chase, frame.intervalMillis);
         WeatherModel.Snapshot previous = this::previousSample;
-        double weatherSeconds = frame.gameTime / 20.0;
+        double weatherSeconds = frame.speed.weatherSeconds(frame.gameTime, started);
         long now = System.currentTimeMillis();
         int refreshed = 0;
         for (var cells = coverage.order().iterator(); cells.hasNext();) {
@@ -215,7 +224,8 @@ final class WeatherSimulation implements AutoCloseable {
             }
         }
         double elapsed = (System.nanoTime() - started) / 1_000_000.0;
-        stats = new Stats(elapsed, frame.intervalMillis, coverage.order().size(), eligible, refreshed,
+        stats = new Stats(elapsed, intervalMillis, frame.speed.multiplier(started), coverage.order().size(),
+                eligible, refreshed,
                 oldest == Long.MAX_VALUE ? -1 : Math.max(0, now - oldest));
     }
 

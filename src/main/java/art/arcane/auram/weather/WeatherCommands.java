@@ -18,6 +18,8 @@ public final class WeatherCommands {
     private static final int DEFAULT_DURATION = 45;
     private static final SimpleCommandExceptionType UNAVAILABLE =
             new SimpleCommandExceptionType(Component.literal("Overworld weather is unavailable or has too many active modifiers."));
+    private static final SimpleCommandExceptionType WEATHER_DISABLED =
+            new SimpleCommandExceptionType(Component.literal("Overworld weather is unavailable or disabled."));
     private static final SimpleCommandExceptionType CLIENT_REQUIRED =
             new SimpleCommandExceptionType(Component.literal("Personal shader weather requires AuramCore on the client."));
 
@@ -46,6 +48,10 @@ public final class WeatherCommands {
         dispatcher.register(literal("weather")
                 .then(literal("clear").executes(context -> shader(context, true)))
                 .then(literal("resume").executes(context -> shader(context, false)))
+                .then(literal("speed").requires(source -> source.hasPermission(2))
+                        .then(argument("multiplier", FloatArgumentType.floatArg(1, 10))
+                                .then(argument("seconds", IntegerArgumentType.integer(1))
+                                        .executes(WeatherCommands::speed))))
                 .then(affect));
     }
 
@@ -76,6 +82,18 @@ public final class WeatherCommands {
         }
         source.sendSuccess(() -> Component.literal("Weather modifier centered at chunk " + chunk.x + ", " + chunk.z
                 + " with radius " + radius + " for " + seconds + " seconds."), false);
+        return 1;
+    }
+
+    private static int speed(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        var source = context.getSource();
+        float multiplier = FloatArgumentType.getFloat(context, "multiplier");
+        int seconds = IntegerArgumentType.getInteger(context, "seconds");
+        if (!OverworldWeather.setSpeed(source.getServer(), multiplier, seconds)) {
+            throw WEATHER_DISABLED.create();
+        }
+        source.sendSuccess(() -> Component.literal(multiplier == 1 ? "Restored normal weather speed."
+                : "Overworld weather is running at " + multiplier + "x for " + seconds + " seconds."), true);
         return 1;
     }
 
