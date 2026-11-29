@@ -140,6 +140,7 @@ public final class AuramMenu {
         if (currentTab == Tab.JOURNAL) {
             // FTB Quests opts out of the default screen background.
             backdrop.render(event.getGuiGraphics(), event.getScreen().width, event.getScreen().height, 1);
+            MenuBackdrop.shadeCanvas(event.getGuiGraphics(), event.getScreen().width);
         }
     }
 

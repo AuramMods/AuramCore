@@ -196,7 +196,7 @@ final class SkillTreeLayout {
                 moving = false;
                 return;
             }
-            scale = startScale * Math.pow(targetScale / startScale, progress);
+            scale = MapAnimation.zoomBetween(startScale, targetScale, progress);
             // Camera translation follows the displayed scale so the world point under the cursor stays put.
             double offsetProgress = startScale == targetScale ? progress : (scale - startScale) / (targetScale - startScale);
             offsetX = Mth.lerp(offsetProgress, startX, targetX);

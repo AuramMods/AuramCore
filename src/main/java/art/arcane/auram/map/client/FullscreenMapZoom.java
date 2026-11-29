@@ -24,7 +24,7 @@ public final class FullscreenMapZoom {
     public boolean advance(long now) {
         if (size == targetSize) return false;
         double progress = MapAnimation.easeOut(now - startedAt);
-        double next = progress == 1 ? targetSize : startSize * Math.pow(targetSize / startSize, progress);
+        double next = progress == 1 ? targetSize : MapAnimation.zoomBetween(startSize, targetSize, progress);
         if (next == size) return false;
         size = next;
         return true;

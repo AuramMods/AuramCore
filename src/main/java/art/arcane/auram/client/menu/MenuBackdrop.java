@@ -86,6 +86,10 @@ final class MenuBackdrop {
         view = snapshot.view();
     }
 
+    static void shadeCanvas(GuiGraphics graphics, int width) {
+        graphics.fillGradient(0, AuramMenu.BAR_HEIGHT, width, graphics.guiHeight(), 0xca101724, 0xf0060d17);
+    }
+
     void render(GuiGraphics graphics, int width, int height, float opacity) {
         if (opacity <= 0) return;
         if (texture == null) {

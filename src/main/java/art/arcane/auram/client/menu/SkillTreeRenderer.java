@@ -32,7 +32,7 @@ final class SkillTreeRenderer {
     static void draw(GuiGraphics graphics, Viewport viewport, Camera camera, List<Node> nodes, Route selection,
                      String query, Node hovered, boolean root, boolean waiting, int mouseX, int mouseY) {
         var client = Minecraft.getInstance();
-        graphics.fillGradient(0, AuramMenu.BAR_HEIGHT, viewport.width(), graphics.guiHeight(), 0xca101724, 0xf0060d17);
+        MenuBackdrop.shadeCanvas(graphics, viewport.width());
         graphics.fill(0, viewport.top() - 1, viewport.width(), viewport.top(), 0x43597282);
         if (viewport.bottom() <= viewport.top()) return;
         graphics.enableScissor(0, viewport.top(), viewport.width(), viewport.bottom());
