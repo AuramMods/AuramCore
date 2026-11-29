@@ -56,7 +56,7 @@ public final class WeatherClient {
     }
 
     public static boolean hasWeather() {
-        return hasField() && !window.atum();
+        return hasField() && window.dimension().equals(Level.OVERWORLD);
     }
 
     public static boolean hasField() {
@@ -69,7 +69,7 @@ public final class WeatherClient {
     }
 
     public static WeatherNetwork.Window radarWindow() {
-        return hasField() ? window : null;
+        return hasField() && !window.fluxOnly() ? window : null;
     }
 
     /** Copy the latest server values into the radar grid in chunk order, from northwest to southeast. */

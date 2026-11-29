@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.ChunkEvent;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 
@@ -36,6 +38,7 @@ public final class OverworldWeather {
     private static final int FLUX_REFRESH_TICKS = 5;
     private static volatile Session active;
     private static volatile Session activeAtum;
+    private static final Map<ServerLevel, Session> FLUX_SESSIONS = new ConcurrentHashMap<>();
 
     private record Session(ServerLevel level, WeatherSimulation simulation, WeatherStreaming streaming,
                            List<OwnedAnomaly> anomalies, WeatherSpeed speed) {}
@@ -51,12 +54,13 @@ public final class OverworldWeather {
     @SubscribeEvent
     public static void onLevelLoad(LevelEvent.Load event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
+        var root = level.getServer().getWorldPath(LevelResource.ROOT);
         if (level.dimension().equals(WeatherNetwork.ATUM)) {
-            var path = level.getServer().getWorldPath(LevelResource.ROOT).resolve("auram-weather").resolve("atum");
-            activeAtum = new Session(level, new WeatherSimulation(path, level.getSeed() ^ 0x3b21a943ec270f72L, null, true),
+            var path = root.resolve("auram-weather").resolve("atum");
+            activeAtum = new Session(level, new WeatherSimulation(path, level.getSeed() ^ 0x3b21a943ec270f72L,
+                    null, WeatherSimulation.Mode.ATUM),
                     new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
         } else if (level.dimension() == Level.OVERWORLD) {
-            var root = level.getServer().getWorldPath(LevelResource.ROOT);
             var path = root.resolve("auram-weather").resolve("overworld");
             Map<ResourceLocation, WeatherClimate.BiomeSurface> climate = new HashMap<>();
             if (ModList.get().isLoaded("voxy")) {
@@ -69,6 +73,12 @@ public final class OverworldWeather {
                     level.getMaxBuildHeight(), Map.copyOf(climate));
             active = new Session(level, new WeatherSimulation(path, level.getSeed() ^ 0x1d5aedbbcf12af1dL, voxy),
                     new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
+        } else if (ModList.get().isLoaded("thaumaturge")) {
+            FLUX_SESSIONS.computeIfAbsent(level, ignored -> {
+                var path = DimensionType.getStorageFolder(level.dimension(), root.resolve("auram-weather").resolve("flux"));
+                return new Session(level, new WeatherSimulation(path, 0L, null, WeatherSimulation.Mode.FLUX_ONLY),
+                        new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
+            });
         }
     }
 
@@ -77,11 +87,12 @@ public final class OverworldWeather {
         if (event.phase != TickEvent.Phase.END) return;
         var config = WeatherSettings.forServer(event.getServer());
         if (config == null) return;
-        tick(active, event.getServer(), config, false);
-        tick(activeAtum, event.getServer(), config, true);
+        tick(active, event.getServer(), config);
+        tick(activeAtum, event.getServer(), config);
+        for (var session : FLUX_SESSIONS.values()) tick(session, event.getServer(), config);
     }
 
-    private static void tick(Session session, MinecraftServer server, WeatherSettings config, boolean atum) {
+    private static void tick(Session session, MinecraftServer server, WeatherSettings config) {
         if (session == null || session.level.getServer() != server) return;
         var level = session.level;
         var centers = level.players().stream().map(player -> player.chunkPosition())
@@ -94,13 +105,14 @@ public final class OverworldWeather {
         session.simulation.input(new WeatherSimulation.Input(centers, level.getDayTime(), level.getGameTime(),
                 radius, interval, config.chase(), enabled, anomalies, session.speed));
         if (enabled) {
-            if (!atum && level.getGameTime() % FLUX_REFRESH_TICKS == 0 && ModList.get().isLoaded("thaumaturge")) {
+            if (!centers.isEmpty() && level.getGameTime() % FLUX_REFRESH_TICKS == 0
+                    && ModList.get().isLoaded("thaumaturge")) {
                 refreshNearbyFlux(session);
             }
             int streamInterval = session.speed.intervalMillis(interval, System.nanoTime());
-            session.streaming.tick(level.players(), session.simulation, radius, streamInterval, atum);
+            session.streaming.tick(level.players(), session.simulation, radius, streamInterval, level.dimension());
         } else {
-            session.streaming.reset(level.players(), atum);
+            session.streaming.reset(level.players(), level.dimension());
         }
     }
 
@@ -122,12 +134,11 @@ public final class OverworldWeather {
     }
 
     private static void captureFlux(ChunkEvent event) {
-        Session session = active;
-        if (session == null || event.getLevel() != session.level
+        if (!(event.getLevel() instanceof ServerLevel level)
                 || !(event.getChunk() instanceof LevelChunk chunk)
                 || !ModList.get().isLoaded("thaumaturge")) return;
-
-        captureFlux(session, chunk);
+        Session session = fluxSessionFor(level);
+        if (session != null && session.level == level) captureFlux(session, chunk);
     }
 
     private static void refreshNearbyFlux(Session session) {
@@ -218,6 +229,11 @@ public final class OverworldWeather {
         return level.dimension().equals(WeatherNetwork.ATUM) ? activeAtum : active;
     }
 
+    private static Session fluxSessionFor(ServerLevel level) {
+        return level.dimension().equals(Level.OVERWORLD) || level.dimension().equals(WeatherNetwork.ATUM)
+                ? sessionFor(level) : FLUX_SESSIONS.get(level);
+    }
+
     private static boolean sessionEnabled(Session session, ServerLevel level) {
         if (session == null || session.level != level) return false;
         var settings = WeatherSettings.forServer(level.getServer());
@@ -285,6 +301,14 @@ public final class OverworldWeather {
     }
 
     @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            Session session = FLUX_SESSIONS.remove(level);
+            if (session != null) session.simulation.close();
+        }
+    }
+
+    @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         WeatherSettings.stop(event.getServer());
         Session session = active;
@@ -297,5 +321,8 @@ public final class OverworldWeather {
             activeAtum = null;
             session.simulation.close();
         }
+        FLUX_SESSIONS.forEach((level, flux) -> {
+            if (level.getServer() == event.getServer() && FLUX_SESSIONS.remove(level, flux)) flux.simulation.close();
+        });
     }
 }

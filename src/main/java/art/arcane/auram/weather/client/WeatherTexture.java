@@ -68,6 +68,7 @@ public final class WeatherTexture {
     public static void uniforms(UniformHolder uniforms) {
         uniforms.uniform1b(PER_FRAME, "auramWeatherActive", () -> active);
         uniforms.uniform1b(PER_FRAME, "auramFluxActive", () -> !FLUX_TILES.isEmpty());
+        uniforms.uniform1b(PER_FRAME, "auramFluxOverworld", WeatherClient::hasWeather);
         uniforms.uniform1f(PER_FRAME, "auramFluxTime", () -> fluxTime);
         uniforms.uniform1b(PER_FRAME, "auramWeatherHasField", () -> hasField);
         uniforms.uniform1b(PER_FRAME, "auramWeatherDry", PRECIPITATING_TILES::isEmpty);
@@ -86,9 +87,10 @@ public final class WeatherTexture {
     }
 
     public static void prepareFrame() {
-        hasField = WeatherClient.hasField();
+        boolean hasDimensionField = WeatherClient.hasField();
+        hasField = hasDimensionField && !WeatherClient.window.fluxOnly();
         active = hasField && !WeatherClient.clear;
-        if (!hasField) {
+        if (!hasDimensionField) {
             if (texture != 0) {
                 GlStateManager._deleteTexture(texture);
                 if (fluxTexture != 0) GlStateManager._deleteTexture(fluxTexture);
@@ -113,7 +115,7 @@ public final class WeatherTexture {
         var client = Minecraft.getInstance();
         // Both cloud pulse wavelengths repeat at 180 seconds. Game time freezes with the world.
         fluxTime = (Math.floorMod(client.level.getGameTime(), 3600) + client.getFrameTime()) / 20f;
-        var camera = client.getCameraEntity();
+        var camera = window.fluxOnly() ? null : client.getCameraEntity();
         int roofX = camera == null ? 0 : (((int) Math.floor(camera.getX()) & ~15) - ROOF_SIDE / 2);
         int roofZ = camera == null ? 0 : (((int) Math.floor(camera.getZ()) & ~15) - ROOF_SIDE / 2);
         boolean needsRoof = camera != null && (ROOF.z == 0 || time >= nextRoofRefresh || ROOF.x != roofX || ROOF.y != roofZ);
@@ -157,8 +159,8 @@ public final class WeatherTexture {
                 FLUX_TILES.clear();
             }
             if (allocate || changed) {
-                if (!allocate) clearExpiredTiles();
-                uploadChangedTiles();
+                if (!allocate) clearExpiredTiles(!window.fluxOnly());
+                uploadChangedTiles(!window.fluxOnly());
                 uploadedRevision = WeatherClient.revision;
             }
             if (camera != null && (allocate || needsRoof)) {
@@ -214,7 +216,7 @@ public final class WeatherTexture {
         nextRoofRefresh = time + 0.25f;
     }
 
-    private static void clearExpiredTiles() {
+    private static void clearExpiredTiles(boolean weather) {
         var entries = UPLOADED.long2ObjectEntrySet().fastIterator();
         while (entries.hasNext()) {
             var entry = entries.next();
@@ -222,17 +224,19 @@ public final class WeatherTexture {
             var frame = entry.getValue();
             int x = frame.x() * TILE - originX;
             int z = frame.z() * TILE - originZ;
-            for (int plane = 0; plane < 3; plane++) {
-                glTexSubImage2D(GL_TEXTURE_2D, 0, x, z + plane * side, TILE, TILE, GL_RGBA, GL_FLOAT, EMPTY_TILE);
+            if (weather) {
+                for (int plane = 0; plane < 3; plane++) {
+                    glTexSubImage2D(GL_TEXTURE_2D, 0, x, z + plane * side, TILE, TILE, GL_RGBA, GL_FLOAT, EMPTY_TILE);
+                }
+                glTexSubImage2D(GL_TEXTURE_2D, 0, x / TILE, clockStart() + z / TILE, 1, 1, GL_RGBA, GL_FLOAT, EMPTY_TILE);
             }
-            glTexSubImage2D(GL_TEXTURE_2D, 0, x / TILE, clockStart() + z / TILE, 1, 1, GL_RGBA, GL_FLOAT, EMPTY_TILE);
             if (FLUX_TILES.remove(entry.getLongKey())) uploadFlux(x, z, EMPTY_FLUX_TILE);
             PRECIPITATING_TILES.remove(entry.getLongKey());
             entries.remove();
         }
     }
 
-    private static void uploadChangedTiles() {
+    private static void uploadChangedTiles(boolean weather) {
         for (var entry : WeatherClient.FRAMES.long2ObjectEntrySet()) {
             long key = entry.getLongKey();
             WeatherClient.Frame frame = entry.getValue();
@@ -246,6 +250,8 @@ public final class WeatherTexture {
                 else FLUX_TILES.add(key);
                 uploadFlux(x, z, amount == null ? EMPTY_FLUX_TILE : amount);
             }
+            UPLOADED.put(key, frame);
+            if (!weather) continue;
             upload(x, z, frame.previous());
             upload(x, z + side, frame.values());
             TILE_BUFFER.clear();
@@ -264,7 +270,6 @@ public final class WeatherTexture {
             CLOCK_BUFFER.clear();
             CLOCK_BUFFER.put(frame.arrived()).put(1 / frame.duration()).put(0.0f).put(0.0f).flip();
             glTexSubImage2D(GL_TEXTURE_2D, 0, x / TILE, clockStart() + z / TILE, 1, 1, GL_RGBA, GL_FLOAT, CLOCK_BUFFER);
-            UPLOADED.put(key, frame);
             // Either snapshot can still contribute precipitation while it blends.
             if (precipitating) PRECIPITATING_TILES.add(key);
             else PRECIPITATING_TILES.remove(key);

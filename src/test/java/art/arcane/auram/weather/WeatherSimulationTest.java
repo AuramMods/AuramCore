@@ -98,6 +98,48 @@ public class WeatherSimulationTest {
         }
     }
 
+    @Test(timeout = 10000)
+    public void fluxOnlyDimensionsKeepSeparateFieldsAndPauseDecayWithoutPlayers() throws Exception {
+        var occupied = new WeatherSimulation.Input(List.of(new WeatherSweep.Center(0, 0)), 0, 0,
+                24, 1000, 0.15, true, List.of(), WeatherSpeed.NORMAL);
+        var empty = new WeatherSimulation.Input(List.of(), 0, 0,
+                24, 1000, 0.15, true, List.of(), WeatherSpeed.NORMAL);
+        long source = WeatherSweep.key(0, 0);
+        var mode = WeatherSimulation.Mode.FLUX_ONLY;
+        try (var first = new WeatherSimulation(world.newFolder("first").toPath(), 0, null, mode);
+             var second = new WeatherSimulation(world.newFolder("second").toPath(), 0, null, mode)) {
+            second.input(empty);
+            first.captureFlux(0, 0, 0.8f);
+            second.captureFlux(0, 0, 0.25f);
+            first.input(occupied);
+            awaitFlux(first, source, 0.8f);
+            assertTrue(first.fluxSnapshot().get(WeatherSweep.key(4, 0)) > 0);
+            assertNull(first.cell(0, 0));
+            assertTrue(second.fluxSnapshot().isEmpty());
+
+            first.input(empty);
+            awaitFlux(first, source, 0f);
+            first.captureFlux(0, 0, 0f);
+            assertEquals(0f, first.readField("auram:thaumcraft_flux", 0, 0, -1f).get(2, TimeUnit.SECONDS), 0);
+            Thread.sleep(1100);
+            assertTrue(first.fluxSnapshot().isEmpty());
+
+            first.input(occupied);
+            second.input(occupied);
+            awaitFlux(first, source, 0.8f * 0.99f);
+            awaitFlux(second, source, 0.25f);
+            assertNull(second.cell(0, 0));
+        }
+    }
+
+    private static void awaitFlux(WeatherSimulation simulation, long source, float expected) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        while (Math.abs(simulation.fluxSnapshot().get(source) - expected) > 1e-6f && System.nanoTime() < deadline) {
+            Thread.sleep(5);
+        }
+        assertEquals(expected, simulation.fluxSnapshot().get(source), 1e-6f);
+    }
+
     private static WeatherSimulation.Cell awaitCell(WeatherSimulation simulation, int x, int z)
             throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);

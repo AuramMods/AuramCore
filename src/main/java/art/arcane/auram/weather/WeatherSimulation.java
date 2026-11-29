@@ -27,6 +27,7 @@ final class WeatherSimulation implements AutoCloseable {
     private static final long FLUSH_NANOS = TimeUnit.SECONDS.toNanos(10);
     private static final long IDLE_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
     private static final int MAX_CAPTURES_PER_PASS = 4096;
+    enum Mode { OVERWORLD, ATUM, FLUX_ONLY }
 
     record Input(List<WeatherSweep.Center> players, long dayTime, long gameTime,
                  int radius, int intervalMillis, double chase, boolean enabled,
@@ -51,6 +52,7 @@ final class WeatherSimulation implements AutoCloseable {
     private final WeatherRegionStore regions;
     private final WeatherModel model;
     private final boolean atum;
+    private final boolean fluxOnly;
     private final WeatherFlux flux = new WeatherFlux();
     private final VoxyWeatherBaseline voxy;
     private int voxyCursor;
@@ -67,15 +69,16 @@ final class WeatherSimulation implements AutoCloseable {
     private long nextErrorLog;
 
     WeatherSimulation(Path directory, long seed, VoxyWeatherBaseline voxy) {
-        this(directory, seed, voxy, false);
+        this(directory, seed, voxy, Mode.OVERWORLD);
     }
 
-    WeatherSimulation(Path directory, long seed, VoxyWeatherBaseline voxy, boolean atum) {
+    WeatherSimulation(Path directory, long seed, VoxyWeatherBaseline voxy, Mode mode) {
         this.voxy = voxy;
-        this.atum = atum;
+        this.atum = mode == Mode.ATUM;
+        this.fluxOnly = mode == Mode.FLUX_ONLY;
         regions = new WeatherRegionStore(directory, 144);
-        model = new WeatherModel(seed);
-        worker = new Thread(this::run, atum ? "Auram Atum weather" : "Auram Overworld weather");
+        model = fluxOnly ? null : new WeatherModel(seed);
+        worker = new Thread(this::run, "Auram weather " + directory.getFileName());
         worker.start();
     }
 
@@ -94,6 +97,7 @@ final class WeatherSimulation implements AutoCloseable {
 
     void captureFlux(int x, int z, float intensity) {
         flux.capture(x, z, intensity);
+        if (fluxOnly) LockSupport.unpark(worker);
     }
 
     Long2FloatOpenHashMap fluxSnapshot() {
@@ -137,6 +141,7 @@ final class WeatherSimulation implements AutoCloseable {
     }
 
     float windPower(int chunkX, int chunkZ, long gameTime, WeatherSpeed speed) {
+        if (fluxOnly) return WindPower.UNAVAILABLE;
         Cell cell = cell(chunkX, chunkZ);
         if (cell != null) {
             var sample = cell.sample();
@@ -197,8 +202,14 @@ final class WeatherSimulation implements AutoCloseable {
                     }
                     nextFlush = System.nanoTime() + FLUSH_NANOS;
                 }
-                long untilPass = nextPass == 0 ? IDLE_NANOS : Math.max(1, nextPass - System.nanoTime());
-                LockSupport.parkNanos(this, Math.min(untilPass, IDLE_NANOS));
+                long remaining = System.nanoTime();
+                if (fluxOnly && nextPass == 0 && !flux.pending() && fieldRequests.isEmpty()) {
+                    // In an empty dimension wait for a player, a captured reading, or the storage flush.
+                    LockSupport.parkNanos(this, Math.max(1, nextFlush - remaining));
+                } else {
+                    long untilPass = nextPass == 0 ? IDLE_NANOS : Math.max(1, nextPass - remaining);
+                    LockSupport.parkNanos(this, Math.min(untilPass, IDLE_NANOS));
+                }
             }
             drainFieldRequests(Integer.MAX_VALUE);
             while (flux.pending()) {
@@ -228,25 +239,28 @@ final class WeatherSimulation implements AutoCloseable {
     }
 
     private void pass(Input frame, long started, long deadline, int intervalMillis) {
-        drainCaptures(Math.min(deadline, started + TimeUnit.MILLISECONDS.toNanos(12)));
+        if (!fluxOnly) drainCaptures(Math.min(deadline, started + TimeUnit.MILLISECONDS.toNanos(12)));
+        boolean moved = frame.radius != previousRadius || !frame.players.equals(previousPlayers);
+        drainFlux(Math.min(deadline, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(12)));
+        try {
+            flux.update(regions, frame.players, frame.radius, moved);
+        } catch (IOException ex) {
+            logIoFailure(ex);
+        }
+        if (fluxOnly) {
+            previousPlayers = frame.players;
+            previousRadius = frame.radius;
+            return;
+        }
+
         // Published snapshots are read-only. A separate map keeps propagation independent of sweep order.
         var next = visible.clone();
-        boolean moved = frame.radius != previousRadius || !frame.players.equals(previousPlayers);
         if (moved) {
             coverage = WeatherSweep.coverage(frame.players, frame.radius);
             next.keySet().removeIf((long key) -> !inRange(key, frame.players, frame.radius));
             previousPlayers = frame.players;
             previousRadius = frame.radius;
             voxyCursor = 0;
-        }
-
-        drainFlux(Math.min(deadline, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(12)));
-        if (!atum) {
-            try {
-                flux.update(regions, frame.players, frame.radius, moved);
-            } catch (IOException ex) {
-                logIoFailure(ex);
-            }
         }
 
         // Each pass still advances one configured interval of cell chasing and wind transport.

@@ -349,7 +349,7 @@ public final class VaporClient {
             VaporWeatherWind weatherWind = VaporWeatherWind.CALM;
             if (movingVapor) {
                 updateErosion();
-                if (WeatherClient.hasField()) {
+                if (WeatherClient.hasWeather() || WeatherClient.hasAtumWeather()) {
                     if (weatherRoof == null || !weatherRoof.covers(origin) || ticks - nextRoofSample >= 0) {
                         weatherRoof = VaporWeatherWind.Roof.capture(level, origin);
                         nextRoofSample = ticks + 5;

@@ -26,10 +26,9 @@ public final class WeatherNetwork {
             .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(VERSION))
             .simpleChannel();
 
-    public record Window(long id, int x, int z, int radius, int interval, boolean atum) {
-        public ResourceKey<Level> dimension() {
-            return atum ? ATUM : Level.OVERWORLD;
-        }
+    public record Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension) {
+        public boolean atum() { return dimension.equals(ATUM); }
+        public boolean fluxOnly() { return !atum() && !dimension.equals(Level.OVERWORLD); }
     }
     public record Tile(long window, int x, int z, int[] cells, byte[] flux) {}
     private record ShaderOverride(boolean clear) {}
@@ -48,10 +47,21 @@ public final class WeatherNetwork {
                     buf.writeInt(window.z);
                     buf.writeShort(window.radius);
                     buf.writeShort(window.interval);
-                    if (window.atum) buf.writeBoolean(true);
+                    if (window.atum() || window.fluxOnly()) buf.writeBoolean(window.atum());
+                    // Keep the original Overworld and Atum prefixes readable by older clients.
+                    if (window.fluxOnly()) buf.writeResourceLocation(window.dimension().location());
                 })
-                .decoder(buf -> new Window(buf.readLong(), buf.readInt(), buf.readInt(),
-                        buf.readUnsignedShort(), buf.readUnsignedShort(), buf.isReadable() && buf.readBoolean()))
+                .decoder(buf -> {
+                    long id = buf.readLong();
+                    int x = buf.readInt();
+                    int z = buf.readInt();
+                    int radius = buf.readUnsignedShort();
+                    int interval = buf.readUnsignedShort();
+                    boolean atum = buf.isReadable() && buf.readBoolean();
+                    var dimension = atum ? ATUM : buf.isReadable()
+                            ? ResourceKey.create(Registries.DIMENSION, buf.readResourceLocation()) : Level.OVERWORLD;
+                    return new Window(id, x, z, radius, interval, dimension);
+                })
                 .consumerMainThread((window, context) -> windowConsumer.accept(window))
                 .add();
         CHANNEL.messageBuilder(Tile.class, 1, NetworkDirection.PLAY_TO_CLIENT)

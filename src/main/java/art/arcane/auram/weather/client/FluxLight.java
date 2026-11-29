@@ -45,7 +45,7 @@ public final class FluxLight {
         }
 
         var chunk = client.player.chunkPosition();
-        float intensity = WeatherClient.hasWeather() ? WeatherClient.flux(chunk.x, chunk.z) : 0f;
+        float intensity = WeatherClient.hasField() ? WeatherClient.flux(chunk.x, chunk.z) : 0f;
         float strength = lightStrength(intensity);
         if (strength <= 0f) return;
         var origin = BlockPos.containing(client.player.getEyePosition());

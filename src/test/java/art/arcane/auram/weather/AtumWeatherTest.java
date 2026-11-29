@@ -26,8 +26,9 @@ public class AtumWeatherTest {
     @Test(timeout = 10000)
     public void distributesDryWeatherWithoutTerrainAndEncodesHaboobForRadar() throws Exception {
         var directory = world.getRoot().toPath();
-        try (var simulation = new WeatherSimulation(directory, 42, null, true)) {
+        try (var simulation = new WeatherSimulation(directory, 42, null, WeatherSimulation.Mode.ATUM)) {
             var pressureAndWind = new WeatherAnomaly(0, 0, 4, 1000, 1f, 1f, 1f, 0f);
+            simulation.captureFlux(0, 0, 0.6f);
             simulation.input(new WeatherSimulation.Input(List.of(new WeatherSweep.Center(0, 0)), 6000, 1,
                     5, 250, 0.15, true, List.of(pressureAndWind), WeatherSpeed.NORMAL));
             WeatherSimulation.Cell cell = null;
@@ -36,6 +37,7 @@ public class AtumWeatherTest {
                 cell = simulation.cell(0, 0);
             }
             assertNotNull(cell);
+            assertEquals(0.6f, simulation.fluxSnapshot().get(WeatherSweep.key(0, 0)), 0);
             assertEquals(0f, cell.sample().humidity(), 0);
             assertEquals(0f, cell.precipitation(), 0);
             assertFalse(cell.snow());
