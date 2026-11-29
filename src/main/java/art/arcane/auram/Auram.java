@@ -30,7 +30,9 @@ import art.arcane.auram.compat.apotheology.ApotheologyProgress;
 import art.arcane.auram.compat.industrialforegoing.progression.IndustrialistMilestoneTask;
 import art.arcane.auram.compat.industrialforegoing.progression.IndustrialistProgress;
 import art.arcane.auram.compat.bewitchment.progression.WickedMilestoneTask;
+import art.arcane.auram.compat.draconicevolution.DraconicMilestoneTask;
 import art.arcane.auram.compat.bewitchment.progression.WickedProgress;
+import art.arcane.auram.compat.draconicevolution.DraconicProgress;
 import art.arcane.auram.compat.create.progression.CreationistMilestoneTask;
 import art.arcane.auram.compat.create.progression.CreationistProgress;
 import art.arcane.auram.compat.ars.ArsProgress;
@@ -195,7 +197,9 @@ public class Auram {
                 if (createLoaded) CreationistProgress.install();
                 boolean bewitchmentLoaded = ModList.get().isLoaded("bewitchment");
                 if (bewitchmentLoaded) WickedProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded);
+                boolean draconicLoaded = ModList.get().isLoaded("draconicevolution");
+                if (draconicLoaded) DraconicProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -217,6 +221,7 @@ public class Auram {
                 if (questsLoaded && industrialForegoingLoaded) IndustrialistMilestoneTask.register();
                 if (questsLoaded && createLoaded) CreationistMilestoneTask.register();
                 if (questsLoaded && bewitchmentLoaded) WickedMilestoneTask.register();
+                if (questsLoaded && draconicLoaded) DraconicMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }

@@ -124,6 +124,9 @@ repositories {
             includeModule "maven.modrinth", "titanium"
             includeModule "maven.modrinth", "create"
             includeModule "maven.modrinth", "placebo"
+            includeModule "maven.modrinth", "codechicken-lib"
+            includeModule "maven.modrinth", "brandons-core"
+            includeModule "maven.modrinth", "draconic-evolution"
         }
     }
     maven { url "https://maven.bawnorton.com/releases" }
@@ -167,6 +170,9 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:create:8amzvn9x') { transitive = false })
     compileOnly(fg.deobf('net.createmod.ponder:Ponder-Forge-1.20.1:1.0.91') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:placebo:6SkuAGoz') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:codechicken-lib:pxajg7Ob') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:brandons-core:qFTHdrDH') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:draconic-evolution:YR33MHbk') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-chunks-forge:2001.3.6') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-essentials-forge:2001.2.3') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:waystones:Z7sBfgIR') { transitive = false })
