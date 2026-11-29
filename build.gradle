@@ -65,6 +65,15 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 repositories {
     ivy {
+        name = 'NuclearCraft Overhauled Forge releases'
+        url = 'https://github.com/AuramMods/NuclearCraft/releases/download'
+        patternLayout {
+            artifact 'v[revision]/nuclearcraft-1.20.1-[revision].[ext]'
+        }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'nuclearcraft' }
+    }
+    ivy {
         name = 'Adapt Forge releases'
         url = 'https://github.com/VolmitSoftware/Adapt/releases/download'
         patternLayout {
@@ -189,6 +198,7 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:butchery:S1yv9ghB') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:cyclops-core:bZO776yV') { transitive = false })
     compileOnly(fg.deobf('curse.maven:common-capabilities-247007:7229322') { transitive = false })
+    compileOnly(fg.deobf('auram.releases:nuclearcraft:2o.9.7-forge') { transitive = false })
     compileOnly(fg.deobf('curse.maven:pneumaticcraft-repressurized-281849:7307654') { transitive = false })
     compileOnly(fg.deobf('curse.maven:integrated-dynamics-236307:7473316') { transitive = false })
     compileOnly(fg.deobf('curse.maven:integrated-crafting-287357:7473345') { transitive = false })

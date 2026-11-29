@@ -45,6 +45,8 @@ import art.arcane.auram.compat.integrator.IntegratorMilestoneTask;
 import art.arcane.auram.compat.integrator.IntegratorProgress;
 import art.arcane.auram.compat.pneumatics.PneumaticsMilestoneTask;
 import art.arcane.auram.compat.pneumatics.PneumaticsProgress;
+import art.arcane.auram.compat.nuclear.NuclearMilestoneTask;
+import art.arcane.auram.compat.nuclear.NuclearProgress;
 import art.arcane.auram.compat.create.progression.CreationistMilestoneTask;
 import art.arcane.auram.compat.create.progression.CreationistProgress;
 import art.arcane.auram.compat.ars.ArsProgress;
@@ -224,7 +226,9 @@ public class Auram {
                 if (dynamicsLoaded) IntegratorProgress.install();
                 boolean pneumaticcraftLoaded = ModList.get().isLoaded("pneumaticcraft");
                 if (pneumaticcraftLoaded) PneumaticsProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded);
+                boolean nuclearcraftLoaded = ModList.get().isLoaded("nuclearcraft");
+                if (nuclearcraftLoaded) NuclearProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -253,6 +257,7 @@ public class Auram {
                 if (questsLoaded && psiLoaded) PsionicMilestoneTask.register();
                 if (questsLoaded && dynamicsLoaded) IntegratorMilestoneTask.register();
                 if (questsLoaded && pneumaticcraftLoaded) PneumaticsMilestoneTask.register();
+                if (questsLoaded && nuclearcraftLoaded) NuclearMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }
