@@ -117,6 +117,13 @@ repositories {
         content { includeModule 'auram.releases', 'psychedelicraft' }
     }
     ivy {
+        name = 'Satiscraftory Forge releases'
+        url = 'https://github.com/AuramMods/Satiscraftory/releases/download'
+        patternLayout { artifact 'v[revision]/satiscraftory-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'satiscraftory' }
+    }
+    ivy {
         name = 'qCraft Reimagined Forge releases'
         url = 'https://github.com/AuramMods/qcraft/releases/download'
         patternLayout { artifact 'v[revision]/qcraft-[revision].[ext]' }
@@ -222,6 +229,7 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:cyclops-core:bZO776yV') { transitive = false })
     compileOnly(fg.deobf('curse.maven:common-capabilities-247007:7229322') { transitive = false })
     compileOnly(fg.deobf('auram.releases:qcraft:1.2.3') { transitive = false })
+    compileOnly(fg.deobf('auram.releases:satiscraftory:1.1.5') { transitive = false })
     compileOnly(fg.deobf('auram.releases:psychedelicraft:1.20.1-port.5') { transitive = false })
     compileOnly(fg.deobf('curse.maven:nomadic-tents-238794:6155502') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:occultism:jzJh1NvL') { transitive = false })
