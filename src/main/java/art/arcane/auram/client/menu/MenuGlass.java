@@ -28,7 +28,7 @@ public final class MenuGlass {
                 loaded -> shader = loaded);
     }
 
-    void drawTop(Minecraft client, GuiGraphics graphics, int width, int height, int barHeight) {
+    void drawTop(Minecraft client, GuiGraphics graphics, int width, int height, int barHeight, boolean sampleBelowBar) {
         var main = client.getMainRenderTarget();
         if (shader == null || main.viewWidth < 1 || height <= barHeight) {
             graphics.fill(0, 0, width, barHeight, 0xf31b2634);
@@ -36,7 +36,7 @@ public final class MenuGlass {
         }
         graphics.flush();
         int barPixels = Math.max(1, Math.round((float) main.viewHeight * barHeight / height));
-        int sourceHeight = Math.min(main.viewHeight, barPixels * 2);
+        int sourceHeight = Math.min(main.viewHeight, sampleBelowBar ? barPixels * 2 : barPixels);
         strip.capture(client, main.viewWidth, 0, sourceHeight, Math.max(1, main.viewWidth / 8), Math.max(1, sourceHeight / 8));
         drawFrame(graphics, strip.texture(), width, barHeight, 1, 1.0F - (float) barPixels / sourceHeight, 1, 1);
     }

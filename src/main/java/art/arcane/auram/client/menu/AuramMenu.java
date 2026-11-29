@@ -1,6 +1,7 @@
 package art.arcane.auram.client.menu;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.client.adapt.AdaptBookViewport;
 import art.arcane.auram.mixin.menu.PauseScreenAccess;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.KeyMapping;
@@ -213,7 +214,8 @@ public final class AuramMenu {
 
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 1100);
-        glass.drawTop(client, graphics, screen.width, screen.height, BAR_HEIGHT);
+        boolean book = selected == Tab.SKILLS && AdaptBookViewport.showsBook(MenuIntegrations.skillContent(screen));
+        glass.drawTop(client, graphics, screen.width, screen.height, BAR_HEIGHT, !book);
         graphics.hLine(0, screen.width - 1, BAR_HEIGHT - 1, 0xff354956);
 
         boolean enabled = !nativeModal(screen, selected);
