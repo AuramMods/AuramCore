@@ -2,6 +2,7 @@ package art.arcane.auram.weather.client;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.irisshaders.iris.gl.uniform.UniformHolder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -38,6 +39,7 @@ public final class WeatherTexture {
     private static final FloatBuffer TILE_BUFFER = BufferUtils.createFloatBuffer(TILE * TILE * 4);
     private static final FloatBuffer EMPTY_TILE = BufferUtils.createFloatBuffer(TILE * TILE * 4);
     private static final Long2ObjectOpenHashMap<WeatherClient.Frame> UPLOADED = new Long2ObjectOpenHashMap<>();
+    private static final LongOpenHashSet PRECIPITATING_TILES = new LongOpenHashSet();
     private static final Vector3f GRID = new Vector3f();
     private static final Vector3f ROOF = new Vector3f();
     private static float nextRoofRefresh;
@@ -57,6 +59,7 @@ public final class WeatherTexture {
     public static void uniforms(UniformHolder uniforms) {
         uniforms.uniform1b(PER_FRAME, "auramWeatherActive", () -> active);
         uniforms.uniform1b(PER_FRAME, "auramWeatherHasField", () -> hasField);
+        uniforms.uniform1b(PER_FRAME, "auramWeatherDry", PRECIPITATING_TILES::isEmpty);
         uniforms.uniform3f(PER_FRAME, "auramWeatherGrid", () -> GRID);
         uniforms.uniform4f(PER_FRAME, "auramWeatherBounds", () -> BOUNDS);
         uniforms.uniform1f(PER_FRAME, "auramWeatherTime", () -> time);
@@ -75,6 +78,7 @@ public final class WeatherTexture {
                 GlStateManager._deleteTexture(texture);
                 texture = 0;
                 UPLOADED.clear();
+                PRECIPITATING_TILES.clear();
                 side = 0;
                 ROOF.zero();
             }
@@ -122,6 +126,7 @@ public final class WeatherTexture {
                 side = nextSide;
                 windowId = window.id();
                 UPLOADED.clear();
+                PRECIPITATING_TILES.clear();
                 ROOF.zero();
                 allocate();
             }
@@ -195,6 +200,7 @@ public final class WeatherTexture {
                 glTexSubImage2D(GL_TEXTURE_2D, 0, x, z + plane * side, TILE, TILE, GL_RGBA, GL_FLOAT, EMPTY_TILE);
             }
             glTexSubImage2D(GL_TEXTURE_2D, 0, x / TILE, clockStart() + z / TILE, 1, 1, GL_RGBA, GL_FLOAT, EMPTY_TILE);
+            PRECIPITATING_TILES.remove(entry.getLongKey());
             entries.remove();
         }
     }
@@ -211,26 +217,25 @@ public final class WeatherTexture {
             upload(x, z, frame.previous());
             upload(x, z + side, frame.values());
             TILE_BUFFER.clear();
-            float maxPrecipitation = 0.0f;
-            boolean hasSnow = false;
+            boolean precipitating = false;
             for (int cell = 0; cell < TILE * TILE; cell++) {
                 int offset = cell * CELL_STRIDE;
                 float previousSnow = frame.previous()[offset + SNOW];
                 float latestSnow = frame.values()[offset + SNOW];
-                maxPrecipitation = Math.max(maxPrecipitation, Math.max(
-                        frame.previous()[offset + RAIN] + previousSnow, frame.values()[offset + RAIN] + latestSnow));
-                hasSnow |= previousSnow > 0.0f || latestSnow > 0.0f;
+                precipitating |= frame.previous()[offset + RAIN] + frame.values()[offset + RAIN]
+                        + previousSnow + latestSnow > 0.0f;
                 TILE_BUFFER.put(frame.previous()[offset + PRESSURE]).put(frame.values()[offset + PRESSURE])
                         .put(previousSnow).put(latestSnow);
             }
             TILE_BUFFER.flip();
             glTexSubImage2D(GL_TEXTURE_2D, 0, x, z + side * 2, TILE, TILE, GL_RGBA, GL_FLOAT, TILE_BUFFER);
             CLOCK_BUFFER.clear();
-            // Both snapshots contribute to the bound. A zero flag marks clocks without a bound.
-            CLOCK_BUFFER.put(frame.arrived()).put(1 / frame.duration()).put(maxPrecipitation)
-                    .put(hasSnow ? 2.0f : 1.0f).flip();
+            CLOCK_BUFFER.put(frame.arrived()).put(1 / frame.duration()).put(0.0f).put(0.0f).flip();
             glTexSubImage2D(GL_TEXTURE_2D, 0, x / TILE, clockStart() + z / TILE, 1, 1, GL_RGBA, GL_FLOAT, CLOCK_BUFFER);
             UPLOADED.put(key, frame);
+            // Either snapshot can still contribute precipitation while it blends.
+            if (precipitating) PRECIPITATING_TILES.add(key);
+            else PRECIPITATING_TILES.remove(key);
         }
     }
 
