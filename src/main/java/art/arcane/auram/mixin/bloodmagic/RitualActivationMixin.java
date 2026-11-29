@@ -12,8 +12,9 @@ import wayoftime.bloodmagic.ritual.Ritual;
 
 @Mixin(value = TileMasterRitualStone.class, remap = false)
 abstract class RitualActivationMixin {
-    @Inject(method = "activateRitual", at = @At("RETURN"))
+    @Inject(method = "activateRitual", at = @At(value = "INVOKE", ordinal = 0, shift = At.Shift.AFTER,
+            target = "Lwayoftime/bloodmagic/common/tile/TileMasterRitualStone;notifyUpdate()V"))
     private void auram$creditActivation(ItemStack crystal, Player player, Ritual ritual, CallbackInfoReturnable<Boolean> cir) {
-        if (cir.getReturnValueZ()) BloodMagicProgress.activatedRitual(player, ritual);
+        BloodMagicProgress.activatedRitual(player, ritual);
     }
 }
