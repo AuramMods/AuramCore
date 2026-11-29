@@ -24,6 +24,8 @@ import art.arcane.auram.compat.forging.ForgingMilestoneTask;
 import art.arcane.auram.compat.forging.ForgingProgress;
 import art.arcane.auram.compat.accounting.AccountingMilestoneTask;
 import art.arcane.auram.compat.accounting.AccountingProgress;
+import art.arcane.auram.compat.apotheology.ApotheologyMilestoneTask;
+import art.arcane.auram.compat.apotheology.ApotheologyProgress;
 import art.arcane.auram.compat.ars.ArsProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicMilestoneTask;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
@@ -177,7 +179,9 @@ public class Auram {
                 if (tinkersLoaded) ForgingProgress.install();
                 boolean tomsLoaded = ModList.get().isLoaded("toms_storage");
                 if (tomsLoaded) AccountingProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded);
+                boolean apotheosisLoaded = ModList.get().isLoaded("apotheosis");
+                if (apotheosisLoaded) ApotheologyProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -195,6 +199,7 @@ public class Auram {
                 if (questsLoaded && mekanismLoaded) MekanistMilestoneTask.register();
                 if (questsLoaded && tinkersLoaded) ForgingMilestoneTask.register();
                 if (questsLoaded && tomsLoaded) AccountingMilestoneTask.register();
+                if (questsLoaded && apotheosisLoaded) ApotheologyMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }

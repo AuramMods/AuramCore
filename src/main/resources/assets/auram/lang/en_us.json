@@ -128,5 +128,7 @@
   "auram.accounting.withdraw": "Posted −%s × %s",
   "auram.accounting.survey.usage": "Network Survey · %s%% of slots occupied",
   "auram.accounting.survey.endpoints": "Network Survey · %s%% occupied · %s inventory endpoints",
-  "auram.accounting.survey.largest": "Network Survey · %s%% occupied · %s inventory endpoints · largest has %s slots"
+  "auram.accounting.survey.largest": "Network Survey · %s%% occupied · %s inventory endpoints · largest has %s slots",
+  "auram.quest.apotheology.discovery": "Hold the Chronicle of Shadows or begin Apotheosis work",
+  "auram.quest.apotheology.milestone": "Complete the Chronicle work described below"
 }
