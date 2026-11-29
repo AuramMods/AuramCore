@@ -12,6 +12,11 @@ import java.util.Set;
 public final class AuramMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.equals("art.arcane.auram.mixin.clientmodel.StaticElementsMixin")
+                || mixinClassName.equals("art.arcane.auram.mixin.clientmodel.StaticFaceBakeryMixin")) {
+            String mode = System.getProperty("auram.staticModelCache", "off");
+            return mode.equals("on") || mode.equals("verify");
+        }
         String optionalTarget = optionalTarget(mixinClassName);
         if (optionalTarget == null) return true;
         try {

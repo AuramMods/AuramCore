@@ -39,7 +39,7 @@ public final class StaticFaceCache {
     private static final int KEY_WORDS = 30;
     private static final int POSITION_WORDS = 12;
     private static final int MAX_ENTRIES = 16_384;
-    private static final String MODE = System.getProperty("auram.staticModelCache", "on");
+    private static final String MODE = System.getProperty("auram.staticModelCache", "off");
     public static final boolean ENABLED = MODE.equals("on") || MODE.equals("verify");
     public static final boolean VERIFY = MODE.equals("verify");
     private static final boolean STATS = VERIFY || Boolean.getBoolean("auram.staticModelCache.stats");
