@@ -122,6 +122,22 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.adapt.AdaptOverviewPopoverMixin" -> "art.arcane.adapt.client.ui.kit.Popover";
             case "art.arcane.auram.mixin.adapt.AdaptOverviewSearchMixin" -> "art.arcane.adapt.client.ui.kit.TextField";
             case "art.arcane.auram.mixin.adapt.AdaptXpNotificationsMixin" -> "art.arcane.adapt.client.hud.HudModel";
+            case "art.arcane.auram.mixin.adapt.AdaptUiThemeMixin" -> "art.arcane.adapt.client.ui.kit.UiTheme";
+            case "art.arcane.auram.mixin.adapt.AdaptUiRampMixin" -> "art.arcane.adapt.client.ui.kit.UiRamp";
+            case "art.arcane.auram.mixin.adapt.AdaptThemedBookMixin" -> "art.arcane.adapt.client.theme.ThemedBook";
+            case "art.arcane.auram.mixin.adapt.AdaptThemeKitMixin" -> "art.arcane.adapt.client.theme.ThemeKit";
+            case "art.arcane.auram.mixin.adapt.AdaptChromeMixin" -> "art.arcane.adapt.client.ui.kit.UiChrome";
+            case "art.arcane.auram.mixin.adapt.AdaptTomeMixin" -> "art.arcane.adapt.client.ui.kit.UiTome";
+            case "art.arcane.auram.mixin.adapt.AdaptTextColorsMixin" -> "art.arcane.adapt.client.ui.MinecraftUiDraw";
+            case "art.arcane.auram.mixin.adapt.AdaptSkillAccentMixin" -> "art.arcane.adapt.client.screen.Palette";
+            case "art.arcane.auram.mixin.adapt.AdaptProgressColorsMixin" -> "art.arcane.adapt.client.ui.kit.ProgressBar";
+            case "art.arcane.auram.mixin.adapt.AdaptToastLookMixin" -> "art.arcane.adapt.client.hud.ToastLook";
+            case "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin" -> "art.arcane.adapt.client.hud.ToastWidget";
+            case "art.arcane.auram.mixin.adapt.AdaptSkillTrackerMixin" -> "art.arcane.adapt.client.hud.SkillTrackerWidget";
+            case "art.arcane.auram.mixin.adapt.AdaptAbilityBadgeMixin" -> "art.arcane.adapt.client.hud.AbilityWidget";
+            case "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin" -> "art.arcane.adapt.client.hud.HudPaint";
+            case "art.arcane.auram.mixin.adapt.AdaptHudColorsMixin" -> "art.arcane.adapt.client.hud.HudEditorScreen";
+            case "art.arcane.auram.mixin.adapt.AdaptHudRendererMixin" -> "art.arcane.adapt.client.hud.HudRenderer";
             case "art.arcane.auram.mixin.darkmodeeverywhere.AdaptOverviewContrastMixin" ->
                     "com.buuz135.darkmodeeverywhere.ClientProxy";
             case "art.arcane.auram.mixin.ftbessentials.HomeManagerAccess" ->
