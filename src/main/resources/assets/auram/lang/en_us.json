@@ -1,4 +1,7 @@
 {
+  "auram.quest.chef.discovery": "Craft Farmer’s Delight equipment, harvest a crop, or prepare food from the mod",
+  "auram.quest.chef.milestone": "Complete the Farmer’s Delight fieldwork described below",
+  "auram.quest.chef.gear": "Obtain %s",
   "auram.quest.trinkster.discovery": "Craft the Experience Crafter, recover a native essence, or equip a named Fancy Trinket",
   "auram.quest.trinkster.milestone": "Complete the Fancy Trinkets fieldwork described below",
   "auram.quest.trinkster.gear": "Obtain %s",
