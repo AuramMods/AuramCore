@@ -27,7 +27,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || isElvenMixin(mixinClassName)
                     || mixinClassName.startsWith("art.arcane.auram.mixin.bloodmagic.")
                     || mixinClassName.startsWith("art.arcane.auram.mixin.embers.")
-                    || mixinClassName.startsWith("art.arcane.auram.mixin.malum.progression.")) {
+                    || mixinClassName.startsWith("art.arcane.auram.mixin.malum.progression.")
+                    || isArsProgressionMixin(mixinClassName)) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
@@ -62,7 +63,14 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.equals("art.arcane.auram.mixin.botania.ManasteelArmorWearMixin");
     }
 
+    private static boolean isArsProgressionMixin(String mixinClassName) {
+        return mixinClassName.startsWith("art.arcane.auram.mixin.arsmagicalegacy.progression.");
+    }
+
     private static String optionalTarget(String mixinClassName) {
+        if (isArsProgressionMixin(mixinClassName)) {
+            return "com.github.minecraftschurlimods.arsmagicalegacy.api.ArsMagicaAPI";
+        }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.bloodmagic.")) {
             return "wayoftime.bloodmagic.common.item.BloodMagicItems";
         }
