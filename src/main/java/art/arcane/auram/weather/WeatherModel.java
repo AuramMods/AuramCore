@@ -137,6 +137,8 @@ final class WeatherModel {
         // Keep broad low-pressure cores deep enough to survive wind transport and diffusion.
         float pressureField = mix(pressureBase, pressureFine, 0.20f);
         float pressure = mix(pressureField, fade(unit((pressureField - 0.15f) / 0.70f)), 0.70f);
+        // Widen the shoulders of lows while keeping gradients in their centers.
+        pressure -= 1.05f * pressure * pressure * (1.0f - pressure);
 
         double humidityTime = weatherSeconds * 1.5;
         float humidityBase = noise(humiditySeed, x / 27 + humidityTime / 720, z / 27 - humidityTime / 940);
@@ -147,7 +149,7 @@ final class WeatherModel {
         float lower = mix(0.025f, 0.30f, downfall);
         float upper = mix(0.15f, 0.99f, wetness);
         lower = Math.min(lower, upper);
-        float dailyHumidity = mix(0.25f, 0.83f, evening);
+        float dailyHumidity = mix(0.34f, 0.88f, evening);
         float fluctuation = mix(0.82f, 1.65f, downfall) * mix(1.40f, 1.00f, evening);
         // Moist air can build as a low passes, even during the part of the day that is usually dry.
         float frontMoisture = 0.25f * wetness * fade(unit((0.48f - pressure) / 0.38f));
