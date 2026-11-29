@@ -171,8 +171,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.create.WindmillWeatherMixin" ->
                     "com.simibubi.create.content.contraptions.bearing.WindmillBearingBlockEntity";
             case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
-            case "art.arcane.auram.mixin.questlayout.QuestFileLayoutMixin" ->
-                    "dev.ftb.mods.ftbquests.quest.BaseQuestFile";
             case "art.arcane.auram.mixin.questadapt.AdaptPowerCapacityMixin" ->
                     "dev.ftb.mods.ftbquests.quest.TeamData";
             case "art.arcane.auram.mixin.questadapt.QuestRewardClaimMixin", "art.arcane.auram.mixin.questadapt.QuestRewardOwnershipMixin" ->

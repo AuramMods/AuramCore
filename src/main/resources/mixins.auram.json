@@ -49,7 +49,6 @@
     "felling.TreeRemovalMixin",
     "felling.AdaptBlockSnapshotMixin",
     "felling.AdaptAxesCuttingToolMixin",
-    "questlayout.QuestFileLayoutMixin",
     "questadapt.AdaptPowerCapacityMixin",
     "questadapt.QuestRewardClaimMixin",
     "questadapt.QuestRewardOwnershipMixin",

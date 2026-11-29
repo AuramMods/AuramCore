@@ -64,13 +64,6 @@ minecraft {
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 repositories {
-    mavenCentral {
-        content {
-            includeGroup "org.jgrapht"
-            includeGroup "org.jheaps"
-            includeGroup "org.apfloat"
-        }
-    }
     ivy {
         name = 'Adapt Forge releases'
         url = 'https://github.com/VolmitSoftware/Adapt/releases/download'
@@ -160,16 +153,6 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:chat-heads:kHywXsX0') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:architectury-api:1MKTLiiG') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-quests-forge:2001.4.17') { transitive = false })
-    // Quest layout's planarity inspector and its declared Java modules.
-    implementation(jarJar('org.jgrapht:jgrapht-core:1.5.2') { transitive = false }) {
-        jarJar.ranged(it, '[1.5.2,1.6)')
-    }
-    implementation(jarJar('org.jheaps:jheaps:0.14')) {
-        jarJar.ranged(it, '[0.14,0.15)')
-    }
-    implementation(jarJar('org.apfloat:apfloat:1.10.1')) {
-        jarJar.ranged(it, '[1.10.1,1.11)')
-    }
     compileOnly fg.deobf('curse.maven:malum-484064:6646111')
     compileOnly fg.deobf('curse.maven:lodestone-616457:6213794')
     compileOnly(fg.deobf('curse.maven:ars-magica-legacy-350734:5581795') { transitive = false })
