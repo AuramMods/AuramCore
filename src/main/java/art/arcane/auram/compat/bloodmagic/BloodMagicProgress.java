@@ -11,6 +11,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.player.Player;
@@ -19,6 +20,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -43,6 +45,8 @@ import wayoftime.bloodmagic.api.compat.EnumDemonWillType;
 public final class BloodMagicProgress {
     public static final ResourceLocation SKILL = ResourceLocation.fromNamespaceAndPath("auram", "demonic");
     private static final ResourceLocation DUNGEON = ResourceLocation.fromNamespaceAndPath("bloodmagic", "dungeon");
+    private static final ResourceLocation PATCHOULI_BOOK = ResourceLocation.fromNamespaceAndPath("patchouli", "guide_book");
+    private static final String BLOOD_MAGIC_GUIDE = "bloodmagic:guide";
     private static final String DATA = "auram.bloodmagic";
     private static final String OFFERING_OWNER = "auram.bloodmagic.offering_owner";
     private static PlayerSection<Enrollment> enrollment;
@@ -57,6 +61,7 @@ public final class BloodMagicProgress {
         bus.addListener(BloodMagicProgress::onPickup);
         bus.addListener(BloodMagicProgress::onCraft);
         bus.addListener(BloodMagicProgress::onLogin);
+        bus.addListener(BloodMagicProgress::onEquipmentChanged);
         bus.addListener(BloodMagicProgress::onTick);
         bus.addListener(BloodMagicProgress::onTravel);
         bus.addListener(EventPriority.LOWEST, BloodMagicProgress::onDeath);
@@ -75,6 +80,18 @@ public final class BloodMagicProgress {
 
     private static boolean reveals(ItemStack stack) {
         return stack.is(BloodMagicItems.BLOOD_ALTAR_ITEM.get()) || stack.getItem() instanceof IBloodOrb;
+    }
+
+    private static boolean isDiscoveryBook(ItemStack stack) {
+        if (stack.is(BloodMagicItems.EXPERIENCE_TOME.get())) return true;
+        var tag = stack.getTag();
+        return tag != null && PATCHOULI_BOOK.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))
+                && BLOOD_MAGIC_GUIDE.equals(tag.getString("patchouli:book"));
+    }
+
+    private static void onEquipmentChanged(LivingEquipmentChangeEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && event.getSlot().getType() == EquipmentSlot.Type.HAND
+                && !discovered(player) && isDiscoveryBook(event.getTo())) discover(player);
     }
 
     private static void onPickup(PlayerEvent.ItemPickupEvent event) {
@@ -119,6 +136,9 @@ public final class BloodMagicProgress {
         if (!GameplaySkillXp.eligible(player)) return;
         var profile = AuramAdapt.profile(player);
         if (profile == null || enrollment == null || profile.section(enrollment).processed) return;
+        if (!discovered(player) && (isDiscoveryBook(player.getMainHandItem()) || isDiscoveryBook(player.getOffhandItem()))) {
+            mark(player, "discovery");
+        }
         if (!discovered(player)) {
             var slots = player.getInventory();
             for (int i = 0; i < slots.getContainerSize(); i++) {
