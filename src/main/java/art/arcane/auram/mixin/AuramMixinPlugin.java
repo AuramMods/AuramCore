@@ -49,8 +49,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                 provider.getClassNode(targetClassName);
             }
             if (mixinClassName.equals("art.arcane.auram.mixin.weather.AtumStormFogMixin")
-                    || mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.FluxRiftRendererMixin")
-                    || mixinClassName.equals("art.arcane.auram.mixin.mekanism.EnergyCubeShadowMixin")) {
+                    || mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.FluxRiftRendererMixin")) {
                 provider.getClassNode("net.irisshaders.iris.api.v0.IrisApi");
             }
             ClassNode dependency = provider.getClassNode(optionalTarget);

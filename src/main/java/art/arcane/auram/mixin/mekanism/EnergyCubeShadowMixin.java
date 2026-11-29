@@ -1,6 +1,6 @@
 package art.arcane.auram.mixin.mekanism;
 
-import net.irisshaders.iris.api.v0.IrisApi;
+import art.arcane.auram.client.render.ShaderShadowPass;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,7 +15,7 @@ abstract class EnergyCubeShadowMixin {
             at = @At("HEAD"), cancellable = true)
     private void auram$skipDeferredCoreInShadowPass(CallbackInfo ci) {
         // The core uses Mekanism's deferred world buffer, which does not belong to Iris's shadow pass.
-        if (IrisApi.getInstance().isRenderingShadowPass()) {
+        if (ShaderShadowPass.isActive()) {
             ci.cancel();
         }
     }
