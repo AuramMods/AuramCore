@@ -18,7 +18,8 @@ abstract class IrisVaporDefinesMixin {
                 .add(new StringPair("AURAM_VAPOR_RADIUS", Integer.toString(VoxelGrid.VAPOR_RADIUS)))
                 .add(new StringPair("AURAM_RF_BACKEND", ""))
                 .add(new StringPair("AURAM_LIGHT_BACKEND", ""))
-                .add(new StringPair("AURAM_WEATHER_BACKEND", ""));
+                .add(new StringPair("AURAM_WEATHER_BACKEND", ""))
+                .add(new StringPair("AURAM_FLUX_BACKEND", ""));
         // Oculus can load the shader pack before Forge constructs its runtime ModList.
         if (FMLLoader.getLoadingModList().getModFileById("tconstruct") != null) {
             builder.add(new StringPair("AURAM_TINKERS_FLUID_BACKEND", ""));

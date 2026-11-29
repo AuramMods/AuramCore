@@ -22,7 +22,7 @@ public final class WeatherNetwork {
             .simpleChannel();
 
     public record Window(long id, int x, int z, int radius, int interval) {}
-    public record Tile(long window, int x, int z, int[] cells) {}
+    public record Tile(long window, int x, int z, int[] cells, byte[] flux) {}
     private record ShaderOverride(boolean clear) {}
 
     private static volatile Consumer<Window> windowConsumer = window -> {};
@@ -52,6 +52,8 @@ public final class WeatherNetwork {
                     for (int cell : tile.cells) {
                         buf.writeInt(cell);
                     }
+                    // Weather-only peers can still consume the original prefix.
+                    if (tile.flux != null) buf.writeBytes(tile.flux);
                 })
                 .decoder(buf -> {
                     long id = buf.readLong();
@@ -61,7 +63,12 @@ public final class WeatherNetwork {
                     for (int i = 0; i < cells.length; i++) {
                         cells[i] = buf.readInt();
                     }
-                    return new Tile(id, x, z, cells);
+                    byte[] flux = null;
+                    if (buf.readableBytes() == TILE_CELLS) {
+                        flux = new byte[TILE_CELLS];
+                        buf.readBytes(flux);
+                    }
+                    return new Tile(id, x, z, cells, flux);
                 })
                 .consumerMainThread((tile, context) -> tileConsumer.accept(tile))
                 .add();

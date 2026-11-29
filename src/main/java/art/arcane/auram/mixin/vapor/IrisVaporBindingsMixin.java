@@ -30,6 +30,10 @@ abstract class IrisVaporBindingsMixin {
             samplers.addDynamicSampler(TextureType.TEXTURE_2D, WeatherTexture::texture, null,
                     WeatherTexture.SAMPLER);
         }
+        if (samplers.hasSampler(WeatherTexture.FLUX_SAMPLER)) {
+            samplers.addDynamicSampler(TextureType.TEXTURE_2D, WeatherTexture::fluxTexture, null,
+                    WeatherTexture.FLUX_SAMPLER);
+        }
         if (samplers.hasSampler(VaporTexture.SAMPLER)) {
             samplers.addDynamicSampler(TextureType.TEXTURE_3D, VaporTexture::texture, null, VaporTexture.SAMPLER);
         }

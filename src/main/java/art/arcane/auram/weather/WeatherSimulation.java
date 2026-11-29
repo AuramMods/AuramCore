@@ -1,6 +1,7 @@
 package art.arcane.auram.weather;
 
 import com.mojang.logging.LogUtils;
+import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.slf4j.Logger;
 
@@ -44,6 +45,7 @@ final class WeatherSimulation implements AutoCloseable {
 
     private final WeatherRegionStore regions;
     private final WeatherModel model;
+    private final WeatherFlux flux = new WeatherFlux();
     private final VoxyWeatherBaseline voxy;
     private int voxyCursor;
     private final Thread worker;
@@ -77,6 +79,14 @@ final class WeatherSimulation implements AutoCloseable {
 
     void capture(int x, int z, WeatherClimate climate) {
         captures.putIfAbsent(WeatherSweep.key(x, z), climate);
+    }
+
+    void captureFlux(int x, int z, float intensity) {
+        flux.capture(x, z, intensity);
+    }
+
+    Long2FloatOpenHashMap fluxSnapshot() {
+        return flux.snapshot();
     }
 
     @FunctionalInterface
@@ -161,6 +171,8 @@ final class WeatherSimulation implements AutoCloseable {
                     }
                 } else {
                     if (!visible.isEmpty()) visible = new Long2ObjectOpenHashMap<>();
+                    flux.clearVisible();
+                    drainFlux(System.nanoTime() + IDLE_NANOS);
                     stats = null;
                     lastPass = 0;
                     drainCaptures(System.nanoTime() + IDLE_NANOS);
@@ -178,6 +190,14 @@ final class WeatherSimulation implements AutoCloseable {
                 LockSupport.parkNanos(this, Math.min(untilPass, IDLE_NANOS));
             }
             drainFieldRequests(Integer.MAX_VALUE);
+            while (flux.pending()) {
+                try {
+                    flux.drain(regions, Long.MAX_VALUE);
+                } catch (IOException ex) {
+                    logIoFailure(ex);
+                    break;
+                }
+            }
             while (!captures.isEmpty() && drainCaptures(Long.MAX_VALUE) > 0) {
                 // Preserve already captured terrain even if shutdown occurs before the next weather pass.
             }
@@ -200,12 +220,20 @@ final class WeatherSimulation implements AutoCloseable {
         drainCaptures(Math.min(deadline, started + TimeUnit.MILLISECONDS.toNanos(12)));
         // Published snapshots are read-only. A separate map keeps propagation independent of sweep order.
         var next = visible.clone();
-        if (frame.radius != previousRadius || !frame.players.equals(previousPlayers)) {
+        boolean moved = frame.radius != previousRadius || !frame.players.equals(previousPlayers);
+        if (moved) {
             coverage = WeatherSweep.coverage(frame.players, frame.radius);
             next.keySet().removeIf((long key) -> !inRange(key, frame.players, frame.radius));
             previousPlayers = frame.players;
             previousRadius = frame.radius;
             voxyCursor = 0;
+        }
+
+        drainFlux(Math.min(deadline, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(12)));
+        try {
+            flux.update(regions, frame.players, frame.radius, moved);
+        } catch (IOException ex) {
+            logIoFailure(ex);
         }
 
         // Each pass still advances one configured interval of cell chasing and wind transport.
@@ -354,7 +382,15 @@ final class WeatherSimulation implements AutoCloseable {
         return count;
     }
 
-    private static boolean inRange(long key, List<WeatherSweep.Center> players, int radius) {
+    private void drainFlux(long deadline) {
+        try {
+            flux.drain(regions, deadline);
+        } catch (IOException ex) {
+            logIoFailure(ex);
+        }
+    }
+
+    static boolean inRange(long key, List<WeatherSweep.Center> players, int radius) {
         int x = WeatherSweep.x(key);
         int z = WeatherSweep.z(key);
         for (WeatherSweep.Center center : players) {

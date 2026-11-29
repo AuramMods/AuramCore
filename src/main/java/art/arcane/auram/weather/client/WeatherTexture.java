@@ -11,7 +11,9 @@ import org.joml.Vector4f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.system.MemoryUtil;
 
+import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
+import java.util.Arrays;
 
 import static art.arcane.auram.weather.client.WeatherClient.CELL_STRIDE;
 import static art.arcane.auram.weather.client.WeatherClient.PRESSURE;
@@ -24,10 +26,12 @@ import static org.lwjgl.opengl.GL12C.GL_CLAMP_TO_EDGE;
 import static org.lwjgl.opengl.GL15C.glBindBuffer;
 import static org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER;
 import static org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER_BINDING;
+import static org.lwjgl.opengl.GL30C.GL_R8;
 import static org.lwjgl.opengl.GL30C.GL_RGBA32F;
 
 public final class WeatherTexture {
     public static final String SAMPLER = "auramWeather";
+    public static final String FLUX_SAMPLER = "auramFlux";
     private static final int TILE = WeatherClient.TILE;
     private static final int ROOF_SIDE = 128;
     private static final int[] UNPACK_PARAMETERS = {
@@ -39,12 +43,16 @@ public final class WeatherTexture {
     private static final FloatBuffer TILE_BUFFER = BufferUtils.createFloatBuffer(TILE * TILE * 4);
     private static final FloatBuffer EMPTY_TILE = BufferUtils.createFloatBuffer(TILE * TILE * 4);
     private static final Long2ObjectOpenHashMap<WeatherClient.Frame> UPLOADED = new Long2ObjectOpenHashMap<>();
+    private static final ByteBuffer FLUX_TILE_BUFFER = BufferUtils.createByteBuffer(TILE * TILE);
+    private static final byte[] EMPTY_FLUX_TILE = new byte[TILE * TILE];
+    private static final LongOpenHashSet FLUX_TILES = new LongOpenHashSet();
     private static final LongOpenHashSet PRECIPITATING_TILES = new LongOpenHashSet();
     private static final Vector3f GRID = new Vector3f();
     private static final Vector3f ROOF = new Vector3f();
     private static float nextRoofRefresh;
     private static final Vector4f BOUNDS = new Vector4f();
     private static int texture;
+    private static int fluxTexture;
     private static int originX;
     private static int originZ;
     private static int side;
@@ -58,6 +66,7 @@ public final class WeatherTexture {
 
     public static void uniforms(UniformHolder uniforms) {
         uniforms.uniform1b(PER_FRAME, "auramWeatherActive", () -> active);
+        uniforms.uniform1b(PER_FRAME, "auramFluxActive", () -> !FLUX_TILES.isEmpty());
         uniforms.uniform1b(PER_FRAME, "auramWeatherHasField", () -> hasField);
         uniforms.uniform1b(PER_FRAME, "auramWeatherDry", PRECIPITATING_TILES::isEmpty);
         uniforms.uniform3f(PER_FRAME, "auramWeatherGrid", () -> GRID);
@@ -70,12 +79,19 @@ public final class WeatherTexture {
         return texture;
     }
 
+    public static int fluxTexture() {
+        return fluxTexture;
+    }
+
     public static void prepareFrame() {
         hasField = WeatherClient.hasWeather();
         active = hasField && !WeatherClient.clear;
         if (!hasField) {
             if (texture != 0) {
                 GlStateManager._deleteTexture(texture);
+                if (fluxTexture != 0) GlStateManager._deleteTexture(fluxTexture);
+                fluxTexture = 0;
+                FLUX_TILES.clear();
                 texture = 0;
                 UPLOADED.clear();
                 PRECIPITATING_TILES.clear();
@@ -129,6 +145,11 @@ public final class WeatherTexture {
                 PRECIPITATING_TILES.clear();
                 ROOF.zero();
                 allocate();
+                if (fluxTexture != 0) {
+                    GlStateManager._deleteTexture(fluxTexture);
+                    fluxTexture = 0;
+                }
+                FLUX_TILES.clear();
             }
             if (allocate || changed) {
                 if (!allocate) clearExpiredTiles();
@@ -200,6 +221,7 @@ public final class WeatherTexture {
                 glTexSubImage2D(GL_TEXTURE_2D, 0, x, z + plane * side, TILE, TILE, GL_RGBA, GL_FLOAT, EMPTY_TILE);
             }
             glTexSubImage2D(GL_TEXTURE_2D, 0, x / TILE, clockStart() + z / TILE, 1, 1, GL_RGBA, GL_FLOAT, EMPTY_TILE);
+            if (FLUX_TILES.remove(entry.getLongKey())) uploadFlux(x, z, EMPTY_FLUX_TILE);
             PRECIPITATING_TILES.remove(entry.getLongKey());
             entries.remove();
         }
@@ -209,11 +231,16 @@ public final class WeatherTexture {
         for (var entry : WeatherClient.FRAMES.long2ObjectEntrySet()) {
             long key = entry.getLongKey();
             WeatherClient.Frame frame = entry.getValue();
-            if (UPLOADED.get(key) == frame) {
-                continue;
-            }
+            var previous = UPLOADED.get(key);
+            if (previous == frame) continue;
             int x = frame.x() * TILE - originX;
             int z = frame.z() * TILE - originZ;
+            if (!Arrays.equals(previous == null ? null : previous.flux(), frame.flux())) {
+                byte[] amount = frame.flux();
+                if (amount == null) FLUX_TILES.remove(key);
+                else FLUX_TILES.add(key);
+                uploadFlux(x, z, amount == null ? EMPTY_FLUX_TILE : amount);
+            }
             upload(x, z, frame.previous());
             upload(x, z + side, frame.values());
             TILE_BUFFER.clear();
@@ -237,6 +264,29 @@ public final class WeatherTexture {
             if (precipitating) PRECIPITATING_TILES.add(key);
             else PRECIPITATING_TILES.remove(key);
         }
+    }
+
+    private static void uploadFlux(int x, int z, byte[] values) {
+        if (fluxTexture == 0) {
+            fluxTexture = GlStateManager._genTexture();
+            GlStateManager._bindTexture(fluxTexture);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            ByteBuffer empty = MemoryUtil.memCalloc(side * side);
+            try {
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, side, side, 0, GL_RED, GL_UNSIGNED_BYTE, empty);
+            } finally {
+                MemoryUtil.memFree(empty);
+            }
+        } else {
+            GlStateManager._bindTexture(fluxTexture);
+        }
+        FLUX_TILE_BUFFER.clear();
+        FLUX_TILE_BUFFER.put(values).flip();
+        glTexSubImage2D(GL_TEXTURE_2D, 0, x, z, TILE, TILE, GL_RED, GL_UNSIGNED_BYTE, FLUX_TILE_BUFFER);
+        GlStateManager._bindTexture(texture);
     }
 
     private static int clockStart() {

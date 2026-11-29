@@ -1,6 +1,7 @@
 package art.arcane.auram.weather;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.compat.thaumcraft.ThaumcraftFlux;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -17,6 +18,7 @@ import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 import java.util.ArrayList;
@@ -94,6 +96,30 @@ public final class OverworldWeather {
     public static void onChunkLoad(ChunkEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel level && event.getChunk() instanceof LevelChunk chunk) {
             capture(level, chunk);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onFluxChunkLoad(ChunkEvent.Load event) {
+        captureFlux(event);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onFluxChunkUnload(ChunkEvent.Unload event) {
+        captureFlux(event);
+    }
+
+    private static void captureFlux(ChunkEvent event) {
+        Session session = active;
+        if (session == null || event.getLevel() != session.level
+                || !(event.getChunk() instanceof LevelChunk chunk)
+                || !ModList.get().isLoaded("thaumaturge")) return;
+
+        // Only the owning thread may read the live attachment. The weather worker handles storage and spread.
+        float intensity = ThaumcraftFlux.capture(session.level, chunk);
+        if (Float.isFinite(intensity)) {
+            var pos = chunk.getPos();
+            session.simulation.captureFlux(pos.x, pos.z, intensity);
         }
     }
 

@@ -21,7 +21,7 @@ final class WeatherStreaming {
         private WeatherNetwork.Window window;
         private long[] tiles;
         private int cursor;
-        private final Long2ObjectOpenHashMap<int[]> delivered = new Long2ObjectOpenHashMap<>();
+        private final Long2ObjectOpenHashMap<WeatherNetwork.Tile> delivered = new Long2ObjectOpenHashMap<>();
 
         private void move(ServerPlayer player, int x, int z, int radius, int interval) {
             var next = new WeatherNetwork.Window(WINDOWS.incrementAndGet(), x, z, radius, interval);
@@ -80,12 +80,15 @@ final class WeatherStreaming {
         int sent = 0;
         int count = Math.min(MAX_TILES_EXAMINED, view.tiles.length);
         int[] cells = new int[WeatherNetwork.TILE_CELLS];
+        var flux = simulation.fluxSnapshot();
+        boolean hasFlux = !flux.isEmpty();
         for (int examined = 0; examined < count && sent < MAX_TILES_SENT; examined++) {
             long key = view.tiles[view.cursor];
             view.cursor = (view.cursor + 1) % view.tiles.length;
             int tileX = WeatherSweep.x(key);
             int tileZ = WeatherSweep.z(key);
             boolean any = false;
+            byte[] fluxCells = null;
             for (int z = 0; z < SIZE; z++) {
                 for (int x = 0; x < SIZE; x++) {
                     int chunkX = tileX * SIZE + x;
@@ -93,14 +96,24 @@ final class WeatherStreaming {
                     int value = WeatherCellEncoding.encode(simulation.cell(chunkX, chunkZ));
                     cells[z * SIZE + x] = value;
                     any |= value != 0;
+                    if (hasFlux) {
+                        int intensity = Math.round(255f * flux.get(WeatherSweep.key(chunkX, chunkZ)));
+                        if (intensity > 0) {
+                            if (fluxCells == null) fluxCells = new byte[WeatherNetwork.TILE_CELLS];
+                            fluxCells[z * SIZE + x] = (byte) intensity;
+                        }
+                    }
                 }
             }
-            int[] previous = view.delivered.get(key);
-            if ((previous == null && !any) || Arrays.equals(previous, cells)) {
+            var previous = view.delivered.get(key);
+            if (previous == null ? !any && fluxCells == null
+                    : Arrays.equals(previous.cells(), cells) && Arrays.equals(previous.flux(), fluxCells)) {
                 continue;
             }
-            WeatherNetwork.send(player, new WeatherNetwork.Tile(view.window.id(), tileX, tileZ, cells));
-            view.delivered.put(key, cells);
+            var tile = new WeatherNetwork.Tile(view.window.id(), tileX, tileZ, cells, fluxCells);
+            WeatherNetwork.send(player, tile);
+            if (any || fluxCells != null) view.delivered.put(key, tile);
+            else view.delivered.remove(key);
             cells = new int[WeatherNetwork.TILE_CELLS];
             sent++;
         }

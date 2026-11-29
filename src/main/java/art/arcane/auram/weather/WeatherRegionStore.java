@@ -137,6 +137,11 @@ final class WeatherRegionStore implements AutoCloseable {
             put(field, slot, Float.floatToIntBits(value), Float.floatToIntBits(resting));
         }
 
+        BitSet occupied(String field) {
+            Column column = columns.get(field);
+            return column == null ? new BitSet() : column.present;
+        }
+
         Coverage coverage(BitSet requested, String availabilityField, String timeField) {
             Column available = columns.get(availabilityField);
             if (available == null) {

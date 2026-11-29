@@ -30,7 +30,7 @@ public final class WeatherClient {
     static boolean clear;
     static int revision;
 
-    record Frame(int x, int z, float[] previous, float arrived, float duration, float[] values, int[] packedCells) {
+    record Frame(int x, int z, float[] previous, float arrived, float duration, float[] values, int[] packedCells, byte[] flux) {
         float fraction(float time) {
             return Math.max(0, Math.min(1, (time - arrived) / duration));
         }
@@ -83,6 +83,13 @@ public final class WeatherClient {
                 System.arraycopy(frame.packedCells(), source, destination, target, right - left);
             }
         }
+    }
+
+    static float flux(int chunkX, int chunkZ) {
+        Frame frame = FRAMES.get(key(Math.floorDiv(chunkX, TILE), Math.floorDiv(chunkZ, TILE)));
+        if (frame == null || frame.flux == null) return 0f;
+        int slot = Math.floorMod(chunkZ, TILE) * TILE + Math.floorMod(chunkX, TILE);
+        return Byte.toUnsignedInt(frame.flux[slot]) / 255f;
     }
 
     public static float shaderPrecipitation(double x, double z) {
@@ -162,7 +169,7 @@ public final class WeatherClient {
 
         float[] previous = new float[values.length];
         if (current != null) current.copyAt(now, previous);
-        FRAMES.put(key, new Frame(tile.x(), tile.z(), previous, now, window.interval() / 1000f, values, tile.cells()));
+        FRAMES.put(key, new Frame(tile.x(), tile.z(), previous, now, window.interval() / 1000f, values, tile.cells(), tile.flux()));
         revision++;
     }
 
