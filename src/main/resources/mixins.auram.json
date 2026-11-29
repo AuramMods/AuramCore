@@ -328,6 +328,7 @@
   "client": [
     "mekanism.WindGeneratorScreenWeatherMixin",
     "thaumaturge.AdaptGogglesAccessMixin",
+    "thaumaturge.FluxRiftRendererMixin",
     "weather.WeatherDebugMixin",
     "weather.ClientWeatherRendererMixin",
     "weather.IrisLocalWeatherUniformsMixin",

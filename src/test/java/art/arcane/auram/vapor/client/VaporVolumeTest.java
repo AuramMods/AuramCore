@@ -37,6 +37,23 @@ public class VaporVolumeTest {
     }
 
     @Test
+    public void fluxVaporRisesWithTheRestOfTheSmokeAndRetainsItsShare() {
+        VaporVolume volume = new VaporVolume();
+        VoxelOccupancy air = occupancy(new BitSet());
+        Snapshot first = volume.step(air, NO_EROSION, List.of(new Source(SOURCE, 0.5f, 0)),
+                List.of(new Source(SOURCE, 0.5f, 0, true)));
+        assertEquals(0.5f * first.density(7, 5, 7), first.flux(7, 5, 7), 0.5f);
+
+        Snapshot risen = volume.step(air, NO_EROSION, List.of(), List.of());
+        assertTrue(risen.flux(7, 6, 7) > 0);
+        assertEquals(0.5f * risen.density(7, 6, 7), risen.flux(7, 6, 7), 0.5f);
+        assertEquals(0, risen.flux(7, 7, 7));
+
+        Snapshot normal = new VaporVolume().step(air, NO_EROSION, List.of(PULSE), List.of());
+        assertEquals(0, normal.flux(7, 5, 7));
+    }
+
+    @Test
     public void roofRedirectsAContinuousStreamAndUnloadingClearsIt() {
         BitSet blocked = new BitSet();
         for (int z = 0; z < SECTION; z++) {

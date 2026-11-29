@@ -168,7 +168,7 @@ public final class VaporTexture {
                     staging.put((byte) earlier);
                     staging.put((byte) (current == null ? 0 : current.density(x, y, z)));
                     staging.put((byte) (occupancy.open(i) ? 255 : 0));
-                    staging.put((byte) 0);
+                    staging.put((byte) (current == null ? 0 : current.flux(x, y, z)));
                 }
             }
         }

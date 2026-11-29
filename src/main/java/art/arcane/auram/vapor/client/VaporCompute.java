@@ -32,10 +32,13 @@ final class VaporCompute implements AutoCloseable {
     private static final int WIND_WORDS = WIND_BLOCKS.cells();
     private static final int WEATHER_SIDE = VaporVolume.Erosion.SIDE_SAMPLES;
     private static final int WEATHER_CELLS = WEATHER_SIDE * WEATHER_SIDE * WEATHER_SIDE;
-    // std430 aligns both vec2 wind vectors and uvec2 source entries to two words.
+    // std430 aligns the weather wind vectors to two words.
     private static final int WIND_OFFSET = (WEATHER_CELLS + 1) & ~1;
     private static final int ROOF_OFFSET = WIND_OFFSET + VaporWeatherWind.WIND_WORDS;
-    private static final int ADDITIONS_OFFSET = (ROOF_OFFSET + VaporWeatherWind.ROOF_WORDS + 1) & ~1;
+    private static final int ADDITIONS_OFFSET = ROOF_OFFSET + VaporWeatherWind.ROOF_WORDS;
+    private static final int ADDITION_WORDS = 3;
+    private static final int VAPOR_WORDS = 4;
+    private static final int PROPOSAL_WORDS = 12;
     private static final int WIND_TAIL_TICKS = 280;
     private static final int REPORT_INTS = 8;
     private static final int[] INITIAL_REPORT = {VAPOR.side(), VAPOR.side(), VAPOR.side(), 0, 0, 0, 0, 0};
@@ -52,6 +55,7 @@ final class VaporCompute implements AutoCloseable {
     private final FieldProbe probe = FieldProbe.create("compute_submit");
     private final VaporPulse pulse = new VaporPulse();
     private final Int2FloatOpenHashMap additions = new Int2FloatOpenHashMap();
+    private final Int2FloatOpenHashMap fluxAdditions = new Int2FloatOpenHashMap();
     private final int[] vaporCapacity = new int[2];
     private int workingCapacity;
     private int inputCapacity;
@@ -294,8 +298,8 @@ final class VaporCompute implements AutoCloseable {
 
     private void prepareAdditions(Inputs input) {
         additionCount = 0;
-        for (var source : input.pulses) pulse.visit(source, origin, input.open, this::add);
-        for (var source : input.emitters) pulse.visit(source, origin, input.open, this::add);
+        for (var source : input.pulses) addSource(source, input.open);
+        for (var source : input.emitters) addSource(source, input.open);
         additionCount = additions.size();
         for (int index : additions.keySet()) {
             int x = index % VAPOR.side();
@@ -306,8 +310,12 @@ final class VaporCompute implements AutoCloseable {
         if (additionCount > 0) bounds = bounds.expand(VAPOR.side());
     }
 
-    private void add(int index, float density) {
-        if (density > 0) additions.addTo(index, density);
+    private void addSource(VaporVolume.Source source, BitSet open) {
+        pulse.visit(source, origin, open, (index, density) -> {
+            if (density <= 0) return;
+            additions.addTo(index, density);
+            if (source.flux()) fluxAdditions.addTo(index, density);
+        });
     }
 
     private void uploadAdditions() {
@@ -316,15 +324,17 @@ final class VaporCompute implements AutoCloseable {
         Arrays.sort(cells);
         upload.clear();
         for (int index : cells) {
-            upload.put(index).put(Float.floatToRawIntBits(additions.get(index)));
+            upload.put(index).put(Float.floatToRawIntBits(additions.get(index)))
+                    .put(Float.floatToRawIntBits(fluxAdditions.get(index)));
         }
         additions.clear();
+        fluxAdditions.clear();
         upload.flip();
         upload(vaporInput, ADDITIONS_OFFSET * Integer.BYTES, upload);
     }
 
     private void ensureInputCapacity() {
-        int words = ADDITIONS_OFFSET + additionCount * 2;
+        int words = ADDITIONS_OFFSET + additionCount * ADDITION_WORDS;
         if (words <= inputCapacity) return;
         inputCapacity = grownCapacity(words);
         allocate(vaporInput, inputCapacity * Integer.BYTES, GL_DYNAMIC_DRAW);
@@ -338,16 +348,16 @@ final class VaporCompute implements AutoCloseable {
         int next = vaporIndex ^ 1;
         if (stored.empty() && vaporCapacity[vaporIndex] == 0) {
             // The first step has no previous density, but the shader still binds the buffer.
-            allocate(vapor[vaporIndex], 2 * Float.BYTES, GL_DYNAMIC_COPY);
+            allocate(vapor[vaporIndex], VAPOR_WORDS * Float.BYTES, GL_DYNAMIC_COPY);
             vaporCapacity[vaporIndex] = 1;
         }
         if (cells > vaporCapacity[next]) {
             vaporCapacity[next] = grownCapacity(cells);
-            allocate(vapor[next], vaporCapacity[next] * 2 * Float.BYTES, GL_DYNAMIC_COPY);
+            allocate(vapor[next], vaporCapacity[next] * VAPOR_WORDS * Float.BYTES, GL_DYNAMIC_COPY);
         }
         if (cells > workingCapacity) {
             workingCapacity = grownCapacity(cells);
-            allocate(proposals, workingCapacity * 8 * Float.BYTES, GL_DYNAMIC_COPY);
+            allocate(proposals, workingCapacity * PROPOSAL_WORDS * Float.BYTES, GL_DYNAMIC_COPY);
             allocate(capacity, workingCapacity * Float.BYTES, GL_DYNAMIC_COPY);
         }
     }

@@ -12,6 +12,7 @@ import art.arcane.auram.field.VoxelOccupancy.SectionOccupancy;
 import art.arcane.auram.field.WindField;
 import art.arcane.auram.field.client.FieldInterestClient;
 import art.arcane.auram.light.LightClient;
+import art.arcane.auram.vapor.VaporDemonstrators;
 import art.arcane.auram.vapor.VaporNetwork;
 import art.arcane.auram.vapor.VaporObstacles;
 import art.arcane.auram.vapor.VaporState;
@@ -128,7 +129,7 @@ public final class VaporClient {
     }
 
     private static VaporVolume.Source vaporSource(VaporNetwork.Emitter source) {
-        return new VaporVolume.Source(position(source.position()), source.rate(), 0);
+        return new VaporVolume.Source(position(source.position()), source.rate(), 0, VaporDemonstrators.isFluxVapor(source));
     }
 
     private static VaporVolume.Source vaporSource(VaporNetwork.Pulse pulse) {

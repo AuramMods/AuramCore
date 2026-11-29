@@ -69,7 +69,11 @@ final class VaporVolume {
         }
     }
 
-    record Source(Position position, float density, int radius) {
+    record Source(Position position, float density, int radius, boolean flux) {
+        Source(Position position, float density, int radius) {
+            this(position, density, radius, false);
+        }
+
         Source {
             if (!Float.isFinite(density) || density < 0.0f || density > 1.0f || radius < 0 || radius > 12) {
                 throw new IllegalArgumentException("Vapor density must be 0–1 and radius must be 0–12 blocks");
@@ -83,18 +87,25 @@ final class VaporVolume {
         final Bounds bounds;
         private final Bounds storage;
         private final byte[] density;
+        private final byte[] flux;
         private final BitSet open;
 
-        private Snapshot(Position origin, Bounds bounds, Bounds storage, byte[] density, BitSet open) {
+        private Snapshot(Position origin, Bounds bounds, Bounds storage, byte[] density, byte[] flux, BitSet open) {
             this.origin = origin;
             this.bounds = bounds;
             this.storage = storage;
             this.density = density;
+            this.flux = flux;
             this.open = open;
         }
 
         int density(int x, int y, int z) {
             return storage.contains(x, y, z) ? Byte.toUnsignedInt(density[storage.index(x, y, z)]) : 0;
+        }
+
+        int flux(int x, int y, int z) {
+            return flux != null && storage.contains(x, y, z)
+                    ? Byte.toUnsignedInt(flux[storage.index(x, y, z)]) : 0;
         }
 
         Bounds boundsAt(Position reference) {
@@ -112,13 +123,30 @@ final class VaporVolume {
         private static final int PAGE_SIZE = 1 << PAGE_SHIFT;
         private static final int PAGE_MASK = PAGE_SIZE - 1;
         private final float[][] pages = new float[(CELLS + PAGE_MASK) >> PAGE_SHIFT][];
+        private final float[][] fluxPages = new float[pages.length][];
 
         float get(int index) {
+            return get(pages, index);
+        }
+
+        float flux(int index) {
+            return get(fluxPages, index);
+        }
+
+        private static float get(float[][] pages, int index) {
             float[] page = pages[index >> PAGE_SHIFT];
             return page == null ? 0.0f : page[index & PAGE_MASK];
         }
 
         void set(int index, float value) {
+            set(pages, index, value);
+        }
+
+        void setFlux(int index, float value) {
+            set(fluxPages, index, value);
+        }
+
+        private static void set(float[][] pages, int index, float value) {
             int number = index >> PAGE_SHIFT;
             float[] page = pages[number];
             if (page == null) {
@@ -129,6 +157,11 @@ final class VaporVolume {
         }
 
         void clear() {
+            clear(pages);
+            clear(fluxPages);
+        }
+
+        private static void clear(float[][] pages) {
             for (float[] page : pages) {
                 if (page != null) Arrays.fill(page, 0.0f);
             }
@@ -177,10 +210,14 @@ final class VaporVolume {
             for (int y = area.minY(); y < area.maxY(); y++) {
                 for (int x = area.minX(); x < area.maxX(); x++) {
                     int index = index(x, y, z);
-                    float amount = density.get(index) * erosion.at(x, y, z);
+                    float retention = erosion.at(x, y, z);
+                    float amount = density.get(index) * retention;
                     if (amount < MIN_DENSITY) amount = 0.0f;
+                    float flux = amount == 0.0f ? 0.0f : density.flux(index) * retention;
                     density.set(index, amount);
                     next.set(index, amount);
+                    density.setFlux(index, flux);
+                    next.setFlux(index, flux);
                 }
             }
         }
@@ -241,6 +278,12 @@ final class VaporVolume {
         if (accepted == 0.0f) return;
         next.set(to, next.get(to) + accepted);
         next.set(from, next.get(from) - accepted);
+        float flux = density.flux(from);
+        if (flux > 0.0f) {
+            float carried = accepted * (flux / density.get(from));
+            next.setFlux(to, next.flux(to) + carried);
+            next.setFlux(from, Math.max(0.0f, next.flux(from) - carried));
+        }
         if (meter != null) meter.accept(from, to, accepted);
     }
 
@@ -249,17 +292,21 @@ final class VaporVolume {
     }
 
     private void inject(Source source) {
-        pulse.visit(source, occupancy.origin(), open, this::add);
+        pulse.visit(source, occupancy.origin(), open, (index, amount) -> add(index, amount, source.flux()));
     }
 
-    private void add(int index, float amount) {
+    private void add(int index, float amount, boolean flux) {
         int x = index % SIDE, y = index / SIDE % SIDE, z = index / PLANE;
-        density.set(index, Math.min(MAX_DENSITY, density.get(index) + amount));
+        float previous = density.get(index);
+        float accepted = acceptedTransfer(amount, previous);
+        density.set(index, previous + accepted);
+        if (flux) density.setFlux(index, density.flux(index) + accepted);
         active = active.include(x, y, z);
     }
 
     private Snapshot capture() {
         byte[] pixels = null;
+        byte[] fluxPixels = null;
         Bounds live = Bounds.EMPTY;
         Bounds visible = Bounds.EMPTY;
         for (int z = active.minZ(); z < active.maxZ(); z++) {
@@ -269,13 +316,24 @@ final class VaporVolume {
                     float target = density.get(index);
                     float previous = display.get(index);
                     // About 94% of a held increase becomes visible in one second at 20 Hz.
-                    float value = previous + (target - previous) * (target > previous ? 0.13f : 0.25f);
+                    float blend = target > previous ? 0.13f : 0.25f;
+                    float value = previous + (target - previous) * blend;
                     if (value < MIN_DENSITY) value = 0.0f;
+                    float previousFlux = display.flux(index);
+                    float shownFlux = value == 0.0f ? 0.0f
+                            : Math.min(value, previousFlux + (density.flux(index) - previousFlux) * blend);
                     display.set(index, value);
+                    display.setFlux(index, shownFlux);
                     int packed = Math.round(value * 255.0f);
                     if (packed != 0) {
                         if (pixels == null) pixels = new byte[active.cells()];
-                        pixels[active.index(x, y, z)] = (byte) packed;
+                        int pixel = active.index(x, y, z);
+                        pixels[pixel] = (byte) packed;
+                        int packedFlux = Math.round(shownFlux * 255.0f);
+                        if (packedFlux != 0) {
+                            if (fluxPixels == null) fluxPixels = new byte[pixels.length];
+                            fluxPixels[pixel] = (byte) packedFlux;
+                        }
                         visible = visible.include(x, y, z);
                     }
                     if (value != 0.0f || target >= MIN_DENSITY) live = live.include(x, y, z);
@@ -284,7 +342,7 @@ final class VaporVolume {
         }
         Bounds storage = active;
         active = live;
-        return pixels == null ? null : new Snapshot(occupancy.origin(), visible.expand(SIDE), storage, pixels, open);
+        return pixels == null ? null : new Snapshot(occupancy.origin(), visible.expand(SIDE), storage, pixels, fluxPixels, open);
     }
 
     private void updateOccupancy(VoxelOccupancy updated) {
@@ -318,12 +376,16 @@ final class VaporVolume {
                         if (!newOpen.get(newIndex)) {
                             newDensity.set(newIndex, 0.0f);
                             newDisplay.set(newIndex, 0.0f);
+                            newDensity.setFlux(newIndex, 0.0f);
+                            newDisplay.setFlux(newIndex, 0.0f);
                             continue;
                         }
                         float amount = density.get(oldIndex), shown = display.get(oldIndex);
                         if (amount == 0.0f && shown == 0.0f) continue;
                         newDensity.set(newIndex, amount);
                         newDisplay.set(newIndex, shown);
+                        newDensity.setFlux(newIndex, density.flux(oldIndex));
+                        newDisplay.setFlux(newIndex, display.flux(oldIndex));
                         retained = retained.include(px, py, pz);
                     }
                 }

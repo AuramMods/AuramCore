@@ -15,6 +15,7 @@ abstract class IrisVaporDefinesMixin {
     private static ImmutableList<StringPair> auram$vaporDefine(ImmutableList<StringPair> defines) {
         var builder = ImmutableList.<StringPair>builder().addAll(defines)
                 .add(new StringPair("AURAM_VAPOR_BACKEND", ""))
+                .add(new StringPair("AURAM_FLUX_VAPOR_BACKEND", ""))
                 .add(new StringPair("AURAM_VAPOR_RADIUS", Integer.toString(VoxelGrid.VAPOR_RADIUS)))
                 .add(new StringPair("AURAM_RF_BACKEND", ""))
                 .add(new StringPair("AURAM_LIGHT_BACKEND", ""))

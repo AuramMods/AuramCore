@@ -4,21 +4,28 @@ layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
 
 layout(std430, binding = 0) readonly buffer Terrain { uint terrain[]; };
 layout(std430, binding = 1) readonly buffer Wind { vec4 wind[]; };
-layout(std430, binding = 2) readonly buffer Current { vec2 currentVapor[]; };
-layout(std430, binding = 3) writeonly buffer Next { vec2 nextVapor[]; };
+// Total density, displayed density, flux density, displayed flux density.
+layout(std430, binding = 2) readonly buffer Current { vec4 currentVapor[]; };
+layout(std430, binding = 3) writeonly buffer Next { vec4 nextVapor[]; };
 
 struct Proposal {
     vec4 positive; // Density after erosion, then the three positive offers.
     vec4 negative; // Display density, then the three negative offers.
+    vec2 flux; // Fraction of density made up of flux, then displayed flux density.
 };
 
 layout(std430, binding = 4) buffer Proposals { Proposal proposals[]; };
 layout(std430, binding = 5) buffer Capacity { float capacity[]; };
+struct Addition {
+    uint cell;
+    float density;
+    float flux;
+};
 layout(std430, binding = 6) readonly buffer Inputs {
     float retention[WEATHER_SIDE * WEATHER_SIDE * WEATHER_SIDE];
     vec2 weatherWind[WEATHER_WIND_SIDE * WEATHER_WIND_SIDE];
     int firstExposedY[WEATHER_ROOF_SIDE * WEATHER_ROOF_SIDE];
-    uvec2 additions[];
+    Addition additions[];
 };
 layout(std430, binding = 7) buffer Telemetry { int minimum[3]; int maximum[3]; int outgoing; int incoming; };
 layout(rgba8, binding = 0) writeonly uniform image3D volume;
@@ -96,7 +103,7 @@ vec2 outsideWind(ivec3 pos) {
 }
 
 void propose(ivec3 pos, int index, bool open) {
-    vec2 previous = vec2(0);
+    vec4 previous = vec4(0);
     if (open && inRegion(pos + shift, previousMin, previousMax)) {
         previous = currentVapor[regionIndex(pos + shift, previousMin, previousMax)];
     }
@@ -120,6 +127,7 @@ void propose(ivec3 pos, int index, bool open) {
     }
     proposals[index].positive = vec4(amount, base * POSITIVE + max(vec3(0), directed));
     proposals[index].negative = vec4(previous.y, base * NEGATIVE + max(vec3(0), -directed));
+    proposals[index].flux = vec2(amount > 0.0 ? previous.z / previous.x : 0.0, previous.w);
 }
 
 float offeredInto(ivec3 pos) {
@@ -133,16 +141,17 @@ float offeredInto(ivec3 pos) {
     return total;
 }
 
-float injection(int index) {
+vec2 injection(int index) {
     int low = 0, high = additionCount - 1;
     while (low <= high) {
         int middle = (low + high) / 2;
-        int at = int(additions[middle].x);
-        if (at == index) return uintBitsToFloat(additions[middle].y);
+        Addition source = additions[middle];
+        int at = int(source.cell);
+        if (at == index) return vec2(source.density, source.flux);
         if (at < index) low = middle + 1;
         else high = middle - 1;
     }
-    return 0.0;
+    return vec2(0.0);
 }
 
 void meter(int from, int to, float amount) {
@@ -155,11 +164,12 @@ void apply(ivec3 pos, int index, int cell, bool open) {
     barrier();
 
     if (!open) {
-        nextVapor[index] = vec2(0);
+        nextVapor[index] = vec4(0);
         imageStore(volume, pos, vec4(0));
     } else {
         Proposal proposed = proposals[index];
         float amount = proposed.positive.x;
+        float flux = amount * proposed.flux.x;
         float accepted = capacity[index];
 
         for (int axis = 0; axis < 3; ++axis) {
@@ -168,23 +178,33 @@ void apply(ivec3 pos, int index, int cell, bool open) {
             if (inRegion(lower, regionMin, regionMax)) {
                 int neighbor = workIndex(lower);
                 float outflow = proposed.negative[axis + 1] * capacity[neighbor];
-                amount += proposals[neighbor].positive[axis + 1] * accepted - outflow;
+                float inflow = proposals[neighbor].positive[axis + 1] * accepted;
+                amount += inflow - outflow;
+                flux += inflow * proposals[neighbor].flux.x - outflow * proposed.flux.x;
                 if (outletInside >= 0) meter(cell, indexOf(lower), outflow);
             }
             if (inRegion(upper, regionMin, regionMax)) {
                 int neighbor = workIndex(upper);
                 float outflow = proposed.positive[axis + 1] * capacity[neighbor];
-                amount += proposals[neighbor].negative[axis + 1] * accepted - outflow;
+                float inflow = proposals[neighbor].negative[axis + 1] * accepted;
+                amount += inflow - outflow;
+                flux += inflow * proposals[neighbor].flux.x - outflow * proposed.flux.x;
                 if (outletInside >= 0) meter(cell, indexOf(upper), outflow);
             }
         }
 
-        amount = clamp(amount + injection(cell), 0.0, 1.0);
+        vec2 added = injection(cell);
+        float admitted = min(added.x, max(0.0, 1.0 - amount));
+        amount = clamp(amount + admitted, 0.0, 1.0);
+        if (added.x > 0.0) flux += admitted * (added.y / added.x);
+        flux = clamp(flux, 0.0, amount);
         float previous = proposed.negative.x;
-        float shown = previous + (amount - previous) * (amount > previous ? 0.13 : 0.25);
+        float blend = amount > previous ? 0.13 : 0.25;
+        float shown = mix(previous, amount, blend);
         if (shown < MIN_DENSITY) shown = 0.0;
-        nextVapor[index] = vec2(amount, shown);
-        imageStore(volume, pos, vec4(previous, shown, 1, 0));
+        float shownFlux = min(shown, mix(proposed.flux.y, flux, blend));
+        nextVapor[index] = vec4(amount, shown, flux, shownFlux);
+        imageStore(volume, pos, vec4(previous, shown, 1, shownFlux));
         if (shown > 0 || previous > 0 || amount >= MIN_DENSITY) atomicOr(groupVisible, 1u);
     }
     barrier();

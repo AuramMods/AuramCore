@@ -33,7 +33,7 @@ public final class VaporDemonstrators {
     private static final BlockEmitter CAMPFIRE_EMITTER = new BlockEmitter(FIRE, 0.65f, false);
     private static final BlockEmitter LAVA_CAULDRON_EMITTER = new BlockEmitter(LAVA_CAULDRON, 0.07f, true);
     private static final BlockEmitter NITOR_EMITTER = new BlockEmitter(NITOR, 0.05f, false);
-    private static final BlockEmitter FLUX_GOO_EMITTER = new BlockEmitter(FLUX_GOO, 0.20f, true);
+    private static final BlockEmitter FLUX_GOO_EMITTER = new BlockEmitter(FLUX_GOO, 0.10f, false);
     private static final float TNT_BLAST_RADIUS = 4.0f;
     private static final int TNT_VAPOR_RADIUS = 7;
 
@@ -49,6 +49,10 @@ public final class VaporDemonstrators {
     }
 
     private VaporDemonstrators() {
+    }
+
+    public static boolean isFluxVapor(VaporNetwork.Emitter emitter) {
+        return emitter.id().equals(FLUX_GOO);
     }
 
     public static void furnace(ServerLevel level, BlockPos position, BlockState state, boolean cooking) {
@@ -122,9 +126,9 @@ public final class VaporDemonstrators {
         if (state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)) return FIRE_EMITTER;
         if (state.getBlock() instanceof CampfireBlock && state.getValue(CampfireBlock.LIT)) return CAMPFIRE_EMITTER;
         if (state.is(Blocks.LAVA_CAULDRON)) return LAVA_CAULDRON_EMITTER;
+        if (VaporObstacles.isFluxGoo(state)) return FLUX_GOO_EMITTER;
         ResourceLocation block = state.getBlock().builtInRegistryHolder().key().location();
         if (block.getNamespace().equals("thaumaturge")) {
-            if (block.getPath().equals("flux_goo")) return FLUX_GOO_EMITTER;
             if (block.getPath().startsWith("nitor_")) return NITOR_EMITTER;
         }
         return null;

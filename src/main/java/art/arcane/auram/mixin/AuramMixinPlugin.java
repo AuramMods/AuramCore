@@ -43,7 +43,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     && !optionalTarget.equals(targetClassName)) {
                 provider.getClassNode(targetClassName);
             }
-            if (mixinClassName.equals("art.arcane.auram.mixin.weather.AtumStormFogMixin")) {
+            if (mixinClassName.equals("art.arcane.auram.mixin.weather.AtumStormFogMixin")
+                    || mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.FluxRiftRendererMixin")) {
                 provider.getClassNode("net.irisshaders.iris.api.v0.IrisApi");
             }
             ClassNode dependency = provider.getClassNode(optionalTarget);
@@ -146,6 +147,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("art.arcane.auram.mixin.vapor.")
                 || mixinClassName.startsWith("art.arcane.auram.mixin.weather.Iris")) {
             return "net.irisshaders.iris.api.v0.IrisApi";
+        }
+        if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.FluxRiftRendererMixin")) {
+            return "com.leclowndu93150.thaumaturge.client.entity.FluxRiftRenderer";
         }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.") && mixinClassName.endsWith("VaporMixin")) {
             return "com.leclowndu93150.thaumaturge.content.crucible.BlockEntityCrucible";
