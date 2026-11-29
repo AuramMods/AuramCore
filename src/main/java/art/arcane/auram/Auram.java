@@ -51,6 +51,8 @@ import art.arcane.auram.compat.storagous.StoragousMilestoneTask;
 import art.arcane.auram.compat.storagous.StoragousProgress;
 import art.arcane.auram.compat.wicken.WickenMilestoneTask;
 import art.arcane.auram.compat.wicken.WickenProgress;
+import art.arcane.auram.compat.networking.NetworkingMilestoneTask;
+import art.arcane.auram.compat.networking.NetworkingProgress;
 import art.arcane.auram.compat.chef.ChefMilestoneTask;
 import art.arcane.auram.compat.chef.ChefProgress;
 import art.arcane.auram.compat.trinkster.TrinksterMilestoneTask;
@@ -244,7 +246,9 @@ public class Auram {
                 if (refinedStorageLoaded) StoragousProgress.install();
                 boolean hexereiLoaded = ModList.get().isLoaded("hexerei");
                 if (hexereiLoaded) WickenProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded, fancyTrinketsLoaded, farmersDelightLoaded, refinedStorageLoaded, hexereiLoaded);
+                boolean ae2Loaded = ModList.get().isLoaded("ae2");
+                if (ae2Loaded) NetworkingProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded, fancyTrinketsLoaded, farmersDelightLoaded, refinedStorageLoaded, hexereiLoaded, ae2Loaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -278,6 +282,7 @@ public class Auram {
                 if (questsLoaded && farmersDelightLoaded) ChefMilestoneTask.register();
                 if (questsLoaded && refinedStorageLoaded) StoragousMilestoneTask.register();
                 if (questsLoaded && hexereiLoaded) WickenMilestoneTask.register();
+                if (questsLoaded && ae2Loaded) NetworkingMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }

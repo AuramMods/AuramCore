@@ -27,7 +27,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         boolean chef = mixinClassName.startsWith("art.arcane.auram.mixin.chef.");
         boolean storagous = mixinClassName.startsWith("art.arcane.auram.mixin.storagous.");
         boolean wicken = mixinClassName.startsWith("art.arcane.auram.mixin.wicken.");
-        String optionalTarget = wicken ? "net.joefoxe.hexerei.Hexerei" : storagous ? "com.refinedmods.refinedstorage.RS" : chef ? "vectorwing.farmersdelight.FarmersDelight" : trinkster ? "com.mcjty.fancytrinkets.FancyTrinkets" : nuclear ? "nc.NuclearCraft" : pneumatics ? "me.desht.pneumaticcraft.PneumaticCraftRepressurized" : integrator ? "org.cyclops.integrateddynamics.IntegratedDynamics" : psionic ? "vazkii.psi.common.Psi" : mysticism ? "com.blakebr0.mysticalagriculture.MysticalAgriculture" : electrician
+        boolean networking = mixinClassName.startsWith("art.arcane.auram.mixin.networking.");
+        String optionalTarget = networking ? "appeng.core.AppEng" : wicken ? "net.joefoxe.hexerei.Hexerei" : storagous ? "com.refinedmods.refinedstorage.RS" : chef ? "vectorwing.farmersdelight.FarmersDelight" : trinkster ? "com.mcjty.fancytrinkets.FancyTrinkets" : nuclear ? "nc.NuclearCraft" : pneumatics ? "me.desht.pneumaticcraft.PneumaticCraftRepressurized" : integrator ? "org.cyclops.integrateddynamics.IntegratedDynamics" : psionic ? "vazkii.psi.common.Psi" : mysticism ? "com.blakebr0.mysticalagriculture.MysticalAgriculture" : electrician
                 ? mixinClassName.endsWith(".MenuClickMixin") ? "mrtjp.projectred.core.ProjectRedCore" : targetClassName
                 : optionalTarget(mixinClassName);
         if (optionalTarget == null) return true;
@@ -52,11 +53,11 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || isCreationistMixin(mixinClassName)
                     || isWickedMixin(mixinClassName)
                     || isDraconicMixin(mixinClassName)
-                    || isButcherMixin(mixinClassName) || electrician || mysticism || psionic || integrator || pneumatics || nuclear || trinkster || chef || storagous || wicken) {
+                    || isButcherMixin(mixinClassName) || electrician || mysticism || psionic || integrator || pneumatics || nuclear || trinkster || chef || storagous || wicken || networking) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
-                    || mixinClassName.startsWith("art.arcane.auram.mixin.questadapt.") || mysticism || psionic || integrator || pneumatics || nuclear || trinkster || chef || storagous || wicken)
+                    || mixinClassName.startsWith("art.arcane.auram.mixin.questadapt.") || mysticism || psionic || integrator || pneumatics || nuclear || trinkster || chef || storagous || wicken || networking)
                     && !optionalTarget.equals(targetClassName)) {
                 provider.getClassNode(targetClassName);
             }

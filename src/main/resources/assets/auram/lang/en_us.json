@@ -1,4 +1,7 @@
 {
+  "auram.quest.networking.discovery": "Hold the AE2 Guide or complete Applied Energistics fieldwork",
+  "auram.quest.networking.milestone": "Complete the ME network work described below",
+  "auram.quest.networking.gear": "Obtain %s",
   "auram.quest.wicken.discovery": "Hold the Hexerei Book of Shadows or complete Hexerei fieldwork",
   "auram.quest.wicken.milestone": "Complete the witchwork described below",
   "auram.quest.wicken.gear": "Obtain %s",
