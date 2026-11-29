@@ -27,6 +27,13 @@ public final class GolemForeman {
         BLOCKED.put(golem, new BlockedStep(task.id(), task.origin(), task.pos().immutable(), path, now + STEP_MEMORY_TICKS));
     }
 
+    public static void blockedCandidate(EntityThaumaturgeGolem golem, Task task) {
+        var prior = BLOCKED.get(golem);
+        if (prior == null || prior.task == task.id() || prior.expires <= golem.level().getGameTime()) {
+            blocked(golem, task, true);
+        }
+    }
+
     public static void arrived(EntityThaumaturgeGolem golem, Task task) {
         var prior = BLOCKED.get(golem);
         if (prior != null && prior.task == task.id() && prior.path) BLOCKED.remove(golem);

@@ -123,6 +123,8 @@
     "thaumaturge.AdaptInfusionStabilityMixin",
     "thaumaturge.AdaptWandCastMixin",
     "thaumaturge.AdaptGolemTaskMixin",
+    "thaumaturge.AdaptGolemBlockClaimMixin",
+    "thaumaturge.AdaptGolemEntityClaimMixin",
     "thaumaturge.ArcaneBoreVaporMixin",
     "thaumaturge.CentrifugeVaporMixin",
     "thaumaturge.CrucibleVaporMixin",

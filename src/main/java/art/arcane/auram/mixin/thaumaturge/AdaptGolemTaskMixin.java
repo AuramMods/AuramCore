@@ -17,6 +17,11 @@ abstract class AdaptGolemTaskMixin {
     @Shadow @Final protected EntityThaumaturgeGolem golem;
     @Shadow private int steps;
 
+    @Inject(method = "take", at = @At("HEAD"))
+    private void auram$clearOldBlockerOnClaim(Task task, CallbackInfo callback) {
+        GolemForeman.completed(golem);
+    }
+
     @Inject(method = "walk", at = @At(value = "INVOKE", target =
             "Lcom/leclowndu93150/thaumaturge/content/golem/ai/TaskGoal;detour(Lcom/leclowndu93150/thaumaturge/api/golems/tasks/Task;)V"))
     private void auram$recordBlockedApproach(Task task, CallbackInfo callback) {
