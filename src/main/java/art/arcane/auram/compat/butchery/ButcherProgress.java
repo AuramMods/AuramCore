@@ -35,7 +35,6 @@ public final class ButcherProgress {
             "meat_grinder", "oak_butchers_table", "metal_butchers_table");
     private static final Set<UUID> LOGGING_IN = new HashSet<>();
     private static PlayerSection<Enrollment> enrollment;
-    private static boolean installed;
 
     private ButcherProgress() {}
 
@@ -48,12 +47,7 @@ public final class ButcherProgress {
         return id.getNamespace().equals("butchery") ? id.getPath() : "";
     }
 
-    public static boolean installed() {
-        return installed;
-    }
-
     public static void install() {
-        installed = true;
         AuramSkills.register(SKILL.getPath(), "Butcher",
                 "Process mob drops, cure hides, prepare food, and make workshop trophies.", ICON, 0xCB8C69);
         var bus = MinecraftForge.EVENT_BUS;
