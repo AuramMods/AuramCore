@@ -28,6 +28,8 @@ import art.arcane.auram.compat.apotheology.ApotheologyMilestoneTask;
 import art.arcane.auram.compat.apotheology.ApotheologyProgress;
 import art.arcane.auram.compat.industrialforegoing.progression.IndustrialistMilestoneTask;
 import art.arcane.auram.compat.industrialforegoing.progression.IndustrialistProgress;
+import art.arcane.auram.compat.create.progression.CreationistMilestoneTask;
+import art.arcane.auram.compat.create.progression.CreationistProgress;
 import art.arcane.auram.compat.ars.ArsProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicMilestoneTask;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
@@ -185,7 +187,9 @@ public class Auram {
                 if (apotheosisLoaded) ApotheologyProgress.install();
                 boolean industrialForegoingLoaded = ModList.get().isLoaded("industrialforegoing");
                 if (industrialForegoingLoaded) IndustrialistProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded);
+                boolean createLoaded = ModList.get().isLoaded("create");
+                if (createLoaded) CreationistProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -205,6 +209,7 @@ public class Auram {
                 if (questsLoaded && tomsLoaded) AccountingMilestoneTask.register();
                 if (questsLoaded && apotheosisLoaded) ApotheologyMilestoneTask.register();
                 if (questsLoaded && industrialForegoingLoaded) IndustrialistMilestoneTask.register();
+                if (questsLoaded && createLoaded) CreationistMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }

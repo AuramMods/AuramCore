@@ -17,6 +17,7 @@ import art.arcane.auram.compat.forging.ForgingProgress;
 import art.arcane.auram.compat.accounting.AccountingProgress;
 import art.arcane.auram.compat.apotheology.ApotheologyProgress;
 import art.arcane.auram.compat.industrialforegoing.progression.IndustrialistProgress;
+import art.arcane.auram.compat.create.progression.CreationistProgress;
 import art.arcane.auram.compat.astral.AstralProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
 import art.arcane.auram.compat.botania.BotaniaProgress;
@@ -32,7 +33,7 @@ import java.util.UUID;
 public final class AuramAdapt {
     private AuramAdapt() {}
 
-    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded, boolean embersLoaded, boolean malumLoaded, boolean arsLoaded, boolean enderIoLoaded, boolean archiveLoaded, boolean imperiumLoaded, boolean nouveauLoaded, boolean mekanismLoaded, boolean tinkersLoaded, boolean tomsLoaded, boolean apotheosisLoaded, boolean industrialForegoingLoaded) {
+    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded, boolean embersLoaded, boolean malumLoaded, boolean arsLoaded, boolean enderIoLoaded, boolean archiveLoaded, boolean imperiumLoaded, boolean nouveauLoaded, boolean mekanismLoaded, boolean tinkersLoaded, boolean tomsLoaded, boolean apotheosisLoaded, boolean industrialForegoingLoaded, boolean createLoaded) {
         AdaptApi.addons().install(new AdaptAddon() {
             @Override
             public String namespace() {
@@ -66,7 +67,8 @@ public final class AuramAdapt {
                 if (tomsLoaded) AccountingProgress.register(registrar);
                 if (apotheosisLoaded) ApotheologyProgress.register(registrar);
                 if (industrialForegoingLoaded) IndustrialistProgress.register(registrar);
-                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded || imperiumLoaded || nouveauLoaded || mekanismLoaded || tinkersLoaded || tomsLoaded || apotheosisLoaded || industrialForegoingLoaded) {
+                if (createLoaded) CreationistProgress.register(registrar);
+                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded || imperiumLoaded || nouveauLoaded || mekanismLoaded || tinkersLoaded || tomsLoaded || apotheosisLoaded || industrialForegoingLoaded || createLoaded) {
                     registrar.assets(AssetBundle.resources(AuramAdapt.class, "adapt-assets/auram"));
                 }
             }
