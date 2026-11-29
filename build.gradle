@@ -109,6 +109,13 @@ repositories {
         metadataSources { artifact() }
         content { includeModule 'auram.releases', 'arcanearchives' }
     }
+    ivy {
+        name = 'qCraft Reimagined Forge releases'
+        url = 'https://github.com/AuramMods/qcraft/releases/download'
+        patternLayout { artifact 'v[revision]/qcraft-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'qcraft' }
+    }
     maven {
         url = "https://maven.ftb.dev/releases"
         content { includeGroup "dev.ftb.mods" }
@@ -205,6 +212,7 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:butchery:S1yv9ghB') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:cyclops-core:bZO776yV') { transitive = false })
     compileOnly(fg.deobf('curse.maven:common-capabilities-247007:7229322') { transitive = false })
+    compileOnly(fg.deobf('auram.releases:qcraft:1.2.3') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:immersiveengineering:WUzj4tgJ') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:fancy-trinkets:cGuOaXzf') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:farmers-delight:8rPF1pFi') { transitive = false })

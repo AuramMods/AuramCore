@@ -1,4 +1,7 @@
 {
+  "auram.quest.quantum.discovery": "Hold the qCraft Field Guide or begin quantum fieldwork",
+  "auram.quest.quantum.milestone": "Complete the experiment described below",
+  "auram.quest.quantum.gear": "Obtain %s",
   "auram.quest.engineer.discovery": "Hold the Engineer's Manual or begin engineering fieldwork",
   "auram.quest.engineer.milestone": "Complete the workshop task described below",
   "auram.quest.engineer.gear": "Obtain %s",
