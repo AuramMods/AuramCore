@@ -88,7 +88,7 @@ public final class AuramAdapt {
                 if (pneumaticcraftLoaded) PneumaticsProgress.register(registrar);
                 if (nuclearcraftLoaded) NuclearProgress.register(registrar);
                 if (fancyTrinketsLoaded) TrinksterProgress.register(registrar);
-                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded || imperiumLoaded || nouveauLoaded || mekanismLoaded || tinkersLoaded || tomsLoaded || apotheosisLoaded || industrialForegoingLoaded || createLoaded || bewitchmentLoaded || draconicLoaded || butcheryLoaded || projectRedLoaded || mysticalLoaded || psiLoaded || dynamicsLoaded || pneumaticcraftLoaded) {
+                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded || imperiumLoaded || nouveauLoaded || mekanismLoaded || tinkersLoaded || tomsLoaded || apotheosisLoaded || industrialForegoingLoaded || createLoaded || bewitchmentLoaded || draconicLoaded || butcheryLoaded || projectRedLoaded || mysticalLoaded || psiLoaded || dynamicsLoaded || pneumaticcraftLoaded || fancyTrinketsLoaded) {
                     registrar.assets(AssetBundle.resources(AuramAdapt.class, "adapt-assets/auram"));
                 }
             }
