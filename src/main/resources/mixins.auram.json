@@ -43,6 +43,7 @@
     "mekanism.WindGeneratorWeatherMixin",
     "immersiveengineering.WindmillWeatherMixin",
     "create.WindmillWeatherMixin",
+    "createaddition.AlternatorBalanceMixin",
     "adapt.DiscoveryInsightMixin",
     "skillassign.AdaptRealPlayerBindingMixin",
     "astral.CrystalWearMixin",

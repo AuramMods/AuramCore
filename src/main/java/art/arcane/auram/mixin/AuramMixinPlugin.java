@@ -214,6 +214,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "mekanism.generators.client.gui.GuiWindGenerator";
             case "art.arcane.auram.mixin.immersiveengineering.WindmillWeatherMixin" ->
                     "blusunrize.immersiveengineering.common.blocks.wooden.WindmillBlockEntity";
+            case "art.arcane.auram.mixin.createaddition.AlternatorBalanceMixin" ->
+                    "com.mrh0.createaddition.blocks.alternator.AlternatorBlockEntity";
             case "art.arcane.auram.mixin.create.WindmillWeatherMixin" ->
                     "com.simibubi.create.content.contraptions.bearing.WindmillBearingBlockEntity";
             case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
