@@ -33,10 +33,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.WeakHashMap;
+import java.util.concurrent.TimeUnit;
 
 public final class ThaumicDiscovery {
     private static final Id DISCOVERY_SKILL = Id.of("adapt", "discovery");
-    private static final int CATCH_UP_TICKS = 1200;
+    private static final long CATCH_UP_INTERVAL = TimeUnit.MINUTES.toNanos(1);
     private static final Map<ServerPlayer, Observation> OBSERVATIONS = new WeakHashMap<>();
     private static final List<DiscoveryKind> HISTORICAL_KINDS =
             List.of(DiscoveryKind.BLOCK, DiscoveryKind.ITEM, DiscoveryKind.MOB);
@@ -115,11 +116,11 @@ public final class ThaumicDiscovery {
                 state.target = null;
             }
         }
-        long time = player.server.overworld().getGameTime();
+        long time = System.nanoTime();
         if (state.nextCatchup == 0) {
-            state.nextCatchup = time + CATCH_UP_TICKS;
-        } else if (time >= state.nextCatchup) {
-            state.nextCatchup = time + CATCH_UP_TICKS;
+            state.nextCatchup = time + CATCH_UP_INTERVAL;
+        } else if (time - state.nextCatchup >= 0) {
+            state.nextCatchup = time + CATCH_UP_INTERVAL;
             state.cursor = catchUp(player, state.cursor);
         }
     }
