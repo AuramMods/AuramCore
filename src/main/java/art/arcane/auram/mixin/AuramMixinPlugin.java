@@ -32,7 +32,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || isEnderIoProgressionMixin(mixinClassName)
                     || isArchiveMixin(mixinClassName)
                     || isNouveauMixin(mixinClassName)
-                    || isMekanistMixin(mixinClassName)) {
+                    || isMekanistMixin(mixinClassName)
+                    || isForgingMixin(mixinClassName)) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
@@ -87,7 +88,12 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         return mixinClassName.startsWith("art.arcane.auram.mixin.mekanism.progression.");
     }
 
+    private static boolean isForgingMixin(String mixinClassName) {
+        return mixinClassName.startsWith("art.arcane.auram.mixin.tconstruct.progression.");
+    }
+
     private static String optionalTarget(String mixinClassName) {
+        if (isForgingMixin(mixinClassName)) return "slimeknights.tconstruct.TConstruct";
         if (isMekanistMixin(mixinClassName)) {
             return "mekanism.common.Mekanism";
         }

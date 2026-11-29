@@ -20,6 +20,8 @@ import art.arcane.auram.compat.arsnouveau.NouveauMilestoneTask;
 import art.arcane.auram.compat.arsnouveau.NouveauProgress;
 import art.arcane.auram.compat.mekanism.MekanistMilestoneTask;
 import art.arcane.auram.compat.mekanism.MekanistProgress;
+import art.arcane.auram.compat.forging.ForgingMilestoneTask;
+import art.arcane.auram.compat.forging.ForgingProgress;
 import art.arcane.auram.compat.ars.ArsProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicMilestoneTask;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
@@ -169,7 +171,9 @@ public class Auram {
                 if (nouveauLoaded) NouveauProgress.install();
                 boolean mekanismLoaded = ModList.get().isLoaded("mekanism");
                 if (mekanismLoaded) MekanistProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded);
+                boolean tinkersLoaded = ModList.get().isLoaded("tconstruct");
+                if (tinkersLoaded) ForgingProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -185,6 +189,7 @@ public class Auram {
                 if (questsLoaded && imperiumLoaded) AlterationMilestoneTask.register();
                 if (questsLoaded && nouveauLoaded) NouveauMilestoneTask.register();
                 if (questsLoaded && mekanismLoaded) MekanistMilestoneTask.register();
+                if (questsLoaded && tinkersLoaded) ForgingMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }
