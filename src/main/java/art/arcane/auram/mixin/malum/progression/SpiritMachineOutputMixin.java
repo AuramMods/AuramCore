@@ -22,7 +22,7 @@ import team.lodestar.lodestone.systems.blockentity.LodestoneBlockEntityInventory
 
 @Mixin(value = { SpiritAltarBlockEntity.class, SpiritCrucibleCoreBlockEntity.class }, remap = false)
 public class SpiritMachineOutputMixin {
-    @Shadow public LodestoneBlockEntityInventory inventory;
+    @Shadow(remap = false) public LodestoneBlockEntityInventory inventory;
 
     @Inject(method = "craft", at = @At("HEAD"))
     private void auram$readSupplier(CallbackInfo ci, @Share("actor") LocalRef<ServerPlayer> actor) {

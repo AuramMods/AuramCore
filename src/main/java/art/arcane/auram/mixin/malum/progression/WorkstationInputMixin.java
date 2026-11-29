@@ -19,7 +19,7 @@ import team.lodestar.lodestone.systems.blockentity.LodestoneBlockEntityInventory
 
 @Mixin(value = { SpiritAltarBlockEntity.class, SpiritCrucibleCoreBlockEntity.class }, remap = false)
 public class WorkstationInputMixin implements MalumWorkstation {
-    @Shadow public LodestoneBlockEntityInventory inventory;
+    @Shadow(remap = false) public LodestoneBlockEntityInventory inventory;
     @Unique private final MalumWorkInput auram$input = new MalumWorkInput();
 
     @Override
