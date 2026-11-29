@@ -59,6 +59,8 @@ import art.arcane.auram.compat.engineer.EngineerMilestoneTask;
 import art.arcane.auram.compat.engineer.EngineerProgress;
 import art.arcane.auram.compat.quantum.QuantumMilestoneTask;
 import art.arcane.auram.compat.quantum.QuantumProgress;
+import art.arcane.auram.compat.drugs.DrugsProgress;
+import art.arcane.auram.compat.drugs.DrugsMilestoneTask;
 import art.arcane.auram.compat.chef.ChefMilestoneTask;
 import art.arcane.auram.compat.chef.ChefProgress;
 import art.arcane.auram.compat.trinkster.TrinksterMilestoneTask;
@@ -260,7 +262,9 @@ public class Auram {
                 if (immersiveEngineeringLoaded) EngineerProgress.install();
                 boolean qCraftLoaded = ModList.get().isLoaded("qcraft");
                 if (qCraftLoaded) QuantumProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded, fancyTrinketsLoaded, farmersDelightLoaded, refinedStorageLoaded, hexereiLoaded, ae2Loaded, forbiddenArcanusLoaded, immersiveEngineeringLoaded, qCraftLoaded);
+                boolean psychedelicraftLoaded = ModList.get().isLoaded("psychedelicraft");
+                if (psychedelicraftLoaded) DrugsProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded, fancyTrinketsLoaded, farmersDelightLoaded, refinedStorageLoaded, hexereiLoaded, ae2Loaded, forbiddenArcanusLoaded, immersiveEngineeringLoaded, qCraftLoaded, psychedelicraftLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -298,6 +302,7 @@ public class Auram {
                 if (questsLoaded && forbiddenArcanusLoaded) ArcaneMilestoneTask.register();
                 if (questsLoaded && immersiveEngineeringLoaded) EngineerMilestoneTask.register();
                 if (questsLoaded && qCraftLoaded) QuantumMilestoneTask.register();
+                if (questsLoaded && psychedelicraftLoaded) DrugsMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }

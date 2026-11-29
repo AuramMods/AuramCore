@@ -1,4 +1,7 @@
 {
+  "auram.quest.drugs.discovery": "Hold the Psychedelicraft Field Guide or begin workshop fieldwork",
+  "auram.quest.drugs.milestone": "Complete the fieldwork described below",
+  "auram.quest.drugs.gear": "Obtain %s",
   "auram.quest.quantum.discovery": "Hold the qCraft Field Guide or begin quantum fieldwork",
   "auram.quest.quantum.milestone": "Complete the experiment described below",
   "auram.quest.quantum.gear": "Obtain %s",
