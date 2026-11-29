@@ -98,6 +98,13 @@ public final class AuramMenu {
         }
     }
 
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void adaptPageOpening(ScreenEvent.Opening event) {
+        if (Minecraft.getInstance().level != null && MenuIntegrations.loaded(Tab.SKILLS)) {
+            AdaptBookMotion.screenChange(event.getCurrentScreen(), event.getNewScreen());
+        }
+    }
+
     public static boolean isSystem(Screen screen) {
         return screen instanceof PauseScreen && ((PauseScreenAccess) screen).auram$hasPauseMenu();
     }
@@ -204,6 +211,8 @@ public final class AuramMenu {
         if (selected == null) return;
         var client = Minecraft.getInstance();
         var graphics = event.getGuiGraphics();
+        boolean bookClosing = selected == Tab.SKILLS && MenuIntegrations.loaded(Tab.SKILLS)
+                && AdaptBookMotion.drawClosing(screen, graphics);
         float cover = MenuMotion.cover(fadeStart, System.nanoTime());
         if (cover > 0) {
             graphics.pose().pushPose();
@@ -215,7 +224,7 @@ public final class AuramMenu {
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 1100);
         boolean book = selected == Tab.SKILLS && AdaptBookViewport.showsBook(MenuIntegrations.skillContent(screen));
-        glass.drawTop(client, graphics, screen.width, screen.height, BAR_HEIGHT, !book);
+        glass.drawTop(client, graphics, screen.width, screen.height, BAR_HEIGHT, !book && !bookClosing);
         graphics.hLine(0, screen.width - 1, BAR_HEIGHT - 1, 0xff354956);
 
         boolean enabled = !nativeModal(screen, selected);
@@ -290,6 +299,9 @@ public final class AuramMenu {
                 event.setCanceled(true);
                 capturedMouseButton = event.getButton();
                 openTab(client, selected, target);
+            } else if (selected == Tab.SKILLS && MenuIntegrations.loaded(Tab.SKILLS) && AdaptBookMotion.opening(screen)) {
+                event.setCanceled(true);
+                capturedMouseButton = event.getButton();
             } else if (selected == Tab.SKILLS && AdaptSkillTree.press(screen, event.getMouseX(), event.getMouseY(), event.getButton())) {
                 event.setCanceled(true);
             }
@@ -335,7 +347,8 @@ public final class AuramMenu {
         var selected = tab(screen);
         if (selected == null || nativeModal(screen, selected)) return;
         if (event.getMouseY() >= 0 && event.getMouseY() < BAR_HEIGHT
-                || selected == Tab.SKILLS && AdaptSkillTree.scroll(screen, event.getMouseX(), event.getMouseY(), event.getScrollDelta())) {
+                || selected == Tab.SKILLS && (MenuIntegrations.loaded(Tab.SKILLS) && AdaptBookMotion.opening(screen)
+                || AdaptSkillTree.scroll(screen, event.getMouseX(), event.getMouseY(), event.getScrollDelta()))) {
             event.setCanceled(true);
         }
     }
@@ -495,7 +508,10 @@ public final class AuramMenu {
 
     private static void reset(Minecraft client) {
         backdrop.close(client);
-        if (MenuIntegrations.loaded(Tab.SKILLS)) AdaptSkillTree.reset();
+        if (MenuIntegrations.loaded(Tab.SKILLS)) {
+            AdaptSkillTree.reset();
+            AdaptBookMotion.reset();
+        }
         world = null;
         lastTab = null;
         renderedScreen = null;

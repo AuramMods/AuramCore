@@ -28,11 +28,14 @@ public final class AdaptBookViewport {
         return pageWidth >= FOUR_CARD_WIDTH;
     }
 
-    public static <T> T placeDecorations(BookGeometry geometry, Supplier<T> place) {
+    public static boolean isFullBleed(BookGeometry geometry) {
         var book = geometry.book();
-        if (book.x0() != 0 || book.y0() != AuramMenu.BAR_HEIGHT
-                || book.x1() != geometry.screenWidth() || book.y1() != geometry.screenHeight()
-                || Boolean.TRUE.equals(LAYING_OUT_EDGES.get())) {
+        return book.x0() == 0 && book.y0() == AuramMenu.BAR_HEIGHT
+                && book.x1() == geometry.screenWidth() && book.y1() == geometry.screenHeight();
+    }
+
+    public static <T> T placeDecorations(BookGeometry geometry, Supplier<T> place) {
+        if (!isFullBleed(geometry) || Boolean.TRUE.equals(LAYING_OUT_EDGES.get())) {
             return place.get();
         }
         LAYING_OUT_EDGES.set(true);

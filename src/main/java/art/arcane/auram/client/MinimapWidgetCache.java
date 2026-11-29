@@ -1,30 +1,15 @@
 package art.arcane.auram.client;
 
-import art.arcane.auram.Auram;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterShadersEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL30;
 
-import java.io.IOException;
-
-@Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class MinimapWidgetCache {
     private static final long DRAW_PERIOD = 33_333_334L;
-    private static ShaderInstance shader;
     private static boolean capturingAlpha;
     private TextureTarget target;
     private int top;
@@ -37,15 +22,8 @@ public final class MinimapWidgetCache {
     private boolean valid;
     private Layout layout;
 
-    @SubscribeEvent
-    public static void registerShader(RegisterShadersEvent event) throws IOException {
-        event.registerShader(new ShaderInstance(event.getResourceProvider(),
-                new ResourceLocation(Auram.MODID, "minimap_composite"), DefaultVertexFormat.POSITION_TEX),
-                loaded -> shader = loaded);
-    }
-
     public static boolean ready() {
-        return shader != null;
+        return GuiLayerComposite.ready();
     }
 
     public static boolean capturingAlpha() {
@@ -118,30 +96,9 @@ public final class MinimapWidgetCache {
 
     public void replay(GuiGraphics graphics) {
         if (!valid) return;
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
-        RenderSystem.blendEquation(GL14.GL_FUNC_ADD);
-        RenderSystem.blendFuncSeparate(GL14.GL_ONE, GL14.GL_ONE_MINUS_SRC_ALPHA,
-                GL14.GL_ONE, GL14.GL_ONE_MINUS_SRC_ALPHA);
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-        RenderSystem.setShader(() -> shader);
-        RenderSystem.setShaderTexture(0, target.getColorTextureId());
-        var pose = graphics.pose().last().pose();
-        float x = layout.guiWidth();
         float guiUnitsPerPixel = (float) layout.guiHeight() / layout.windowHeight();
-        float y0 = top * guiUnitsPerPixel;
-        float y1 = bottom * guiUnitsPerPixel;
-        var tesselator = Tesselator.getInstance();
-        var buffer = tesselator.getBuilder();
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        buffer.vertex(pose, 0, y0, 0).uv(0, 1).endVertex();
-        buffer.vertex(pose, 0, y1, 0).uv(0, 0).endVertex();
-        buffer.vertex(pose, x, y1, 0).uv(1, 0).endVertex();
-        buffer.vertex(pose, x, y0, 0).uv(1, 1).endVertex();
-        tesselator.end();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
-        RenderSystem.enableDepthTest();
+        GuiLayerComposite.draw(graphics, target.getColorTextureId(), layout.guiWidth(),
+                top * guiUnitsPerPixel, bottom * guiUnitsPerPixel, 1);
     }
 
     public void invalidate() {

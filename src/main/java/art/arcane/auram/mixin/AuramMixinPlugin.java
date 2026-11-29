@@ -135,6 +135,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.adapt.AdaptUiThemeMixin" -> "art.arcane.adapt.client.ui.kit.UiTheme";
             case "art.arcane.auram.mixin.adapt.AdaptUiRampMixin" -> "art.arcane.adapt.client.ui.kit.UiRamp";
             case "art.arcane.auram.mixin.adapt.AdaptBookLayoutMixin" -> "art.arcane.adapt.client.screen.AdaptScreen";
+            case "art.arcane.auram.mixin.adapt.AdaptBookScreenMixin" -> "art.arcane.adapt.client.ui.MinecraftUiScreen";
             case "art.arcane.auram.mixin.adapt.AdaptBookClipMixin" -> "art.arcane.adapt.client.ui.kit.KitScreen";
             case "art.arcane.auram.mixin.adapt.AdaptBookDressingMixin" -> "art.arcane.adapt.client.theme.Dressing";
             case "art.arcane.auram.mixin.adapt.AdaptBookBandMixin" -> "art.arcane.adapt.client.theme.BandStage";

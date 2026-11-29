@@ -152,7 +152,9 @@ public final class AdaptSkillTree {
             } else if (node != null) {
                 session.selection = node.route();
                 skills.services().playClick();
-                router(skills).open(node.route());
+                var from = session.camera.toScreen(node.point(), viewport.cx(), viewport.cy());
+                AdaptBookMotion.fromNode(from.x(), from.y(), node.radius(session.camera.scale()),
+                        () -> router(skills).open(node.route()));
             }
         }
         return true;
