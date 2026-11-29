@@ -121,12 +121,16 @@ public final class OverworldWeather {
 
     public static boolean precipitating(ServerLevel level, ChunkPos position) {
         WeatherSimulation.Cell cell = cell(level, position.x, position.z);
-        return cell != null && cell.precipitation() > 0.001f;
+        return cell != null && countsAsVanillaPrecipitation(cell.precipitation());
     }
 
     public static boolean precipitating(ServerLevel level, BlockPos position) {
         WeatherSimulation.Cell cell = cell(level, position.getX() >> 4, position.getZ() >> 4);
-        return cell != null && cell.precipitation() > 0.001f;
+        return cell != null && countsAsVanillaPrecipitation(cell.precipitation());
+    }
+
+    public static boolean countsAsVanillaPrecipitation(float precipitation) {
+        return precipitation > 0.25f;
     }
 
     public static boolean storm(ServerLevel level, ChunkPos position) {
