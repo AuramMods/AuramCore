@@ -35,7 +35,6 @@ final class SkillTreeRenderer {
                      String query, Node hovered, boolean root, boolean waiting, int mouseX, int mouseY) {
         var client = Minecraft.getInstance();
         MenuBackdrop.shadeCanvas(graphics, viewport.width());
-        graphics.fill(0, viewport.top() - 1, viewport.width(), viewport.top(), 0x43597282);
         if (viewport.bottom() <= viewport.top()) return;
         graphics.enableScissor(0, viewport.top(), viewport.width(), viewport.bottom());
         graphics.flush();

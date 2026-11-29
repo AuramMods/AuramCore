@@ -14,10 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = AdaptScreen.class, remap = false)
 abstract class AdaptScreenMixin {
     @Inject(method = "layoutScreen", at = @At("HEAD"), cancellable = true)
-    private void auram$placeSkillsToolbar(UiRect bounds, UiDraw draw, CallbackInfo ci) {
+    private void auram$placeSkillsControls(UiRect bounds, UiDraw draw, CallbackInfo ci) {
         var client = Minecraft.getInstance();
         if (client.player != null && client.level != null && (Object) this instanceof SkillsScreen skills) {
-            AdaptSkillTree.layoutToolbar(skills, draw);
+            AdaptSkillTree.layoutControls(skills, draw);
             ci.cancel();
         }
     }

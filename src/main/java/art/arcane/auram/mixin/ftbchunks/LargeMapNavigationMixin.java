@@ -114,6 +114,14 @@ abstract class LargeMapNavigationMixin extends BaseScreen {
     private boolean auram$beginDrag(MouseButton button, Operation<Boolean> original) {
         auram$stopPanning();
         boolean handled = original.call(button);
+        if (!handled && button.isMiddle() && !anyModalPanelOpen() && regionPanel.isMouseOver()) {
+            var surface = auram$mapSurface();
+            if (surface.auram$zoomLayoutSize() > 0) {
+                surface.auram$zoomTo(zoom * 2, regionPanel.width * 0.5, regionPanel.height * 0.5, System.nanoTime());
+            }
+            movedToPlayer = false;
+            return true;
+        }
         if (button.isLeft() && grabbed != 0) {
             auram$fling.begin(System.nanoTime());
         }

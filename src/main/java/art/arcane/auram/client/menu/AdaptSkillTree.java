@@ -41,7 +41,7 @@ public final class AdaptSkillTree {
 
     private AdaptSkillTree() {}
 
-    public static void layoutToolbar(SkillsScreen skills, UiDraw draw) {
+    public static void layoutControls(SkillsScreen skills, UiDraw draw) {
         UiNode root = skills.root();
         UiNode frame = root.find("frame");
         UiNode chips = root.find("chips");
@@ -59,14 +59,20 @@ public final class AdaptSkillTree {
             if (item.visible()) chipsWidth += (chipsWidth == 0 ? 0 : 2) + item.preferredWidth(draw);
         }
         int right = skills.width() - MARGIN;
-        int top = AuramMenu.BAR_HEIGHT + 8;
-        chips.place(new UiRect(Math.max(MARGIN, right - chipsWidth), top, Math.min(right - MARGIN, chipsWidth), 16), draw);
+        int availableWidth = Math.max(0, right - MARGIN);
+        int controlHeight = 16;
+        int gap = 6;
+        int bottomRow = skills.height() - MARGIN - controlHeight;
+        chipsWidth = Math.min(availableWidth, chipsWidth);
+        int chipsX = right - chipsWidth;
+        chips.place(new UiRect(chipsX, bottomRow, chipsWidth, controlHeight), draw);
 
-        int searchRight = skills.width() < 245 ? right : right - chipsWidth - 6;
-        int searchWidth = Math.min(104, searchRight - MARGIN);
-        search.place(new UiRect(searchRight - searchWidth, top + (skills.width() < 245 ? 22 : 0), searchWidth, 16), draw);
-        snackbar.place(new UiRect(MARGIN, Math.max(top + 18, skills.height() - 22),
-                Math.min(220, skills.width() - 2 * MARGIN), 18), draw);
+        int searchWidth = Math.min(104, availableWidth);
+        int searchX = (skills.width() - searchWidth) / 2;
+        int searchY = searchX + searchWidth + gap <= chipsX ? bottomRow : bottomRow - controlHeight - gap;
+        search.place(new UiRect(searchX, searchY, searchWidth, controlHeight), draw);
+        snackbar.place(new UiRect(MARGIN, Math.max(AuramMenu.BAR_HEIGHT, searchY - 24),
+                Math.min(220, availableWidth), 18), draw);
     }
 
     static void reset() {
@@ -93,7 +99,7 @@ public final class AdaptSkillTree {
         var viewport = viewport(screen);
         session.update(adapt, router, viewport);
         SkillTreeRenderer.draw(graphics, viewport, session.camera, session.nodes, session.selection,
-                session.query, root && adapt.overlays().isEmpty() ? hit(viewport, mouseX, mouseY) : null,
+                session.query, interactive(screen, mouseX, mouseY) ? hit(viewport, mouseX, mouseY) : null,
                 root, session.waiting, mouseX, mouseY);
     }
 
@@ -130,13 +136,16 @@ public final class AdaptSkillTree {
 
     static boolean release(Screen screen, double x, double y, int button) {
         if (session.button != button) return false;
-        boolean click = !session.dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT
-                && Math.hypot(x - session.pressX, y - session.pressY) < 4;
+        boolean click = !session.dragging && Math.hypot(x - session.pressX, y - session.pressY) < 4;
         if (session.dragging) session.fling.release(System.nanoTime());
         session.cancelGesture();
         if (click && interactive(screen, x, y)) {
             var skills = (SkillsScreen) content(screen);
             var viewport = viewport(screen);
+            if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
+                recenter(skills, viewport);
+                return true;
+            }
             Node node = hit(viewport, x, y);
             if (node != null && node.route() == null) {
                 recenter(skills, viewport);
@@ -177,7 +186,9 @@ public final class AdaptSkillTree {
 
     private static boolean interactive(Screen screen, double x, double y) {
         return content(screen) instanceof SkillsScreen skills && skills.overlays().isEmpty()
-                && viewport(screen).contains(x, y);
+                && viewport(screen).contains(x, y)
+                && !skills.search().bounds().contains(x, y)
+                && !skills.root().find("chips").bounds().contains(x, y);
     }
 
     private static Node hit(Viewport viewport, double x, double y) {
@@ -197,8 +208,7 @@ public final class AdaptSkillTree {
     }
 
     private static Viewport viewport(Screen screen) {
-        return new Viewport(screen.width, screen.width < 245 ? AuramMenu.BAR_HEIGHT + 54 : AuramMenu.BAR_HEIGHT + 32,
-                screen.height);
+        return new Viewport(screen.width, AuramMenu.BAR_HEIGHT, screen.height);
     }
 
     record Viewport(int width, int top, int bottom) {
