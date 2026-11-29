@@ -18,7 +18,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             return mode.equals("on") || mode.equals("verify");
         }
         boolean electrician = mixinClassName.startsWith("art.arcane.auram.mixin.projectred.");
-        String optionalTarget = electrician
+        boolean mysticism = mixinClassName.startsWith("art.arcane.auram.mixin.mysticism.");
+        String optionalTarget = mysticism ? "com.blakebr0.mysticalagriculture.MysticalAgriculture" : electrician
                 ? mixinClassName.endsWith(".MenuClickMixin") ? "mrtjp.projectred.core.ProjectRedCore" : targetClassName
                 : optionalTarget(mixinClassName);
         if (optionalTarget == null) return true;
@@ -43,11 +44,11 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || isCreationistMixin(mixinClassName)
                     || isWickedMixin(mixinClassName)
                     || isDraconicMixin(mixinClassName)
-                    || isButcherMixin(mixinClassName) || electrician) {
+                    || isButcherMixin(mixinClassName) || electrician || mysticism) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
-                    || mixinClassName.startsWith("art.arcane.auram.mixin.questadapt."))
+                    || mixinClassName.startsWith("art.arcane.auram.mixin.questadapt.") || mysticism)
                     && !optionalTarget.equals(targetClassName)) {
                 provider.getClassNode(targetClassName);
             }

@@ -1,4 +1,7 @@
 {
+  "auram.quest.mysticism.discovery": "Discover Mystical Agriculture",
+  "auram.quest.mysticism.milestone": "Complete the Mystical Agriculture fieldwork below",
+  "auram.quest.mysticism.gear": "Obtain %s",
   "auram.quest.electrician.discovery": "Start working with Project Red",
   "auram.quest.electrician.milestone": "Complete the Project Red fieldwork below",
   "auram.quest.electrician.gear": "Obtain %s",

@@ -128,6 +128,9 @@ repositories {
             includeModule "maven.modrinth", "brandons-core"
             includeModule "maven.modrinth", "draconic-evolution"
             includeModule "maven.modrinth", "butchery"
+            includeModule "maven.modrinth", "mystical-agriculture"
+            includeModule "maven.modrinth", "mystical-agradditions"
+            includeModule "maven.modrinth", "cucumber"
             includeModule "maven.modrinth", "project-red-core"
             includeModule "maven.modrinth", "project-red-expansion"
             includeModule "maven.modrinth", "project-red-fabrication"
@@ -182,6 +185,9 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:brandons-core:qFTHdrDH') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:draconic-evolution:YR33MHbk') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:butchery:S1yv9ghB') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:mystical-agriculture:L4VoS46I') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:mystical-agradditions:48qKWNA7') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:cucumber:xnLznSfT') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:project-red-core:jhpBRUqn') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:project-red-expansion:mUZSrnRK') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:project-red-fabrication:CDc9EZEc') { transitive = false })
