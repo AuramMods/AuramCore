@@ -10,6 +10,7 @@ import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.auram.compat.ars.ArsProgress;
 import art.arcane.auram.compat.enderio.EnderProgress;
 import art.arcane.auram.compat.arcanearchives.ArchiveProgress;
+import art.arcane.auram.compat.imperium.AlterationProgress;
 import art.arcane.auram.compat.astral.AstralProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
 import art.arcane.auram.compat.botania.BotaniaProgress;
@@ -25,7 +26,7 @@ import java.util.UUID;
 public final class AuramAdapt {
     private AuramAdapt() {}
 
-    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded, boolean embersLoaded, boolean malumLoaded, boolean arsLoaded, boolean enderIoLoaded, boolean archiveLoaded) {
+    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded, boolean embersLoaded, boolean malumLoaded, boolean arsLoaded, boolean enderIoLoaded, boolean archiveLoaded, boolean imperiumLoaded) {
         AdaptApi.addons().install(new AdaptAddon() {
             @Override
             public String namespace() {
@@ -51,7 +52,8 @@ public final class AuramAdapt {
                 if (arsLoaded) ArsProgress.register(registrar);
                 if (enderIoLoaded) EnderProgress.register(registrar);
                 if (archiveLoaded) ArchiveProgress.register(registrar);
-                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded) {
+                if (imperiumLoaded) AlterationProgress.register(registrar);
+                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded || imperiumLoaded) {
                     registrar.assets(AssetBundle.resources(AuramAdapt.class, "adapt-assets/auram"));
                 }
             }

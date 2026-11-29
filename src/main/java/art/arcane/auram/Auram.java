@@ -14,6 +14,8 @@ import art.arcane.auram.compat.enderio.EnderMilestoneTask;
 import art.arcane.auram.compat.enderio.EnderProgress;
 import art.arcane.auram.compat.arcanearchives.ArchiveMilestoneTask;
 import art.arcane.auram.compat.arcanearchives.ArchiveProgress;
+import art.arcane.auram.compat.imperium.AlterationMilestoneTask;
+import art.arcane.auram.compat.imperium.AlterationProgress;
 import art.arcane.auram.compat.ars.ArsProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicMilestoneTask;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
@@ -157,7 +159,9 @@ public class Auram {
                 if (enderIoLoaded) EnderProgress.install();
                 boolean archiveLoaded = ModList.get().isLoaded("arcanearchives");
                 if (archiveLoaded) ArchiveProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded);
+                boolean imperiumLoaded = ModList.get().isLoaded("imperium");
+                if (imperiumLoaded) AlterationProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -170,6 +174,7 @@ public class Auram {
                 if (questsLoaded && arsLoaded) ArsMilestoneTask.register();
                 if (questsLoaded && enderIoLoaded) EnderMilestoneTask.register();
                 if (questsLoaded && archiveLoaded) ArchiveMilestoneTask.register();
+                if (questsLoaded && imperiumLoaded) AlterationMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }
