@@ -14,6 +14,7 @@ import java.nio.FloatBuffer;
 
 import static art.arcane.auram.weather.client.WeatherClient.CELL_STRIDE;
 import static art.arcane.auram.weather.client.WeatherClient.PRESSURE;
+import static art.arcane.auram.weather.client.WeatherClient.RAIN;
 import static art.arcane.auram.weather.client.WeatherClient.SNOW;
 import static art.arcane.auram.weather.client.WeatherClient.TEXTURE_CHANNELS;
 import static net.irisshaders.iris.gl.uniform.UniformUpdateFrequency.PER_FRAME;
@@ -32,9 +33,10 @@ public final class WeatherTexture {
             GL_UNPACK_ALIGNMENT, GL_UNPACK_ROW_LENGTH, GL_UNPACK_SKIP_PIXELS, GL_UNPACK_SKIP_ROWS
     };
     private static final int[] PRIOR_UNPACK = new int[UNPACK_PARAMETERS.length];
-    private static final FloatBuffer ROOF_BUFFER = BufferUtils.createFloatBuffer(ROOF_SIDE * ROOF_SIDE * 4);
+    private static final FloatBuffer ROOF_BUFFER = BufferUtils.createFloatBuffer(ROOF_SIDE * ROOF_SIDE);
     private static final FloatBuffer CLOCK_BUFFER = BufferUtils.createFloatBuffer(4);
     private static final FloatBuffer TILE_BUFFER = BufferUtils.createFloatBuffer(TILE * TILE * 4);
+    private static final FloatBuffer EMPTY_TILE = BufferUtils.createFloatBuffer(TILE * TILE * 4);
     private static final Long2ObjectOpenHashMap<WeatherClient.Frame> UPLOADED = new Long2ObjectOpenHashMap<>();
     private static final Vector3f GRID = new Vector3f();
     private static final Vector3f ROOF = new Vector3f();
@@ -89,11 +91,10 @@ public final class WeatherTexture {
         var camera = Minecraft.getInstance().getCameraEntity();
         int roofX = camera == null ? 0 : (((int) Math.floor(camera.getX()) & ~15) - ROOF_SIDE / 2);
         int roofZ = camera == null ? 0 : (((int) Math.floor(camera.getZ()) & ~15) - ROOF_SIDE / 2);
-        boolean needsRoof = camera != null && (time >= nextRoofRefresh || ROOF.x != roofX || ROOF.y != roofZ);
+        boolean needsRoof = camera != null && (ROOF.z == 0 || time >= nextRoofRefresh || ROOF.x != roofX || ROOF.y != roofZ);
         boolean changed = uploadedRevision != WeatherClient.revision;
         boolean allocate = texture == 0 || side != nextSide || originX != nextX || originZ != nextZ
-                || windowId != window.id()
-                || changed && UPLOADED.keySet().longStream().anyMatch(key -> !WeatherClient.FRAMES.containsKey(key));
+                || windowId != window.id();
         GRID.set(nextX, nextZ, nextSide);
         BOUNDS.set(minX, minZ, window.x() + window.radius() + 1, window.z() + window.radius() + 1);
         if (camera == null) {
@@ -121,9 +122,11 @@ public final class WeatherTexture {
                 side = nextSide;
                 windowId = window.id();
                 UPLOADED.clear();
+                ROOF.zero();
                 allocate();
             }
             if (allocate || changed) {
+                if (!allocate) clearExpiredTiles();
                 uploadChangedTiles();
                 uploadedRevision = WeatherClient.revision;
             }
@@ -156,23 +159,44 @@ public final class WeatherTexture {
 
     private static void updateRoof(int x, int z) {
         var source = Minecraft.getInstance().level.getChunkSource();
-        ROOF_BUFFER.clear();
+        boolean changed = ROOF.z == 0;
         for (int dz = 0; dz < ROOF_SIDE; dz += TILE) {
             for (int dx = 0; dx < ROOF_SIDE; dx += TILE) {
                 var column = source.getChunkNow((x + dx) >> 4, (z + dz) >> 4);
                 for (int j = 0; j < TILE; j++) {
                     for (int i = 0; i < TILE; i++) {
-                        int index = ((dz + j) * ROOF_SIDE + dx + i) * 4;
+                        int index = (dz + j) * ROOF_SIDE + dx + i;
                         float ceiling = column == null ? -32768 :
                                 column.getHeight(Heightmap.Types.MOTION_BLOCKING, i, j) + 1;
-                        ROOF_BUFFER.put(index, ceiling);
+                        if (ceiling != ROOF_BUFFER.get(index)) {
+                            ROOF_BUFFER.put(index, ceiling);
+                            changed = true;
+                        }
                     }
                 }
             }
         }
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, side * 3, ROOF_SIDE, ROOF_SIDE, GL_RGBA, GL_FLOAT, ROOF_BUFFER);
+        if (changed) {
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, side * 3, ROOF_SIDE, ROOF_SIDE, GL_RED, GL_FLOAT, ROOF_BUFFER);
+        }
         ROOF.set(x, z, 1);
         nextRoofRefresh = time + 0.25f;
+    }
+
+    private static void clearExpiredTiles() {
+        var entries = UPLOADED.long2ObjectEntrySet().fastIterator();
+        while (entries.hasNext()) {
+            var entry = entries.next();
+            if (WeatherClient.FRAMES.containsKey(entry.getLongKey())) continue;
+            var frame = entry.getValue();
+            int x = frame.x() * TILE - originX;
+            int z = frame.z() * TILE - originZ;
+            for (int plane = 0; plane < 3; plane++) {
+                glTexSubImage2D(GL_TEXTURE_2D, 0, x, z + plane * side, TILE, TILE, GL_RGBA, GL_FLOAT, EMPTY_TILE);
+            }
+            glTexSubImage2D(GL_TEXTURE_2D, 0, x / TILE, clockStart() + z / TILE, 1, 1, GL_RGBA, GL_FLOAT, EMPTY_TILE);
+            entries.remove();
+        }
     }
 
     private static void uploadChangedTiles() {
@@ -187,15 +211,24 @@ public final class WeatherTexture {
             upload(x, z, frame.previous());
             upload(x, z + side, frame.values());
             TILE_BUFFER.clear();
+            float maxPrecipitation = 0.0f;
+            boolean hasSnow = false;
             for (int cell = 0; cell < TILE * TILE; cell++) {
                 int offset = cell * CELL_STRIDE;
+                float previousSnow = frame.previous()[offset + SNOW];
+                float latestSnow = frame.values()[offset + SNOW];
+                maxPrecipitation = Math.max(maxPrecipitation, Math.max(
+                        frame.previous()[offset + RAIN] + previousSnow, frame.values()[offset + RAIN] + latestSnow));
+                hasSnow |= previousSnow > 0.0f || latestSnow > 0.0f;
                 TILE_BUFFER.put(frame.previous()[offset + PRESSURE]).put(frame.values()[offset + PRESSURE])
-                        .put(frame.previous()[offset + SNOW]).put(frame.values()[offset + SNOW]);
+                        .put(previousSnow).put(latestSnow);
             }
             TILE_BUFFER.flip();
             glTexSubImage2D(GL_TEXTURE_2D, 0, x, z + side * 2, TILE, TILE, GL_RGBA, GL_FLOAT, TILE_BUFFER);
             CLOCK_BUFFER.clear();
-            CLOCK_BUFFER.put(frame.arrived()).put(1 / frame.duration()).put(0.0f).put(0.0f).flip();
+            // Both snapshots contribute to the bound. A zero flag marks clocks without a bound.
+            CLOCK_BUFFER.put(frame.arrived()).put(1 / frame.duration()).put(maxPrecipitation)
+                    .put(hasSnow ? 2.0f : 1.0f).flip();
             glTexSubImage2D(GL_TEXTURE_2D, 0, x / TILE, clockStart() + z / TILE, 1, 1, GL_RGBA, GL_FLOAT, CLOCK_BUFFER);
             UPLOADED.put(key, frame);
         }
