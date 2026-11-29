@@ -128,6 +128,13 @@ repositories {
             includeModule "maven.modrinth", "brandons-core"
             includeModule "maven.modrinth", "draconic-evolution"
             includeModule "maven.modrinth", "butchery"
+            includeModule "maven.modrinth", "project-red-core"
+            includeModule "maven.modrinth", "project-red-expansion"
+            includeModule "maven.modrinth", "project-red-fabrication"
+            includeModule "maven.modrinth", "project-red-illumination"
+            includeModule "maven.modrinth", "project-red-integration"
+            includeModule "maven.modrinth", "project-red-transmission"
+            includeModule "maven.modrinth", "cb-multipart"
         }
     }
     maven { url "https://maven.bawnorton.com/releases" }
@@ -175,6 +182,13 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:brandons-core:qFTHdrDH') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:draconic-evolution:YR33MHbk') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:butchery:S1yv9ghB') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:project-red-core:jhpBRUqn') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:project-red-expansion:mUZSrnRK') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:project-red-fabrication:CDc9EZEc') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:project-red-illumination:gY5ES9Az') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:project-red-integration:FY2tuztw') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:project-red-transmission:Gxifp83B') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:cb-multipart:RKOPiW1p') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-chunks-forge:2001.3.6') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-essentials-forge:2001.2.3') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:waystones:Z7sBfgIR') { transitive = false })

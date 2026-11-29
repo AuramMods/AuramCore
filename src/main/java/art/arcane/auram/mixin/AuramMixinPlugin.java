@@ -17,7 +17,10 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             String mode = System.getProperty("auram.staticModelCache", "off");
             return mode.equals("on") || mode.equals("verify");
         }
-        String optionalTarget = optionalTarget(mixinClassName);
+        boolean electrician = mixinClassName.startsWith("art.arcane.auram.mixin.projectred.");
+        String optionalTarget = electrician
+                ? mixinClassName.endsWith(".MenuClickMixin") ? "mrtjp.projectred.core.ProjectRedCore" : targetClassName
+                : optionalTarget(mixinClassName);
         if (optionalTarget == null) return true;
         try {
             var provider = MixinService.getService().getBytecodeProvider();
@@ -40,7 +43,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || isCreationistMixin(mixinClassName)
                     || isWickedMixin(mixinClassName)
                     || isDraconicMixin(mixinClassName)
-                    || isButcherMixin(mixinClassName)) {
+                    || isButcherMixin(mixinClassName) || electrician) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")

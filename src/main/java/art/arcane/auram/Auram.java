@@ -35,6 +35,8 @@ import art.arcane.auram.compat.butchery.ButcherMilestoneTask;
 import art.arcane.auram.compat.bewitchment.progression.WickedProgress;
 import art.arcane.auram.compat.draconicevolution.DraconicProgress;
 import art.arcane.auram.compat.butchery.ButcherProgress;
+import art.arcane.auram.compat.projectred.ElectricianMilestoneTask;
+import art.arcane.auram.compat.projectred.ElectricianProgress;
 import art.arcane.auram.compat.create.progression.CreationistMilestoneTask;
 import art.arcane.auram.compat.create.progression.CreationistProgress;
 import art.arcane.auram.compat.ars.ArsProgress;
@@ -204,7 +206,9 @@ public class Auram {
                 if (draconicLoaded) DraconicProgress.install();
                 boolean butcheryLoaded = ModList.get().isLoaded("butchery");
                 if (butcheryLoaded) ButcherProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded);
+                boolean projectRedLoaded = ModList.get().isLoaded("projectred_core");
+                if (projectRedLoaded) ElectricianProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -228,6 +232,7 @@ public class Auram {
                 if (questsLoaded && bewitchmentLoaded) WickedMilestoneTask.register();
                 if (questsLoaded && draconicLoaded) DraconicMilestoneTask.register();
                 if (questsLoaded && butcheryLoaded) ButcherMilestoneTask.register();
+                if (questsLoaded && projectRedLoaded) ElectricianMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }
