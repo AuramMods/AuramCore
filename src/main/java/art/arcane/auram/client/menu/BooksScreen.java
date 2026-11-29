@@ -4,7 +4,9 @@ import art.arcane.auram.books.CarriedBooks;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
@@ -22,21 +24,31 @@ import java.util.Locale;
 import java.util.Map;
 
 final class BooksScreen extends Screen {
-    private static final int CARD_WIDTH = 94;
-    private static final int CARD_HEIGHT = 80;
-    private static final int CARD_GAP = 6;
-    private static final int GRID_TOP = AuramMenu.BAR_HEIGHT + 45;
-    private static final int GRID_BOTTOM_INSET = 65;
-    private static final int DOCK_BOTTOM_INSET = 13;
-    private static final int DOCK_GAP = 3;
+    private static final int TILE_HEIGHT = 26;
+    private static final int TILE_GAP = 4;
+    private static final int TILE_TEXT_INSET = 25;
+    private static final int TILE_END_PADDING = 7;
+    private static final int GRID_TOP = AuramMenu.BAR_HEIGHT + 40;
+    private static final int GRID_LEFT = 55;
+    private static final int GRID_RIGHT_INSET = 15;
+    private static final int BOTTOM_INSET = 10;
+    private static final int DOCK_TOP = AuramMenu.BAR_HEIGHT + 7;
+    private static final int DOCK_LEFT = 11;
+    private static final int DOCK_WIDTH = 34;
+    private static final int DOCK_GAP = 2;
     private static final int TEXT = 0xffe2e9f2;
     private static final int SUBTLE_TEXT = 0xffa2b7cb;
     private static final Style BOOK_FONT = Style.EMPTY.withFont(new ResourceLocation("minecraft", "uniform"));
+    private static final Component PIN_HINT = Component.translatable("gui.auram.menu.books_pin_hint");
+    private static final Component UNPIN_HINT = Component.translatable("gui.auram.menu.books_unpin_hint")
+            .withStyle(Style.EMPTY.withColor(0xa2b7cb));
+    private static final FormattedText ELLIPSIS = Component.literal("…").withStyle(BOOK_FONT);
     private static BookPreferences library;
 
     private final BookPreferences preferences;
+    private final BooksReopenShortcut reopen = new BooksReopenShortcut();
     private Map<String, CarriedBooks.Entry> carried = Map.of();
-    private List<BookCard> cards = List.of();
+    private List<BookTile> tiles = List.of();
     private EditBox search;
     private Press press;
     private boolean dragging;
@@ -44,8 +56,9 @@ final class BooksScreen extends Screen {
     private double targetScroll;
     private long lastFrame;
     private int refreshTicks;
+    private int openingKey;
+    private int openingScancode;
     private int openingCharacter;
-    private long openingKeyTime;
 
     BooksScreen() {
         super(Component.translatable("gui.auram.menu.books"));
@@ -56,8 +69,8 @@ final class BooksScreen extends Screen {
     @Override
     protected void init() {
         String query = search == null ? "" : search.getValue();
-        int searchWidth = Math.min(280, width - 24);
-        search = new EditBox(font, (width - searchWidth) / 2, AuramMenu.BAR_HEIGHT + 12, searchWidth, 22,
+        int searchWidth = Math.min(260, gridWidth());
+        search = new EditBox(font, GRID_LEFT, AuramMenu.BAR_HEIGHT + 9, searchWidth, 22,
                 Component.translatable("gui.auram.menu.books_search"));
         search.setMaxLength(96);
         search.setHint(Component.translatable("gui.auram.menu.books_search"));
@@ -86,22 +99,36 @@ final class BooksScreen extends Screen {
         }
     }
 
-    void ignoreOpeningKey(int key, int scanCode) {
+    void openedByKey(int key, int scanCode) {
+        reopen.start(System.nanoTime());
+        openingKey = key;
+        openingScancode = scanCode;
         String name = GLFW.glfwGetKeyName(key, scanCode);
-        if (name != null && name.length() == 1) {
-            openingCharacter = name.charAt(0);
-            openingKeyTime = System.nanoTime();
+        openingCharacter = name != null && name.length() == 1 ? Character.toLowerCase(name.charAt(0)) : 0;
+    }
+
+    boolean handleReopenKey() {
+        if (reopen.held()) return true;
+        String last = preferences.lastOpened();
+        var book = last == null ? null : carried.get(last);
+        if (book == null || !reopen.inWindow(System.nanoTime()) || !search.getValue().isBlank()) {
+            setFocused(search);
+            return false;
         }
+        reopen.consume();
+        open(book);
+        return true;
+    }
+
+    @Override
+    public boolean keyReleased(int key, int scanCode, int modifiers) {
+        if (key == openingKey && scanCode == openingScancode) reopen.release();
+        return super.keyReleased(key, scanCode, modifiers);
     }
 
     @Override
     public boolean charTyped(char c, int modifiers) {
-        if (openingCharacter != 0 && Character.toLowerCase(c) == openingCharacter
-                && System.nanoTime() - openingKeyTime < 150_000_000L) {
-            openingCharacter = 0;
-            return true;
-        }
-        openingCharacter = 0;
+        if (reopen.held() && Character.toLowerCase(c) == openingCharacter) return true;
         return super.charTyped(c, modifiers);
     }
 
@@ -110,9 +137,8 @@ final class BooksScreen extends Screen {
     }
 
     boolean useKey(int key, int modifiers) {
-        openingCharacter = 0;
         if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-            if (!cards.isEmpty()) open(cards.get(0).entry());
+            if (!tiles.isEmpty()) open(tiles.get(0).entry());
             return true;
         }
         if (modifiers != 0) return false;
@@ -136,7 +162,11 @@ final class BooksScreen extends Screen {
         Map<String, Integer> ranks = new HashMap<>();
         var history = preferences.recent();
         for (int index = 0; index < history.size(); index++) ranks.put(history.get(index), index);
-        List<BookCard> updated = new ArrayList<>();
+        List<BookTile> updated = new ArrayList<>();
+        String last = preferences.lastOpened();
+        Component shortcut = AuramMenu.booksKeyLabel();
+        int tileLabelWidth = tileWidth() - TILE_TEXT_INSET - TILE_END_PADDING;
+        int ellipsisWidth = font.width(ELLIPSIS);
         for (var entry : carried.values()) {
             String name = entry.stack().getHoverName().getString();
             String searchable = (name + " " + ForgeRegistries.ITEMS.getKey(entry.stack().getItem())).toLowerCase(Locale.ROOT);
@@ -148,13 +178,18 @@ final class BooksScreen extends Screen {
                 }
             }
             if (matches) {
+                Component badge = entry.key().equals(last) ? shortcut : null;
+                int badgeWidth = badge == null ? 0 : font.width(badge) + 14;
+                int labelWidth = tileLabelWidth - badgeWidth;
                 var label = Component.literal(name).withStyle(BOOK_FONT);
-                updated.add(new BookCard(entry, name, font.split(label, cardWidth() - 8)));
+                FormattedText clipped = font.width(label) <= labelWidth ? label : FormattedText.composite(
+                        font.substrByWidth(label, Math.max(0, labelWidth - ellipsisWidth)), ELLIPSIS);
+                updated.add(new BookTile(entry, name, Language.getInstance().getVisualOrder(clipped), badge));
             }
         }
-        updated.sort(Comparator.comparingInt((BookCard card) -> ranks.getOrDefault(card.entry().key(), Integer.MAX_VALUE))
-                .thenComparing(BookCard::name, String.CASE_INSENSITIVE_ORDER));
-        cards = updated;
+        updated.sort(Comparator.comparingInt((BookTile tile) -> ranks.getOrDefault(tile.entry().key(), Integer.MAX_VALUE))
+                .thenComparing(BookTile::name, String.CASE_INSENSITIVE_ORDER));
+        tiles = updated;
         targetScroll = Math.min(targetScroll, maximumScroll());
         scroll = Math.min(scroll, maximumScroll());
     }
@@ -165,23 +200,26 @@ final class BooksScreen extends Screen {
         stepScroll();
         int viewportBottom = gridBottom();
         if (viewportBottom > GRID_TOP) {
-            graphics.enableScissor(0, GRID_TOP, width, viewportBottom);
-            int rowStride = CARD_HEIGHT + CARD_GAP;
+            graphics.enableScissor(GRID_LEFT, GRID_TOP, width - GRID_RIGHT_INSET, viewportBottom);
+            int rowStride = TILE_HEIGHT + TILE_GAP;
             int offset = (int) scroll;
-            int start = offset / rowStride * columnCount();
-            for (int index = start; index < cards.size(); index++) {
-                int x = gridLeft() + index % columnCount() * (cardWidth() + CARD_GAP);
-                int y = GRID_TOP + index / columnCount() * rowStride - offset;
+            int columns = columnCount();
+            int tileWidth = tileWidth();
+            int start = offset / rowStride * columns;
+            boolean shortcutActive = search.getValue().isBlank() && reopen.inWindow(System.nanoTime());
+            for (int index = start; index < tiles.size(); index++) {
+                int x = GRID_LEFT + index % columns * (tileWidth + TILE_GAP);
+                int y = GRID_TOP + index / columns * rowStride - offset;
                 if (y >= viewportBottom) break;
-                renderCard(graphics, cards.get(index), x, y,
+                renderTile(graphics, tiles.get(index), x, y, tileWidth, shortcutActive,
                         mouseY >= GRID_TOP && mouseY < viewportBottom
-                                && contains(mouseX, mouseY, x, y, cardWidth(), CARD_HEIGHT));
+                                && contains(mouseX, mouseY, x, y, tileWidth, TILE_HEIGHT));
             }
             graphics.disableScissor();
-            if (cards.isEmpty()) {
+            if (tiles.isEmpty()) {
                 String message = carried.isEmpty() ? "books_empty" : "books_no_results";
                 graphics.drawCenteredString(font, Component.translatable("gui.auram.menu." + message),
-                        width / 2, (GRID_TOP + viewportBottom) / 2, SUBTLE_TEXT);
+                        GRID_LEFT + gridWidth() / 2, (GRID_TOP + viewportBottom) / 2, SUBTLE_TEXT);
             }
         }
         drawScrollbar(graphics);
@@ -191,14 +229,21 @@ final class BooksScreen extends Screen {
         if (dragging && press != null) {
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 400);
-            drawItem(graphics, press.entry().stack(), mouseX, mouseY, 1.8F);
+            drawItem(graphics, press.entry().stack(), mouseX, mouseY, 1);
             graphics.pose().popPose();
-        } else {
-            var hovered = bookAt(mouseX, mouseY);
+        } else if (contains(mouseX, mouseY, DOCK_LEFT - 4, DOCK_TOP - 4, DOCK_WIDTH + 8, dockHeight() + 8)) {
             int slot = dockIndex(mouseX, mouseY);
-            if (hovered != null) graphics.renderTooltip(font, hovered.stack(), mouseX, mouseY);
-            else if (slot >= 0 && mouseY < dockTop() + dockSize() / 2 && dockBook(slot) == null) {
-                graphics.renderTooltip(font, Component.translatable("gui.auram.menu.books_pin_hint"), mouseX, mouseY);
+            var pinned = slot < 0 ? null : dockBook(slot);
+            var tooltip = pinned == null ? List.of(PIN_HINT, UNPIN_HINT)
+                    : List.of(pinned.stack().getHoverName(), PIN_HINT, UNPIN_HINT);
+            graphics.renderComponentTooltip(font, tooltip, mouseX, mouseY);
+        } else {
+            var hovered = tileAt(mouseX, mouseY);
+            if (hovered != null && hovered.shortcut() != null) {
+                graphics.renderComponentTooltip(font, List.of(hovered.entry().stack().getHoverName(),
+                        Component.translatable("gui.auram.menu.books_reopen_hint", hovered.shortcut())), mouseX, mouseY);
+            } else if (hovered != null) {
+                graphics.renderTooltip(font, hovered.entry().stack(), mouseX, mouseY);
             }
         }
     }
@@ -213,15 +258,22 @@ final class BooksScreen extends Screen {
         lastFrame = now;
     }
 
-    private void renderCard(GuiGraphics graphics, BookCard card, int x, int y, boolean hovered) {
-        int w = cardWidth();
-        graphics.fillGradient(x, y, x + w, y + CARD_HEIGHT, hovered ? 0xe0264254 : 0xc0182738,
-                hovered ? 0xe0162e41 : 0xc00b1521);
-        graphics.renderOutline(x, y, w, CARD_HEIGHT, hovered ? 0xff73d4cd : 0x80435769);
-        drawItem(graphics, card.entry().stack(), x + w / 2, y + 26, 2.5F);
-        int textY = y + (card.label().size() > 1 ? 51 : 56);
-        for (int line = 0; line < Math.min(2, card.label().size()); line++) {
-            graphics.drawCenteredString(font, card.label().get(line), x + w / 2, textY + line * 12, TEXT);
+    private void renderTile(GuiGraphics graphics, BookTile tile, int x, int y, int w,
+                            boolean shortcutActive, boolean hovered) {
+        boolean recent = tile.shortcut() != null;
+        if (hovered || recent) {
+            graphics.fill(x, y, x + w, y + TILE_HEIGHT, hovered ? 0xbb294759 : 0x87203e51);
+            graphics.fill(x, y + 3, x + 2, y + TILE_HEIGHT - 3, hovered || shortcutActive ? 0xff85e1d7 : 0xff568b96);
+        }
+        int textY = y + (TILE_HEIGHT - font.lineHeight) / 2;
+        drawItem(graphics, tile.entry().stack(), x + 13, y + TILE_HEIGHT / 2, 0.875F);
+        graphics.drawString(font, tile.label(), x + TILE_TEXT_INSET, textY, TEXT);
+        if (recent) {
+            int badgeWidth = font.width(tile.shortcut()) + 8;
+            int badgeX = x + w - TILE_END_PADDING - badgeWidth;
+            graphics.fill(badgeX, textY - 2, badgeX + badgeWidth, textY + font.lineHeight + 2,
+                    shortcutActive ? 0xff375d69 : 0xff233b49);
+            graphics.drawString(font, tile.shortcut(), badgeX + 4, textY, shortcutActive ? 0xffd1fff7 : SUBTLE_TEXT);
         }
     }
 
@@ -244,64 +296,62 @@ final class BooksScreen extends Screen {
     }
 
     private void drawDock(GuiGraphics graphics, int mouseX, int mouseY) {
-        int size = dockSize();
-        int top = dockTop();
-        int left = dockLeft();
-        graphics.fill(left - 5, top - 5, width - left + 5, top + size + 5, 0xdb0c1825);
+        int slotHeight = dockSlotHeight();
+        int top = DOCK_TOP;
+        graphics.fill(DOCK_LEFT - 4, top - 4, DOCK_LEFT + DOCK_WIDTH + 4, top + dockHeight() + 4, 0xc90c1825);
         for (int index = 0; index < BookPreferences.DOCK_SIZE; index++) {
-            int x = left + index * (size + DOCK_GAP);
-            boolean hovered = contains(mouseX, mouseY, x, top, size, size);
-            graphics.fillGradient(x, top, x + size, top + size, hovered ? 0xff284657 : 0xff203043, 0xff111e2d);
-            graphics.renderOutline(x, top, size, size, hovered ? 0xff85e1d7 : 0xff3e5669);
+            int y = top + index * (slotHeight + DOCK_GAP);
+            boolean hovered = contains(mouseX, mouseY, DOCK_LEFT, y, DOCK_WIDTH, slotHeight);
+            graphics.fill(DOCK_LEFT, y, DOCK_LEFT + DOCK_WIDTH, y + slotHeight, hovered ? 0xff284657 : 0xff172a3a);
+            if (hovered) {
+                graphics.renderOutline(DOCK_LEFT, y, DOCK_WIDTH, slotHeight, dragging ? 0xff85e1d7 : 0xff568b96);
+            }
             var book = dockBook(index);
-            if (book != null) drawItem(graphics, book.stack(), x + size / 2, top + size / 2, Math.min(1.5F, size / 19F));
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 240);
-            graphics.drawString(font, Integer.toString(index + 1), x + 3, top + 3, SUBTLE_TEXT);
-            graphics.pose().popPose();
+            if (book != null) {
+                drawItem(graphics, book.stack(), DOCK_LEFT + 23, y + slotHeight / 2, Math.min(1, slotHeight / 16F));
+            }
+            graphics.drawString(font, Integer.toString(index + 1), DOCK_LEFT + 4,
+                    y + (slotHeight - font.lineHeight) / 2, SUBTLE_TEXT);
         }
     }
 
     private int gridBottom() {
-        return height - GRID_BOTTOM_INSET;
+        return height - BOTTOM_INSET;
+    }
+
+    private int gridWidth() {
+        return width - GRID_LEFT - GRID_RIGHT_INSET;
     }
 
     private int columnCount() {
-        return Math.max(1, (width - 24 + CARD_GAP) / (CARD_WIDTH + CARD_GAP));
+        return gridWidth() >= 480 ? 3 : 2;
     }
 
-    private int cardWidth() {
-        return Math.min(CARD_WIDTH, Math.max(24, width - 24));
-    }
-
-    private int gridLeft() {
-        return (width - columnCount() * (cardWidth() + CARD_GAP) + CARD_GAP) / 2;
+    private int tileWidth() {
+        int columns = columnCount();
+        return (gridWidth() - (columns - 1) * TILE_GAP) / columns;
     }
 
     private double maximumScroll() {
         int columns = columnCount();
-        int rows = (cards.size() + columns - 1) / columns;
-        return Math.max(0, rows * (CARD_HEIGHT + CARD_GAP) - CARD_GAP - Math.max(0, gridBottom() - GRID_TOP));
+        int rows = (tiles.size() + columns - 1) / columns;
+        return Math.max(0, rows * (TILE_HEIGHT + TILE_GAP) - TILE_GAP - Math.max(0, gridBottom() - GRID_TOP));
     }
 
-    private int dockSize() {
-        return Mth.clamp((width - 44) / BookPreferences.DOCK_SIZE, 10, 42);
+    private int dockSlotHeight() {
+        return Mth.clamp((gridBottom() - DOCK_TOP - (BookPreferences.DOCK_SIZE - 1) * DOCK_GAP)
+                / BookPreferences.DOCK_SIZE, 1, 26);
     }
 
-    private int dockLeft() {
-        return (width - BookPreferences.DOCK_SIZE * (dockSize() + DOCK_GAP) + DOCK_GAP) / 2;
-    }
-
-    private int dockTop() {
-        return height - DOCK_BOTTOM_INSET - dockSize();
+    private int dockHeight() {
+        return BookPreferences.DOCK_SIZE * (dockSlotHeight() + DOCK_GAP) - DOCK_GAP;
     }
 
     private int dockIndex(double x, double y) {
-        if (y < dockTop() || y >= dockTop() + dockSize() || x < dockLeft()) return -1;
-        int localX = (int) (x - dockLeft());
-        int stride = dockSize() + DOCK_GAP;
-        int index = localX / stride;
-        return index < BookPreferences.DOCK_SIZE && localX % stride < dockSize() ? index : -1;
+        if (!contains(x, y, DOCK_LEFT, DOCK_TOP, DOCK_WIDTH, dockHeight())) return -1;
+        int localY = (int) (y - DOCK_TOP);
+        int stride = dockSlotHeight() + DOCK_GAP;
+        return localY % stride < dockSlotHeight() ? localY / stride : -1;
     }
 
     private CarriedBooks.Entry dockBook(int slot) {
@@ -309,19 +359,24 @@ final class BooksScreen extends Screen {
         return key == null ? null : carried.get(key);
     }
 
+    private BookTile tileAt(double x, double y) {
+        if (!contains(x, y, GRID_LEFT, GRID_TOP, gridWidth(), gridBottom() - GRID_TOP)) return null;
+        int stride = tileWidth() + TILE_GAP;
+        int localX = (int) (x - GRID_LEFT);
+        int localY = (int) (y - GRID_TOP) + (int) scroll;
+        int column = localX / stride;
+        int row = localY / (TILE_HEIGHT + TILE_GAP);
+        if (column >= columnCount() || localX % stride >= tileWidth()
+                || localY % (TILE_HEIGHT + TILE_GAP) >= TILE_HEIGHT) return null;
+        int index = row * columnCount() + column;
+        return index < tiles.size() ? tiles.get(index) : null;
+    }
+
     private CarriedBooks.Entry bookAt(double x, double y) {
         int dock = dockIndex(x, y);
         if (dock >= 0) return dockBook(dock);
-        if (y < GRID_TOP || y >= gridBottom() || x < gridLeft()) return null;
-        int stride = cardWidth() + CARD_GAP;
-        int localX = (int) (x - gridLeft());
-        int localY = (int) (y - GRID_TOP) + (int) scroll;
-        int column = localX / stride;
-        int row = localY / (CARD_HEIGHT + CARD_GAP);
-        if (column >= columnCount() || localX % stride >= cardWidth()
-                || localY % (CARD_HEIGHT + CARD_GAP) >= CARD_HEIGHT) return null;
-        int index = row * columnCount() + column;
-        return index < cards.size() ? cards.get(index).entry() : null;
+        var tile = tileAt(x, y);
+        return tile == null ? null : tile.entry();
     }
 
     @Override
@@ -365,7 +420,7 @@ final class BooksScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x, double y, double delta) {
-        if (y < GRID_TOP || y >= gridBottom()) return false;
+        if (!contains(x, y, GRID_LEFT, GRID_TOP, width - GRID_LEFT, gridBottom() - GRID_TOP)) return false;
         targetScroll = Mth.clamp(targetScroll - delta * 48, 0, maximumScroll());
         return true;
     }
@@ -378,6 +433,6 @@ final class BooksScreen extends Screen {
         return x >= left && x < left + w && y >= top && y < top + h;
     }
 
-    private record BookCard(CarriedBooks.Entry entry, String name, List<FormattedCharSequence> label) {}
+    private record BookTile(CarriedBooks.Entry entry, String name, FormattedCharSequence label, Component shortcut) {}
     private record Press(CarriedBooks.Entry entry, double x, double y) {}
 }

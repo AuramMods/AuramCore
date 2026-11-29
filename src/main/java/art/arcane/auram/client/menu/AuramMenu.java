@@ -4,6 +4,7 @@ import art.arcane.auram.Auram;
 import art.arcane.auram.books.BookNetwork;
 import art.arcane.auram.client.adapt.AdaptBookViewport;
 import art.arcane.auram.mixin.menu.PauseScreenAccess;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -378,6 +379,11 @@ public final class AuramMenu {
         }
     }
 
+    static Component booksKeyLabel() {
+        return BOOKS_KEY.isUnbound() || BOOKS_KEY.getKey().getType() == InputConstants.Type.MOUSE
+                ? null : BOOKS_KEY.getTranslatedKeyMessage();
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void menuKeys(ScreenEvent.KeyPressed.Pre event) {
         if (!active(event.getScreen())) return;
@@ -396,7 +402,9 @@ public final class AuramMenu {
         boolean cycle = event.getKeyCode() == GLFW.GLFW_KEY_TAB
                 && (menuModifiers(event.getModifiers()) & GLFW.GLFW_MOD_CONTROL) != 0;
         if (event.getScreen() instanceof BooksScreen books) {
-            if (books.useKey(event.getKeyCode(), event.getModifiers())) {
+            boolean booksKey = BOOKS_KEY.matches(event.getKeyCode(), event.getScanCode())
+                    && matchesModifier(BOOKS_KEY, event.getModifiers());
+            if (booksKey ? books.handleReopenKey() : books.useKey(event.getKeyCode(), event.getModifiers())) {
                 event.setCanceled(true);
                 return;
             }
@@ -410,8 +418,8 @@ public final class AuramMenu {
         if (target != null) {
             event.setCanceled(true);
             openTab(client, selected, target);
-            if (target == Tab.BOOKS && client.screen instanceof BooksScreen books) {
-                books.ignoreOpeningKey(event.getKeyCode(), event.getScanCode());
+            if (selected != Tab.BOOKS && target == Tab.BOOKS && client.screen instanceof BooksScreen books) {
+                books.openedByKey(event.getKeyCode(), event.getScanCode());
             }
             return;
         }
@@ -520,7 +528,7 @@ public final class AuramMenu {
         var client = Minecraft.getInstance();
         if (BOOKS_KEY.matches(event.getKey(), event.getScanCode()) && matchesModifier(BOOKS_KEY, event.getModifiers())
                 && openFromGame(client, Tab.BOOKS, BOOKS_KEY) && client.screen instanceof BooksScreen books) {
-            books.ignoreOpeningKey(event.getKey(), event.getScanCode());
+            books.openedByKey(event.getKey(), event.getScanCode());
         } else if (SOCIAL_KEY.matches(event.getKey(), event.getScanCode())) {
             openFromGame(client, Tab.SOCIAL, SOCIAL_KEY);
         }

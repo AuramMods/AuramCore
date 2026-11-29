@@ -34,6 +34,8 @@ public class BookPreferencesTest {
         preferences.opened("hermetica");
         preferences.opened("lexicon");
 
-        assertEquals(List.of("lexicon", "hermetica"), new BookPreferences(file).recent());
+        var reloaded = new BookPreferences(file);
+        assertEquals(List.of("lexicon", "hermetica"), reloaded.recent());
+        assertEquals("lexicon", reloaded.lastOpened());
     }
 }

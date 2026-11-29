@@ -44,6 +44,10 @@ final class BookPreferences {
         return List.copyOf(recent);
     }
 
+    String lastOpened() {
+        return recent.isEmpty() ? null : recent.get(0);
+    }
+
     String pinned(int slot) {
         return dock[slot];
     }
