@@ -1,4 +1,6 @@
 {
+  "auram.quest.bloodmagic.discovery": "Obtain or use a Blood Altar, or carry a Blood Orb",
+  "auram.quest.bloodmagic.milestone": "Complete the Blood Magic milestone described below",
   "auram.waystone.waystones": "Waystones",
   "auram.waystone.use_waystones": "Create homes & global warps with %s.",
   "auram.waystone.home_saved": "%s home saved",

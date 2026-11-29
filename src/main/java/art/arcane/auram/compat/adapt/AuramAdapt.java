@@ -7,6 +7,7 @@ import art.arcane.adapt.api.asset.AssetBundle;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.auram.compat.astral.AstralProgress;
+import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
 import art.arcane.auram.compat.botania.BotaniaProgress;
 import art.arcane.auram.compat.quests.AdaptQuestProgress;
 import art.arcane.auram.compat.thaumcraft.ThaumcraftProgress;
@@ -18,7 +19,7 @@ import java.util.UUID;
 public final class AuramAdapt {
     private AuramAdapt() {}
 
-    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded) {
+    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded) {
         AdaptApi.addons().install(new AdaptAddon() {
             @Override
             public String namespace() {
@@ -33,7 +34,8 @@ public final class AuramAdapt {
                 if (thaumaturgeLoaded) ThaumcraftProgress.register(registrar);
                 if (astralLoaded) AstralProgress.register(registrar);
                 if (botaniaLoaded) BotaniaProgress.register(registrar);
-                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded) {
+                if (bloodMagicLoaded) BloodMagicProgress.register(registrar);
+                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded) {
                     registrar.assets(AssetBundle.resources(AuramAdapt.class, "adapt-assets/auram"));
                 }
             }
