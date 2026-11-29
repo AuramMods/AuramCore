@@ -19,6 +19,14 @@ public class WeatherModelTest {
     }
 
     @Test
+    public void halfThePressureDropProducesTheSameRainIntensity() {
+        assertEquals(0.52f, WeatherModel.precipitation(0.80f, 0.50f), 0.000001f);
+        assertEquals(0.1466667f, WeatherModel.precipitation(0.80f, 0.625f), 0.000001f);
+        assertEquals(1, WeatherModel.precipitation(1, 0.50f), 0);
+        assertEquals(0, WeatherModel.precipitation(1, 0.75f), 0);
+    }
+
+    @Test
     public void shorterPassesRetainChaseRate() {
         double fraction = WeatherModel.alpha(0.15, 250);
         assertEquals(0.15, 1 - Math.pow(1 - fraction, 4), 0.000001);

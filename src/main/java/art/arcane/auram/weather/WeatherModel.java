@@ -173,7 +173,9 @@ final class WeatherModel {
     }
 
     static float precipitation(float humidity, float pressure) {
-        float moisture = humidity * (1 - pressure);
+        // A low needs half the pressure drop to produce the same rain intensity.
+        float lowPressure = unit(2.0f * (1.0f - pressure));
+        float moisture = humidity * lowPressure;
         return unit((moisture * moisture - 0.25f) / 0.75f);
     }
 
