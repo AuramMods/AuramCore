@@ -44,6 +44,7 @@ public final class BotaniaProgress {
         AuramSkills.register(SKILL.getPath(), "Elven",
                 "Tend living flowers, channel mana and deepen your craft in Botania.",
                 id("lexicon"), 0x549C5C);
+        BotaniaGameplayXp.install();
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(BotaniaProgress::onPickup);
         bus.addListener(BotaniaProgress::onEquipmentChanged);
@@ -85,6 +86,7 @@ public final class BotaniaProgress {
         if (!eligible(player)) return;
         mark(player, "alfheim_opened");
         discover(player);
+        BotaniaGameplayXp.openedAlfheim(player);
     }
 
     static boolean discovered(ServerPlayer player) {

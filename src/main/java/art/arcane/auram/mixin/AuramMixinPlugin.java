@@ -46,7 +46,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static boolean isElvenMixin(String mixinClassName) {
-        return mixinClassName.equals("art.arcane.auram.mixin.botania.ApothecaryCraftMixin")
+        return (mixinClassName.startsWith("art.arcane.auram.mixin.botania.") && mixinClassName.endsWith("XpMixin"))
+                || mixinClassName.equals("art.arcane.auram.mixin.botania.ApothecaryCraftMixin")
                 || mixinClassName.equals("art.arcane.auram.mixin.botania.RunicCraftMixin")
                 || mixinClassName.equals("art.arcane.auram.mixin.botania.AlfheimOpeningMixin")
                 || mixinClassName.equals("art.arcane.auram.mixin.botania.ManasteelArmorWearMixin");

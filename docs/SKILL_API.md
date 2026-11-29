@@ -94,3 +94,24 @@ budget.
 For a new integration, verify first discovery at level zero, repeated
 assignment, an XP reward after assignment, unassignment followed by
 reassignment, and persistence after logging out and restarting the server.
+
+## Gameplay XP for content skills
+
+Use `GameplaySkillXp` from a server-side hook after a successful action
+with a known player. It only rewards an available skill assigned to a
+real survival player. All awards go through Adapt's gameplay XP pipeline.
+
+- `repeated(player, skill, activity, amount, windowLimit)` awards up to
+  the remaining raw XP budget for that activity in the current fixed
+  five-minute window. The budget is personal and persists with the profile.
+- `first(player, skill, activity, milestone, amount)` gives a personal
+  first-time award per durable native ID.
+- `award(player, skill, activity, amount)` leaves repeat handling to the
+  native system. Thaumometer scans use this to award three XP for each
+  actual aspect point granted by the mod.
+
+Use a stable activity key to identify the award in Adapt. Prefer a
+native completion event or a narrow hook at the transaction's commit.
+Keep anonymous machines, previews and failed operations outside the
+payout. Journal rewards use their own manual claim receipts. Use the
+Journal for the main Adapt Knowledge budget and smaller one-time XP awards.

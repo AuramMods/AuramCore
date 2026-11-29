@@ -22,16 +22,17 @@ import net.minecraftforge.fml.DistExecutor;
 public final class ThaumcraftProgress {
     private static final ResourceLocation CRYSTALS = ResourceLocation.fromNamespaceAndPath("thaumaturge", "gotcrystals");
     private static final String INFUSED = "auram.thaumcraft.infused";
-    private static ResourceLocation skill;
+    static final ResourceLocation SKILL = ResourceLocation.fromNamespaceAndPath("auram", "thaumaturge");
     private static volatile PlayerSection<Enrollment> enrollment;
 
     private ThaumcraftProgress() {}
 
     public static void install() {
-        skill = AuramSkills.register("thaumaturge", "Thaumaturge",
+        AuramSkills.register(SKILL.getPath(), "Thaumaturge",
                 "Read the aura, distill essentia, and follow arcane research into the Outer Lands.",
                 ResourceLocation.fromNamespaceAndPath("thaumaturge", "thaumonomicon"), 0x9367C8);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, ThaumcraftProgress::onInfusion);
+        ThaumcraftGameplayXp.install();
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, ThaumcraftAdaptations::onPedestalPlaced);
         MinecraftForge.EVENT_BUS.addListener(ThaumcraftAdaptations::onDimensionChanged);
         MinecraftForge.EVENT_BUS.addListener(RiftCartographer::examined);
@@ -63,6 +64,7 @@ public final class ThaumcraftProgress {
         CompoundTag persisted = data.getCompound(Player.PERSISTED_NBT_TAG);
         persisted.putBoolean(INFUSED, true);
         data.put(Player.PERSISTED_NBT_TAG, persisted);
+        ThaumcraftGameplayXp.infusion(event.getPlayer());
     }
 
     private static void onPlayerTick(TickEvent.PlayerTickEvent event) {
@@ -73,14 +75,17 @@ public final class ThaumcraftProgress {
             ThaumicDiscovery.tick(player);
         }
         if (player.tickCount % 15 == 0) showFieldNotes(player);
-        if (player.tickCount % 40 != 0) return;
+        if (player.tickCount % 40 == 0) enroll(player);
+    }
+
+    static void enroll(ServerPlayer player) {
         var profile = AuramAdapt.profile(player);
         var section = enrollment;
         if (profile == null || section == null) return;
 
         var access = profile.section(section);
         if (access.granted || !hasResearch(player, CRYSTALS, true)) return;
-        var result = AuramSkills.assign(player, skill);
+        var result = AuramSkills.assign(player, SKILL);
         if (result == AuramSkills.Change.CHANGED || result == AuramSkills.Change.UNCHANGED) {
             access.granted = true;
             profile.requestSave();

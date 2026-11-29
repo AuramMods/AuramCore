@@ -28,6 +28,7 @@ public final class AuramAdapt {
             @Override
             public void register(ContentRegistrar registrar) {
                 AuramSkills.registerContent(registrar);
+                GameplaySkillXp.register(registrar);
                 if (questsLoaded) AdaptQuestProgress.register(registrar);
                 if (thaumaturgeLoaded) ThaumcraftProgress.register(registrar);
                 if (astralLoaded) AstralProgress.register(registrar);

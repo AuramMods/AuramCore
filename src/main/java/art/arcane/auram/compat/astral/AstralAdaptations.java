@@ -198,6 +198,7 @@ public final class AstralAdaptations {
     public static void gatewayArrival(ServerPlayer player) {
         if (!AstralProgress.eligible(player)) return;
         AstralProgress.mark(player, "gateway");
+        AstralGameplayXp.gatewayArrival(player);
         int rank = rank(player, Ability.GATEWAY);
         if (rank > 0) player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, (1 + 2 * rank) * 20));
     }

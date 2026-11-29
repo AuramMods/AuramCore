@@ -45,6 +45,7 @@ public final class AstralProgress {
         AuramSkills.register(SKILL.getPath(), "Astrosorcerer",
                 "Practice Astrosorcery through starlight, constellations, attunement, and lumen.",
                 id("tome"), 0x344C92);
+        AstralGameplayXp.install();
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(EventPriority.LOWEST, AstralProgress::onBreak);
         bus.addListener(AstralProgress::onPickup);
@@ -115,8 +116,9 @@ public final class AstralProgress {
     }
 
     private static void onBreak(BlockEvent.BreakEvent event) {
-        if (event.getPlayer() instanceof ServerPlayer player && event.getState().is(BlocksAS.AQUAMARINE_SHALE.get())) {
-            discover(player);
+        if (event.getPlayer() instanceof ServerPlayer player) {
+            if (event.getState().is(BlocksAS.AQUAMARINE_SHALE.get())) discover(player);
+            AstralGameplayXp.mined(player, event.getState());
         }
     }
 
@@ -162,6 +164,10 @@ public final class AstralProgress {
         if (player.isShiftKeyDown() && player.tickCount % 20 == 0) AstralAdaptations.inspect(player);
     }
 
+    static void reconcileEnrollment(ServerPlayer player) {
+        if (discovered(player)) enroll(player);
+    }
+
     private static void enroll(ServerPlayer player) {
         var profile = AuramAdapt.profile(player);
         if (profile == null || enrollment == null) return;
@@ -177,7 +183,9 @@ public final class AstralProgress {
     private static void onAltar(RecipeEvent.Altar.End event) {
         var player = online(event.getActiveRecipe().getPlayerUUID());
         var recipe = event.getRecipe().id();
-        if (!eligible(player) || !ASTRA.equals(recipe.getNamespace()) || event.getRecipe().value().getOutputs().isEmpty()) return;
+        if (!eligible(player) || event.getRecipe().value().getOutputs().isEmpty()) return;
+        AstralGameplayXp.altar(player, event.getRecipe().value());
+        if (!ASTRA.equals(recipe.getNamespace())) return;
         markRecipe(player, recipe);
         if (recipe.getPath().startsWith("altar/iridescent_crystal_")) mark(player, "iridescent_tool");
         if (recipe.getPath().startsWith("altar/") && recipe.getPath().endsWith("_artifact_enhance")) {
@@ -190,6 +198,7 @@ public final class AstralProgress {
         if (eligible(player) && !event.getRecipe().value().getOutput().isEmpty()) {
             mark(player, "infused");
             markRecipe(player, event.getRecipe().id());
+            AstralGameplayXp.infusion(player);
         }
     }
 
