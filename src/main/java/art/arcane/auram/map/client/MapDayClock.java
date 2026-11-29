@@ -1,7 +1,7 @@
 package art.arcane.auram.map.client;
 
 final class MapDayClock {
-    private static final double MAX_TICK_CORRECTION = 0.25;
+    private static final double MAX_CATCHUP_PER_TICK = 0.25;
     private static final double CORRECTION_WINDOW = 80;
 
     private boolean advancing;
@@ -21,7 +21,9 @@ final class MapDayClock {
         } else {
             double next = predictedDay + 1;
             double error = (dayTime - next) / CORRECTION_WINDOW;
-            predictedDay = next + Math.max(-MAX_TICK_CORRECTION, Math.min(MAX_TICK_CORRECTION, error));
+            // Catch up gradually when behind. When ahead, slow down as far as a
+            // hold so prolonged low TPS cannot make the map run a whole day ahead.
+            predictedDay = next + Math.max(-1, Math.min(MAX_CATCHUP_PER_TICK, error));
         }
         advancing = daylightCycle;
         previousGameTime = gameTime;

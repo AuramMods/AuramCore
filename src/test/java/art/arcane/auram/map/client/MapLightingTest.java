@@ -76,6 +76,22 @@ public class MapLightingTest {
     }
 
     @Test
+    public void dayClockStaysCloseThroughSustainedLowServerTickRate() {
+        var clock = new MapDayClock();
+        long predicted = 0;
+        int clientTicks = 12_000;
+        for (int tick = 0; tick <= clientTicks; tick++) {
+            // A 5 TPS server sends a sync every 20 server ticks. Vanilla
+            // advances its local clocks by a full tick between those packets.
+            long observed = (tick / 80) * 20L + tick % 80;
+            long next = clock.tick(observed, observed, true);
+            assertTrue(next >= predicted);
+            predicted = next;
+        }
+        assertTrue(predicted < clientTicks / 4L + 160);
+    }
+
+    @Test
     public void noonIsBrightAndMidnightStillHasMapContrast() {
         assertEquals(1F, MapDayClock.brightness(0), 0);
         assertEquals(0.46F, MapDayClock.brightness(0.5F), 0);
