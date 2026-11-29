@@ -1,5 +1,6 @@
 package art.arcane.auram;
 
+import art.arcane.auram.compat.embers.CodexDiscoveryClient;
 import art.arcane.auram.util.ColorHelper;
 import art.arcane.auram.util.ComponentItem;
 import art.arcane.auram.util.RockHost;
@@ -16,7 +17,10 @@ import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.client.event.RegisterTextureAtlasSpriteLoadersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
@@ -28,6 +32,13 @@ public class Client {
     private static final Map<Item, Integer> ROCK_COLOR_CACHE = new HashMap<>();
     private static volatile Map<Item, RockHost> ROCK_HOSTS = Map.of();
     private static final Map<String, Integer> COMPONENT_COLOR_CACHE = new HashMap<>();
+
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        if (ModList.get().isLoaded("embers") && ModList.get().isLoaded("adapt")) {
+            event.enqueueWork(() -> CodexDiscoveryClient.install(MinecraftForge.EVENT_BUS));
+        }
+    }
 
     @SubscribeEvent
     public static void onRegisterGeometry(ModelEvent.RegisterAdditional event) {
