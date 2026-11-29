@@ -21,6 +21,7 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
 import vazkii.botania.common.item.BotaniaItems;
 
 import java.util.List;
+import java.util.Set;
 
 public final class BotaniaProgress {
     public static final ResourceLocation SKILL = ResourceLocation.fromNamespaceAndPath("auram", "elven");
@@ -32,6 +33,9 @@ public final class BotaniaProgress {
             ItemTags.create(id("special_flowers")),
             ItemTags.create(id("floating_flowers")),
             ItemTags.create(id("mini_flowers")));
+    private static final Set<ResourceLocation> DISCOVERY_ADVANCEMENTS = Set.of(
+            id("main/flower_pickup"), id("main/lexicon_use"), id("main/elf_lexicon_pickup"),
+            id("main/elf_portal_open"), id("main/gaia_guardian_kill"), id("challenge/gaia_guardian_hardmode"));
     private static PlayerSection<Enrollment> enrollment;
 
     private BotaniaProgress() {}
@@ -65,7 +69,10 @@ public final class BotaniaProgress {
 
     static boolean advancement(ServerPlayer player, String path) {
         var id = ResourceLocation.tryBuild("botania", path);
-        if (id == null) return false;
+        return id != null && advancement(player, id);
+    }
+
+    private static boolean advancement(ServerPlayer player, ResourceLocation id) {
         var advancement = player.server.getAdvancements().getAdvancement(id);
         return advancement != null && player.getAdvancements().getOrStartProgress(advancement).isDone();
     }
@@ -122,9 +129,11 @@ public final class BotaniaProgress {
                     return;
                 }
             }
-            if (advancement(player, "main/flower_pickup") || advancement(player, "main/lexicon_use")
-                    || advancement(player, "main/elf_portal_open") || advancement(player, "main/gaia_guardian_kill")) {
-                discover(player);
+            for (var advancement : DISCOVERY_ADVANCEMENTS) {
+                if (advancement(player, advancement)) {
+                    discover(player);
+                    return;
+                }
             }
         } else {
             enroll(player);
@@ -133,12 +142,7 @@ public final class BotaniaProgress {
 
     private static void onAdvancement(AdvancementEvent.AdvancementEarnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && !discovered(player)
-                && isProgressAdvancement(event.getAdvancement().getId())) discover(player);
-    }
-
-    private static boolean isProgressAdvancement(ResourceLocation advancement) {
-        return "botania".equals(advancement.getNamespace())
-                && (advancement.getPath().startsWith("main/") || advancement.getPath().startsWith("challenge/"));
+                && DISCOVERY_ADVANCEMENTS.contains(event.getAdvancement().getId())) discover(player);
     }
 
     private static void discover(ServerPlayer player) {
