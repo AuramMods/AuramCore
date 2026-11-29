@@ -44,7 +44,7 @@ public final class AdaptDarkPalette {
     }
 
     public static int card(int rgb, boolean skill, double highlight) {
-        int base = skill ? UiEase.mix(0xff24212f, opaque(rgb), 0.17f) : PAGE;
+        int base = skill ? UiEase.mix(0xff24212f, opaque(rgb), 0.14f) : PAGE;
         return UiEase.mix(base, GOLD, (float) (Math.min(1, Math.max(0, highlight)) * 0.08));
     }
 
