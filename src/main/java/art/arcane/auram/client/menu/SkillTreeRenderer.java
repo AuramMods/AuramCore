@@ -7,6 +7,7 @@ import art.arcane.auram.client.menu.AdaptSkillTree.Node;
 import art.arcane.auram.client.menu.AdaptSkillTree.Viewport;
 import art.arcane.auram.client.menu.SkillTreeLayout.Camera;
 import art.arcane.auram.client.menu.SkillTreeLayout.Point;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -17,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
 
 import java.util.List;
 import java.util.Objects;
@@ -110,6 +112,11 @@ final class SkillTreeRenderer {
                     viewport.top() + 8, 0xffcfdbdf);
         }
         if (hovered != null) tooltip(graphics, hovered, mouseX, mouseY);
+
+        // Item-backed icons write GUI depth above the Adapt book. Keep the tree's color
+        // and give Adapt's foreground a fresh depth buffer.
+        graphics.flush();
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
     }
 
     private static void tooltip(GuiGraphics graphics, Node node, int x, int y) {
