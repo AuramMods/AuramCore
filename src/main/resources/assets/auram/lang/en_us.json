@@ -1,4 +1,7 @@
 {
+  "auram.quest.nomadic.discovery": "Make a Tent Mallet or a tent, or begin working at a campsite",
+  "auram.quest.nomadic.milestone": "Complete the campsite work described below",
+  "auram.quest.nomadic.gear": "Obtain %s",
   "auram.quest.drugs.discovery": "Hold the Psychedelicraft Field Guide or begin workshop fieldwork",
   "auram.quest.drugs.milestone": "Complete the fieldwork described below",
   "auram.quest.drugs.gear": "Obtain %s",
