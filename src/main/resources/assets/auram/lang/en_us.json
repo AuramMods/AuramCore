@@ -1,4 +1,8 @@
 {
+  "auram.quest.trinkster.discovery": "Craft the Experience Crafter, recover a native essence, or equip a named Fancy Trinket",
+  "auram.quest.trinkster.milestone": "Complete the Fancy Trinkets fieldwork described below",
+  "auram.quest.trinkster.gear": "Obtain %s",
+  "auram.quest.trinkster.variant": "Obtain %s",
   "auram.quest.nuclear.discovery": "Hold NuclearCraft’s guide or start authentic workshop fieldwork",
   "auram.quest.nuclear.milestone": "Complete the NuclearCraft fieldwork described below",
   "auram.quest.nuclear.gear": "Obtain %s",
