@@ -47,6 +47,8 @@ import art.arcane.auram.compat.pneumatics.PneumaticsMilestoneTask;
 import art.arcane.auram.compat.pneumatics.PneumaticsProgress;
 import art.arcane.auram.compat.nuclear.NuclearMilestoneTask;
 import art.arcane.auram.compat.nuclear.NuclearProgress;
+import art.arcane.auram.compat.storagous.StoragousMilestoneTask;
+import art.arcane.auram.compat.storagous.StoragousProgress;
 import art.arcane.auram.compat.chef.ChefMilestoneTask;
 import art.arcane.auram.compat.chef.ChefProgress;
 import art.arcane.auram.compat.trinkster.TrinksterMilestoneTask;
@@ -236,7 +238,9 @@ public class Auram {
                 if (fancyTrinketsLoaded) TrinksterProgress.install();
                 boolean farmersDelightLoaded = ModList.get().isLoaded("farmersdelight");
                 if (farmersDelightLoaded) ChefProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded, fancyTrinketsLoaded, farmersDelightLoaded);
+                boolean refinedStorageLoaded = ModList.get().isLoaded("refinedstorage");
+                if (refinedStorageLoaded) StoragousProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded, fancyTrinketsLoaded, farmersDelightLoaded, refinedStorageLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -268,6 +272,7 @@ public class Auram {
                 if (questsLoaded && nuclearcraftLoaded) NuclearMilestoneTask.register();
                 if (questsLoaded && fancyTrinketsLoaded) TrinksterMilestoneTask.register();
                 if (questsLoaded && farmersDelightLoaded) ChefMilestoneTask.register();
+                if (questsLoaded && refinedStorageLoaded) StoragousMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }

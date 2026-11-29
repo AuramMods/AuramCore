@@ -200,6 +200,7 @@ dependencies {
     compileOnly(fg.deobf('curse.maven:common-capabilities-247007:7229322') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:fancy-trinkets:cGuOaXzf') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:farmers-delight:8rPF1pFi') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:refined-storage-243076:4844585') { transitive = false })
     compileOnly(fg.deobf('curse.maven:mcjtylib-233105:6586028') { transitive = false })
     compileOnly(fg.deobf('auram.releases:nuclearcraft:2o.9.7-forge') { transitive = false })
     compileOnly(fg.deobf('curse.maven:pneumaticcraft-repressurized-281849:7307654') { transitive = false })

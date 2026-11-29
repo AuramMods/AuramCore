@@ -1,4 +1,7 @@
 {
+  "auram.quest.storagous.discovery": "Craft a Refined Storage device or operate a working storage network",
+  "auram.quest.storagous.milestone": "Complete the Refined Storage fieldwork described below",
+  "auram.quest.storagous.gear": "Obtain %s",
   "auram.quest.chef.discovery": "Craft Farmer’s Delight equipment, harvest a crop, or prepare food from the mod",
   "auram.quest.chef.milestone": "Complete the Farmer’s Delight fieldwork described below",
   "auram.quest.chef.gear": "Obtain %s",
