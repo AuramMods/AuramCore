@@ -128,6 +128,7 @@ repositories {
             includeModule "maven.modrinth", "brandons-core"
             includeModule "maven.modrinth", "draconic-evolution"
             includeModule "maven.modrinth", "butchery"
+            includeModule "maven.modrinth", "psi"
             includeModule "maven.modrinth", "mystical-agriculture"
             includeModule "maven.modrinth", "mystical-agradditions"
             includeModule "maven.modrinth", "cucumber"
@@ -185,6 +186,7 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:brandons-core:qFTHdrDH') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:draconic-evolution:YR33MHbk') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:butchery:S1yv9ghB') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:psi:PVwCHaWy') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:mystical-agriculture:L4VoS46I') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:mystical-agradditions:48qKWNA7') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:cucumber:xnLznSfT') { transitive = false })

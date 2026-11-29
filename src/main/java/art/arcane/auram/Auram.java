@@ -39,6 +39,8 @@ import art.arcane.auram.compat.projectred.ElectricianMilestoneTask;
 import art.arcane.auram.compat.projectred.ElectricianProgress;
 import art.arcane.auram.compat.mysticism.MysticismMilestoneTask;
 import art.arcane.auram.compat.mysticism.MysticismProgress;
+import art.arcane.auram.compat.psionic.PsionicMilestoneTask;
+import art.arcane.auram.compat.psionic.PsionicProgress;
 import art.arcane.auram.compat.create.progression.CreationistMilestoneTask;
 import art.arcane.auram.compat.create.progression.CreationistProgress;
 import art.arcane.auram.compat.ars.ArsProgress;
@@ -212,7 +214,9 @@ public class Auram {
                 if (projectRedLoaded) ElectricianProgress.install();
                 boolean mysticalLoaded = ModList.get().isLoaded("mysticalagriculture");
                 if (mysticalLoaded) MysticismProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded);
+                boolean psiLoaded = ModList.get().isLoaded("psi");
+                if (psiLoaded) PsionicProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -238,6 +242,7 @@ public class Auram {
                 if (questsLoaded && butcheryLoaded) ButcherMilestoneTask.register();
                 if (questsLoaded && projectRedLoaded) ElectricianMilestoneTask.register();
                 if (questsLoaded && mysticalLoaded) MysticismMilestoneTask.register();
+                if (questsLoaded && psiLoaded) PsionicMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }

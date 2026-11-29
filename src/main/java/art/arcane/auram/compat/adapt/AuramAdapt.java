@@ -22,6 +22,7 @@ import art.arcane.auram.compat.draconicevolution.DraconicProgress;
 import art.arcane.auram.compat.butchery.ButcherProgress;
 import art.arcane.auram.compat.projectred.ElectricianProgress;
 import art.arcane.auram.compat.mysticism.MysticismProgress;
+import art.arcane.auram.compat.psionic.PsionicProgress;
 import art.arcane.auram.compat.create.progression.CreationistProgress;
 import art.arcane.auram.compat.astral.AstralProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
@@ -38,7 +39,7 @@ import java.util.UUID;
 public final class AuramAdapt {
     private AuramAdapt() {}
 
-    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded, boolean embersLoaded, boolean malumLoaded, boolean arsLoaded, boolean enderIoLoaded, boolean archiveLoaded, boolean imperiumLoaded, boolean nouveauLoaded, boolean mekanismLoaded, boolean tinkersLoaded, boolean tomsLoaded, boolean apotheosisLoaded, boolean industrialForegoingLoaded, boolean createLoaded, boolean bewitchmentLoaded, boolean draconicLoaded, boolean butcheryLoaded, boolean projectRedLoaded, boolean mysticalLoaded) {
+    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded, boolean embersLoaded, boolean malumLoaded, boolean arsLoaded, boolean enderIoLoaded, boolean archiveLoaded, boolean imperiumLoaded, boolean nouveauLoaded, boolean mekanismLoaded, boolean tinkersLoaded, boolean tomsLoaded, boolean apotheosisLoaded, boolean industrialForegoingLoaded, boolean createLoaded, boolean bewitchmentLoaded, boolean draconicLoaded, boolean butcheryLoaded, boolean projectRedLoaded, boolean mysticalLoaded, boolean psiLoaded) {
         AdaptApi.addons().install(new AdaptAddon() {
             @Override
             public String namespace() {
@@ -78,7 +79,8 @@ public final class AuramAdapt {
                 if (butcheryLoaded) ButcherProgress.register(registrar);
                 if (projectRedLoaded) ElectricianProgress.register(registrar);
                 if (mysticalLoaded) MysticismProgress.register(registrar);
-                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded || imperiumLoaded || nouveauLoaded || mekanismLoaded || tinkersLoaded || tomsLoaded || apotheosisLoaded || industrialForegoingLoaded || createLoaded || bewitchmentLoaded || draconicLoaded || butcheryLoaded || projectRedLoaded || mysticalLoaded) {
+                if (psiLoaded) PsionicProgress.register(registrar);
+                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded || imperiumLoaded || nouveauLoaded || mekanismLoaded || tinkersLoaded || tomsLoaded || apotheosisLoaded || industrialForegoingLoaded || createLoaded || bewitchmentLoaded || draconicLoaded || butcheryLoaded || projectRedLoaded || mysticalLoaded || psiLoaded) {
                     registrar.assets(AssetBundle.resources(AuramAdapt.class, "adapt-assets/auram"));
                 }
             }

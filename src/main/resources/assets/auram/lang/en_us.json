@@ -1,4 +1,7 @@
 {
+  "auram.quest.psionic.discovery": "Hold the Encyclopaedia Psionica or complete your first Psi operation",
+  "auram.quest.psionic.gear": "Make, find, or carry: %s",
+  "auram.quest.psionic.milestone": "Perform the Psi work described below",
   "auram.quest.mysticism.discovery": "Discover Mystical Agriculture",
   "auram.quest.mysticism.milestone": "Complete the Mystical Agriculture fieldwork below",
   "auram.quest.mysticism.gear": "Obtain %s",
