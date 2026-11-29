@@ -16,7 +16,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (optionalTarget == null) return true;
         try {
             var provider = MixinService.getService().getBytecodeProvider();
-            if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")) {
+            if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")
+                    || mixinClassName.startsWith("art.arcane.auram.mixin.astral.")) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
@@ -44,6 +45,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String optionalTarget(String mixinClassName) {
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.astral.")) {
+            return "hellfirepvp.astralsorcery.common.research.ResearchManager";
+        }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.skillassign.")) {
             return "art.arcane.adapt.api.AdaptApi";
         }

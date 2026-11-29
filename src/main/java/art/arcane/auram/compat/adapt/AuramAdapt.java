@@ -5,6 +5,7 @@ import art.arcane.adapt.api.addon.AdaptAddon;
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.platform.entity.PlayerRef;
+import art.arcane.auram.compat.astral.AstralProgress;
 import art.arcane.auram.compat.quests.AdaptQuestProgress;
 import art.arcane.auram.compat.thaumcraft.ThaumcraftProgress;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,7 +16,7 @@ import java.util.UUID;
 public final class AuramAdapt {
     private AuramAdapt() {}
 
-    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded) {
+    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded) {
         AdaptApi.addons().install(new AdaptAddon() {
             @Override
             public String namespace() {
@@ -27,6 +28,7 @@ public final class AuramAdapt {
                 AuramSkills.registerContent(registrar);
                 if (questsLoaded) AdaptQuestProgress.register(registrar);
                 if (thaumaturgeLoaded) ThaumcraftProgress.register(registrar);
+                if (astralLoaded) AstralProgress.register(registrar);
             }
         });
     }

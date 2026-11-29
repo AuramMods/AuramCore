@@ -6,6 +6,10 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "auram.refmap.json",
   "mixins": [
+    "astral.CrystalWearMixin",
+    "astral.GatewayArrivalMixin",
+    "astral.InfusionDurationMixin",
+    "astral.PerkExperienceMixin",
     "fastanim.MathHelperMixin",
     "fastanim.entity.AbstractHorseEntityMixin",
     "fastanim.entity.AllayEntityMixin",

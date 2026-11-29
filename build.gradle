@@ -82,6 +82,15 @@ repositories {
         metadataSources { artifact() }
         content { includeModule 'auram.releases', 'thaumaturge' }
     }
+    ivy {
+        name = 'Astral Sorcery Forge releases'
+        url = 'https://github.com/AuramMods/AstralSorcery/releases/download'
+        patternLayout {
+            artifact 'v[revision]+forge.1.20.1/astralsorcery-[revision]+forge.1.20.1.[ext]'
+        }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'astralsorcery' }
+    }
     maven {
         url = "https://maven.ftb.dev/releases"
         content { includeGroup "dev.ftb.mods" }
@@ -142,6 +151,7 @@ dependencies {
     compileOnly fg.deobf('curse.maven:tinkers-construct-74072:7449219')
     compileOnly fg.deobf('curse.maven:mantle-74924:7414488')
     compileOnly fg.deobf('auram.releases:thaumaturge:1.1.17')
+    compileOnly(fg.deobf('auram.releases:astralsorcery:2.0.11') { transitive = false })
     compileOnly fg.deobf('maven.modrinth:mekanism:uxe1WQp4')
     compileOnly fg.deobf('curse.maven:botania-225643:6870713')
     // Lucent stays optional at runtime. These mixins only use its own Java types.
