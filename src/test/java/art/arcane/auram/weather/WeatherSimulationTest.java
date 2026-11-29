@@ -75,25 +75,26 @@ public class WeatherSimulationTest {
 
     @Test(timeout = 10000)
     public void aBoostReschedulesTheWorkerAndChasesAtTheFullStepSize() throws Exception {
-        var players = List.of(new WeatherSweep.Center(0, 0));
+        var center = new WeatherSweep.Center(0, 2);
+        var players = List.of(center);
         long wet = WeatherClimate.pack(64, 0.9f, 0.7f, true, false, false);
         var climate = new WeatherClimate(wet, wet, wet, wet);
         try (var simulation = new WeatherSimulation(world.getRoot().toPath(), 3, null)) {
-            simulation.capture(0, 0, climate);
-            simulation.input(new WeatherSimulation.Input(players, 20_000, 0, 5, 10_000, 0.15,
+            simulation.capture(center.x(), center.z(), climate);
+            simulation.input(new WeatherSimulation.Input(players, 20_000, 0, 5, 1_000, 0.75,
                     true, List.of(), WeatherSpeed.NORMAL));
-            float initialHumidity = awaitCell(simulation, 0, 0).sample().humidity();
+            float initialHumidity = awaitCell(simulation, center.x(), center.z()).sample().humidity();
 
             var speed = WeatherSpeed.NORMAL.change(10, 5, System.nanoTime());
-            simulation.input(new WeatherSimulation.Input(players, 8_000, 0, 5, 10_000, 0.15,
+            simulation.input(new WeatherSimulation.Input(players, 8_000, 0, 5, 1_000, 0.75,
                     true, List.of(), speed));
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(800);
             while (simulation.stats().multiplier() != 10 && System.nanoTime() < deadline) {
                 Thread.sleep(10);
             }
             assertEquals(10, simulation.stats().multiplier(), 0);
-            assertEquals(1_000, simulation.stats().intervalMillis());
-            assertTrue(initialHumidity - simulation.cell(0, 0).sample().humidity() > 0.08f);
+            assertEquals(100, simulation.stats().intervalMillis());
+            assertTrue(initialHumidity - simulation.cell(center.x(), center.z()).sample().humidity() > 0.08f);
         }
     }
 
