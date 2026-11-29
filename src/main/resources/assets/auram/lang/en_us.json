@@ -1,4 +1,7 @@
 {
+  "auram.quest.occult.discovery": "Hold the Dictionary of Spirits or begin Occultism fieldwork",
+  "auram.quest.occult.milestone": "Complete the spirit work described below",
+  "auram.quest.occult.gear": "Obtain %s",
   "auram.quest.nomadic.discovery": "Make a Tent Mallet or a tent, or begin working at a campsite",
   "auram.quest.nomadic.milestone": "Complete the campsite work described below",
   "auram.quest.nomadic.gear": "Obtain %s",

@@ -165,6 +165,8 @@ repositories {
             includeModule "maven.modrinth", "cb-multipart"
             includeModule "maven.modrinth", "ae2"
             includeModule "maven.modrinth", "immersiveengineering"
+            includeModule "maven.modrinth", "occultism"
+            includeModule "maven.modrinth", "smartbrainlib"
             includeModule "maven.modrinth", "fancy-trinkets"
             includeModule "maven.modrinth", "farmers-delight"
             includeModule "maven.modrinth", "hexerei"
@@ -222,6 +224,8 @@ dependencies {
     compileOnly(fg.deobf('auram.releases:qcraft:1.2.3') { transitive = false })
     compileOnly(fg.deobf('auram.releases:psychedelicraft:1.20.1-port.5') { transitive = false })
     compileOnly(fg.deobf('curse.maven:nomadic-tents-238794:6155502') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:occultism:jzJh1NvL') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:smartbrainlib:YkeJNm33') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:immersiveengineering:WUzj4tgJ') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:fancy-trinkets:cGuOaXzf') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:farmers-delight:8rPF1pFi') { transitive = false })
