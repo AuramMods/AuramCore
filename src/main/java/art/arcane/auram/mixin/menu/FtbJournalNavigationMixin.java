@@ -57,7 +57,7 @@ abstract class FtbJournalNavigationMixin extends BaseScreen {
         var window = client.getWindow();
         double mouseX = client.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth();
         double mouseY = client.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight();
-        var target = view.wheel(targetZoom, wheel, mouseX - questPanel.getX(), mouseY - questPanel.getY());
+        var target = view.wheel(targetZoom, wheel, mouseX, mouseY, questPanel);
         if (target.zoom() != targetZoom) auram$camera = new JournalCamera.Transition(view, target, now);
     }
 

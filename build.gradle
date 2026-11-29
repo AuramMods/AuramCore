@@ -130,7 +130,9 @@ dependencies {
     compileOnly(fg.deobf('dev.ftb.mods:ftb-essentials-forge:2001.2.3') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:waystones:Z7sBfgIR') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:balm:8rz04Kha') { transitive = false })
-    compileOnly(fg.deobf('dev.ftb.mods:ftb-library-forge:2001.2.12') { transitive = false })
+    def ftbLibrary = 'dev.ftb.mods:ftb-library-forge:2001.2.12'
+    compileOnly(fg.deobf(ftbLibrary) { transitive = false })
+    testImplementation(fg.deobf(ftbLibrary) { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-teams-forge:2001.3.1') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-quests-forge:2001.4.17') { transitive = false })
     compileOnly fg.deobf('curse.maven:malum-484064:6646111')

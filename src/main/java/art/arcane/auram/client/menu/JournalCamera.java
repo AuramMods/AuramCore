@@ -1,6 +1,7 @@
 package art.arcane.auram.client.menu;
 
 import art.arcane.auram.map.client.MapAnimation;
+import dev.ftb.mods.ftblibrary.ui.Panel;
 import net.minecraft.util.Mth;
 
 public final class JournalCamera {
@@ -11,7 +12,12 @@ public final class JournalCamera {
     private JournalCamera() {}
 
     public record View(double zoom, double scrollX, double scrollY) {
-        public View wheel(double targetZoom, double wheel, double mouseX, double mouseY) {
+        public View wheel(double targetZoom, double wheel, double screenMouseX, double screenMouseY, Panel viewport) {
+            // FTB shifts the panel to its scrolled origin while dispatching mouse input.
+            // Use the fixed viewport origin so the camera applies the scroll only once.
+            var parent = viewport.getParent();
+            double mouseX = screenMouseX - parent.getX() - viewport.getPosX();
+            double mouseY = screenMouseY - parent.getY() - viewport.getPosY();
             double next = Mth.clamp(MapAnimation.wheelZoom(targetZoom, wheel), MIN_ZOOM, MAX_ZOOM);
             double ratio = next / zoom;
             return new View(next, (scrollX + mouseX) * ratio - mouseX, (scrollY + mouseY) * ratio - mouseY);

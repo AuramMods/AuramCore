@@ -1,5 +1,6 @@
 package art.arcane.auram.client.menu;
 
+import dev.ftb.mods.ftblibrary.ui.Panel;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -8,21 +9,58 @@ import static org.junit.Assert.assertTrue;
 
 public class JournalCameraTest {
     @Test
-    public void zoomAnchorsAnOffCenterCursorEvenOutsideTheNativeScrollRange() {
-        var start = new JournalCamera.View(16, -250, 110);
-        double mouseX = 511.75;
-        double mouseY = 83.25;
-        var target = start.wheel(16, -2.5, mouseX, mouseY);
-        var transition = new JournalCamera.Transition(start, target, 0);
-        assertTrue(target.scrollX() < start.scrollX());
+    public void wheelDispatchKeepsTheRenderedQuestAtTheCursorWithFtbScrollOffsetsEnabled() {
+        var start = new JournalCamera.View(16, -250.5, 3110.75);
+        int screenX = 8;
+        int screenY = 31;
+        int panelX = 20;
+        int panelY = 1;
+        double cursorX = 511.75;
+        double cursorY = 83.25;
+        var root = new Panel(null) {
+            @Override public int getX() { return screenX; }
+            @Override public int getY() { return screenY; }
+            @Override public void addWidgets() {}
+            @Override public void alignWidgets() {}
+        };
+        class QuestCanvas extends Panel {
+            private JournalCamera.View target;
 
-        for (long now : new long[] {0, 100_000_000, 500_000_000, 999_999_999, 1_000_000_000}) {
-            var view = transition.at(now);
-            double ratio = view.zoom() / start.zoom();
-            assertEquals(mouseX, (start.scrollX() + mouseX) * ratio - view.scrollX(), 1e-9);
-            assertEquals(mouseY, (start.scrollY() + mouseY) * ratio - view.scrollY(), 1e-9);
+            QuestCanvas() {
+                super(root);
+                setPos(panelX, panelY);
+                setScrollX(start.scrollX());
+                setScrollY(start.scrollY());
+            }
+
+            @Override public void addWidgets() {}
+            @Override public void alignWidgets() {}
+
+            @Override
+            public boolean scrollPanel(double wheel) {
+                // Assert that the real FTB dispatch has temporarily applied both scroll offsets.
+                assertEquals(screenX + panelX + (int) -start.scrollX(), getX());
+                assertEquals(screenY + panelY + (int) -start.scrollY(), getY());
+                target = start.wheel(16, wheel, cursorX, cursorY, this);
+                return true;
+            }
         }
-        assertSame(target, transition.at(1_000_000_000));
+        var canvas = new QuestCanvas();
+        root.add(canvas);
+
+        for (double wheel : new double[] {-2.5, 1.5}) {
+            assertTrue(root.mouseScrolled(wheel));
+            var transition = new JournalCamera.Transition(start, canvas.target, 0);
+            double questX = cursorX - screenX - panelX + start.scrollX();
+            double questY = cursorY - screenY - panelY + start.scrollY();
+            for (long now : new long[] {0, 100_000_000, 500_000_000, 999_999_999, 1_000_000_000}) {
+                var view = transition.at(now);
+                double ratio = view.zoom() / start.zoom();
+                assertEquals(cursorX, screenX + panelX + questX * ratio - view.scrollX(), 1e-9);
+                assertEquals(cursorY, screenY + panelY + questY * ratio - view.scrollY(), 1e-9);
+            }
+            assertSame(canvas.target, transition.at(1_000_000_000));
+        }
     }
 
     @Test
