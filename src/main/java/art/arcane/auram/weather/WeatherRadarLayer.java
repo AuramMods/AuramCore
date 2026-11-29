@@ -5,11 +5,20 @@ public enum WeatherRadarLayer {
     HUMIDITY("H", "humidity", 0xff46d7bb),
     PRESSURE("P", "pressure", 0xffdfa861),
     WIND("W", "wind", 0xffadd0fa),
-    PRECIPITATION("R", "precipitation", 0xff7faaff);
+    PRECIPITATION("R", "precipitation", 0xff7faaff),
+    HABOOB("S", "haboob", 0xffdfa66a);
 
     public final String letter;
     public final String titleKey;
     public final int accent;
+
+    public boolean available(boolean atum) {
+        return switch (this) {
+            case HUMIDITY, PRECIPITATION -> !atum;
+            case HABOOB -> atum;
+            default -> true;
+        };
+    }
 
     WeatherRadarLayer(String letter, String key, int accent) {
         this.letter = letter;

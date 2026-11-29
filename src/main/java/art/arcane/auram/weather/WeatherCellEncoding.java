@@ -13,7 +13,7 @@ public final class WeatherCellEncoding {
         }
         var sample = cell.sample();
         return VALID | (cell.snow() ? SNOW : 0)
-                | (packedUnit(cell.precipitation()) << 24)
+                | (packedUnit(Math.max(cell.precipitation(), cell.haboob())) << 24)
                 | (packedUnit(sample.humidity()) << 18)
                 | (packedUnit(sample.pressure()) << 12)
                 | (packedWind(sample.windZ()) << 6)
@@ -52,7 +52,15 @@ public final class WeatherCellEncoding {
         return ((cell >>> 18) & MASK) / (float) MASK;
     }
 
+    public static float haboob(int cell) {
+        return eventStrength(cell);
+    }
+
     public static float precipitation(int cell) {
+        return eventStrength(cell);
+    }
+
+    private static float eventStrength(int cell) {
         return ((cell >>> 24) & MASK) / (float) MASK;
     }
 }

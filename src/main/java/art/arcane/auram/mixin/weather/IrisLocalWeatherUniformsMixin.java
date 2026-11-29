@@ -13,7 +13,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class IrisLocalWeatherUniformsMixin {
     @Inject(method = "getRainStrength", at = @At("HEAD"), cancellable = true)
     private static void auram$localRainStrength(CallbackInfoReturnable<Float> callback) {
-        if ("AuramBliss".equals(Iris.getCurrentPackName()) && WeatherClient.hasWeather()) {
+        if (!"AuramBliss".equals(Iris.getCurrentPackName())) return;
+        if (WeatherClient.hasAtumWeather()) {
+            callback.setReturnValue(0f);
+        } else if (WeatherClient.hasWeather()) {
             var camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             callback.setReturnValue(WeatherClient.shaderPrecipitation(camera.x, camera.z));
         }

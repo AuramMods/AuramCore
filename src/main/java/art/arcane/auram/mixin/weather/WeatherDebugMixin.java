@@ -1,6 +1,7 @@
 package art.arcane.auram.mixin.weather;
 
 import art.arcane.auram.weather.OverworldWeather;
+import art.arcane.auram.weather.WeatherNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
 import net.minecraft.network.chat.Component;
@@ -37,7 +38,9 @@ abstract class WeatherDebugMixin {
     @Unique
     private static String auram$weatherLine() {
         Minecraft client = Minecraft.getInstance();
-        return client.level != null && client.level.dimension() == Level.OVERWORLD
-                ? OverworldWeather.debugLine(client.getSingleplayerServer()) : null;
+        if (client.level == null) return null;
+        var dimension = client.level.dimension();
+        if (dimension.equals(WeatherNetwork.ATUM)) return OverworldWeather.debugLine(client.getSingleplayerServer(), true);
+        return dimension == Level.OVERWORLD ? OverworldWeather.debugLine(client.getSingleplayerServer(), false) : null;
     }
 }

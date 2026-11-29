@@ -17,11 +17,14 @@ public final class WeatherCommands {
     private static final int DEFAULT_RADIUS = 5;
     private static final int DEFAULT_DURATION = 45;
     private static final SimpleCommandExceptionType UNAVAILABLE =
-            new SimpleCommandExceptionType(Component.literal("Overworld weather is unavailable or has too many active modifiers."));
+            new SimpleCommandExceptionType(Component.literal("Local weather is unavailable or has too many active modifiers."));
     private static final SimpleCommandExceptionType WEATHER_DISABLED =
-            new SimpleCommandExceptionType(Component.literal("Overworld weather is unavailable or disabled."));
+            new SimpleCommandExceptionType(Component.literal("Local weather is unavailable or disabled."));
     private static final SimpleCommandExceptionType CLIENT_REQUIRED =
             new SimpleCommandExceptionType(Component.literal("Personal shader weather requires AuramCore on the client."));
+
+    private static final SimpleCommandExceptionType ATUM_DRY =
+            new SimpleCommandExceptionType(Component.literal("Atum's haboobs respond to pressure and wind."));
 
     private enum Field {
         HUMIDITY, PRESSURE, PRECIPITATION, WIND
@@ -69,6 +72,8 @@ public final class WeatherCommands {
             throws CommandSyntaxException {
         var source = context.getSource();
         var player = source.getPlayerOrException();
+        if (player.serverLevel().dimension().equals(WeatherNetwork.ATUM)
+                && (field == Field.HUMIDITY || field == Field.PRECIPITATION)) throw ATUM_DRY.create();
         var chunk = player.chunkPosition();
         float change = field == Field.WIND ? 0 : FloatArgumentType.getFloat(context, "change") / 100f;
         float windX = field == Field.WIND ? FloatArgumentType.getFloat(context, "x") / 100f : 0;
@@ -89,11 +94,11 @@ public final class WeatherCommands {
         var source = context.getSource();
         float multiplier = FloatArgumentType.getFloat(context, "multiplier");
         int seconds = IntegerArgumentType.getInteger(context, "seconds");
-        if (!OverworldWeather.setSpeed(source.getServer(), multiplier, seconds)) {
+        if (!OverworldWeather.setSpeed(source.getLevel(), multiplier, seconds)) {
             throw WEATHER_DISABLED.create();
         }
         source.sendSuccess(() -> Component.literal(multiplier == 1 ? "Restored normal weather speed."
-                : "Overworld weather is running at " + multiplier + "x for " + seconds + " seconds."), true);
+                : "Local weather is running at " + multiplier + "x for " + seconds + " seconds."), true);
         return 1;
     }
 

@@ -84,7 +84,7 @@ public final class WeatherTexture {
     }
 
     public static void prepareFrame() {
-        hasField = WeatherClient.hasWeather();
+        hasField = WeatherClient.hasField();
         active = hasField && !WeatherClient.clear;
         if (!hasField) {
             if (texture != 0) {

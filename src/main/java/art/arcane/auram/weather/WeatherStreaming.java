@@ -23,8 +23,8 @@ final class WeatherStreaming {
         private int cursor;
         private final Long2ObjectOpenHashMap<WeatherNetwork.Tile> delivered = new Long2ObjectOpenHashMap<>();
 
-        private void move(ServerPlayer player, int x, int z, int radius, int interval) {
-            var next = new WeatherNetwork.Window(WINDOWS.incrementAndGet(), x, z, radius, interval);
+        private void move(ServerPlayer player, int x, int z, int radius, int interval, boolean atum) {
+            var next = new WeatherNetwork.Window(WINDOWS.incrementAndGet(), x, z, radius, interval, atum);
             int minX = Math.floorDiv(x - radius, SIZE);
             int maxX = Math.floorDiv(x + radius, SIZE);
             int minZ = Math.floorDiv(z - radius, SIZE);
@@ -44,14 +44,14 @@ final class WeatherStreaming {
                 delivered.keySet().removeIf(key -> WeatherSweep.x(key) < minX || WeatherSweep.x(key) > maxX
                         || WeatherSweep.z(key) < minZ || WeatherSweep.z(key) > maxZ);
                 cursor %= tiles.length;
-                next = new WeatherNetwork.Window(window.id(), x, z, radius, interval);
+                next = new WeatherNetwork.Window(window.id(), x, z, radius, interval, atum);
             }
             window = next;
             WeatherNetwork.send(player, window);
         }
     }
 
-    void tick(List<ServerPlayer> players, WeatherSimulation simulation, int radius, int interval) {
+    void tick(List<ServerPlayer> players, WeatherSimulation simulation, int radius, int interval, boolean atum) {
         views.keySet().removeIf(id -> players.stream().noneMatch(player -> player.getUUID().equals(id)));
         for (ServerPlayer player : players) {
             if (!WeatherNetwork.supported(player)) {
@@ -61,16 +61,16 @@ final class WeatherStreaming {
             var pos = player.chunkPosition();
             if (view.window == null || view.window.x() != pos.x || view.window.z() != pos.z
                     || view.window.radius() != radius || view.window.interval() != interval) {
-                view.move(player, pos.x, pos.z, radius, interval);
+                view.move(player, pos.x, pos.z, radius, interval, atum);
             }
             sendTiles(player, simulation, view);
         }
     }
 
-    void reset(List<ServerPlayer> players) {
+    void reset(List<ServerPlayer> players, boolean atum) {
         for (ServerPlayer player : players) {
             if (views.containsKey(player.getUUID())) {
-                WeatherNetwork.send(player, new WeatherNetwork.Window(WINDOWS.incrementAndGet(), 0, 0, 0, 0));
+                WeatherNetwork.send(player, new WeatherNetwork.Window(WINDOWS.incrementAndGet(), 0, 0, 0, 0, atum));
             }
         }
         views.clear();

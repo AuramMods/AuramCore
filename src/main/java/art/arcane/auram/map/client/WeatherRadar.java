@@ -1,6 +1,7 @@
 package art.arcane.auram.map.client;
 
 import art.arcane.auram.AuramConfig;
+import art.arcane.auram.weather.WeatherNetwork;
 import art.arcane.auram.weather.WeatherRadarLayer;
 import art.arcane.auram.weather.client.WeatherClient;
 import art.arcane.auram.weather.client.WeatherRadarTexture;
@@ -44,7 +45,8 @@ public final class WeatherRadar extends Widget {
 
     @Override
     public boolean shouldDraw() {
-        return map.currentDimension().equals(Level.OVERWORLD)
+        var view = WeatherClient.radarWindow();
+        return view != null && map.currentDimension().equals(view.dimension())
                 && WeatherRadarTexture.visibleLayer() != WeatherRadarLayer.OFF;
     }
 
@@ -73,7 +75,10 @@ public final class WeatherRadar extends Widget {
         return new Button(map, Component.translatable(candidate.titleKey), Icon.empty()) {
             @Override
             public boolean shouldDraw() {
-                return map.currentDimension().equals(Level.OVERWORLD) && WeatherRadarTexture.canUse();
+                var dimension = map.currentDimension();
+                boolean atum = dimension.equals(WeatherNetwork.ATUM);
+                return (atum || dimension.equals(Level.OVERWORLD)) && candidate.available(atum)
+                        && WeatherRadarTexture.canUse();
             }
 
             @Override

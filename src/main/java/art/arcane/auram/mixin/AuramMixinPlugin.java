@@ -42,6 +42,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     && !optionalTarget.equals(targetClassName)) {
                 provider.getClassNode(targetClassName);
             }
+            if (mixinClassName.equals("art.arcane.auram.mixin.weather.AtumStormFogMixin")) {
+                provider.getClassNode("net.irisshaders.iris.api.v0.IrisApi");
+            }
             ClassNode dependency = provider.getClassNode(optionalTarget);
             if (mixinClassName.equals("art.arcane.auram.mixin.psychedelicraft.JeiFluidFocusMixin")) {
                 return dependency.methods.stream().noneMatch(method ->
@@ -130,6 +133,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("art.arcane.auram.mixin.derenderpatcher.BlissTool")
                 || mixinClassName.equals("art.arcane.auram.mixin.derenderpatcher.ShaderCompatAccess")) {
             return "com.derenderpatcher.compat.ShaderCompat";
+        }
+        if (mixinClassName.equals("art.arcane.auram.mixin.weather.AtumStormFogMixin")) {
+            return "com.teammetallurgy.atum.client.ClientEvents";
         }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.vapor.")
                 || mixinClassName.startsWith("art.arcane.auram.mixin.weather.Iris")) {

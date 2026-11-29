@@ -318,6 +318,7 @@
     "weather.WeatherDebugMixin",
     "weather.ClientWeatherRendererMixin",
     "weather.IrisLocalWeatherUniformsMixin",
+    "weather.AtumStormFogMixin",
     "apotheosis.BossSpawnBeamMixin",
     "fastanim.AllayEntityModelMixin",
     "fastanim.ArmorStandArmorEntityModelMixin",

@@ -33,6 +33,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = Auram.MODID)
 public final class OverworldWeather {
     private static volatile Session active;
+    private static volatile Session activeAtum;
 
     private record Session(ServerLevel level, WeatherSimulation simulation, WeatherStreaming streaming,
                            List<OwnedAnomaly> anomalies, WeatherSpeed speed) {}
@@ -47,7 +48,12 @@ public final class OverworldWeather {
 
     @SubscribeEvent
     public static void onLevelLoad(LevelEvent.Load event) {
-        if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        if (level.dimension().equals(WeatherNetwork.ATUM)) {
+            var path = level.getServer().getWorldPath(LevelResource.ROOT).resolve("auram-weather").resolve("atum");
+            activeAtum = new Session(level, new WeatherSimulation(path, level.getSeed() ^ 0x3b21a943ec270f72L, null, true),
+                    new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
+        } else if (level.dimension() == Level.OVERWORLD) {
             var root = level.getServer().getWorldPath(LevelResource.ROOT);
             var path = root.resolve("auram-weather").resolve("overworld");
             Map<ResourceLocation, WeatherClimate.BiomeSurface> climate = new HashMap<>();
@@ -66,15 +72,16 @@ public final class OverworldWeather {
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
-        Session session = active;
-        if (event.phase != TickEvent.Phase.END || session == null || session.level.getServer() != event.getServer()) {
-            return;
-        }
-        var level = session.level;
+        if (event.phase != TickEvent.Phase.END) return;
         var config = WeatherSettings.forServer(event.getServer());
-        if (config == null) {
-            return;
-        }
+        if (config == null) return;
+        tick(active, event.getServer(), config, false);
+        tick(activeAtum, event.getServer(), config, true);
+    }
+
+    private static void tick(Session session, MinecraftServer server, WeatherSettings config, boolean atum) {
+        if (session == null || session.level.getServer() != server) return;
+        var level = session.level;
         var centers = level.players().stream().map(player -> player.chunkPosition())
                 .map(pos -> new WeatherSweep.Center(pos.x, pos.z)).toList();
         session.anomalies.removeIf(entry -> entry.anomaly.expiresAt() <= level.getGameTime());
@@ -86,9 +93,9 @@ public final class OverworldWeather {
                 radius, interval, config.chase(), enabled, anomalies, session.speed));
         if (enabled) {
             int streamInterval = session.speed.intervalMillis(interval, System.nanoTime());
-            session.streaming.tick(level.players(), session.simulation, radius, streamInterval);
+            session.streaming.tick(level.players(), session.simulation, radius, streamInterval, atum);
         } else {
-            session.streaming.reset(level.players());
+            session.streaming.reset(level.players(), atum);
         }
     }
 
@@ -142,7 +149,7 @@ public final class OverworldWeather {
 
     /** Local multiplier relative to peak stock production, or UNAVAILABLE outside the weather field. */
     public static float windPower(Level level, BlockPos position) {
-        Session session = active;
+        Session session = sessionFor(level);
         if (session == null || session.level != level) {
             return WindPower.UNAVAILABLE;
         }
@@ -183,27 +190,36 @@ public final class OverworldWeather {
                 && sample.windX() * sample.windX() + sample.windZ() * sample.windZ() >= 0.16f;
     }
 
-    static boolean setSpeed(MinecraftServer server, float multiplier, int seconds) {
-        Session session = active;
-        if (session == null || session.level.getServer() != server || !enabled(session.level)) {
-            return false;
-        }
+    private static Session sessionFor(Level level) {
+        return level.dimension().equals(WeatherNetwork.ATUM) ? activeAtum : active;
+    }
+
+    private static boolean sessionEnabled(Session session, ServerLevel level) {
+        if (session == null || session.level != level) return false;
+        var settings = WeatherSettings.forServer(level.getServer());
+        return settings != null && settings.enabled();
+    }
+
+    static boolean setSpeed(ServerLevel level, float multiplier, int seconds) {
+        Session session = sessionFor(level);
+        if (!sessionEnabled(session, level)) return false;
         var speed = session.speed.change(multiplier, seconds, System.nanoTime());
-        active = new Session(session.level, session.simulation, session.streaming, session.anomalies, speed);
+        var updated = new Session(session.level, session.simulation, session.streaming, session.anomalies, speed);
+        if (session == activeAtum) activeAtum = updated;
+        else active = updated;
         return true;
     }
 
     static boolean addAnomaly(ServerPlayer player, WeatherAnomaly anomaly) {
-        Session session = active;
-        if (session == null || session.level != player.serverLevel()
-                || !enabled(player.serverLevel()) || session.anomalies.size() >= 128) {
+        Session session = sessionFor(player.serverLevel());
+        if (!sessionEnabled(session, player.serverLevel()) || session.anomalies.size() >= 128) {
             return false;
         }
         return session.anomalies.add(new OwnedAnomaly(player.getUUID(), anomaly));
     }
 
     static int clearAnomalies(ServerPlayer player) {
-        Session session = active;
+        Session session = sessionFor(player.serverLevel());
         if (session == null || session.level != player.serverLevel()) {
             return 0;
         }
@@ -235,13 +251,13 @@ public final class OverworldWeather {
         return session.simulation.writeField("field/" + field, chunkX, chunkZ, value, resting);
     }
 
-    public static String debugLine(MinecraftServer server) {
-        Session session = active;
+    public static String debugLine(MinecraftServer server, boolean atum) {
+        Session session = atum ? activeAtum : active;
         if (server == null || session == null || session.level.getServer() != server) {
             return null;
         }
         var stats = session.simulation.stats();
-        return stats == null ? null : stats.debugLine();
+        return stats == null ? null : (atum ? "Atum " : "") + stats.debugLine();
     }
 
     @SubscribeEvent
@@ -250,6 +266,11 @@ public final class OverworldWeather {
         Session session = active;
         if (session != null && session.level.getServer() == event.getServer()) {
             active = null;
+            session.simulation.close();
+        }
+        session = activeAtum;
+        if (session != null && session.level.getServer() == event.getServer()) {
+            activeAtum = null;
             session.simulation.close();
         }
     }

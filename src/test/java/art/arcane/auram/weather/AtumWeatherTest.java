@@ -1,0 +1,49 @@
+package art.arcane.auram.weather;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+public class AtumWeatherTest {
+    @Rule public final TemporaryFolder world = new TemporaryFolder();
+
+    @Test
+    public void bothHighPressureAndWindAreRequired() {
+        assertEquals(0f, WeatherModel.haboob(new WeatherModel.Sample(0, 1f, 0.3f, 0)), 0);
+        assertEquals(0f, WeatherModel.haboob(new WeatherModel.Sample(0, 0.5f, 0.9f, 0)), 0);
+        float edge = WeatherModel.haboob(new WeatherModel.Sample(0, 0.7f, 0.65f, 0));
+        assertTrue(edge > 0f && edge < 0.5f);
+        assertEquals(1f, WeatherModel.haboob(new WeatherModel.Sample(0, 0.91f, 0, -0.9f)), 0);
+    }
+
+    @Test(timeout = 10000)
+    public void distributesDryWeatherWithoutTerrainAndEncodesHaboobForRadar() throws Exception {
+        var directory = world.getRoot().toPath();
+        try (var simulation = new WeatherSimulation(directory, 42, null, true)) {
+            var pressureAndWind = new WeatherAnomaly(0, 0, 4, 1000, 1f, 1f, 1f, 0f);
+            simulation.input(new WeatherSimulation.Input(List.of(new WeatherSweep.Center(0, 0)), 6000, 1,
+                    5, 250, 0.15, true, List.of(pressureAndWind), WeatherSpeed.NORMAL));
+            WeatherSimulation.Cell cell = null;
+            for (int i = 0; i < 120 && cell == null; i++) {
+                Thread.sleep(10);
+                cell = simulation.cell(0, 0);
+            }
+            assertNotNull(cell);
+            assertEquals(0f, cell.sample().humidity(), 0);
+            assertEquals(0f, cell.precipitation(), 0);
+            assertFalse(cell.snow());
+            int packed = WeatherCellEncoding.encode(cell);
+            assertTrue(WeatherCellEncoding.haboob(packed) > 0.5f);
+            assertTrue(WeatherRadarLayer.HABOOB.available(true));
+            assertFalse(WeatherRadarLayer.PRECIPITATION.available(true));
+            assertFalse(WeatherRadarLayer.HABOOB.available(false));
+        }
+    }
+}

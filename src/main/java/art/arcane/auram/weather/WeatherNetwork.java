@@ -1,8 +1,11 @@
 package art.arcane.auram.weather;
 
 import art.arcane.auram.Auram;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.network.NetworkRegistry;
@@ -11,6 +14,8 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Consumer;
 
 public final class WeatherNetwork {
+    public static final ResourceKey<Level> ATUM =
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("atum", "atum"));
     public static final int TILE_SIZE = 16;
     public static final int TILE_CELLS = TILE_SIZE * TILE_SIZE;
     private static final String VERSION = "1";
@@ -21,7 +26,11 @@ public final class WeatherNetwork {
             .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(VERSION))
             .simpleChannel();
 
-    public record Window(long id, int x, int z, int radius, int interval) {}
+    public record Window(long id, int x, int z, int radius, int interval, boolean atum) {
+        public ResourceKey<Level> dimension() {
+            return atum ? ATUM : Level.OVERWORLD;
+        }
+    }
     public record Tile(long window, int x, int z, int[] cells, byte[] flux) {}
     private record ShaderOverride(boolean clear) {}
 
@@ -39,9 +48,10 @@ public final class WeatherNetwork {
                     buf.writeInt(window.z);
                     buf.writeShort(window.radius);
                     buf.writeShort(window.interval);
+                    if (window.atum) buf.writeBoolean(true);
                 })
                 .decoder(buf -> new Window(buf.readLong(), buf.readInt(), buf.readInt(),
-                        buf.readUnsignedShort(), buf.readUnsignedShort()))
+                        buf.readUnsignedShort(), buf.readUnsignedShort(), buf.isReadable() && buf.readBoolean()))
                 .consumerMainThread((window, context) -> windowConsumer.accept(window))
                 .add();
         CHANNEL.messageBuilder(Tile.class, 1, NetworkDirection.PLAY_TO_CLIENT)

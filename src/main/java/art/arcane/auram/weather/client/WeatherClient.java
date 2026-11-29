@@ -56,12 +56,20 @@ public final class WeatherClient {
     }
 
     public static boolean hasWeather() {
+        return hasField() && !window.atum();
+    }
+
+    public static boolean hasField() {
         var level = Minecraft.getInstance().level;
-        return window != null && window.radius() > 0 && level != null && level.dimension() == Level.OVERWORLD;
+        return window != null && window.radius() > 0 && level != null && level.dimension().equals(window.dimension());
+    }
+
+    public static boolean hasAtumWeather() {
+        return hasField() && window.atum();
     }
 
     public static WeatherNetwork.Window radarWindow() {
-        return hasWeather() ? window : null;
+        return hasField() ? window : null;
     }
 
     /** Copy the latest server values into the radar grid in chunk order, from northwest to southeast. */
@@ -164,7 +172,15 @@ public final class WeatherClient {
                 continue;
             }
             int offset = i * CELL_STRIDE;
-            decodeCell(cell, values, offset);
+            if (window.atum()) {
+                values[offset] = WeatherCellEncoding.windX(cell);
+                values[offset + 1] = WeatherCellEncoding.windZ(cell);
+                values[offset + PRESSURE] = WeatherCellEncoding.pressure(cell);
+                // The shared atlas's weather amount channel carries Haboob intensity in Atum.
+                values[offset + RAIN] = WeatherCellEncoding.haboob(cell);
+            } else {
+                decodeCell(cell, values, offset);
+            }
         }
 
         float[] previous = new float[values.length];
@@ -200,7 +216,7 @@ public final class WeatherClient {
 
     @SubscribeEvent
     public static void unload(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ClientLevel level && level.dimension() == Level.OVERWORLD) {
+        if (event.getLevel() instanceof ClientLevel level && window != null && level.dimension().equals(window.dimension())) {
             resetWindow();
         }
     }

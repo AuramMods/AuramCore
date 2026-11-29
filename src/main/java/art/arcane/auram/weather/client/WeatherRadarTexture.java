@@ -76,7 +76,8 @@ public final class WeatherRadarTexture {
     }
 
     public static WeatherRadarLayer visibleLayer() {
-        return canUse() ? AuramConfig.CLIENT.weatherRadarLayer.get() : WeatherRadarLayer.OFF;
+        var layer = AuramConfig.CLIENT.weatherRadarLayer.get();
+        return canUse() && layer.available(WeatherClient.hasAtumWeather()) ? layer : WeatherRadarLayer.OFF;
     }
 
     public static WeatherNetwork.Window snapshot() {
@@ -148,6 +149,10 @@ public final class WeatherRadarTexture {
                 // Hue proceeds clockwise from east through south, west and north.
                 float hue = (float) (Mth.atan2(z, x) / (2 * Math.PI) + 1) % 1;
                 color = Mth.hsvToRgb(hue, 0.75f, 1);
+            }
+            case HABOOB -> {
+                intensity = WeatherCellEncoding.haboob(cell);
+                color = gradient(0xbf8050, 0xffc57c, intensity);
             }
             case PRECIPITATION -> {
                 intensity = WeatherCellEncoding.precipitation(cell);

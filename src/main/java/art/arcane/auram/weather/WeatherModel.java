@@ -133,16 +133,7 @@ final class WeatherModel {
         double day = (Math.floorMod(dayTime, 24000L) - 8000.0) * (Math.PI / 12000.0);
         float evening = (float) ((1 - Math.cos(day)) * 0.5);
 
-        double pressureTime = weatherSeconds * 2;
-        double px = pressureTime / 1900;
-        double pz = pressureTime / 2600;
-        float pressureBase = noise(pressureSeed, x / 40 + px, z / 40 + pz);
-        float pressureFine = noise(pressureSeed ^ 0x581b7a3bL, x / 12 + px * 2.5, z / 12 + pz * 2.5);
-        // Keep broad low-pressure cores deep enough to survive wind transport and diffusion.
-        float pressureField = mix(pressureBase, pressureFine, 0.20f);
-        float pressure = mix(pressureField, fade(unit((pressureField - 0.15f) / 0.70f)), 0.70f);
-        // Widen the shoulders of lows while keeping gradients in their centers.
-        pressure -= 1.05f * pressure * pressure * (1.0f - pressure);
+        float pressure = pressure(x, z, weatherSeconds);
 
         double humidityTime = weatherSeconds * 1.5;
         float humidityBase = noise(humiditySeed, x / 27 + humidityTime / 720, z / 27 - humidityTime / 940);
@@ -163,6 +154,34 @@ final class WeatherModel {
 
         Wind wind = wind(x, z, weatherSeconds);
         return new Sample(humidity, pressure, wind.x(), wind.z());
+    }
+
+    Sample drySample(int chunkX, int chunkZ, double weatherSeconds) {
+        double x = chunkX + 0.5;
+        double z = chunkZ + 0.5;
+        Wind wind = wind(x, z, weatherSeconds);
+        return new Sample(0f, 1f - pressure(x, z, weatherSeconds), wind.x(), wind.z());
+    }
+
+    static float haboob(Sample sample) {
+        float wind = (float) Math.hypot(sample.windX(), sample.windZ());
+        float highPressure = fade(unit((sample.pressure() - 0.56f) / 0.30f));
+        float highWind = fade(unit((wind - 0.43f) / 0.39f));
+        return highPressure * highWind;
+    }
+
+    private float pressure(double x, double z, double weatherSeconds) {
+        double pressureTime = weatherSeconds * 2;
+        double px = pressureTime / 1900;
+        double pz = pressureTime / 2600;
+        float pressureBase = noise(pressureSeed, x / 40 + px, z / 40 + pz);
+        float pressureFine = noise(pressureSeed ^ 0x581b7a3bL, x / 12 + px * 2.5, z / 12 + pz * 2.5);
+        // Keep broad low-pressure cores deep enough to survive wind transport and diffusion.
+        float pressureField = mix(pressureBase, pressureFine, 0.20f);
+        float pressure = mix(pressureField, fade(unit((pressureField - 0.15f) / 0.70f)), 0.70f);
+        // Widen the shoulders of lows while keeping gradients in their centers.
+        pressure -= 1.05f * pressure * pressure * (1.0f - pressure);
+        return pressure;
     }
 
     Wind wind(double x, double z, double weatherSeconds) {
