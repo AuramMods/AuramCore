@@ -1,4 +1,11 @@
 {
+  "auram.quest.integrator.discovery": "Hold On the Dynamics of Integration or complete your first Integrator work",
+  "auram.quest.integrator.gear": "Make, find, or carry: %s",
+  "auram.quest.integrator.milestone": "Complete the Integrator fieldwork described below",
+  "auram.integrator.survey.none": "No attached parts",
+  "auram.integrator.survey.part": "%s: %s",
+  "auram.integrator.survey.settings": " [channel %s, update every %s ticks]",
+  "auram.integrator.survey.network": "%s connected elements • %s FE/t upkeep",
   "auram.quest.psionic.discovery": "Hold the Encyclopaedia Psionica or complete your first Psi operation",
   "auram.quest.psionic.gear": "Make, find, or carry: %s",
   "auram.quest.psionic.milestone": "Perform the Psi work described below",

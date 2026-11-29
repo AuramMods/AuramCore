@@ -128,6 +128,7 @@ repositories {
             includeModule "maven.modrinth", "brandons-core"
             includeModule "maven.modrinth", "draconic-evolution"
             includeModule "maven.modrinth", "butchery"
+            includeModule "maven.modrinth", "cyclops-core"
             includeModule "maven.modrinth", "psi"
             includeModule "maven.modrinth", "mystical-agriculture"
             includeModule "maven.modrinth", "mystical-agradditions"
@@ -186,6 +187,11 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:brandons-core:qFTHdrDH') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:draconic-evolution:YR33MHbk') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:butchery:S1yv9ghB') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:cyclops-core:bZO776yV') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:common-capabilities-247007:7229322') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:integrated-dynamics-236307:7473316') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:integrated-crafting-287357:7473345') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:integrated-terminals-295910:7473410') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:psi:PVwCHaWy') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:mystical-agriculture:L4VoS46I') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:mystical-agradditions:48qKWNA7') { transitive = false })

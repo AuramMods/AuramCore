@@ -20,7 +20,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         boolean electrician = mixinClassName.startsWith("art.arcane.auram.mixin.projectred.");
         boolean mysticism = mixinClassName.startsWith("art.arcane.auram.mixin.mysticism.");
         boolean psionic = mixinClassName.startsWith("art.arcane.auram.mixin.psionic.");
-        String optionalTarget = psionic ? "vazkii.psi.common.Psi" : mysticism ? "com.blakebr0.mysticalagriculture.MysticalAgriculture" : electrician
+        boolean integrator = mixinClassName.startsWith("art.arcane.auram.mixin.integrator.");
+        String optionalTarget = integrator ? "org.cyclops.integrateddynamics.IntegratedDynamics" : psionic ? "vazkii.psi.common.Psi" : mysticism ? "com.blakebr0.mysticalagriculture.MysticalAgriculture" : electrician
                 ? mixinClassName.endsWith(".MenuClickMixin") ? "mrtjp.projectred.core.ProjectRedCore" : targetClassName
                 : optionalTarget(mixinClassName);
         if (optionalTarget == null) return true;
@@ -45,11 +46,11 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || isCreationistMixin(mixinClassName)
                     || isWickedMixin(mixinClassName)
                     || isDraconicMixin(mixinClassName)
-                    || isButcherMixin(mixinClassName) || electrician || mysticism || psionic) {
+                    || isButcherMixin(mixinClassName) || electrician || mysticism || psionic || integrator) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
-                    || mixinClassName.startsWith("art.arcane.auram.mixin.questadapt.") || mysticism || psionic)
+                    || mixinClassName.startsWith("art.arcane.auram.mixin.questadapt.") || mysticism || psionic || integrator)
                     && !optionalTarget.equals(targetClassName)) {
                 provider.getClassNode(targetClassName);
             }
