@@ -131,6 +131,16 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "dev.ftb.mods.ftbquests.client.gui.quests.QuestPanel";
             case "art.arcane.auram.mixin.menu.FtbJournalLayoutMixin" ->
                     "dev.ftb.mods.ftbquests.client.gui.quests.QuestScreen";
+            case "art.arcane.auram.mixin.menu.FtbSocialLayoutMixin",
+                 "art.arcane.auram.mixin.menu.FtbSocialPageMixin",
+                 "art.arcane.auram.mixin.menu.FtbScreenFocusAccess" ->
+                    "dev.ftb.mods.ftbteams.client.gui.MyTeamScreen";
+            case "art.arcane.auram.mixin.menu.FtbSocialChatBoxMixin" ->
+                    "dev.ftb.mods.ftbteams.client.gui.MyTeamScreen$ChatBox";
+            case "art.arcane.auram.mixin.menu.FtbSocialChatPanelMixin" ->
+                    "dev.ftb.mods.ftbteams.client.gui.MyTeamScreen$ChatPanel";
+            case "art.arcane.auram.mixin.menu.FtbSidebarButtonMixin" ->
+                    "dev.ftb.mods.ftblibrary.sidebar.SidebarButton";
             case "art.arcane.auram.mixin.supplementaries.CartographerPreviewMixin",
                     "art.arcane.auram.mixin.supplementaries.AdventurerMapPreviewMixin" ->
                     "jeresources.collection.TradeList";

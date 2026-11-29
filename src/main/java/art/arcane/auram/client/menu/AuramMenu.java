@@ -16,6 +16,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -34,6 +37,8 @@ public final class AuramMenu {
     private static final int ICON_SIZE = 16;
     private static final int ICON_TAB_WIDTH = 36;
     private static final int TAB_GAP = 4;
+    private static final String SOCIAL_BINDING = "key.auram.social";
+    private static final KeyMapping SOCIAL_KEY = new KeyMapping(SOCIAL_BINDING, GLFW.GLFW_KEY_P, "key.categories.ftbteams");
     private static final MenuBackdrop backdrop = new MenuBackdrop();
     private static final MenuGlass glass = new MenuGlass();
     private static final MenuMotion motion = new MenuMotion();
@@ -53,6 +58,7 @@ public final class AuramMenu {
         MAP("gui.auram.menu.map", "key.ftbchunks.map", null),
         JOURNAL("gui.auram.menu.journal", "key.ftbquests.quests", null),
         SKILLS("gui.auram.menu.skills", "key.adapt.open_skills", null),
+        SOCIAL("gui.auram.menu.social", SOCIAL_BINDING, "menu_social"),
         ADVANCEMENTS("gui.advancements", "key.advancements", "menu_trophy");
 
         private final Component title;
@@ -70,6 +76,8 @@ public final class AuramMenu {
         if (isSystem(screen)) return Tab.SYSTEM;
         if (screen instanceof AdvancementsScreen) return Tab.ADVANCEMENTS;
         if (screen instanceof SkillsStatus) return Tab.SKILLS;
+        if (MenuIntegrations.loaded(Tab.SOCIAL)
+                && (screen instanceof FtbSocialMenu.Loading || FtbSocialMenu.matches(screen))) return Tab.SOCIAL;
         if (MenuIntegrations.loaded(Tab.MAP) && FtbMapMenu.matches(screen)) return Tab.MAP;
         if (MenuIntegrations.loaded(Tab.JOURNAL) && MenuIntegrations.isJournal(screen)) return Tab.JOURNAL;
         if (MenuIntegrations.loaded(Tab.SKILLS) && MenuIntegrations.isSkillScreen(screen)) return Tab.SKILLS;
@@ -79,6 +87,10 @@ public final class AuramMenu {
     @SubscribeEvent
     public static void opening(ScreenEvent.Opening event) {
         var client = Minecraft.getInstance();
+        if (MenuIntegrations.loaded(Tab.SOCIAL) && FtbSocialMenu.ignoreDelayedOpen(client, event.getNewScreen())) {
+            event.setCanceled(true);
+            return;
+        }
         if (event.getNewScreen() != null && event.getNewScreen().getClass() == AdvancementsScreen.class
                 && client.player != null && client.level != null) {
             event.setNewScreen(new AuramAdvancementsScreen(client.player.connection.getAdvancements()));
@@ -121,7 +133,12 @@ public final class AuramMenu {
     }
 
     private static boolean available(Minecraft client, Tab tab) {
-        return MenuIntegrations.loaded(tab) && (tab != Tab.MAP || FtbMapMenu.available(client.player));
+        if (!MenuIntegrations.loaded(tab)) return false;
+        return switch (tab) {
+            case MAP -> FtbMapMenu.available(client.player);
+            case SOCIAL -> FtbSocialMenu.available();
+            default -> true;
+        };
     }
 
     @SubscribeEvent
@@ -149,6 +166,16 @@ public final class AuramMenu {
             // FTB Quests opts out of the default screen background.
             backdrop.render(event.getGuiGraphics(), event.getScreen().width, event.getScreen().height, 1);
             MenuBackdrop.shadeCanvas(event.getGuiGraphics(), event.getScreen().width);
+        } else if (currentTab == Tab.SOCIAL) {
+            var screen = event.getScreen();
+            var graphics = event.getGuiGraphics();
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, -300);
+            backdrop.render(graphics, screen.width, screen.height, 1);
+            MenuBackdrop.shadeCanvas(graphics, screen.width);
+            graphics.flush();
+            graphics.pose().popPose();
+            FtbSocialMenu.drawUnderDialog(screen, graphics, event.getPartialTick());
         }
     }
 
@@ -321,12 +348,14 @@ public final class AuramMenu {
             // Adapt handles prompts and parent pages before closing the Skills root.
             if (selected == Tab.SKILLS && !(event.getScreen() instanceof SkillsStatus)) return;
             // FTB closes the quest details or its top dialog before leaving the Journal.
-            if (selected == Tab.JOURNAL && nativeModal(event.getScreen(), selected)) return;
+            if ((selected == Tab.JOURNAL || selected == Tab.SOCIAL) && nativeModal(event.getScreen(), selected)) return;
             event.setCanceled(true);
             client.setScreen(null);
             return;
         }
-        if (nativeModal(event.getScreen(), selected) || selected == Tab.SKILLS && AdaptSkillTree.editingText(event.getScreen())) return;
+        if (nativeModal(event.getScreen(), selected)
+                || selected == Tab.SKILLS && AdaptSkillTree.editingText(event.getScreen())
+                || selected == Tab.SOCIAL && FtbSocialMenu.editingText(event.getScreen())) return;
         var target = boundTab(client, key -> key.matches(event.getKeyCode(), event.getScanCode())
                 && matchesModifier(key, event.getModifiers()));
         if (target != null) {
@@ -367,7 +396,11 @@ public final class AuramMenu {
     }
 
     private static boolean nativeModal(Screen screen, Tab tab) {
-        return (tab == Tab.MAP || tab == Tab.JOURNAL) && MenuIntegrations.nativeModal(screen);
+        return switch (tab) {
+            case MAP, JOURNAL -> MenuIntegrations.nativeModal(screen);
+            case SOCIAL -> FtbSocialMenu.hasDialog(screen) || MenuIntegrations.nativeModal(screen);
+            default -> false;
+        };
     }
 
     private static List<Tab> visibleTabs(Minecraft client) {
@@ -377,8 +410,11 @@ public final class AuramMenu {
     private static List<TabSlot> tabSlots(Minecraft client, int width) {
         var visible = visibleTabs(client);
         var slots = new ArrayList<TabSlot>(visible.size());
+        boolean social = visible.contains(Tab.SOCIAL);
+        int iconCount = social ? 3 : 2;
         int labelStart = ICON_TAB_WIDTH + TAB_GAP;
-        int labelWidth = Mth.clamp((width - 2 * labelStart) / Math.max(1, visible.size() - 2), 1, 94);
+        int rightIcons = width - ICON_TAB_WIDTH * (iconCount - 1);
+        int labelWidth = Mth.clamp((rightIcons - TAB_GAP - labelStart) / Math.max(1, visible.size() - iconCount), 1, 94);
         slots.add(new TabSlot(Tab.SYSTEM, 0, ICON_TAB_WIDTH));
         int left = labelStart;
         for (var tab : visible) {
@@ -386,6 +422,7 @@ public final class AuramMenu {
             slots.add(new TabSlot(tab, left, left + labelWidth));
             left += labelWidth;
         }
+        if (social) slots.add(new TabSlot(Tab.SOCIAL, rightIcons, rightIcons + ICON_TAB_WIDTH));
         slots.add(new TabSlot(Tab.ADVANCEMENTS, width - ICON_TAB_WIDTH, width));
         return slots;
     }
@@ -397,7 +434,7 @@ public final class AuramMenu {
     }
 
     private static void openTab(Minecraft client, Tab selected, Tab target) {
-        if (selected == target) return;
+        if (selected == target && (target != Tab.SOCIAL || !FtbSocialMenu.canRetry(client.screen))) return;
         client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
         switch (target) {
             case SYSTEM -> client.setScreen(new PauseScreen(true));
@@ -407,8 +444,44 @@ public final class AuramMenu {
                 var result = MenuIntegrations.openSkills();
                 if (result != MenuIntegrations.SkillsResult.OPEN) client.setScreen(new SkillsStatus(result));
             }
+            case SOCIAL -> FtbSocialMenu.open(client);
             case ADVANCEMENTS -> client.setScreen(new AuramAdvancementsScreen(client.player.connection.getAdvancements()));
         }
+    }
+
+    @Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+    public static final class KeyRegistration {
+        @SubscribeEvent
+        public static void register(RegisterKeyMappingsEvent event) {
+            if (MenuIntegrations.loaded(Tab.SOCIAL)) event.register(SOCIAL_KEY);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void socialKeyInWorld(InputEvent.Key event) {
+        if (event.getAction() == GLFW.GLFW_PRESS && SOCIAL_KEY.matches(event.getKey(), event.getScanCode())) {
+            openSocialFromGame();
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void socialMouseInWorld(InputEvent.MouseButton.Post event) {
+        if (event.getAction() == GLFW.GLFW_PRESS && SOCIAL_KEY.matchesMouse(event.getButton())) {
+            openSocialFromGame();
+        }
+    }
+
+    private static void openSocialFromGame() {
+        var client = Minecraft.getInstance();
+        if (client.screen == null && client.player != null && available(client, Tab.SOCIAL) && SOCIAL_KEY.consumeClick()) {
+            // Opening the screen clears queued clicks for other gameplay bindings on the same key.
+            openTab(client, null, Tab.SOCIAL);
+        }
+    }
+
+    @SubscribeEvent
+    public static void disconnectSocial(ClientPlayerNetworkEvent.LoggingOut event) {
+        if (MenuIntegrations.loaded(Tab.SOCIAL)) FtbSocialMenu.disconnect();
     }
 
     @SubscribeEvent

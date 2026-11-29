@@ -31,6 +31,7 @@ final class MenuIntegrations {
             case MAP -> ModList.get().isLoaded("ftbchunks");
             case JOURNAL -> ModList.get().isLoaded("ftbquests") && !failedJournal;
             case SKILLS -> ModList.get().isLoaded("adapt");
+            case SOCIAL -> ModList.get().isLoaded("ftbteams");
         };
     }
 

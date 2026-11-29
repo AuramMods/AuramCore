@@ -101,6 +101,7 @@ repositories {
             includeModule "maven.modrinth", "mekanism"
             includeModule "maven.modrinth", "waystones"
             includeModule "maven.modrinth", "balm"
+            includeModule "maven.modrinth", "architectury-api"
         }
     }
     maven { url "https://maven.bawnorton.com/releases" }
@@ -136,6 +137,7 @@ dependencies {
     compileOnly(fg.deobf(ftbLibrary) { transitive = false })
     testImplementation(fg.deobf(ftbLibrary) { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-teams-forge:2001.3.1') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:architectury-api:1MKTLiiG') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-quests-forge:2001.4.17') { transitive = false })
     compileOnly fg.deobf('curse.maven:malum-484064:6646111')
     compileOnly fg.deobf('curse.maven:lodestone-616457:6213794')
