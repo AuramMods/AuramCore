@@ -1,4 +1,7 @@
 {
+  "auram.quest.engineer.discovery": "Hold the Engineer's Manual or begin engineering fieldwork",
+  "auram.quest.engineer.milestone": "Complete the workshop task described below",
+  "auram.quest.engineer.gear": "Obtain %s",
   "auram.quest.arcane.discovery": "Prospect arcane materials or begin Forbidden & Arcanus fieldwork",
   "auram.quest.arcane.milestone": "Complete the arcane work described below",
   "auram.quest.arcane.gear": "Obtain %s",

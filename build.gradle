@@ -150,6 +150,7 @@ repositories {
             includeModule "maven.modrinth", "project-red-transmission"
             includeModule "maven.modrinth", "cb-multipart"
             includeModule "maven.modrinth", "ae2"
+            includeModule "maven.modrinth", "immersiveengineering"
             includeModule "maven.modrinth", "fancy-trinkets"
             includeModule "maven.modrinth", "farmers-delight"
             includeModule "maven.modrinth", "hexerei"
@@ -204,6 +205,7 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:butchery:S1yv9ghB') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:cyclops-core:bZO776yV') { transitive = false })
     compileOnly(fg.deobf('curse.maven:common-capabilities-247007:7229322') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:immersiveengineering:WUzj4tgJ') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:fancy-trinkets:cGuOaXzf') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:farmers-delight:8rPF1pFi') { transitive = false })
     compileOnly(fg.deobf('curse.maven:refined-storage-243076:4844585') { transitive = false })
