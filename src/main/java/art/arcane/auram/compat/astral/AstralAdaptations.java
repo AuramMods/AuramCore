@@ -2,7 +2,6 @@ package art.arcane.auram.compat.astral;
 
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.addon.ContentRegistrar;
-import art.arcane.adapt.api.asset.AssetBundle;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
@@ -76,7 +75,6 @@ public final class AstralAdaptations {
             registrar.adaptation(SKILL, ability.id, () -> new AstralPerk(ability));
         }
         registrar.messages(messages.build());
-        registrar.assets(AssetBundle.resources(AstralAdaptations.class, "adapt-assets/astral"));
         registrar.listener(new Unlocks());
     }
 

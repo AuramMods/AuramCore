@@ -3,6 +3,7 @@ package art.arcane.auram.compat.adapt;
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.addon.AdaptAddon;
 import art.arcane.adapt.api.addon.ContentRegistrar;
+import art.arcane.adapt.api.asset.AssetBundle;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.auram.compat.astral.AstralProgress;
@@ -29,6 +30,9 @@ public final class AuramAdapt {
                 if (questsLoaded) AdaptQuestProgress.register(registrar);
                 if (thaumaturgeLoaded) ThaumcraftProgress.register(registrar);
                 if (astralLoaded) AstralProgress.register(registrar);
+                if (astralLoaded || thaumaturgeLoaded) {
+                    registrar.assets(AssetBundle.resources(AuramAdapt.class, "adapt-assets/auram"));
+                }
             }
         });
     }

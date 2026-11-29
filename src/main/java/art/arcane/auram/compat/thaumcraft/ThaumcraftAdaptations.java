@@ -2,7 +2,6 @@ package art.arcane.auram.compat.thaumcraft;
 
 import art.arcane.adapt.api.AdaptApi;
 import art.arcane.adapt.api.addon.ContentRegistrar;
-import art.arcane.adapt.api.asset.AssetBundle;
 import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
@@ -95,7 +94,6 @@ public final class ThaumcraftAdaptations {
                     ? new Perk<>(ability, SenseConfig.class) : new Perk<>(ability, RankedConfig.class));
         }
         registrar.messages(messages.build());
-        registrar.assets(AssetBundle.resources(ThaumcraftAdaptations.class, "adapt-assets/auram"));
         registrar.listener(new Unlocks());
     }
 
