@@ -1,5 +1,6 @@
 package art.arcane.auram;
 
+import art.arcane.auram.client.model.StaticFaceCache;
 import art.arcane.auram.compat.embers.CodexDiscoveryClient;
 import art.arcane.auram.util.ColorHelper;
 import art.arcane.auram.util.ComponentItem;
@@ -35,6 +36,7 @@ public class Client {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
+        StaticFaceCache.start();
         if (ModList.get().isLoaded("embers") && ModList.get().isLoaded("adapt")) {
             event.enqueueWork(() -> CodexDiscoveryClient.install(MinecraftForge.EVENT_BUS));
         }

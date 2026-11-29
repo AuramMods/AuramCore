@@ -426,6 +426,8 @@
     "journeymap.FeatureManagerMixin",
     "clientmodel.ModelBakeryStagingAccess",
     "clientmodel.ModelManagerMixin",
+    "clientmodel.StaticElementsMixin",
+    "clientmodel.StaticFaceBakeryMixin",
     "derenderpatcher.BlissToolPipelineMixin",
     "derenderpatcher.BlissToolProjectionMixin",
     "derenderpatcher.BlissToolShaderMixin",
