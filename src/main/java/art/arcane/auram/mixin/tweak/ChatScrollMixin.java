@@ -10,7 +10,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.GuiMessage;
 import net.minecraft.client.GuiMessageTag;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.ChatComponent;
@@ -31,13 +30,11 @@ import java.util.List;
 
 @Mixin(ChatComponent.class)
 public abstract class ChatScrollMixin {
-    @Shadow @Final private Minecraft minecraft;
     @Shadow private int chatScrollbarPos;
     @Shadow @Final private List<GuiMessage.Line> trimmedMessages;
     @Shadow public abstract int getLinesPerPage();
     @Shadow public abstract int getWidth();
     @Shadow public abstract double getScale();
-    @Shadow private void refreshTrimmedMessage() { throw new AssertionError(); }
     @Shadow private int getLineHeight() { throw new AssertionError(); }
     @Shadow private boolean isChatFocused() { throw new AssertionError(); }
     @Unique private double auram$visibleHistory;
@@ -47,11 +44,9 @@ public abstract class ChatScrollMixin {
     @Unique private int auram$height;
     @Unique private boolean auram$masking;
     @Unique private boolean auram$renderingHistory;
-    @Unique private boolean auram$revealChatNames;
 
     @WrapMethod(method = "render")
     private void auram$animateChat(GuiGraphics graphics, int tick, int mouseX, int mouseY, Operation<Void> render) {
-        auram$updateChatNames();
         var settings = SmoothScrolling.settings();
         if (settings.chat() == 0 && settings.chatOpening() == 0 || trimmedMessages.isEmpty()) {
             auram$visibleHistory = chatScrollbarPos;
@@ -82,22 +77,6 @@ public abstract class ChatScrollMixin {
         }
     }
 
-    @Unique
-    private void auram$updateChatNames() {
-        boolean reveal = !isChatFocused() && minecraft.options.keyShift.isDown();
-        if (auram$revealChatNames == reveal) return;
-        auram$revealChatNames = reveal;
-        if (trimmedMessages.stream().noneMatch(line -> line.content() instanceof CompactChatLine)) return;
-
-        int scroll = chatScrollbarPos;
-        chatScrollbarPos = 0;
-        try {
-            refreshTrimmedMessage();
-        } finally {
-            chatScrollbarPos = Mth.clamp(scroll, 0, Math.max(0, trimmedMessages.size() - getLinesPerPage()));
-        }
-    }
-
     @WrapMethod(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;ILnet/minecraft/client/GuiMessageTag;Z)V")
     private void auram$markCompactChat(Component message, MessageSignature signature, int tick, GuiMessageTag tag,
                                        boolean refresh, Operation<Void> add) {
@@ -115,7 +94,7 @@ public abstract class ChatScrollMixin {
     private List<FormattedCharSequence> auram$wrapCompactChat(FormattedText message, int maxWidth, Font font,
                                                             Operation<List<FormattedCharSequence>> wrap) {
         if (!(message instanceof CompactChatMessage compact)) return wrap.call(message, maxWidth, font);
-        return wrap.call(compact.display(auram$revealChatNames), maxWidth, font).stream()
+        return wrap.call(compact.display(), maxWidth, font).stream()
                 .<FormattedCharSequence>map(line -> CompactChatLine.of(line, compact, font.getSplitter()))
                 .toList();
     }

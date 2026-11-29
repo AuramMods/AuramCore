@@ -24,15 +24,13 @@ public class CompactChatMessageTest {
         var chat = (CompactChatMessage) CompactChatMessage.player(original, PLAYER, null);
 
         assertEquals(original.getString(), chat.getString());
-        var compact = chat.display(false).getSiblings();
+        var compact = chat.display().getSiblings();
         assertEquals(3, compact.size());
         assertEquals("Player", compact.get(0).getStyle().getHoverEvent().getValue(HoverEvent.Action.SHOW_TEXT).getString());
         assertEquals(": ", compact.get(1).getString());
         assertEquals(ChatFormatting.GRAY.getColor(), Integer.valueOf(compact.get(2).getStyle().getColor().getValue()));
         assertEquals(click, compact.get(2).getStyle().getClickEvent());
-        var revealed = chat.display(true).getSiblings().get(2);
-        assertEquals("Player", revealed.getString());
-        assertEquals(ChatFormatting.WHITE.getColor(), Integer.valueOf(revealed.getStyle().getColor().getValue()));
+        assertFalse(chat.display().getString().contains(PLAYER.getName()));
     }
 
     @Test
@@ -42,7 +40,8 @@ public class CompactChatMessageTest {
                 .append(" @").append(party).append("> ").append("Message");
         var chat = (CompactChatMessage) CompactChatMessage.ftbTeam(original, name -> new PlayerInfo(PLAYER, false),
                 team -> team.copy().withStyle(ChatFormatting.GREEN));
-        var display = chat.display(false);
+        var display = chat.display();
+        assertFalse(display.getString().contains(PLAYER.getName()));
         assertEquals("Party: ", display.getSiblings().get(0).getString() + display.getSiblings().get(1).getString());
         assertEquals(ChatFormatting.GREEN.getColor(), Integer.valueOf(display.getSiblings().get(1).getStyle().getColor().getValue()));
 

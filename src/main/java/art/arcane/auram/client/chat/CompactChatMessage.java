@@ -57,7 +57,7 @@ public record CompactChatMessage(Component original, GameProfile sender, @Nullab
                 && part.getSiblings().isEmpty();
     }
 
-    public Component display(boolean revealName) {
+    public Component display() {
         var line = Component.empty();
         if (team != null) {
             line.append(team);
@@ -66,7 +66,6 @@ public record CompactChatMessage(Component original, GameProfile sender, @Nullab
         var name = Component.literal(sender.getName()).withStyle(team == null ? ChatFormatting.WHITE : ChatFormatting.GRAY);
         line.append(Component.literal(AVATAR).withStyle(Style.EMPTY.withFont(AVATAR_FONT)
                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, name))));
-        if (revealName) line.append(" ").append(name);
         return line.append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
                 .append(body.copy().withStyle(ChatFormatting.GRAY));
     }
