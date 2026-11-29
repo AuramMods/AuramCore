@@ -19,6 +19,7 @@ import art.arcane.auram.compat.apotheology.ApotheologyProgress;
 import art.arcane.auram.compat.industrialforegoing.progression.IndustrialistProgress;
 import art.arcane.auram.compat.bewitchment.progression.WickedProgress;
 import art.arcane.auram.compat.draconicevolution.DraconicProgress;
+import art.arcane.auram.compat.butchery.ButcherProgress;
 import art.arcane.auram.compat.create.progression.CreationistProgress;
 import art.arcane.auram.compat.astral.AstralProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
@@ -35,7 +36,7 @@ import java.util.UUID;
 public final class AuramAdapt {
     private AuramAdapt() {}
 
-    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded, boolean embersLoaded, boolean malumLoaded, boolean arsLoaded, boolean enderIoLoaded, boolean archiveLoaded, boolean imperiumLoaded, boolean nouveauLoaded, boolean mekanismLoaded, boolean tinkersLoaded, boolean tomsLoaded, boolean apotheosisLoaded, boolean industrialForegoingLoaded, boolean createLoaded, boolean bewitchmentLoaded, boolean draconicLoaded) {
+    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded, boolean embersLoaded, boolean malumLoaded, boolean arsLoaded, boolean enderIoLoaded, boolean archiveLoaded, boolean imperiumLoaded, boolean nouveauLoaded, boolean mekanismLoaded, boolean tinkersLoaded, boolean tomsLoaded, boolean apotheosisLoaded, boolean industrialForegoingLoaded, boolean createLoaded, boolean bewitchmentLoaded, boolean draconicLoaded, boolean butcheryLoaded) {
         AdaptApi.addons().install(new AdaptAddon() {
             @Override
             public String namespace() {
@@ -72,7 +73,8 @@ public final class AuramAdapt {
                 if (createLoaded) CreationistProgress.register(registrar);
                 if (bewitchmentLoaded) WickedProgress.register(registrar);
                 if (draconicLoaded) DraconicProgress.register(registrar);
-                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded || imperiumLoaded || nouveauLoaded || mekanismLoaded || tinkersLoaded || tomsLoaded || apotheosisLoaded || industrialForegoingLoaded || createLoaded || bewitchmentLoaded || draconicLoaded) {
+                if (butcheryLoaded) ButcherProgress.register(registrar);
+                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded || imperiumLoaded || nouveauLoaded || mekanismLoaded || tinkersLoaded || tomsLoaded || apotheosisLoaded || industrialForegoingLoaded || createLoaded || bewitchmentLoaded || draconicLoaded || butcheryLoaded) {
                     registrar.assets(AssetBundle.resources(AuramAdapt.class, "adapt-assets/auram"));
                 }
             }

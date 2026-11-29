@@ -1,4 +1,7 @@
 {
+  "auram.quest.butcher.discovery": "Discover Butchery",
+  "auram.quest.butcher.milestone": "Complete the Butchery fieldwork described below",
+  "auram.quest.butcher.gear": "Obtain %s",
   "auram.quest.draconic.discovery": "Discover Draconic Evolution",
   "auram.quest.draconic.milestone": "Complete the DE fieldwork described below",
   "auram.quest.draconic.gear": "Obtain %s",

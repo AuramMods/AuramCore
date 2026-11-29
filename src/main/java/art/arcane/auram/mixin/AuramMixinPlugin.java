@@ -39,7 +39,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || isIndustrialistMixin(mixinClassName)
                     || isCreationistMixin(mixinClassName)
                     || isWickedMixin(mixinClassName)
-                    || isDraconicMixin(mixinClassName)) {
+                    || isDraconicMixin(mixinClassName)
+                    || isButcherMixin(mixinClassName)) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
             if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
@@ -118,6 +119,10 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         return mixinClassName.startsWith("art.arcane.auram.mixin.create.progression.");
     }
 
+    private static boolean isButcherMixin(String mixinClassName) {
+        return mixinClassName.startsWith("art.arcane.auram.mixin.butchery.");
+    }
+
     private static boolean isDraconicMixin(String mixinClassName) {
         return mixinClassName.startsWith("art.arcane.auram.mixin.draconicevolution.");
     }
@@ -129,6 +134,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     private static String optionalTarget(String mixinClassName) {
         if (isWickedMixin(mixinClassName)) return "moriyashiine.bewitchment.common.Bewitchment";
         if (isDraconicMixin(mixinClassName)) return "com.brandon3055.draconicevolution.DraconicEvolution";
+        if (isButcherMixin(mixinClassName)) return "net.mcreator.butchery.ButcheryMod";
         if (isCreationistMixin(mixinClassName)) return "com.simibubi.create.Create";
         if (isIndustrialistMixin(mixinClassName)) return "com.buuz135.industrial.IndustrialForegoing";
         if (isApotheologyMixin(mixinClassName)) return "dev.shadowsoffire.apotheosis.Apotheosis";

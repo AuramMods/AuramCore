@@ -31,8 +31,10 @@ import art.arcane.auram.compat.industrialforegoing.progression.IndustrialistMile
 import art.arcane.auram.compat.industrialforegoing.progression.IndustrialistProgress;
 import art.arcane.auram.compat.bewitchment.progression.WickedMilestoneTask;
 import art.arcane.auram.compat.draconicevolution.DraconicMilestoneTask;
+import art.arcane.auram.compat.butchery.ButcherMilestoneTask;
 import art.arcane.auram.compat.bewitchment.progression.WickedProgress;
 import art.arcane.auram.compat.draconicevolution.DraconicProgress;
+import art.arcane.auram.compat.butchery.ButcherProgress;
 import art.arcane.auram.compat.create.progression.CreationistMilestoneTask;
 import art.arcane.auram.compat.create.progression.CreationistProgress;
 import art.arcane.auram.compat.ars.ArsProgress;
@@ -200,7 +202,9 @@ public class Auram {
                 if (bewitchmentLoaded) WickedProgress.install();
                 boolean draconicLoaded = ModList.get().isLoaded("draconicevolution");
                 if (draconicLoaded) DraconicProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded);
+                boolean butcheryLoaded = ModList.get().isLoaded("butchery");
+                if (butcheryLoaded) ButcherProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -223,6 +227,7 @@ public class Auram {
                 if (questsLoaded && createLoaded) CreationistMilestoneTask.register();
                 if (questsLoaded && bewitchmentLoaded) WickedMilestoneTask.register();
                 if (questsLoaded && draconicLoaded) DraconicMilestoneTask.register();
+                if (questsLoaded && butcheryLoaded) ButcherMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }
