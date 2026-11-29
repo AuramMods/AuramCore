@@ -66,6 +66,8 @@ import art.arcane.auram.compat.projecte.EquivalenceMilestoneTask;
 import art.arcane.auram.compat.projecte.EquivalenceProgress;
 import art.arcane.auram.compat.satiscraftory.OptimizationMilestoneTask;
 import art.arcane.auram.compat.satiscraftory.OptimizationProgress;
+import art.arcane.auram.compat.aquaculture.FishingProgress;
+import art.arcane.auram.compat.aquaculture.FishingMilestoneTask;
 import art.arcane.auram.compat.occultism.OccultMilestoneTask;
 import art.arcane.auram.compat.nomadictents.NomadicMilestoneTask;
 import art.arcane.auram.compat.drugs.DrugsMilestoneTask;
@@ -280,7 +282,9 @@ public class Auram {
                 if (projectELoaded) EquivalenceProgress.install();
                 boolean satiscraftoryLoaded = ModList.get().isLoaded("satiscraftory");
                 if (satiscraftoryLoaded) OptimizationProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded, fancyTrinketsLoaded, farmersDelightLoaded, refinedStorageLoaded, hexereiLoaded, ae2Loaded, forbiddenArcanusLoaded, immersiveEngineeringLoaded, qCraftLoaded, psychedelicraftLoaded, nomadicTentsLoaded, occultismLoaded, projectELoaded, satiscraftoryLoaded);
+                boolean aquacultureLoaded = ModList.get().isLoaded("aquaculture");
+                if (aquacultureLoaded) FishingProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded, fancyTrinketsLoaded, farmersDelightLoaded, refinedStorageLoaded, hexereiLoaded, ae2Loaded, forbiddenArcanusLoaded, immersiveEngineeringLoaded, qCraftLoaded, psychedelicraftLoaded, nomadicTentsLoaded, occultismLoaded, projectELoaded, satiscraftoryLoaded, aquacultureLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -323,6 +327,7 @@ public class Auram {
                 if (questsLoaded && occultismLoaded) OccultMilestoneTask.register();
                 if (questsLoaded && projectELoaded) EquivalenceMilestoneTask.register();
                 if (questsLoaded && satiscraftoryLoaded) OptimizationMilestoneTask.register();
+                if (questsLoaded && aquacultureLoaded) FishingMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }

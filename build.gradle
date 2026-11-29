@@ -170,6 +170,7 @@ repositories {
             includeModule "maven.modrinth", "project-red-integration"
             includeModule "maven.modrinth", "project-red-transmission"
             includeModule "maven.modrinth", "cb-multipart"
+            includeModule "maven.modrinth", "aquaculture"
             includeModule "maven.modrinth", "ae2"
             includeModule "maven.modrinth", "immersiveengineering"
             includeModule "maven.modrinth", "occultism"
@@ -230,6 +231,7 @@ dependencies {
     compileOnly(fg.deobf('curse.maven:common-capabilities-247007:7229322') { transitive = false })
     compileOnly(fg.deobf('auram.releases:qcraft:1.2.3') { transitive = false })
     compileOnly(fg.deobf('auram.releases:satiscraftory:1.1.5') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:aquaculture:wNiFoROs') { transitive = false })
     compileOnly(fg.deobf('auram.releases:psychedelicraft:1.20.1-port.5') { transitive = false })
     compileOnly(fg.deobf('curse.maven:nomadic-tents-238794:6155502') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:occultism:jzJh1NvL') { transitive = false })
