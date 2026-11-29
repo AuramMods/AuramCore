@@ -12,6 +12,7 @@ import art.arcane.auram.compat.enderio.EnderProgress;
 import art.arcane.auram.compat.arcanearchives.ArchiveProgress;
 import art.arcane.auram.compat.imperium.AlterationProgress;
 import art.arcane.auram.compat.arsnouveau.NouveauProgress;
+import art.arcane.auram.compat.mekanism.MekanistProgress;
 import art.arcane.auram.compat.astral.AstralProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
 import art.arcane.auram.compat.botania.BotaniaProgress;
@@ -27,7 +28,7 @@ import java.util.UUID;
 public final class AuramAdapt {
     private AuramAdapt() {}
 
-    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded, boolean embersLoaded, boolean malumLoaded, boolean arsLoaded, boolean enderIoLoaded, boolean archiveLoaded, boolean imperiumLoaded, boolean nouveauLoaded) {
+    public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded, boolean embersLoaded, boolean malumLoaded, boolean arsLoaded, boolean enderIoLoaded, boolean archiveLoaded, boolean imperiumLoaded, boolean nouveauLoaded, boolean mekanismLoaded) {
         AdaptApi.addons().install(new AdaptAddon() {
             @Override
             public String namespace() {
@@ -55,7 +56,8 @@ public final class AuramAdapt {
                 if (archiveLoaded) ArchiveProgress.register(registrar);
                 if (imperiumLoaded) AlterationProgress.register(registrar);
                 if (nouveauLoaded) NouveauProgress.register(registrar);
-                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded || imperiumLoaded || nouveauLoaded) {
+                if (mekanismLoaded) MekanistProgress.register(registrar);
+                if (astralLoaded || thaumaturgeLoaded || botaniaLoaded || bloodMagicLoaded || embersLoaded || malumLoaded || arsLoaded || enderIoLoaded || archiveLoaded || imperiumLoaded || nouveauLoaded || mekanismLoaded) {
                     registrar.assets(AssetBundle.resources(AuramAdapt.class, "adapt-assets/auram"));
                 }
             }
