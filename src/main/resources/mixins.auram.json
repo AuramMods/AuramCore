@@ -258,6 +258,7 @@
     "adapt.AdaptHotloadWritesMixin",
     "adapt.AdaptLanguageHotloadMixin",
     "adapt.AdaptReloadCommandMixin",
+    "adapt.AdaptWorldPlayerDataMixin",
     "adapt.AdaptXpCurveMixin",
     "adapt.AdaptXpCurveCodecMixin",
     "adapt.AdaptXpProgressMixin",

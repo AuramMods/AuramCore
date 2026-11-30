@@ -288,6 +288,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "art.arcane.adapt.util.arcane.volmlib.util.hotload.ConfigHotloadEngine";
             case "art.arcane.auram.mixin.adapt.AdaptLanguageHotloadMixin" -> "art.arcane.adapt.localization.AdaptLanguage";
             case "art.arcane.auram.mixin.adapt.AdaptReloadCommandMixin" -> "art.arcane.adapt.mod.AdaptModBootstrap";
+            case "art.arcane.auram.mixin.adapt.AdaptWorldPlayerDataMixin" -> "art.arcane.adapt.engine.world.AdaptPlayer";
             case "art.arcane.auram.mixin.skillassign.AdaptGameplayXpAccessMixin" -> "art.arcane.adapt.engine.xp.XP";
             case "art.arcane.auram.mixin.adapt.AdaptXpCurveMixin" -> "art.arcane.adapt.engine.xp.Curves";
             case "art.arcane.auram.mixin.adapt.AdaptXpCurveCodecMixin" ->
