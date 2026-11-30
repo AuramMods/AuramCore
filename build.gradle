@@ -172,6 +172,7 @@ repositories {
             includeModule "maven.modrinth", "project-red-transmission"
             includeModule "maven.modrinth", "cb-multipart"
             includeModule "maven.modrinth", "natures-aura"
+            includeModule "maven.modrinth", "theurgy"
             includeModule "maven.modrinth", "aquaculture"
             includeModule "maven.modrinth", "ae2"
             includeModule "maven.modrinth", "immersiveengineering"
@@ -235,6 +236,7 @@ dependencies {
     compileOnly(fg.deobf('auram.releases:satiscraftory:1.1.5') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:aquaculture:wNiFoROs') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:natures-aura:8UiPp0gC') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:theurgy:6qwRc7bV') { transitive = false })
     compileOnly(fg.deobf('auram.releases:psychedelicraft:1.20.1-port.5') { transitive = false })
     // Roots Classic 1.4.2 and the FLib build installed in Auram.
     compileOnly(fg.deobf('curse.maven:extreme-reactors-250277:7344727') { transitive = false })

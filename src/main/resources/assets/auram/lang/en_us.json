@@ -1,4 +1,13 @@
 {
+  "auram.quest.theurgy.discovery": "Hold The Hermetica or begin Theurgy fieldwork",
+  "auram.quest.theurgy.gear": "Obtain or craft %s",
+  "auram.quest.theurgy.ore": "Mine Sal Ammoniac Ore with a suitable tool. See below.",
+  "auram.quest.theurgy.attune": "Attune a Divination Rod to an eligible block. See below.",
+  "auram.quest.theurgy.survey": "Finish the charged survey described below.",
+  "auram.quest.theurgy.brazier": "Burn valid fuel in a Brazier you placed. See below.",
+  "auram.quest.theurgy.caloric": "Power a linked apparatus from an owned Caloric Flux Emitter. See below.",
+  "auram.quest.theurgy.catalyst": "Convert Mercury into Flux in a Catalyst you placed. See below.",
+  "auram.quest.theurgy.milestone": "Complete the paid Theurgy operation described below.",
   "auram.quest.thermodynamics.discovery": "Hold the Thermalpedia or begin working with Thermal equipment",
   "auram.quest.thermodynamics.gear": "Obtain or craft %s",
   "auram.quest.thermodynamics.batch": "Finish a batch in your %s. See below.",
