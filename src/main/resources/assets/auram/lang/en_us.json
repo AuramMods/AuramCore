@@ -1,4 +1,7 @@
 {
+  "auram.quest.druid.discovery": "Hold a Runic Tablet or finish Roots Classic work",
+  "auram.quest.druid.milestone": "Complete the Roots Classic work described below",
+  "auram.quest.druid.gear": "Acquire %s",
   "auram.quest.naturist.discovery": "Hold the Book of Natural Aura or begin natural fieldwork",
   "auram.quest.naturist.gear": "Acquire %s",
   "auram.quest.naturist.milestone": "Complete the Nature’s Aura work described below",
