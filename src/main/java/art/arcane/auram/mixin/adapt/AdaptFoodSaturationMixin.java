@@ -19,7 +19,7 @@ abstract class AdaptFoodSaturationMixin {
     }
 
     @Unique
-    static int auram$restoreNutrition(int hunger, int nutrition, int adjusted) {
+    private static int auram$restoreNutrition(int hunger, int nutrition, int adjusted) {
         // FoodData caps hunger itself and uses the same nutrition input for the saturation gain.
         // Keep Adapt's event result if a listener changed the hunger target or canceled the meal.
         int room = 20 - hunger;
