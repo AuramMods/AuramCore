@@ -46,10 +46,8 @@ public final class TheurgyProgress {
     private static final Set<String> NITER = Set.of("metals_common", "gems_common", "mobs_abundant", "other_minerals_abundant");
     private static final Set<String> RECIPES = Set.of(
             // This selector stays bounded to the Journal's specific recipe milestones.
-            "accumulation/lava_from_crystallized_lava",
             "accumulation/sal_ammoniac_from_water",
             "accumulation/sal_ammoniac_from_water_and_sal_ammoniac_crystal",
-            "accumulation/water_from_crystallized_water",
             "calcination/mineral_from_other_minerals",
             "calcination/mineral_from_strata_salt",
             "calcination/strata_from_cobblestone",
