@@ -373,6 +373,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "vazkii.botania.common.block.block_entity.mana.ManaPoolBlockEntity";
             case "art.arcane.auram.mixin.botania.EndoflameEffectsMixin" ->
                     "vazkii.botania.common.block.flower.generating.EndoflameBlockEntity";
+            case "art.arcane.auram.mixin.plantwind.OculusPlantMaterialMixin" -> "net.irisshaders.iris.shaderpack.materialmap.BlockMaterialMapping";
             case "art.arcane.auram.mixin.botania.ManaPoolRendererMixin" -> "net.irisshaders.iris.api.v0.IrisApi";
             case "art.arcane.auram.mixin.fbp.BreakParticlesMixin" -> "hantonik.fbp.mixin.MixinParticleEngine";
             case "art.arcane.auram.mixin.inventoryparticles.ClickParticlesMixin",
