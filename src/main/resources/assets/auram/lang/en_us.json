@@ -280,8 +280,9 @@
   "auram.quest.apotheology.milestone": "Complete the Chronicle work described below",
   "gui.auram.origin.new_beginning": "New Beginning",
   "gui.auram.origin.kitchen_sink": "Kitchen Sink",
-  "gui.auram.origin.hold": "Hold to choose",
-  "gui.auram.origin.preparing": "Preparing the overworld…",
-  "gui.auram.origin.try_again": "Couldn’t prepare your start. Hold an origin to try again.",
-  "gui.auram.origin.look": "Right-drag to look around"
+  "gui.auram.origin.kitchen_sink.description": "Begin in the Overworld with an empty inventory.",
+  "gui.auram.origin.start": "Start",
+  "gui.auram.origin.hold_to_start": "Hold to confirm",
+  "gui.auram.origin.preparing": "Preparing spawn…",
+  "gui.auram.origin.try_again": "Couldn’t prepare spawn. Try again."
 }
