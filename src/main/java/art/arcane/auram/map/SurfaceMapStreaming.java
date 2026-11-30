@@ -44,7 +44,7 @@ final class SurfaceMapStreaming implements AutoCloseable {
 
     void joined(ServerPlayer player) {
         if (SurfaceMapNetwork.available(player)) {
-            sessions.put(player.getUUID(), new Session(SurfaceMapNetwork.supportsColumns(player)));
+            sessions.put(player.getUUID(), new Session());
         }
     }
 
@@ -145,11 +145,11 @@ final class SurfaceMapStreaming implements AutoCloseable {
             if (nearby != null && view.equals(nearby.view)) {
                 session.nearCatalog = new Catalog(nearby.entries);
                 session.nearDue = now + NEARBY_REFRESH;
-                if (session.supportsColumns) upgradeSavedTile(player.serverLevel(), nearby.entries);
+                upgradeSavedTile(player.serverLevel(), nearby.entries);
             }
         }
         if (session.nearCatalog != null) {
-            sendPage(player, view.dimension(), false, session.nearCatalog, session.supportsColumns);
+            sendPage(player, view.dimension(), false, session.nearCatalog);
             if (!session.nearCatalog.hasMore()) {
                 session.nearCatalog = null;
             }
@@ -168,7 +168,7 @@ final class SurfaceMapStreaming implements AutoCloseable {
             return;
         }
         if (session.discovery != null) {
-            sendPage(player, view.dimension(), true, session.discovery, session.supportsColumns);
+            sendPage(player, view.dimension(), true, session.discovery);
             session.wantsDiscovery = false;
             if (!session.discovery.hasMore()) {
                 session.discovery = null;
@@ -180,9 +180,8 @@ final class SurfaceMapStreaming implements AutoCloseable {
         }
     }
 
-    private static void sendPage(ServerPlayer player, ResourceLocation dimension, boolean background, Catalog catalog,
-                                 boolean supportsColumns) {
-        List<SurfaceMapNetwork.Stamp> page = catalog.next(supportsColumns);
+    private static void sendPage(ServerPlayer player, ResourceLocation dimension, boolean background, Catalog catalog) {
+        List<SurfaceMapNetwork.Stamp> page = catalog.next();
         SurfaceMapNetwork.send(player, new SurfaceMapNetwork.Manifest(dimension, background, catalog.hasMore(), page));
     }
 
@@ -212,7 +211,7 @@ final class SurfaceMapStreaming implements AutoCloseable {
                 } catch (IOException unreadable) {
                     data = new byte[0];
                 }
-                return new SurfaceMapNetwork.OverviewImage(key, data);
+                return new SurfaceMapNetwork.OverviewTile(key, data);
             });
         }
         return session.overviewRead != null;
@@ -248,16 +247,16 @@ final class SurfaceMapStreaming implements AutoCloseable {
         SurfaceTile.Key key = nextTile(session, view, now);
         if (key != null) {
             long known = session.queued.get(key);
-            session.read = submit(() -> read(key, known, session.supportsColumns));
+            session.read = submit(() -> read(key, known));
         }
     }
 
-    private SurfaceMapNetwork.Tile read(SurfaceTile.Key key, long known, boolean supportsColumns) {
+    private SurfaceMapNetwork.Tile read(SurfaceTile.Key key, long known) {
         byte[] data = new byte[0];
         var version = tiles.version(key);
-        if (version != null && version.streamRevision(supportsColumns) != known) {
+        if (version != null && version.detailed() != 0 && version.revision() != known) {
             try {
-                data = tiles.encodedTile(key, supportsColumns);
+                data = tiles.encodedTile(key);
             } catch (IOException ignored) {
                 // The catalog will advertise the latest committed version again.
             }
@@ -300,7 +299,7 @@ final class SurfaceMapStreaming implements AutoCloseable {
                 Thread.currentThread().interrupt();
                 return false;
             } catch (ExecutionException | RuntimeException ignored) {
-                // Keep the existing preview for missing, unreadable or older saved terrain.
+                // Leave unreadable or older terrain unmapped until the chunk loads.
             }
         }
         return !Thread.currentThread().isInterrupted();
@@ -360,11 +359,12 @@ final class SurfaceMapStreaming implements AutoCloseable {
             return cursor < entries.size();
         }
 
-        List<SurfaceMapNetwork.Stamp> next(boolean supportsColumns) {
+        List<SurfaceMapNetwork.Stamp> next() {
             int end = Math.min(entries.size(), cursor + SurfaceMapNetwork.MANIFEST_PAGE_SIZE);
             List<SurfaceMapNetwork.Stamp> page = entries.subList(cursor, end).stream()
+                    .filter(entry -> entry.version().detailed() != 0)
                     .map(entry -> new SurfaceMapNetwork.Stamp(entry.key().x(), entry.key().z(),
-                            entry.version().streamRevision(supportsColumns)))
+                            entry.version().revision()))
                     .toList();
             cursor = end;
             return page;
@@ -372,10 +372,9 @@ final class SurfaceMapStreaming implements AutoCloseable {
     }
 
     private static final class Session {
-        private final boolean supportsColumns;
         private final Map<SurfaceTile.Key, Long> queued = new LinkedHashMap<>();
         private final Map<SurfaceOverview.Key, Long> overviews = new LinkedHashMap<>();
-        private CompletableFuture<SurfaceMapNetwork.OverviewImage> overviewRead;
+        private CompletableFuture<SurfaceMapNetwork.OverviewTile> overviewRead;
         private final TileUploadRate totalRate = new TileUploadRate();
         private final TileUploadRate nearbyRate = new TileUploadRate();
         private final TileUploadRate backgroundRate = new TileUploadRate();
@@ -391,10 +390,6 @@ final class SurfaceMapStreaming implements AutoCloseable {
         private CompletableFuture<SurfaceMapNetwork.Tile> read;
         private long bytesStart;
         private int bytesSent;
-
-        Session(boolean supportsColumns) {
-            this.supportsColumns = supportsColumns;
-        }
 
         void clearCoverage() {
             queued.clear();

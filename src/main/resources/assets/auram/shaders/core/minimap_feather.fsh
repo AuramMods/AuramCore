@@ -2,9 +2,11 @@
 
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
+uniform sampler2D Sampler2;
 uniform vec4 ColorModulator;
 uniform vec3 MinimapBounds;
 uniform vec3 RadarBounds;
+uniform vec4 PreviousTerrain;
 uniform int CircularMinimap;
 uniform float TerrainBrightness;
 
@@ -21,6 +23,17 @@ void main() {
     }
 
     vec4 color = texture(Sampler0, texCoord0);
+    if (PreviousTerrain.w < 1.0) {
+        vec4 old = vec4(0.0);
+        vec2 previousUV = PreviousTerrain.xy + texCoord0 * PreviousTerrain.z;
+        if (PreviousTerrain.z > 0.0 && all(greaterThanEqual(previousUV, vec2(0.0)))
+                                    && all(lessThan(previousUV, vec2(1.0)))) {
+            old = texture(Sampler2, previousUV);
+        }
+        float coverage = mix(old.a, color.a, PreviousTerrain.w);
+        vec3 rgb = mix(old.rgb * old.a, color.rgb * color.a, PreviousTerrain.w);
+        color = vec4(rgb / max(coverage, 1e-6), coverage);
+    }
     color.rgb *= TerrainBrightness;
     if (RadarBounds.z > 0.0) {
         // Snap in terrain UV space so the radar texels turn and move with the map.
@@ -35,7 +48,7 @@ void main() {
         }
     }
     color *= vertexColor;
-    if (color.a < 0.1) {
+    if (color.a <= 0.0) {
         discard;
     }
     const float featherStart = 0.85;

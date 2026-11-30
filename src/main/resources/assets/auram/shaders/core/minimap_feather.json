@@ -9,7 +9,8 @@
   "attributes": ["Position", "Color", "UV0"],
   "samplers": [
     {"name": "Sampler0"},
-    {"name": "Sampler1"}
+    {"name": "Sampler1"},
+    {"name": "Sampler2"}
   ],
   "uniforms": [
     {"name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]},
@@ -17,6 +18,7 @@
     {"name": "ColorModulator", "type": "float", "count": 4, "values": [1.0, 1.0, 1.0, 1.0]},
     {"name": "MinimapBounds", "type": "float", "count": 3, "values": [0.5, 0.5, 0.5]},
     {"name": "RadarBounds", "type": "float", "count": 3, "values": [0, 0, 0]},
+    {"name": "PreviousTerrain", "type": "float", "count": 4, "values": [0, 0, 0, 1]},
     {"name": "CircularMinimap", "type": "int", "count": 1, "values": [1]},
     {"name": "TerrainBrightness", "type": "float", "count": 1, "values": [1.0]}
   ]

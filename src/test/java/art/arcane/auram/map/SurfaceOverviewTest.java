@@ -16,23 +16,26 @@ import static org.junit.Assert.*;
 public class SurfaceOverviewTest {
     private static final ResourceLocation DIMENSION = ResourceLocation.fromNamespaceAndPath("test", "surface");
 
+    private static final ResourceLocation STONE = new ResourceLocation("minecraft", "stone");
+    private static final ResourceLocation PLAINS = new ResourceLocation("minecraft", "plains");
+
     @Rule public TemporaryFolder temp = new TemporaryFolder();
 
     @Test
-    public void averagesAtEachLevelAndPreservesUnknownChunks() {
-        int[] colors = new int[SurfaceTile.CHUNK_PIXELS];
-        for (int i = 0; i < colors.length; i++) colors[i] = (i % 2 == 0) ? 0xff204060 : 0xff406080;
+    public void samplesTerrainAtEachLevelAndPreservesUnknownChunks() {
         var source = new SurfaceTile();
-        source.put(63, colors);
+        source.putColumns(63, columns(75));
         for (int level = 1; level <= SurfaceOverview.MAX_LEVEL; level++) {
             var key = new SurfaceOverview.Key(DIMENSION, level, -1, -1);
             assertEquals(-key.span(), key.minX());
-            int[] pixels = new int[SurfaceOverview.SIZE * SurfaceOverview.SIZE];
-            SurfaceOverview.paint(pixels, key, key.span() - 1, key.span() - 1, source);
+            int count = SurfaceOverview.SIZE * SurfaceOverview.SIZE;
+            var sampled = new SurfaceColumns(count);
+            SurfaceOverview.sample(sampled, key, key.span() - 1, key.span() - 1, source);
             int filledSide = 16 / key.span();
-            assertEquals(filledSide * filledSide, Arrays.stream(pixels).filter(color -> color != 0).count());
-            assertEquals(0xff305070, pixels[pixels.length - 1]);
-            assertEquals(0, pixels[0]);
+            assertEquals(filledSide * filledSide, java.util.stream.IntStream.range(0, count).filter(sampled::has).count());
+            assertEquals(75 + 16 - key.span() / 2, sampled.height(count - 1));
+            assertEquals(STONE, sampled.block(count - 1));
+            assertFalse(sampled.has(0));
         }
     }
 
@@ -57,9 +60,7 @@ public class SurfaceOverviewTest {
         var key = new SurfaceOverview.Key(DIMENSION, 3, -1, 0);
         var source = key.source(0, 0);
         SurfaceTile tile = new SurfaceTile();
-        int[] pixels = new int[SurfaceTile.CHUNK_PIXELS];
-        Arrays.fill(pixels, 0xff507090);
-        tile.put(0, pixels);
+        tile.putColumns(0, columns(100));
         Path raw = write(root, source, tile);
         var versions = new HashMap<SurfaceTile.Key, SurfaceTile.Version>();
         versions.put(source, tile.version());
@@ -69,23 +70,29 @@ public class SurfaceOverviewTest {
         byte[] encoded = firstCache.server(key, versions::get, 0);
         var server = SurfaceOverviewCache.decode(encoded);
         assertEquals(local.revision(), server.revision());
-        assertArrayEquals(local.pixels(), server.pixels());
+        assertTrue(local.columns().sameAs(server.columns()));
         assertTrue(encoded.length < Files.size(raw) * 4);
         assertEquals(0, firstCache.server(key, versions::get, local.revision()).length);
         Files.delete(raw);
 
         var reopened = new SurfaceOverviewCache(root);
-        assertArrayEquals(local.pixels(), reopened.local(key, false).pixels());
+        assertTrue(local.columns().sameAs(reopened.local(key, false).columns()));
         assertArrayEquals(encoded, reopened.server(key, versions::get, 0));
 
-        Arrays.fill(pixels, 0xff2050a0);
-        tile.put(0, pixels);
+        tile.putColumns(0, columns(45));
         write(root, source, tile);
         versions.put(source, tile.version());
         var refreshed = SurfaceOverviewCache.decode(reopened.server(key, versions::get, local.revision()));
         assertNotEquals(local.revision(), refreshed.revision());
-        assertEquals(0xff2050a0, refreshed.pixels()[0]);
+        assertEquals(49, refreshed.columns().height(0));
+        assertFalse(refreshed.columns().has(SurfaceOverview.SIZE - 1));
         assertThrows(IOException.class, () -> SurfaceOverviewCache.decode(Arrays.copyOf(encoded, 20)));
+    }
+
+    private static SurfaceColumns columns(int height) {
+        var columns = new SurfaceColumns();
+        for (int i = 0; i < SurfaceTile.CHUNK_PIXELS; i++) columns.set(i, height + i % 16, true, STONE, PLAINS);
+        return columns;
     }
 
     private static Path write(Path root, SurfaceTile.Key key, SurfaceTile tile) throws IOException {

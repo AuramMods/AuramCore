@@ -2,6 +2,8 @@ package art.arcane.auram.map;
 
 import net.minecraft.resources.ResourceLocation;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -14,12 +16,12 @@ import java.util.function.Function;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
 
-/** A map pyramid with one 128-pixel image for every 2, 4, or 8 original tiles per axis. */
-public record SurfaceOverview(long revision, int[] pixels) {
+/** A map pyramid with one 128-column terrain grid for every 2, 4, or 8 original tiles per axis. */
+public record SurfaceOverview(long revision, SurfaceColumns columns) {
     public static final int SIZE = SurfaceTile.CHUNKS * 16;
     public static final int MAX_LEVEL = 3;
-    public static final int MAX_BYTES = SIZE * SIZE * Integer.BYTES + 4096;
-    private static final int MAGIC = 0x41534f01;
+    public static final int MAX_BYTES = SurfaceTile.MAX_ENCODED_BYTES;
+    private static final int MAGIC = 0x41534f02;
 
     public record Key(ResourceLocation dimension, int level, int x, int z) {
         public int span() { return 1 << level; }
@@ -42,8 +44,8 @@ public record SurfaceOverview(long revision, int[] pixels) {
     }
 
     public static int level(double pixelsPerBlock) {
-        if (pixelsPerBlock >= 0.5D) return 1;
-        return pixelsPerBlock >= 0.25D ? 2 : 3;
+        if (pixelsPerBlock > 0.25D) return 1;
+        return pixelsPerBlock > 0.125D ? 2 : 3;
     }
 
     /** Enumerates a viewport in nearest-first order, including at negative coordinates. */
@@ -69,38 +71,29 @@ public record SurfaceOverview(long revision, int[] pixels) {
         for (int z = 0; z < key.span(); z++) {
             for (int x = 0; x < key.span(); x++) {
                 var version = versions.apply(key.source(x, z));
-                any |= version != null;
-                hash = (hash ^ (version == null ? 0 : version.revision())) * 0x100000001b3L;
+                long revision = version == null || version.detailed() == 0 ? 0 : version.revision();
+                any |= revision != 0;
+                hash = (hash ^ revision) * 0x100000001b3L;
             }
         }
         return any ? (hash & Long.MAX_VALUE) | 1 : 0;
     }
 
-    static void paint(int[] output, Key key, int tileX, int tileZ, SurfaceTile tile) {
+    static void sample(SurfaceColumns output, Key key, int tileX, int tileZ, SurfaceTile tile) {
         int step = key.span();
         int perChunk = 16 / step;
         int offsetX = tileX * SIZE / step;
         int offsetZ = tileZ * SIZE / step;
-        for (long covered = tile.version().coverage(); covered != 0; covered &= covered - 1) {
+        for (long covered = tile.version().detailed(); covered != 0; covered &= covered - 1) {
             int slot = Long.numberOfTrailingZeros(covered);
             int x0 = offsetX + slot % SurfaceTile.CHUNKS * perChunk;
             int z0 = offsetZ + slot / SurfaceTile.CHUNKS * perChunk;
+            var columns = tile.columns(slot);
             for (int z = 0; z < perChunk; z++) {
                 for (int x = 0; x < perChunk; x++) {
-                    int r = 0, g = 0, b = 0, count = 0;
-                    for (int dz = 0; dz < step; dz++) {
-                        for (int dx = 0; dx < step; dx++) {
-                            int color = FtbSurfacePalette.color(tile.pixel(slot, x * step + dx, z * step + dz));
-                            if ((color >>> 24) == 0) continue;
-                            r += color & 255;
-                            g += color >>> 8 & 255;
-                            b += color >>> 16 & 255;
-                            count++;
-                        }
-                    }
-                    if (count > 0) {
-                        output[(z0 + z) * SIZE + x0 + x] = 0xff000000 | (b / count) << 16 | (g / count) << 8 | r / count;
-                    }
+                    int source = (z * step + step / 2) * 16 + x * step + step / 2;
+                    output.set((z0 + z) * SIZE + x0 + x, columns.height(source), columns.water(source),
+                            columns.block(source), columns.biome(source));
                 }
             }
         }
@@ -110,8 +103,8 @@ public record SurfaceOverview(long revision, int[] pixels) {
         var header = new DataOutputStream(output);
         header.writeInt(MAGIC);
         header.writeLong(revision);
-        try (var data = new DataOutputStream(new DeflaterOutputStream(output))) {
-            new SurfaceRasterIO().write(data, pixels, 0, pixels.length);
+        try (var data = new DataOutputStream(new BufferedOutputStream(new DeflaterOutputStream(output)))) {
+            columns.write(data);
         }
     }
 
@@ -125,11 +118,10 @@ public record SurfaceOverview(long revision, int[] pixels) {
 
     public static SurfaceOverview read(InputStream input) throws IOException {
         long revision = readRevision(input);
-        int[] pixels = new int[SIZE * SIZE];
-        try (var data = new DataInputStream(new InflaterInputStream(input))) {
-            new SurfaceRasterIO().read(data, pixels, 0, pixels.length);
-            if (data.read() != -1) throw new IOException("Oversized surface overview raster");
+        try (var data = new DataInputStream(new BufferedInputStream(new InflaterInputStream(input)))) {
+            var columns = SurfaceColumns.read(data, SIZE * SIZE, false);
+            if (data.read() != -1) throw new IOException("Oversized surface overview");
+            return new SurfaceOverview(revision, columns);
         }
-        return new SurfaceOverview(revision, pixels);
     }
 }

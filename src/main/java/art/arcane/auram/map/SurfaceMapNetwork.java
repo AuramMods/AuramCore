@@ -19,20 +19,13 @@ public final class SurfaceMapNetwork {
     public static final int MAX_REQUESTS = 24;
     private static final String VERSION = "1";
     private static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
-            .named(new ResourceLocation(Auram.MODID, "surface_map"))
+            .named(new ResourceLocation(Auram.MODID, "surface_map_hd"))
             .networkProtocolVersion(() -> VERSION)
             .clientAcceptedVersions(SurfaceMapNetwork::accepts)
             .serverAcceptedVersions(SurfaceMapNetwork::accepts)
             .simpleChannel();
-    private static final SimpleChannel TERRAIN_COLUMNS = NetworkRegistry.ChannelBuilder
-            .named(new ResourceLocation(Auram.MODID, "surface_columns"))
-            .networkProtocolVersion(() -> VERSION)
-            .clientAcceptedVersions(SurfaceMapNetwork::accepts)
-            .serverAcceptedVersions(SurfaceMapNetwork::accepts)
-            .simpleChannel();
-
     private static final SimpleChannel OVERVIEW = NetworkRegistry.ChannelBuilder
-            .named(new ResourceLocation(Auram.MODID, "surface_overview"))
+            .named(new ResourceLocation(Auram.MODID, "surface_overview_hd"))
             .networkProtocolVersion(() -> VERSION)
             .clientAcceptedVersions(SurfaceMapNetwork::accepts)
             .serverAcceptedVersions(SurfaceMapNetwork::accepts)
@@ -41,7 +34,7 @@ public final class SurfaceMapNetwork {
 
     public record OverviewStamp(SurfaceOverview.Key key, long revision) {}
     public record OverviewFetch(SurfaceMapView view, List<OverviewStamp> tiles) {}
-    public record OverviewImage(SurfaceOverview.Key key, byte[] encoded) {}
+    public record OverviewTile(SurfaceOverview.Key key, byte[] encoded) {}
 
     public record Hello(UUID world, int nearbyRate, double backgroundRate) {}
     public record View(SurfaceMapView bounds) {}
@@ -64,7 +57,7 @@ public final class SurfaceMapNetwork {
         void hello(Hello message);
         void manifest(Manifest message);
         void tile(Tile message);
-        void overview(OverviewImage message);
+        void overview(OverviewTile message);
     }
 
     private static ClientReceiver receiver;
@@ -155,12 +148,12 @@ public final class SurfaceMapNetwork {
                 })
                 .consumerMainThread((message, ctx) -> withPlayer(ctx, player -> SurfaceMaps.overview(player, message)))
                 .add();
-        OVERVIEW.messageBuilder(OverviewImage.class, 1, NetworkDirection.PLAY_TO_CLIENT)
+        OVERVIEW.messageBuilder(OverviewTile.class, 1, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((message, out) -> {
                     writeOverviewKey(out, message.key);
                     out.writeByteArray(message.encoded);
                 })
-                .decoder(in -> new OverviewImage(readOverviewKey(in), in.readByteArray(SurfaceOverview.MAX_BYTES)))
+                .decoder(in -> new OverviewTile(readOverviewKey(in), in.readByteArray(SurfaceOverview.MAX_BYTES)))
                 .consumerMainThread((message, ctx) -> {
                     if (receiver != null) receiver.overview(message);
                 }).add();
@@ -185,7 +178,7 @@ public final class SurfaceMapNetwork {
         OVERVIEW.sendToServer(fetch);
     }
 
-    static void sendOverview(ServerPlayer player, OverviewImage image) {
+    static void sendOverview(ServerPlayer player, OverviewTile image) {
         OVERVIEW.sendTo(image, player.connection.connection, NetworkDirection.PLAY_TO_CLIENT);
     }
 
@@ -234,10 +227,6 @@ public final class SurfaceMapNetwork {
 
     static boolean available(ServerPlayer player) {
         return CHANNEL.isRemotePresent(player.connection.connection);
-    }
-
-    static boolean supportsColumns(ServerPlayer player) {
-        return TERRAIN_COLUMNS.isRemotePresent(player.connection.connection);
     }
 
     static void send(ServerPlayer player, Object message) {

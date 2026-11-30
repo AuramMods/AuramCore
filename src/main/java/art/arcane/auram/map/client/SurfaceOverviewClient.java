@@ -6,12 +6,14 @@ import art.arcane.auram.map.SurfaceOverview;
 import art.arcane.auram.map.SurfaceOverviewCache;
 import art.arcane.auram.map.SurfaceTile;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.ftb.mods.ftbchunks.client.FTBChunksClient;
+import dev.ftb.mods.ftbchunks.client.map.MapManager;
 import dev.ftb.mods.ftblibrary.icon.Color4I;
 import dev.ftb.mods.ftblibrary.ui.GuiHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -58,12 +60,7 @@ final class SurfaceOverviewClient implements AutoCloseable {
         if (newView) {
             view = bounds;
             level = detail;
-            var keys = new ArrayList<SurfaceOverview.Key>();
-            if (detail < SurfaceOverview.MAX_LEVEL) {
-                keys.addAll(SurfaceOverview.keys(view, detail + 1));
-            }
-            keys.addAll(SurfaceOverview.keys(view, detail));
-            visible = keys.stream().filter(SurfaceOverview.Key::valid).limit(MAX_RESIDENT).toList();
+            visible = SurfaceOverview.keys(view, detail).stream().filter(SurfaceOverview.Key::valid).limit(MAX_RESIDENT).toList();
         }
 
         long now = System.nanoTime();
@@ -79,7 +76,7 @@ final class SurfaceOverviewClient implements AutoCloseable {
         var tint = Color4I.rgba(shade, shade, shade, 255);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        // Coarser tiles are drawn first. Native FTB detail and icons are drawn after this layer.
+        // The fullscreen region textures and icons draw over this overview.
         for (var key : visible) {
             var entry = entries.computeIfAbsent(key, ignored -> new Entry());
             if (!entry.inspected && !entry.localPending && localReads.get() < MAX_LOCAL_READS) {
@@ -87,25 +84,28 @@ final class SurfaceOverviewClient implements AutoCloseable {
             }
             if (remote && entry.inspected && !entry.incoming && awaiting < SurfaceMapNetwork.MAX_OVERVIEW_REQUESTS
                     && now - entry.requestDue >= 0) {
-                long revision = entry.tile == null ? 0 : entry.tile.revision();
+                long revision = entry.revision;
                 requests.add(new SurfaceMapNetwork.OverviewStamp(key, revision));
                 entry.requested = true;
                 entry.requestDue = now + RETRY;
                 awaiting++;
             }
-            if (entry.tile == null) continue;
-            if (entry.texture == null && uploads < UPLOADS_PER_FRAME) {
-                entry.texture = texture(entry.tile);
+            if (entry.pendingPixels != null && !entry.transition.active(now) && uploads < UPLOADS_PER_FRAME) {
+                entry.transition.begin(entry.texture, now);
+                entry.texture = texture(entry.pendingPixels);
+                entry.pendingPixels = null;
                 uploads++;
             }
-            if (entry.texture != null) {
+            if (entry.texture != -1) {
                 double unit = SurfaceOverview.SIZE * pixelsPerBlock;
                 int x = (int) Math.round(originX + key.minX() * unit);
                 int y = (int) Math.round(originZ + key.minZ() * unit);
                 int w = (int) Math.round(originX + (key.minX() + key.span()) * unit) - x;
                 int h = (int) Math.round(originZ + (key.minZ() + key.span()) * unit) - y;
-                RenderSystem.setShaderTexture(0, entry.texture.getId());
-                GuiHelper.drawTexturedRect(graphics, x, y, w, h, tint, 0F, 0F, 1F, 1F);
+                RenderSystem.setShaderTexture(0, entry.texture);
+                if (!MapTileFadeRenderer.draw(entry.transition, graphics, x, y, w, h, shade)) {
+                    GuiHelper.drawTexturedRect(graphics, x, y, w, h, tint, 0F, 0F, 1F, 1F);
+                }
             }
         }
         if (!requests.isEmpty()) SurfaceMapNetwork.fetchOverview(new SurfaceMapNetwork.OverviewFetch(bounds, requests));
@@ -135,7 +135,7 @@ final class SurfaceOverviewClient implements AutoCloseable {
                     if (!closed && entries.get(key) == entry) {
                         entry.localPending = false;
                         entry.inspected = !entry.rebuild;
-                        if (!entry.incoming && result != null) install(key, entry, result);
+                        if (!entry.incoming && result != null) render(key, entry, result);
                     }
                 });
             });
@@ -145,7 +145,7 @@ final class SurfaceOverviewClient implements AutoCloseable {
         }
     }
 
-    void received(SurfaceMapNetwork.OverviewImage message) {
+    void received(SurfaceMapNetwork.OverviewTile message) {
         var key = message.key();
         var entry = entries.get(key);
         if (entry == null) return;
@@ -166,7 +166,7 @@ final class SurfaceOverviewClient implements AutoCloseable {
                 Minecraft.getInstance().execute(() -> {
                     if (!closed && entries.get(key) == entry) {
                         entry.incoming = false;
-                        if (result != null) install(key, entry, result);
+                        if (result != null) render(key, entry, result);
                     }
                 });
             });
@@ -192,22 +192,38 @@ final class SurfaceOverviewClient implements AutoCloseable {
         }
     }
 
-    private static void install(SurfaceOverview.Key key, Entry entry, SurfaceOverview result) {
-        if (entry.tile == null || entry.tile.revision() != result.revision()) {
-            entry.release();
-            entry.tile = result;
-            FtbChunksSurface.announceOverview(key, result);
+    private void render(SurfaceOverview.Key key, Entry entry, SurfaceOverview result) {
+        if (entry.revision == result.revision()) return;
+        var minecraft = Minecraft.getInstance();
+        var level = minecraft.level;
+        var manager = MapManager.getInstance().orElse(null);
+        if (level == null || manager == null) {
+            entry.inspected = false;
+            return;
         }
+        entry.revision = result.revision();
+        // Use FTB's map worker so block color resolution doesn't contend with other map paints.
+        FTBChunksClient.MAP_EXECUTOR.execute(() -> {
+            if (manager.isInvalid()) return;
+            int[] pixels = FtbOverviewRaster.render(level, manager, key, result);
+            minecraft.execute(() -> {
+                if (closed || entries.get(key) != entry || entry.revision != result.revision()) return;
+                entry.pendingPixels = pixels;
+                FtbChunksSurface.announceOverview(key, result);
+            });
+        });
     }
 
-    private static DynamicTexture texture(SurfaceOverview raster) {
+    private static int texture(int[] pixels) {
         int size = SurfaceOverview.SIZE;
-        var image = new NativeImage(NativeImage.Format.RGBA, size, size, false);
-        for (int y = 0; y < size; y++) {
-            for (int x = 0; x < size; x++) image.setPixelRGBA(x, y, raster.pixels()[y * size + x]);
+        int texture = FTBChunksClient.INSTANCE.generateTextureId(size, size);
+        try (var image = new NativeImage(NativeImage.Format.RGBA, size, size, false)) {
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) image.setPixelRGBA(x, y, pixels[y * size + x]);
+            }
+            RenderSystem.bindTextureForSetup(texture);
+            image.upload(0, 0, 0, 0, 0, size, size, true, false, false, false);
         }
-        var texture = new DynamicTexture(image);
-        texture.setFilter(true, false);
         return texture;
     }
 
@@ -219,8 +235,10 @@ final class SurfaceOverviewClient implements AutoCloseable {
     }
 
     private static final class Entry {
-        private SurfaceOverview tile;
-        private DynamicTexture texture;
+        private long revision;
+        private int[] pendingPixels;
+        private final MapTerrainTransition transition = new MapTerrainTransition();
+        private int texture = -1;
         private boolean inspected;
         private boolean localPending;
         private boolean incoming;
@@ -229,9 +247,10 @@ final class SurfaceOverviewClient implements AutoCloseable {
         private long requestDue;
 
         void release() {
-            if (texture != null) {
-                texture.close();
-                texture = null;
+            transition.clear();
+            if (texture != -1) {
+                TextureUtil.releaseTextureId(texture);
+                texture = -1;
             }
         }
     }

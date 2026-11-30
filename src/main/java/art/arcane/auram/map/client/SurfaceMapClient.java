@@ -61,29 +61,10 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
         return INSTANCE.server != null;
     }
 
-    public static boolean covered(ResourceLocation dimension, int chunkX, int chunkZ) {
-        return covered(SurfaceMapRenderer.Kind.JOURNEYMAP, dimension, chunkX, chunkZ);
-    }
-
-    static boolean covered(SurfaceMapRenderer.Kind kind, ResourceLocation dimension, int chunkX, int chunkZ) {
-        if (active()) {
-            var key = SurfaceTile.Key.atChunk(dimension, chunkX, chunkZ);
-            for (var state : INSTANCE.renderers) {
-                if (state.renderer.kind() == kind) {
-                    var tile = state.imported.get(key);
-                    return tile != null && tile.contains(SurfaceTile.slot(chunkX, chunkZ));
-                }
-            }
-        }
-        return false;
-    }
-
     public static void ftbImageReleased(SurfaceTile.Key key) {
         Minecraft.getInstance().execute(() -> {
             for (var state : INSTANCE.renderers) {
-                if (state.renderer.kind() == SurfaceMapRenderer.Kind.FTB_CHUNKS) {
-                    state.imported.remove(key);
-                }
+                state.imported.remove(key);
             }
             var current = INSTANCE.dimension;
             if (current != null && current.id.equals(key.dimension())) {
@@ -95,21 +76,21 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
     public static void drawOverview(GuiGraphics graphics, SurfaceMapView bounds, int level, double pixelsPerBlock,
                                     double originX, double originZ, int shade) {
         var current = INSTANCE.dimension;
-        if (current != null && current.overview != null && current.view != null && bounds.valid() && current.id.equals(bounds.dimension())) {
+        if (current != null && current.view != null && bounds.valid() && current.id.equals(bounds.dimension())) {
             current.overview.draw(graphics, bounds, level, pixelsPerBlock, originX, originZ, shade);
         }
     }
 
     @Override
-    public void overview(SurfaceMapNetwork.OverviewImage message) {
+    public void overview(SurfaceMapNetwork.OverviewTile message) {
         var current = dimension;
-        if (current != null && current.overview != null && message.key().valid() && current.id.equals(message.key().dimension())) {
+        if (current != null && message.key().valid() && current.id.equals(message.key().dimension())) {
             current.overview.received(message);
         }
     }
 
     private void closeDimension() {
-        if (dimension != null && dimension.overview != null) dimension.overview.close();
+        if (dimension != null) dimension.overview.close();
         dimension = null;
     }
 
@@ -182,7 +163,7 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
                 current.writing.remove(key);
                 if (dimension == current) {
                     var previous = current.cached.put(key, tile.version());
-                    if (current.overview != null && !tile.version().equals(previous)) current.overview.detailedTileChanged(key);
+                    if (!tile.version().equals(previous)) current.overview.detailedTileChanged(key);
                     current.candidates.computeIfPresent(key, (ignored, revision) ->
                             revision > tile.version().revision() ? revision : null);
                     if (!apply(key, tile)) {
@@ -261,8 +242,7 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
         closeDimension();
         Path root = Minecraft.getInstance().gameDirectory.toPath().resolve("auram-surface-cache")
                 .resolve(server.world().toString());
-        boolean ftb = renderers.stream().anyMatch(state -> state.renderer.kind() == SurfaceMapRenderer.Kind.FTB_CHUNKS);
-        var session = new DimensionSession(id, root, ftb);
+        var session = new DimensionSession(id, root);
         dimension = session;
         try {
             io.execute(() -> loadIndex(session));
@@ -426,10 +406,10 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
         private long discoveryDue = System.nanoTime();
         private int importReads;
 
-        DimensionSession(ResourceLocation id, Path root, boolean ftb) {
+        DimensionSession(ResourceLocation id, Path root) {
             this.id = id;
             cache = new SurfaceTileCache(root);
-            overview = ftb ? new SurfaceOverviewClient(root) : null;
+            overview = new SurfaceOverviewClient(root);
         }
     }
 }

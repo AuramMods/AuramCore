@@ -12,7 +12,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 
-/** On-disk ready-to-render rasters, isolated from the original terrain cache. */
+/** On-disk downsampled terrain, isolated from the detailed terrain cache. */
 public final class SurfaceOverviewCache {
     private final Path root;
 
@@ -76,23 +76,24 @@ public final class SurfaceOverviewCache {
         var tile = build(key, versions, true, revision);
         if (tile == null) return new byte[0];
         byte[] bytes = encode(tile);
+        if (bytes.length > SurfaceOverview.MAX_BYTES) throw new IOException("Oversized surface overview");
         save(key, bytes);
         return bytes;
     }
 
     private SurfaceOverview build(SurfaceOverview.Key key, Function<SurfaceTile.Key, SurfaceTile.Version> versions,
                                   boolean authoritative, long expected) throws IOException {
-        int[] pixels = new int[SurfaceOverview.SIZE * SurfaceOverview.SIZE];
+        var sampled = new SurfaceColumns(SurfaceOverview.SIZE * SurfaceOverview.SIZE);
         boolean any = false;
         for (int z = 0; z < key.span(); z++) {
             for (int x = 0; x < key.span(); x++) {
                 var source = key.source(x, z);
                 var version = versions.apply(source);
-                if (version == null) continue;
+                if (version == null || version.detailed() == 0) continue;
                 try (var input = new BufferedInputStream(Files.newInputStream(sourcePath(source)))) {
-                    var tile = SurfaceTile.readPreview(input);
+                    var tile = SurfaceTile.read(input);
                     if (!version.equals(tile.version())) return null;
-                    SurfaceOverview.paint(pixels, key, x, z, tile);
+                    SurfaceOverview.sample(sampled, key, x, z, tile);
                     any = true;
                 } catch (IOException unreadable) {
                     if (authoritative) throw unreadable;
@@ -102,7 +103,7 @@ public final class SurfaceOverviewCache {
         }
         if (!any) return null;
         if (authoritative && SurfaceOverview.revision(key, versions) != expected) return null;
-        return new SurfaceOverview(expected, pixels);
+        return new SurfaceOverview(expected, sampled);
     }
 
     public static SurfaceOverview decode(byte[] bytes) throws IOException {
@@ -116,7 +117,7 @@ public final class SurfaceOverviewCache {
     }
 
     private Path path(SurfaceOverview.Key key) {
-        return root.resolve("overview-v1").resolve(directory(key.dimension())).resolve(
+        return root.resolve("overview-v2").resolve(directory(key.dimension())).resolve(
                 key.level() + "." + key.x() + "." + key.z() + ".aso");
     }
 
