@@ -1,0 +1,144 @@
+package art.arcane.auram.origin;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureCheckResult;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
+
+import java.util.Iterator;
+
+final class ManorSpawn {
+    private static final ResourceKey<Structure> MANOR = ResourceKey.create(Registries.STRUCTURE,
+            ResourceLocation.fromNamespaceAndPath("trek", "overworld/rare/wooden_manor"));
+    private static final int SEARCH_REGIONS = 32;
+
+    private ManorSpawn() {}
+
+    static boolean available(ServerLevel level) {
+        return level != null && level.registryAccess().registryOrThrow(Registries.STRUCTURE).containsKey(MANOR.location());
+    }
+
+    static Search search(ServerLevel level) {
+        var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolder(MANOR).orElse(null);
+        if (structure == null) return null;
+        var state = level.getChunkSource().getGeneratorState();
+        for (var placement : state.getPlacementsForStructure(structure)) {
+            if (placement instanceof RandomSpreadStructurePlacement spread) return new Search(level, structure, state, spread);
+        }
+        return null;
+    }
+
+    static final class Search implements OriginStart.SpawnSearch {
+        private final Holder<Structure> structure;
+        private final ChunkGeneratorStructureState state;
+        private final RandomSpreadStructurePlacement placement;
+        private final Iterator<BlockPos.MutableBlockPos> regions;
+        private BoundingBox manor;
+
+        Search(ServerLevel level, Holder<Structure> structure, ChunkGeneratorStructureState state,
+               RandomSpreadStructurePlacement placement) {
+            this.structure = structure;
+            this.state = state;
+            this.placement = placement;
+            var spawn = new ChunkPos(level.getSharedSpawnPos());
+            var center = new BlockPos(Math.floorDiv(spawn.x, placement.spacing()), 0, Math.floorDiv(spawn.z, placement.spacing()));
+            regions = BlockPos.spiralAround(center, SEARCH_REGIONS, Direction.EAST, Direction.SOUTH).iterator();
+        }
+
+        @Override
+        public BlockPos nextCandidate(ServerLevel level) {
+            if (manor != null) return manor.getCenter();
+            long deadline = System.nanoTime() + 2_000_000;
+            for (int i = 0; i < 8 && regions.hasNext(); i++) {
+                var region = regions.next();
+                int spacing = placement.spacing();
+                var pos = placement.getPotentialStructureChunk(state.getLevelSeed(), region.getX() * spacing, region.getZ() * spacing);
+                var center = pos.getMiddleBlockPosition(0);
+                if (level.getWorldBorder().isWithinBounds(center) && placement.isStructureChunk(state, pos.x, pos.z)
+                        && level.structureManager().checkStructurePresence(pos, structure.value(), false) != StructureCheckResult.START_NOT_PRESENT) {
+                    return center;
+                }
+                if (System.nanoTime() - deadline >= 0) break;
+            }
+            return null;
+        }
+
+        @Override
+        public boolean exhausted() {
+            return manor == null && !regions.hasNext();
+        }
+
+        @Override
+        public BlockPos landing(ServerLevel level, BlockPos candidate) {
+            if (manor != null) {
+                var bounds = manor;
+                manor = null;
+                var inside = indoors(level, bounds);
+                return inside == null ? outdoors(level, bounds, candidate) : inside;
+            }
+            var pos = new ChunkPos(candidate);
+            var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+            var start = chunk == null ? null : chunk.getStartForStructure(structure.value());
+            // The structure set is shared. A candidate chunk can contain a different Trek structure.
+            if (start != null && start.isValid()) manor = start.getPieces().get(0).getBoundingBox();
+            return null;
+        }
+    }
+
+    static BlockPos indoors(ServerLevel level, BoundingBox bounds) {
+        var center = bounds.getCenter();
+        int first = Math.max(bounds.minY() + 1, level.getMinBuildHeight() + 1);
+        int last = Math.min(bounds.maxY() - 2, level.getMaxBuildHeight() - 3);
+        if (first > last) return null;
+        // Trek's main hall is eight blocks above the bottom of the template.
+        int preferred = Mth.clamp(bounds.minY() + 8, first, last);
+        for (int y : Mth.outFromOrigin(preferred, first, last, 1).toArray()) {
+            for (var column : BlockPos.spiralAround(center, 12, Direction.EAST, Direction.SOUTH)) {
+                var pos = column.atY(y);
+                if (!bounds.isInside(pos) || !level.getWorldBorder().isWithinBounds(pos) || !OriginHome.safeGround(level, pos)) continue;
+                var floor = level.getBlockState(pos.below());
+                boolean builtFloor = floor.is(BlockTags.PLANKS) || floor.is(BlockTags.WOODEN_SLABS)
+                        || floor.is(Blocks.STONE_BRICKS) || floor.is(Blocks.POLISHED_ANDESITE);
+                if (!builtFloor || !hasRoof(level, bounds, pos)) continue;
+                int exits = 0;
+                for (var direction : Direction.Plane.HORIZONTAL) {
+                    if (bounds.isInside(pos.relative(direction)) && OriginHome.safeGround(level, pos.relative(direction))) exits++;
+                }
+                if (exits >= 2) return pos.immutable();
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasRoof(ServerLevel level, BoundingBox bounds, BlockPos pos) {
+        for (int y = pos.getY() + 2; y <= Math.min(bounds.maxY(), pos.getY() + 9); y++) {
+            if (level.getBlockState(pos.atY(y)).blocksMotion()) return true;
+        }
+        return false;
+    }
+
+    private static BlockPos outdoors(ServerLevel level, BoundingBox bounds, BlockPos center) {
+        // All columns in this radius fit in the three-by-three chunk window held by OriginStart.
+        for (var column : BlockPos.spiralAround(center, 16, Direction.EAST, Direction.SOUTH)) {
+            if (column.getX() >= bounds.minX() && column.getX() <= bounds.maxX()
+                    && column.getZ() >= bounds.minZ() && column.getZ() <= bounds.maxZ()) continue;
+            if (!level.getWorldBorder().isWithinBounds(column)) continue;
+            var pos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
+            if (!level.isOutsideBuildHeight(pos.above()) && OriginHome.safeGround(level, pos)) return pos;
+        }
+        return null;
+    }
+}

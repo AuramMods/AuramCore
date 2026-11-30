@@ -24,7 +24,9 @@ public final class OriginApi {
     public static final ResourceLocation ARCANE = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "arcane");
     public static final ResourceLocation UMBRAL = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "umbral");
     public static final ResourceLocation CLOUD = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "cloud");
-    private static final Map<ResourceLocation, Integer> BUILTIN_ORDER = Map.of(KITCHEN_SINK, 0, DUNE, 1, HELL, 2, ARCANE, 3, UMBRAL, 4, CLOUD, 5);
+    public static final ResourceLocation ARISTOCRAT = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "aristocrat");
+    private static final Map<ResourceLocation, Integer> BUILTIN_ORDER = Map.of(KITCHEN_SINK, 0, DUNE, 1, HELL, 2,
+            ARCANE, 3, UMBRAL, 4, CLOUD, 5, ARISTOCRAT, 6);
     private static final String PROFILE = "auram:origin";
     private static final String ID = "Id";
     private static final String DATA = "Data";
@@ -49,6 +51,9 @@ public final class OriginApi {
                 List.of(), Map.of(), List.of(), 20, new CompoundTag()));
         define(new OriginDefinition(CLOUD, "gui.auram.origin.cloud",
                 ResourceLocation.fromNamespaceAndPath("minecraft", "textures/item/feather.png"), 0xe1bc68,
+                List.of(), Map.of(), List.of(), 20, new CompoundTag()));
+        define(new OriginDefinition(ARISTOCRAT, "gui.auram.origin.aristocrat",
+                ResourceLocation.fromNamespaceAndPath("minecraft", "textures/item/golden_helmet.png"), 0xc9905c,
                 List.of(), Map.of(), List.of(), 20, new CompoundTag()));
     }
 

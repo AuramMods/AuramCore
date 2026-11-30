@@ -64,7 +64,7 @@ enum OriginSpawn {
         return Math.min(level.getMaxBuildHeight(), level.getMinBuildHeight() + level.dimensionType().logicalHeight()) - 5;
     }
 
-    final class Search {
+    final class Search implements OriginStart.SpawnSearch {
         private final Iterator<BlockPos.MutableBlockPos> columns;
         private final int[] heights;
         private final ChunkPos origin;
@@ -80,7 +80,8 @@ enum OriginSpawn {
                     : Mth.outFromOrigin(Mth.clamp(preferredY, min, max), min, max, OriginSpawn.this == HOLT ? 8 : 16).toArray();
         }
 
-        BlockPos nextCandidate(ServerLevel level) {
+        @Override
+        public BlockPos nextCandidate(ServerLevel level) {
             long end = System.nanoTime() + SEARCH_BUDGET_NANOS;
             for (int column = 0; column < COLUMNS_PER_TICK && !exhausted(); column++) {
                 var cell = columns.next();
@@ -100,11 +101,13 @@ enum OriginSpawn {
             return null;
         }
 
-        boolean exhausted() {
+        @Override
+        public boolean exhausted() {
             return !columns.hasNext() || (biome != null && heights.length == 0);
         }
 
-        BlockPos landing(ServerLevel level, BlockPos candidate) {
+        @Override
+        public BlockPos landing(ServerLevel level, BlockPos candidate) {
             return OriginSpawn.this.landing(level, candidate);
         }
     }

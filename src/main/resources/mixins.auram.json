@@ -16,6 +16,7 @@
     "origin.ZeroAdaptXpMixin",
     "origin.ZeroServerConnectionMixin",
     "origin.ZeroServerPlayerMixin",
+    "origin.OriginGameModeMixin",
     "books.BookSelectedItemMixin",
     "books.BookSetHandMixin",
     "books.BookOpenPacketMixin",

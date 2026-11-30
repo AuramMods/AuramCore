@@ -15,6 +15,7 @@ import art.arcane.auram.compat.enderio.EnderProgress;
 import art.arcane.auram.compat.engineer.EngineerProgress;
 import art.arcane.auram.compat.extremereactors.ExtremismProgress;
 import art.arcane.auram.compat.forging.ForgingProgress;
+import art.arcane.auram.compat.imperium.AlterationProgress;
 import art.arcane.auram.compat.malum.MalumProgress;
 import art.arcane.auram.compat.mekanism.MekanistProgress;
 import art.arcane.auram.compat.networking.NetworkingProgress;
@@ -71,6 +72,11 @@ final class OriginProgression {
             ResourceLocation.fromNamespaceAndPath("auram", "mekanist"),
             ResourceLocation.fromNamespaceAndPath("auram", "storagous"),
             ResourceLocation.fromNamespaceAndPath("auram", "extremism"));
+
+    private static final Set<ResourceLocation> ARISTOCRAT_GUIDES = Set.of(
+            ResourceLocation.fromNamespaceAndPath("auram", "alteration"),
+            ResourceLocation.fromNamespaceAndPath("auram", "apotheology"),
+            ResourceLocation.fromNamespaceAndPath("auram", "accounting"));
 
     private OriginProgression() {}
 
@@ -134,6 +140,16 @@ final class OriginProgression {
         if (mods.isLoaded("ftbquests")) Journal.startChapters(player, Journal.CLOUD_DISCOVERY_TASKS);
     }
 
+    static void aristocrat(ServerPlayer player) {
+        var mods = ModList.get();
+        if (mods.isLoaded("imperium")) AlterationProgress.discover(player);
+        if (mods.isLoaded("apotheosis")) ApotheologyProgress.discover(player);
+        if (mods.isLoaded("toms_storage")) AccountingProgress.discover(player);
+
+        BookLibraryNetwork.grantJournalGuides(player, ARISTOCRAT_GUIDES);
+        if (mods.isLoaded("ftbquests")) Journal.startChapters(player, Journal.ARISTOCRAT_DISCOVERY_TASKS);
+    }
+
     private static final class Journal {
         private static final long[] DUNE_DISCOVERY_TASKS = {
                 0x7AB4000000000101L, // Create
@@ -176,6 +192,12 @@ final class OriginProgression {
                 0x7AAF000000000101L, // Mekanism
                 0x7AF8000000000101L, // Refined Storage
                 0x7B06000000000101L  // Extreme Reactors
+        };
+
+        private static final long[] ARISTOCRAT_DISCOVERY_TASKS = {
+                0x7AAD000000000101L, // Imperium
+                0x7AB2000000000101L, // Apotheosis
+                0x7AB1000000000101L  // Tom's Simple Storage
         };
 
         static void startChapters(ServerPlayer player, long[] discoveryTasks) {

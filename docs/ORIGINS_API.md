@@ -48,6 +48,10 @@ Umbral starts on walkable ground in the Midnight’s Towering Vigilant Forest. I
 
 Cloud starts on walkable ground in the Aether and uses the shared starter inventory. It grants Books guides and Journal discovery for Apotheosis, Ars Magica Legacy, Ars Nouveau, Astral Sorcery, Mekanism, Refined Storage, and Extreme Reactors. Falling into the Aether void kills Cloud players, who respawn in the Aether.
 
+## Aristocrat
+
+Aristocrat begins at a Trek wooden manor in the Overworld. The first spawn prefers a sheltered room with a walkable floor. The starter kit adds Books guides and Journal discovery for Imperium, Apotheosis, and Tom’s Simple Storage. The player stays in Adventure mode and returns to the Overworld on death.
+
 ## Death respawns
 
 Players respawn in their origin’s world. Kitchen Sink uses the Overworld, Hell uses the Nether, and Arcane uses Twilight Forest. A valid bed or respawn anchor in the starter world can replace the original position. Dune returns to its airship in Atum.

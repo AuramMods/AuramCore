@@ -59,7 +59,7 @@ public final class OriginHome {
     }
 
     private static ServerLevel level(MinecraftServer server, ResourceLocation origin) {
-        if (OriginApi.KITCHEN_SINK.equals(origin)) return server.overworld();
+        if (OriginApi.KITCHEN_SINK.equals(origin) || OriginApi.ARISTOCRAT.equals(origin)) return server.overworld();
         if (OriginApi.DUNE.equals(origin)) return DuneAirship.level(server);
         var spawn = OriginSpawn.forOrigin(origin);
         if (spawn != null) return spawn.level(server);
@@ -81,15 +81,16 @@ public final class OriginHome {
         var dimension = level.dimension();
         var current = player.getRespawnPosition();
         var profile = OriginApi.profile(player);
+        boolean aristocrat = OriginApi.ARISTOCRAT.equals(origin);
         boolean usesHome = OriginApi.UMBRAL.equals(origin) && profile.contains(HOME, Tag.TAG_LONG);
         if (dimension.equals(player.getRespawnDimension()) && current != null
-                && (!usesHome || current.asLong() == profile.getLong(HOME)) && canRespawn(player, level, current)) return;
-        BlockPos spawn = Level.OVERWORLD.equals(dimension) ? null : fallbackPosition(player, origin, level);
+                && (!usesHome || current.asLong() == profile.getLong(HOME))
+                && (Level.OVERWORLD.equals(dimension) && !aristocrat || canRespawn(player, level, current))) return;
+        BlockPos spawn = Level.OVERWORLD.equals(dimension) && !aristocrat ? null : fallbackPosition(player, origin, level);
         player.setRespawnPosition(dimension, spawn, level.getSharedSpawnAngle(), spawn != null, false);
     }
 
     private static boolean canRespawn(ServerPlayer player, ServerLevel level, BlockPos position) {
-        if (Level.OVERWORLD.equals(level.dimension())) return true;
         // Use vanilla's no-consumption check so a respawn anchor is only charged by the actual respawn.
         return (!player.isRespawnForced() || safeGround(level, position)) && Player.findRespawnPositionAndUseSpawnBlock(
                 level, position, player.getRespawnAngle(), player.isRespawnForced(), true).isPresent();
@@ -109,6 +110,12 @@ public final class OriginHome {
         if (spawn != null) {
             var nearby = spawn.respawnNearby(level, center);
             if (nearby != null || spawn == OriginSpawn.HOLT) return nearby;
+        }
+        if (OriginApi.ARISTOCRAT.equals(origin)) {
+            for (var pos : BlockPos.withinManhattan(center, 8, 4, 8)) {
+                if (level.getWorldBorder().isWithinBounds(pos) && !level.isOutsideBuildHeight(pos.above())
+                        && safeGround(level, pos)) return pos.immutable();
+            }
         }
         return surfaceLanding(level, center);
     }
