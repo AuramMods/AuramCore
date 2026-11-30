@@ -11,6 +11,7 @@ import art.arcane.auram.map.client.WeatherRadar;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.ftb.mods.ftbchunks.FTBChunksWorldConfig;
 import dev.ftb.mods.ftbchunks.client.gui.LargeMapScreen;
 import dev.ftb.mods.ftbchunks.client.gui.RegionMapPanel;
 import dev.ftb.mods.ftblibrary.ui.GuiHelper;
@@ -162,11 +163,13 @@ abstract class RegionMapSurfaceMixin extends Panel implements RegionMapSurfaceAc
     @Inject(method = "draw", at = @At(value = "INVOKE",
             target = "Ldev/ftb/mods/ftblibrary/ui/Panel;draw(Lnet/minecraft/client/gui/GuiGraphics;Ldev/ftb/mods/ftblibrary/ui/Theme;IIII)V"))
     private void auram$drawOverview(GuiGraphics graphics, Theme theme, int x, int y, int w, int h, CallbackInfo ci) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || !FTBChunksWorldConfig.playerHasMapStage(minecraft.player)) return;
         var view = auram$view();
         if (view == null) return;
         int size = largeMap.getRegionTileSize();
         double pixelsPerBlock = size / 512D;
-        var window = Minecraft.getInstance().getWindow();
+        var window = minecraft.getWindow();
         int level = SurfaceOverview.level(pixelsPerBlock * auram$zoomScale() * window.getGuiScale());
         GuiHelper.pushScissor(window, x, y, w, h);
         try {
