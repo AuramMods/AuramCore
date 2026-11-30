@@ -42,7 +42,8 @@ public final class OriginApi {
     }
 
     public static Optional<ResourceLocation> currentOrigin(Player player) {
-        return Optional.ofNullable(ResourceLocation.tryParse(profile(player).getString(ID)));
+        String id = profile(player).getString(ID);
+        return id.isEmpty() ? Optional.empty() : Optional.ofNullable(ResourceLocation.tryParse(id));
     }
 
     public static Optional<OriginDefinition> currentDefinition(Player player) {
