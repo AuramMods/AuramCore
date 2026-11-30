@@ -17,6 +17,7 @@ public final class AdaptQuestTypes {
     private AdaptQuestTypes() {}
 
     public static void register() {
+        AdaptQuestAutoClaim.register();
         skillLevel = TaskTypes.register(id("adapt_skill_level"), AdaptSkillLevelTask::new,
                 () -> ItemIcon.getItemIcon(Items.BOOK));
         skillXp = RewardTypes.register(id(AdaptQuestReward.Kind.XP.path), AdaptQuestReward.SkillXp::new,

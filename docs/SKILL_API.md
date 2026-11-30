@@ -115,5 +115,7 @@ XP is credited.
 Use a stable activity key to identify the award in Adapt. Prefer a
 native completion event or a narrow hook at the transaction's commit.
 Keep anonymous machines, previews and failed operations outside the
-payout. Journal rewards use their own manual claim receipts. Use the
-Journal for the main Adapt Knowledge budget and smaller one-time XP awards.
+payout. Journal rewards have their own per-player receipts. Auram chapters
+collect Adapt XP, Knowledge and Power automatically. AuramCore retries a
+deferred payout once the profile and skill are ready. Use the Journal for
+the main Adapt Knowledge budget and smaller one-time XP awards.
