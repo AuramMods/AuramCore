@@ -2,6 +2,7 @@ package art.arcane.auram.origin;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.books.BookLibraryNetwork;
+import art.arcane.auram.compat.dimensions.DimensionJournalNetwork;
 import art.arcane.auram.mixin.origin.ResetPlayerListAccess;
 import art.arcane.auram.mixin.origin.ResetStatsAccess;
 import art.arcane.auram.mixin.origin.ResetWorldStorageAccess;
@@ -190,6 +191,7 @@ public final class OriginReset {
                     OriginStart.finishReset(player);
                     savePlayer(player);
                     removeOldPlayerBackup(player);
+                    DimensionJournalNetwork.sync(player);
                     RUNNING.remove(id, run);
                     OriginResetNetwork.send(player, token, OriginResetNetwork.Status.COMPLETED, "");
                     OriginNetwork.sync(player);
@@ -222,6 +224,7 @@ public final class OriginReset {
             playerList.getPlayerAdvancements(player);
         }
         player.getInventory().clearContent();
+        player.getEnderChestInventory().clearContent();
         player.containerMenu.setCarried(ItemStack.EMPTY);
         player.closeContainer();
         var forgeData = new CompoundTag();

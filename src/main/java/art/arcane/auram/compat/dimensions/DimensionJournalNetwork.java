@@ -32,7 +32,7 @@ public final class DimensionJournalNetwork {
                 .add();
     }
 
-    static void sync(ServerPlayer player) {
+    public static void sync(ServerPlayer player) {
         Connection connection = player.connection.connection;
         if (connection.isMemoryConnection() || CHANNEL.isRemotePresent(connection)) {
             CHANNEL.sendTo(new Arrivals(DimensionProgress.arrivalMask(player)), connection,

@@ -111,7 +111,9 @@ public final class OriginStart {
 
     @SubscribeEvent
     public static void respawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) OriginNetwork.sync(player);
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (OriginReset.pending(player)) OriginReset.resume(player);
+        else OriginNetwork.sync(player);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
