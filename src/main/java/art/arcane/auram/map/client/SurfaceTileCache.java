@@ -9,10 +9,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 final class SurfaceTileCache {
+    private static final int MAX_RESIDENT = 32;
     private final Path root;
+    // The client cache worker owns these entries. Reopening the map can reuse recently decoded columns.
+    private final LinkedHashMap<SurfaceTile.Key, SurfaceTile> recent = new LinkedHashMap<>(32, 0.75f, true);
 
     SurfaceTileCache(Path root) {
         this.root = root;
@@ -41,8 +45,10 @@ final class SurfaceTileCache {
     }
 
     SurfaceTile read(SurfaceTile.Key key) throws IOException {
+        var cached = recent.get(key);
+        if (cached != null) return cached;
         try (var input = Files.newInputStream(path(key))) {
-            return SurfaceTile.read(input);
+            return remember(key, SurfaceTile.read(input));
         }
     }
 
@@ -53,6 +59,12 @@ final class SurfaceTileCache {
         Path temp = file.resolveSibling(file.getFileName() + ".tmp");
         Files.write(temp, encoded);
         Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        return remember(key, tile);
+    }
+
+    private SurfaceTile remember(SurfaceTile.Key key, SurfaceTile tile) {
+        recent.put(key, tile);
+        if (recent.size() > MAX_RESIDENT) recent.remove(recent.keySet().iterator().next());
         return tile;
     }
 

@@ -2,16 +2,21 @@ package art.arcane.auram.mixin.ftbchunks;
 
 import art.arcane.auram.map.client.RegionMapSurfaceAccess;
 import art.arcane.auram.map.SurfaceMapView;
+import art.arcane.auram.map.SurfaceOverview;
 import art.arcane.auram.map.client.FtbChunksSurface;
 import art.arcane.auram.map.client.FullscreenMapZoom;
+import art.arcane.auram.map.client.MapLighting;
+import art.arcane.auram.map.client.SurfaceMapClient;
 import art.arcane.auram.map.client.WeatherRadar;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.ftb.mods.ftbchunks.client.gui.LargeMapScreen;
 import dev.ftb.mods.ftbchunks.client.gui.RegionMapPanel;
+import dev.ftb.mods.ftblibrary.ui.GuiHelper;
 import dev.ftb.mods.ftblibrary.ui.Panel;
 import dev.ftb.mods.ftblibrary.ui.Theme;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -152,6 +157,26 @@ abstract class RegionMapSurfaceMixin extends Panel implements RegionMapSurfaceAc
     private void auram$alignWeatherRadar(GuiGraphics graphics, Theme theme, int x, int y, int w, int h,
                                         CallbackInfo ci) {
         auram$weatherRadar().align(regionMinX, regionMinZ, largeMap.getRegionTileSize());
+    }
+
+    @Inject(method = "draw", at = @At(value = "INVOKE",
+            target = "Ldev/ftb/mods/ftblibrary/ui/Panel;draw(Lnet/minecraft/client/gui/GuiGraphics;Ldev/ftb/mods/ftblibrary/ui/Theme;IIII)V"))
+    private void auram$drawOverview(GuiGraphics graphics, Theme theme, int x, int y, int w, int h, CallbackInfo ci) {
+        var view = auram$view();
+        if (view == null) return;
+        int size = largeMap.getRegionTileSize();
+        double pixelsPerBlock = size / 512D;
+        var window = Minecraft.getInstance().getWindow();
+        int level = SurfaceOverview.level(pixelsPerBlock * auram$zoomScale() * window.getGuiScale());
+        GuiHelper.pushScissor(window, x, y, w, h);
+        try {
+            SurfaceMapClient.drawOverview(graphics, view, level, pixelsPerBlock,
+                    x - (int) getScrollX() - (double) regionMinX * size,
+                    y - (int) getScrollY() - (double) regionMinZ * size,
+                    MapLighting.fullscreenShade(largeMap.currentDimension()));
+        } finally {
+            GuiHelper.popScissor(window);
+        }
     }
 
     @Inject(method = "draw", at = @At("HEAD"))

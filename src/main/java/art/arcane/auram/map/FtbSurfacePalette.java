@@ -1,10 +1,10 @@
-package art.arcane.auram.map.client;
+package art.arcane.auram.map;
 
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import net.minecraft.world.level.material.MapColor;
 
 /** Display colors for server tiles that only have Minecraft's map palette. */
-final class FtbSurfacePalette {
+public final class FtbSurfacePalette {
     private static final Int2IntOpenHashMap COLORS = new Int2IntOpenHashMap(12);
 
     static {
@@ -15,7 +15,7 @@ final class FtbSurfacePalette {
 
     private FtbSurfacePalette() {}
 
-    static int color(int pixel) {
+    public static int color(int pixel) {
         return COLORS.getOrDefault(pixel, pixel);
     }
 

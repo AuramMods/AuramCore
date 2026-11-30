@@ -135,6 +135,14 @@ public final class SurfaceTile {
     }
 
     public static SurfaceTile read(InputStream input) throws IOException {
+        return read(input, true);
+    }
+
+    static SurfaceTile readPreview(InputStream input) throws IOException {
+        return read(input, false);
+    }
+
+    private static SurfaceTile read(InputStream input, boolean includeColumns) throws IOException {
         Version version = readVersion(input);
         SurfaceTile tile = new SurfaceTile();
         tile.revision = version.revision() & ~DETAIL_REVISION;
@@ -147,6 +155,7 @@ public final class SurfaceTile {
                     tile.pixels[offset + i] = data.readInt();
                 }
             }
+            if (!includeColumns) return tile;
             for (long remaining = tile.detailed; remaining != 0; remaining &= remaining - 1) {
                 int slot = Long.numberOfTrailingZeros(remaining);
                 tile.columns[slot] = SurfaceColumns.read(data);

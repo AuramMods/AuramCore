@@ -3,6 +3,7 @@ package art.arcane.auram.map.client;
 import art.arcane.auram.map.SurfaceMapNetwork;
 import art.arcane.auram.map.SurfaceMapView;
 import art.arcane.auram.map.SurfaceTile;
+import net.minecraft.client.gui.GuiGraphics;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -34,7 +35,7 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
     private static final int FOREGROUND_REQUESTS = 20;
     private static final int BACKGROUND_REQUESTS = 4;
     private static final int MAX_PREFETCH_CANDIDATES = 24;
-    private static final int MAX_IMPORT_READS = 2;
+    private static final int MAX_IMPORT_READS = 8;
     private static final SurfaceMapClient INSTANCE = new SurfaceMapClient();
     private final ThreadPoolExecutor io = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(64), work -> {
@@ -90,6 +91,27 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
         });
     }
 
+    public static void drawOverview(GuiGraphics graphics, SurfaceMapView bounds, int level, double pixelsPerBlock,
+                                    double originX, double originZ, int shade) {
+        var current = INSTANCE.dimension;
+        if (current != null && current.overview != null && current.view != null && bounds.valid() && current.id.equals(bounds.dimension())) {
+            current.overview.draw(graphics, bounds, level, pixelsPerBlock, originX, originZ, shade);
+        }
+    }
+
+    @Override
+    public void overview(SurfaceMapNetwork.OverviewImage message) {
+        var current = dimension;
+        if (current != null && current.overview != null && message.key().valid() && current.id.equals(message.key().dimension())) {
+            current.overview.received(message);
+        }
+    }
+
+    private void closeDimension() {
+        if (dimension != null && dimension.overview != null) dimension.overview.close();
+        dimension = null;
+    }
+
     private void clearImports() {
         for (var state : renderers) {
             state.imported.clear();
@@ -100,14 +122,14 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
     @Override
     public void hello(SurfaceMapNetwork.Hello hello) {
         clearImports();
-        dimension = null;
+        closeDimension();
         server = hello;
     }
 
     @SubscribeEvent
     public void loggedOut(ClientPlayerNetworkEvent.LoggingOut event) {
         server = null;
-        dimension = null;
+        closeDimension();
         clearImports();
     }
 
@@ -158,7 +180,8 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
             Minecraft.getInstance().execute(() -> {
                 current.writing.remove(key);
                 if (dimension == current) {
-                    current.cached.put(key, tile.version());
+                    var previous = current.cached.put(key, tile.version());
+                    if (current.overview != null && !tile.version().equals(previous)) current.overview.detailedTileChanged(key);
                     current.candidates.computeIfPresent(key, (ignored, revision) ->
                             revision > tile.version().revision() ? revision : null);
                     if (!apply(key, tile)) {
@@ -227,9 +250,11 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
 
     private void switchDimension(ResourceLocation id) {
         clearImports();
+        closeDimension();
         Path root = Minecraft.getInstance().gameDirectory.toPath().resolve("auram-surface-cache")
                 .resolve(server.world().toString());
-        var session = new DimensionSession(id, new SurfaceTileCache(root));
+        boolean ftb = renderers.stream().anyMatch(state -> state.renderer.kind() == SurfaceMapRenderer.Kind.FTB_CHUNKS);
+        var session = new DimensionSession(id, root, ftb);
         dimension = session;
         try {
             io.execute(() -> loadIndex(session));
@@ -267,20 +292,24 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
         var closest = current.cached.entrySet().stream()
                 .filter(entry -> !current.reading.containsKey(entry.getKey()))
                 .filter(entry -> renderers.stream().anyMatch(state -> state.needs(entry.getKey(), entry.getValue())))
-                .min(Comparator.comparingLong(entry -> center.distanceSquared(entry.getKey())))
-                .orElse(null);
-        if (closest == null) {
+                .sorted(Comparator.comparingLong(entry -> center.distanceSquared(entry.getKey())))
+                .limit(MAX_IMPORT_READS - current.importReads)
+                .toList();
+        if (closest.isEmpty()) {
             current.needsImport = current.importReads != 0;
             return;
         }
-        var key = closest.getKey();
-        current.reading.put(key, closest.getValue());
-        current.importReads++;
-        try {
-            io.execute(() -> readVisible(current, key));
-        } catch (RejectedExecutionException pressure) {
-            current.reading.remove(key);
-            current.importReads--;
+        for (var entry : closest) {
+            var key = entry.getKey();
+            current.reading.put(key, entry.getValue());
+            current.importReads++;
+            try {
+                io.execute(() -> readVisible(current, key));
+            } catch (RejectedExecutionException pressure) {
+                current.reading.remove(key);
+                current.importReads--;
+                break;
+            }
         }
     }
 
@@ -376,6 +405,7 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
     private static final class DimensionSession {
         private final ResourceLocation id;
         private final SurfaceTileCache cache;
+        private final SurfaceOverviewClient overview;
         private final Map<SurfaceTile.Key, SurfaceTile.Version> cached = new HashMap<>();
         private final Map<SurfaceTile.Key, SurfaceTile.Version> reading = new HashMap<>();
         private final Map<SurfaceTile.Key, Long> candidates = new HashMap<>();
@@ -388,9 +418,10 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
         private long discoveryDue = System.nanoTime();
         private int importReads;
 
-        DimensionSession(ResourceLocation id, SurfaceTileCache cache) {
+        DimensionSession(ResourceLocation id, Path root, boolean ftb) {
             this.id = id;
-            this.cache = cache;
+            cache = new SurfaceTileCache(root);
+            overview = ftb ? new SurfaceOverviewClient(root) : null;
         }
     }
 }

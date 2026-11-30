@@ -35,6 +35,7 @@ final class SurfaceTileStore implements AutoCloseable {
     private static final int MAX_DIRTY_TILES = 32;
     private static final long FLUSH_INTERVAL = TimeUnit.MILLISECONDS.toNanos(300);
     private final Path root;
+    private final SurfaceOverviewCache overviews;
     private final Semaphore snapshotSlots = new Semaphore(SNAPSHOT_CAPACITY);
     private final ConcurrentLinkedQueue<Work> snapshots = new ConcurrentLinkedQueue<>();
     private final Map<SurfaceTile.Key, SurfaceTile.Version> published = new ConcurrentHashMap<>();
@@ -50,6 +51,7 @@ final class SurfaceTileStore implements AutoCloseable {
 
     SurfaceTileStore(Path root) {
         this.root = root;
+        overviews = new SurfaceOverviewCache(root);
         worker = new Thread(this::run, "Auram surface tiles");
         worker.start();
     }
@@ -207,6 +209,10 @@ final class SurfaceTileStore implements AutoCloseable {
             SurfaceTile.read(new ByteArrayInputStream(encoded)).write(legacy, false);
             return legacy.toByteArray();
         }
+    }
+
+    byte[] overview(SurfaceOverview.Key key, long known) throws IOException {
+        return overviews.server(key, published::get, known);
     }
 
     record Entry(SurfaceTile.Key key, SurfaceTile.Version version) {}

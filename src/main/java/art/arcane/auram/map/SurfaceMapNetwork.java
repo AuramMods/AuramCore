@@ -31,6 +31,18 @@ public final class SurfaceMapNetwork {
             .serverAcceptedVersions(SurfaceMapNetwork::accepts)
             .simpleChannel();
 
+    private static final SimpleChannel OVERVIEW = NetworkRegistry.ChannelBuilder
+            .named(new ResourceLocation(Auram.MODID, "surface_overview"))
+            .networkProtocolVersion(() -> VERSION)
+            .clientAcceptedVersions(SurfaceMapNetwork::accepts)
+            .serverAcceptedVersions(SurfaceMapNetwork::accepts)
+            .simpleChannel();
+    public static final int MAX_OVERVIEW_REQUESTS = 12;
+
+    public record OverviewStamp(SurfaceOverview.Key key, long revision) {}
+    public record OverviewFetch(SurfaceMapView view, List<OverviewStamp> tiles) {}
+    public record OverviewImage(SurfaceOverview.Key key, byte[] encoded) {}
+
     public record Hello(UUID world, int nearbyRate, double backgroundRate) {}
     public record View(SurfaceMapView bounds) {}
     public record Discover() {}
@@ -52,6 +64,7 @@ public final class SurfaceMapNetwork {
         void hello(Hello message);
         void manifest(Manifest message);
         void tile(Tile message);
+        void overview(OverviewImage message);
     }
 
     private static ClientReceiver receiver;
@@ -119,6 +132,61 @@ public final class SurfaceMapNetwork {
                 .consumerMainThread((message, ctx) -> {
                     if (receiver != null) receiver.tile(message);
                 }).add();
+        OVERVIEW.messageBuilder(OverviewFetch.class, 0, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((message, out) -> {
+                    writeView(out, message.view);
+                    out.writeVarInt(message.tiles.size());
+                    for (var stamp : message.tiles) {
+                        writeOverviewKey(out, stamp.key);
+                        out.writeVarLong(stamp.revision);
+                    }
+                })
+                .decoder(in -> {
+                    var view = readView(in);
+                    int size = in.readVarInt();
+                    if (size < 0 || size > MAX_OVERVIEW_REQUESTS) {
+                        throw new IllegalArgumentException("Invalid number of surface overview requests");
+                    }
+                    var stamps = new ArrayList<OverviewStamp>(size);
+                    for (int i = 0; i < size; i++) {
+                        stamps.add(new OverviewStamp(readOverviewKey(in), in.readVarLong()));
+                    }
+                    return new OverviewFetch(view, stamps);
+                })
+                .consumerMainThread((message, ctx) -> withPlayer(ctx, player -> SurfaceMaps.overview(player, message)))
+                .add();
+        OVERVIEW.messageBuilder(OverviewImage.class, 1, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((message, out) -> {
+                    writeOverviewKey(out, message.key);
+                    out.writeByteArray(message.encoded);
+                })
+                .decoder(in -> new OverviewImage(readOverviewKey(in), in.readByteArray(SurfaceOverview.MAX_BYTES)))
+                .consumerMainThread((message, ctx) -> {
+                    if (receiver != null) receiver.overview(message);
+                }).add();
+    }
+
+    private static void writeOverviewKey(FriendlyByteBuf out, SurfaceOverview.Key key) {
+        out.writeResourceLocation(key.dimension());
+        out.writeByte(key.level());
+        out.writeVarInt(key.x());
+        out.writeVarInt(key.z());
+    }
+
+    private static SurfaceOverview.Key readOverviewKey(FriendlyByteBuf in) {
+        return new SurfaceOverview.Key(in.readResourceLocation(), in.readUnsignedByte(), in.readVarInt(), in.readVarInt());
+    }
+
+    public static boolean supportsOverview(net.minecraft.network.Connection connection) {
+        return connection != null && OVERVIEW.isRemotePresent(connection);
+    }
+
+    public static void fetchOverview(OverviewFetch fetch) {
+        OVERVIEW.sendToServer(fetch);
+    }
+
+    static void sendOverview(ServerPlayer player, OverviewImage image) {
+        OVERVIEW.sendTo(image, player.connection.connection, NetworkDirection.PLAY_TO_CLIENT);
     }
 
     private static void withPlayer(Supplier<NetworkEvent.Context> ctx, java.util.function.Consumer<ServerPlayer> handler) {

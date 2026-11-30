@@ -90,6 +90,10 @@ public final class SurfaceMaps {
         if (streaming != null) streaming.fetch(player, request);
     }
 
+    static void overview(ServerPlayer player, SurfaceMapNetwork.OverviewFetch request) {
+        if (streaming != null) streaming.overview(player, request);
+    }
+
     public static void generated(ServerLevel level, ChunkAccess chunk) {
         SurfaceTileStore tiles = store;
         if (tiles != null) {

@@ -8,6 +8,8 @@ On a participating server, both minimaps and fullscreen maps show the same surfa
 
 FTB Chunks uses its native claim controls, team colors, borders, force-load markers, and map icons. When a streamed tile includes terrain columns, FTB renders its block colors, elevations, biome tints, and water through the same renderer as local terrain. The server upgrades older previews in the visible area using already-saved chunks on a background worker. Preview pixels remain available where saved terrain is unavailable. Existing clients can still receive the preview format.
 
+The FTB fullscreen map draws a disk-cached overview while its native regions load. Overview images have 128 pixels per side and cover 256, 512, or 1,024 blocks per side, depending on zoom. Each successive level halves the linear resolution. Unknown chunks stay transparent. Detail, claims, and map icons continue to use the normal FTB draw path. Updated clients and servers negotiate overview streaming separately from full-detail tiles, so older compatible servers can still use the client's saved terrain to build previews.
+
 ## Server settings
 
 Before starting the server, edit `world/serverconfig/auram-server.toml`, using the actual world directory if it has a different name.

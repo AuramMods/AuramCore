@@ -1,6 +1,8 @@
 package art.arcane.auram.map.client;
 
+import art.arcane.auram.map.FtbSurfacePalette;
 import art.arcane.auram.map.SurfaceMapView;
+import art.arcane.auram.map.SurfaceOverview;
 import art.arcane.auram.map.SurfaceTile;
 import art.arcane.auram.mixin.ftbchunks.LargeMapSurfaceAccess;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -91,6 +93,43 @@ public final class FtbChunksSurface implements SurfaceMapRenderer {
             ((RegionMapSurfaceAccess) ((LargeMapSurfaceAccess) (Object) large).auram$regionPanel()).auram$addedRegion();
         }
         return true;
+    }
+
+    static void announceOverview(SurfaceOverview.Key key, SurfaceOverview tile) {
+        MapDimension dimension = MapDimension.getCurrent().orElse(null);
+        if (dimension == null || !dimension.dimension.location().equals(key.dimension())) return;
+        boolean added = false;
+        int pixelsPerRegion = 512 / key.span();
+        int size = SurfaceOverview.SIZE;
+        synchronized (dimension.getManager().lock) {
+            var regions = dimension.getRegions();
+            for (int z = 0; z < size; z += pixelsPerRegion) {
+                for (int x = 0; x < size; x += pixelsPerRegion) {
+                    var pos = XZ.of(Math.floorDiv(key.minX() * size + x * key.span(), 512),
+                            Math.floorDiv(key.minZ() * size + z * key.span(), 512));
+                    if (!regions.containsKey(pos) && anyOverviewPixels(tile.pixels(), x, z, pixelsPerRegion)) {
+                        var region = new MapRegion(dimension, pos);
+                        ((MapRegionSurfaceAccess) region).auram$markStreamOnly();
+                        regions.put(pos, region);
+                        added = true;
+                    }
+                }
+            }
+        }
+        if (added && Minecraft.getInstance().screen instanceof ScreenWrapper screen
+                && screen.getGui() instanceof LargeMapScreen large && large.currentDimension().equals(dimension.dimension)) {
+            ((RegionMapSurfaceAccess) ((LargeMapSurfaceAccess) (Object) large).auram$regionPanel()).auram$addedRegion();
+        }
+    }
+
+    private static boolean anyOverviewPixels(int[] pixels, int x, int z, int span) {
+        int size = SurfaceOverview.SIZE;
+        for (int row = z; row < Math.min(size, z + span); row++) {
+            for (int column = x; column < Math.min(size, x + span); column++) {
+                if ((pixels[row * size + column] >>> 24) != 0) return true;
+            }
+        }
+        return false;
     }
 
     public static boolean covered(ResourceLocation dimension, int chunkX, int chunkZ) {

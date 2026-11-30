@@ -1,5 +1,7 @@
 package art.arcane.auram.map.client;
 
+import art.arcane.auram.map.FtbSurfacePalette;
+
 import net.minecraft.world.level.material.MapColor;
 import org.junit.Test;
 

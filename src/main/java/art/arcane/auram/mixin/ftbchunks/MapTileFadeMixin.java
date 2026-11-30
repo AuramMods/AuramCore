@@ -8,15 +8,25 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.ftb.mods.ftbchunks.client.gui.MapTileWidget;
 import dev.ftb.mods.ftbchunks.client.map.MapRegion;
 import dev.ftb.mods.ftblibrary.icon.Color4I;
+import dev.ftb.mods.ftblibrary.ui.Theme;
 import net.minecraft.client.gui.GuiGraphics;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = MapTileWidget.class, remap = false)
 abstract class MapTileFadeMixin {
     @Shadow @Final public MapRegion region;
+
+    @Inject(method = "draw", at = @At("HEAD"), cancellable = true)
+    private void auram$skipEmptyStreamRegion(GuiGraphics graphics, Theme theme, int x, int y, int w, int h,
+                                             CallbackInfo ci) {
+        var surface = (MapRegionSurfaceAccess) region;
+        if (surface.auram$isStreamOnly() && surface.auram$tiles() == null) ci.cancel();
+    }
 
     @WrapOperation(method = "draw", at = @At(value = "INVOKE",
             target = "Ldev/ftb/mods/ftblibrary/ui/GuiHelper;drawTexturedRect(Lnet/minecraft/client/gui/GuiGraphics;IIIILdev/ftb/mods/ftblibrary/icon/Color4I;FFFF)V"))

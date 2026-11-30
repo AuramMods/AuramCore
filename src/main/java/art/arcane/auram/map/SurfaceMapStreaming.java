@@ -91,6 +91,20 @@ final class SurfaceMapStreaming implements AutoCloseable {
         }
     }
 
+    void overview(ServerPlayer player, SurfaceMapNetwork.OverviewFetch request) {
+        var session = sessions.get(player.getUUID());
+        var view = request.view();
+        if (session == null || !session.hello || !view.valid() || !onDimension(player, view.dimension())) return;
+        session.overviews.keySet().removeIf(key -> !key.intersects(view));
+        for (var stamp : request.tiles()) {
+            var key = stamp.key();
+            if (session.overviews.size() < 2 * SurfaceMapNetwork.MAX_OVERVIEW_REQUESTS
+                    && key.valid() && key.intersects(view)) {
+                session.overviews.putIfAbsent(key, stamp.revision());
+            }
+        }
+    }
+
     void tick(MinecraftServer server) {
         long now = System.nanoTime();
         for (var player : server.getPlayerList().getPlayers()) {
@@ -121,7 +135,7 @@ final class SurfaceMapStreaming implements AutoCloseable {
         }
         sendNearby(player, session, view, now);
         sendDiscovery(player, session, view, now);
-        sendTile(player, session, view, now);
+        if (!sendOverview(player, session, now)) sendTile(player, session, view, now);
     }
 
     private void sendNearby(ServerPlayer player, Session session, SurfaceMapView view, long now) {
@@ -170,6 +184,38 @@ final class SurfaceMapStreaming implements AutoCloseable {
                                  boolean supportsColumns) {
         List<SurfaceMapNetwork.Stamp> page = catalog.next(supportsColumns);
         SurfaceMapNetwork.send(player, new SurfaceMapNetwork.Manifest(dimension, background, catalog.hasMore(), page));
+    }
+
+    private boolean sendOverview(ServerPlayer player, Session session, long now) {
+        if (session.overviewRead != null && session.overviewRead.isDone()) {
+            var image = session.overviewRead.getNow(null);
+            if (!session.overviews.containsKey(image.key())) {
+                session.overviewRead = null;
+            } else {
+                int bytes = image.encoded().length;
+                if (bytes > 0 && !session.ready(now, true, bytes)) return true;
+                session.overviewRead = null;
+                session.overviews.remove(image.key());
+                SurfaceMapNetwork.sendOverview(player, image);
+                if (bytes > 0) session.uploaded(now, true, AuramConfig.SERVER.nearbyTilesPerSecond.get(),
+                        AuramConfig.SERVER.backgroundTilesPerSecond.get(), bytes);
+            }
+        }
+        if (session.overviewRead == null && !session.overviews.isEmpty()) {
+            var entry = session.overviews.entrySet().iterator().next();
+            var key = entry.getKey();
+            long known = entry.getValue();
+            session.overviewRead = submit(() -> {
+                byte[] data;
+                try {
+                    data = tiles.overview(key, known);
+                } catch (IOException unreadable) {
+                    data = new byte[0];
+                }
+                return new SurfaceMapNetwork.OverviewImage(key, data);
+            });
+        }
+        return session.overviewRead != null;
     }
 
     private void sendTile(ServerPlayer player, Session session, SurfaceMapView view, long now) {
@@ -328,6 +374,8 @@ final class SurfaceMapStreaming implements AutoCloseable {
     private static final class Session {
         private final boolean supportsColumns;
         private final Map<SurfaceTile.Key, Long> queued = new LinkedHashMap<>();
+        private final Map<SurfaceOverview.Key, Long> overviews = new LinkedHashMap<>();
+        private CompletableFuture<SurfaceMapNetwork.OverviewImage> overviewRead;
         private final TileUploadRate totalRate = new TileUploadRate();
         private final TileUploadRate nearbyRate = new TileUploadRate();
         private final TileUploadRate backgroundRate = new TileUploadRate();
@@ -350,6 +398,8 @@ final class SurfaceMapStreaming implements AutoCloseable {
 
         void clearCoverage() {
             queued.clear();
+            overviews.clear();
+            overviewRead = null;
             nearScan = null;
             nearCatalog = null;
             nearDue = 0;
