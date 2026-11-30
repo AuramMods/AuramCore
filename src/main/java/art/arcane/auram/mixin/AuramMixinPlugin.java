@@ -28,7 +28,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         boolean storagous = mixinClassName.startsWith("art.arcane.auram.mixin.storagous.");
         boolean wicken = mixinClassName.startsWith("art.arcane.auram.mixin.wicken.");
         boolean networking = mixinClassName.startsWith("art.arcane.auram.mixin.networking.");
-        boolean arcane = mixinClassName.startsWith("art.arcane.auram.mixin.arcane.");
+        boolean arcane = mixinClassName.startsWith("art.arcane.auram.mixin.arcane.")
+                && !mixinClassName.endsWith(".FlightTimerOverlayMixin");
         boolean engineer = mixinClassName.startsWith("art.arcane.auram.mixin.engineer.");
         boolean extremism = mixinClassName.startsWith("art.arcane.auram.mixin.extremism.");
         boolean druid = mixinClassName.startsWith("art.arcane.auram.mixin.druid.");
@@ -239,6 +240,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         }
         // Some mixins depend on a second mod or target vanilla classes directly.
         return switch (mixinClassName) {
+            case "art.arcane.auram.mixin.arcane.FlightTimerOverlayMixin" ->
+                    "com.stal111.forbidden_arcanus.client.gui.overlay.FlightTimerOverlay";
             case "art.arcane.auram.mixin.projecte.UnitFractionArithmeticMixin" -> "moze_intel.projecte.PECore";
             case "art.arcane.auram.mixin.mekanism.WindGeneratorWeatherMixin" ->
                     "mekanism.generators.common.tile.TileEntityWindGenerator";

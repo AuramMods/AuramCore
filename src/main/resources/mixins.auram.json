@@ -686,6 +686,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "arcane.FlightTimerOverlayMixin",
     "minecraft.ClientKeepAliveMixin",
     "books.CarriedBookEditMixin",
     "mekanism.EnergyCubeShadowMixin",
