@@ -22,6 +22,7 @@ final class BookLibrary extends SavedData {
     private static final ResourceLocation PERITIA = new ResourceLocation("bloodmagic", "experiencebook");
     private static final ResourceLocation PATCHOULI_BOOK = new ResourceLocation("patchouli", "guide_book");
     private static final ResourceLocation MODONOMICON_BOOK = new ResourceLocation("modonomicon", "modonomicon");
+    private static final ResourceLocation WITCHERY_VAMPIRE_BOOK = new ResourceLocation("witchery", "vampirebook");
 
     private final CompoundTag players;
     private final Map<UUID, Integer> revisions = new HashMap<>();
@@ -78,13 +79,19 @@ final class BookLibrary extends SavedData {
 
     private boolean store(CompoundTag books, String key, ItemStack stack, boolean copy) {
         var old = books.getCompound(key);
-        if (!old.isEmpty() && (!copy || old.getBoolean("copied"))) return false;
+        if (!old.isEmpty() && (!copy || old.getBoolean("copied") && !hasNewWitcheryPages(old, stack))) return false;
         if (stack.hasTag() && stack.getTag().sizeInBytes() > MAX_BOOK_BYTES) return false;
         var record = new CompoundTag();
         record.put("book", stack.save(new CompoundTag()));
         record.putBoolean("copied", copy);
         books.put(key, record);
         return true;
+    }
+
+    private static boolean hasNewWitcheryPages(CompoundTag previous, ItemStack stack) {
+        return WITCHERY_VAMPIRE_BOOK.equals(ForgeRegistries.ITEMS.getKey(stack.getItem())) && stack.hasTag()
+                && stack.getTag().getInt("VampireBookPages") > previous.getCompound("book")
+                        .getCompound("tag").getInt("VampireBookPages");
     }
 
     private void changed(ServerPlayer player, CompoundTag books) {

@@ -50,5 +50,6 @@
   {"chapter": "7B0A000000000000", "skill": "auram:witchery", "item": "witchery:book_of_biomes"},
   {"chapter": "7B0A000000000000", "skill": "auram:witchery", "item": "witchery:book_symbology"},
   {"chapter": "7B0A000000000000", "skill": "auram:witchery", "item": "witchery:bookbiomes2"},
-  {"chapter": "7B0A000000000000", "skill": "auram:witchery", "item": "witchery:cauldronbook"}
+  {"chapter": "7B0A000000000000", "skill": "auram:witchery", "item": "witchery:cauldronbook"},
+  {"chapter": "7B0A000000000000", "skill": "auram:witchery", "item": "witchery:vampirebook"}
 ]
