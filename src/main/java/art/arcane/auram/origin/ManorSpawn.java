@@ -125,7 +125,8 @@ final class ManorSpawn {
 
     private static boolean hasRoof(ServerLevel level, BoundingBox bounds, BlockPos pos) {
         for (int y = pos.getY() + 2; y <= Math.min(bounds.maxY(), pos.getY() + 9); y++) {
-            if (level.getBlockState(pos.atY(y)).blocksMotion()) return true;
+            var ceiling = pos.atY(y);
+            if (!level.getBlockState(ceiling).getCollisionShape(level, ceiling).isEmpty()) return true;
         }
         return false;
     }
