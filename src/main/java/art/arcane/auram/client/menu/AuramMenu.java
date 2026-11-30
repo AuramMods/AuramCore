@@ -240,9 +240,7 @@ public final class AuramMenu {
     public static void background(ScreenEvent.BackgroundRendered event) {
         if (!active(event.getScreen())) return;
         var currentTab = tab(event.getScreen());
-        if (currentTab == Tab.SYSTEM && ZeroDimension.contains(Minecraft.getInstance().level)) {
-            OriginClient.drawUnderMenu(event.getGuiGraphics(), event.getScreen().width, event.getScreen().height);
-        } else if (currentTab == Tab.SYSTEM || currentTab == Tab.SKILLS || currentTab == Tab.BOOKS) {
+        if (currentTab == Tab.SYSTEM || currentTab == Tab.SKILLS || currentTab == Tab.BOOKS) {
             backdrop.render(event.getGuiGraphics(), event.getScreen().width, event.getScreen().height, 1.0F);
             if (currentTab == Tab.BOOKS) MenuBackdrop.shadeCanvas(event.getGuiGraphics(), event.getScreen().width);
         }
@@ -303,7 +301,8 @@ public final class AuramMenu {
             if (tab(event.getScreen()) == Tab.SKILLS && MenuIntegrations.isSkillScreen(event.getScreen())) {
                 AdaptSkillTree.suspend();
             }
-            motion.captureClosing(Minecraft.getInstance());
+            var client = Minecraft.getInstance();
+            if (!ZeroDimension.contains(client.level)) motion.captureClosing(client);
             renderedScreen = null;
         }
     }
@@ -431,7 +430,7 @@ public final class AuramMenu {
             // FTB closes the quest details or its top dialog before leaving the Journal.
             if ((selected == Tab.JOURNAL || selected == Tab.SOCIAL) && nativeModal(event.getScreen(), selected)) return;
             event.setCanceled(true);
-            client.setScreen(null);
+            if (selected != Tab.SYSTEM || !OriginClient.resumePicker(client)) client.setScreen(null);
             return;
         }
         boolean cycle = event.getKeyCode() == GLFW.GLFW_KEY_TAB
@@ -507,9 +506,12 @@ public final class AuramMenu {
         var labeled = visible.stream().filter(tab -> tab.showLabel).toList();
         var slots = new ArrayList<TabSlot>(visible.size());
         Font font = client.font;
+        boolean books = visible.contains(Tab.BOOKS);
         boolean social = visible.contains(Tab.SOCIAL);
-        int rightIcons = social ? 2 : 1;
-        int iconCount = 2 + rightIcons;
+        boolean advancements = visible.contains(Tab.ADVANCEMENTS);
+        int leftIcons = books ? 2 : 1;
+        int rightIcons = (social ? 1 : 0) + (advancements ? 1 : 0);
+        int iconCount = leftIcons + rightIcons;
         int fullTextWidth = labeled.stream().mapToInt(tab -> font.width(tab.title)).sum();
         int labelChrome = ICON_SIZE + LABEL_ICON_GAP + 2 * LABEL_PADDING;
         int preferredLabelWidth = labeled.size() * labelChrome + fullTextWidth;
@@ -517,10 +519,10 @@ public final class AuramMenu {
         int iconWidth = Mth.clamp((width - preferredLabelWidth - 2 * TAB_GAP) / iconCount, minIconWidth, ICON_TAB_WIDTH);
         int rightStart = width - rightIcons * iconWidth;
         slots.add(new TabSlot(Tab.SYSTEM, 0, iconWidth));
-        slots.add(new TabSlot(Tab.BOOKS, iconWidth, 2 * iconWidth));
+        if (books) slots.add(new TabSlot(Tab.BOOKS, iconWidth, 2 * iconWidth));
 
         if (!labeled.isEmpty()) {
-            int left = 2 * iconWidth + TAB_GAP;
+            int left = leftIcons * iconWidth + TAB_GAP;
             int availableWidth = Math.max(0, rightStart - TAB_GAP - left);
             int chromeWidth = Math.min(labelChrome, availableWidth / labeled.size());
             int textBudget = Math.min(fullTextWidth, availableWidth - labeled.size() * chromeWidth);
@@ -536,7 +538,7 @@ public final class AuramMenu {
         }
 
         if (social) slots.add(new TabSlot(Tab.SOCIAL, rightStart, rightStart + iconWidth));
-        slots.add(new TabSlot(Tab.ADVANCEMENTS, width - iconWidth, width));
+        if (advancements) slots.add(new TabSlot(Tab.ADVANCEMENTS, width - iconWidth, width));
         return slots;
     }
 

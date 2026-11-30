@@ -156,7 +156,8 @@ public final class OriginReset {
         setPending(player, true);
         try {
             if (player.level() != zero) {
-                player.teleportTo(zero, ZeroDimension.START.x, ZeroDimension.START.y, ZeroDimension.START.z, 0, 0);
+                player.teleportTo(zero, ZeroDimension.START.x, ZeroDimension.START.y, ZeroDimension.START.z,
+                        ZeroDimension.START_YAW, ZeroDimension.START_PITCH);
             }
             if (player.level() != zero) {
                 if (!resuming) setPending(player, false);
@@ -215,7 +216,8 @@ public final class OriginReset {
         try {
             var defaults = new ServerPlayer(player.server, player.serverLevel(), player.getGameProfile());
             try {
-                defaults.moveTo(ZeroDimension.START.x, ZeroDimension.START.y, ZeroDimension.START.z, 0, 0);
+                defaults.moveTo(ZeroDimension.START.x, ZeroDimension.START.y, ZeroDimension.START.z,
+                        ZeroDimension.START_YAW, ZeroDimension.START_PITCH);
                 clean = defaults.saveWithoutId(new CompoundTag());
             } finally {
                 defaults.invalidateCaps();
@@ -238,7 +240,8 @@ public final class OriginReset {
         player.setRespawnPosition(net.minecraft.world.level.Level.OVERWORLD, null, 0, false, false);
         GameType.SPECTATOR.updatePlayerAbilities(player.getAbilities());
         player.onUpdateAbilities();
-        player.connection.teleport(ZeroDimension.START.x, ZeroDimension.START.y, ZeroDimension.START.z, 0, 0);
+        player.connection.teleport(ZeroDimension.START.x, ZeroDimension.START.y, ZeroDimension.START.z,
+                ZeroDimension.START_YAW, ZeroDimension.START_PITCH);
         player.inventoryMenu.broadcastFullState();
         player.connection.send(new ClientboundSetExperiencePacket(0, 0, 0));
         player.connection.send(new ClientboundSetHealthPacket(player.getHealth(), player.getFoodData().getFoodLevel(),

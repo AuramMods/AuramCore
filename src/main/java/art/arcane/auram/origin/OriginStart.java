@@ -99,7 +99,7 @@ public final class OriginStart {
         } else if (loginDestination(player, player.connection.connection, player.level().dimension()).equals(ZeroDimension.key())) {
             ServerLevel zero = player.server.getLevel(ZeroDimension.key());
             if (zero != null) player.teleportTo(zero, ZeroDimension.START.x, ZeroDimension.START.y,
-                    ZeroDimension.START.z, player.getYRot(), player.getXRot());
+                    ZeroDimension.START.z, ZeroDimension.START_YAW, ZeroDimension.START_PITCH);
         }
         OriginNetwork.sync(player);
     }
@@ -178,8 +178,9 @@ public final class OriginStart {
         if (player.getCamera() != player) player.setCamera(player);
         if (!player.position().equals(ZeroDimension.START)) {
             player.connection.teleport(ZeroDimension.START.x, ZeroDimension.START.y, ZeroDimension.START.z,
-                    player.getYRot(), player.getXRot());
+                    ZeroDimension.START_YAW, ZeroDimension.START_PITCH);
         }
+        ZeroDimension.lockPose(player);
         player.setDeltaMovement(Vec3.ZERO);
     }
 

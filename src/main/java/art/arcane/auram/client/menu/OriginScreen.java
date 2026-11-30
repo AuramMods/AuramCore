@@ -101,7 +101,7 @@ final class OriginScreen extends Screen {
                 submitted = true;
             }
         }
-        drawOriginScene(graphics, width, height, mouseX, mouseY, false);
+        drawOriginScene(graphics, width, height, mouseX, mouseY);
         if (dialog != null) {
             dialog.render(graphics, font, dialogLayout(now), hasArtwork, dialogReveal(now),
                     submitted ? 1 : holdProgress(now), submitted, retry,
@@ -109,7 +109,7 @@ final class OriginScreen extends Screen {
         }
     }
 
-    void drawOriginScene(GuiGraphics graphics, int w, int h, int mouseX, int mouseY, boolean underMenu) {
+    private void drawOriginScene(GuiGraphics graphics, int w, int h, int mouseX, int mouseY) {
         Minecraft client = Minecraft.getInstance();
         glass.drawWhole(client, graphics, w, h);
         graphics.fillGradient(0, 0, w, h, 0x700b041a, 0xd2050613);
@@ -142,7 +142,6 @@ final class OriginScreen extends Screen {
                     bounds.x() + CARD_WIDTH / 2, bounds.y() + 49, 0xfff3f3f6);
         }
         graphics.disableScissor();
-        if (underMenu) graphics.fill(0, 0, w, h, 0x9a090715);
     }
 
     static void glow(GuiGraphics graphics, int x, int y, int w, int h, int rgb, float strength) {

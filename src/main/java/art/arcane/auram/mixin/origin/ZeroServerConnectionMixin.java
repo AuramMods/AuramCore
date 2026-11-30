@@ -1,7 +1,6 @@
 package art.arcane.auram.mixin.origin;
 
 import art.arcane.auram.origin.ZeroDimension;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,8 +14,8 @@ abstract class ZeroServerConnectionMixin {
     @Shadow public ServerPlayer player;
 
     @Inject(method = "handleMovePlayer", at = @At("HEAD"), cancellable = true)
-    private void auram$rejectZeroMovement(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
-        if (ZeroDimension.contains(player.level()) && packet.hasPosition()) ci.cancel();
+    private void auram$rejectZeroMovement(CallbackInfo ci) {
+        if (ZeroDimension.contains(player.level())) ci.cancel();
     }
 
     @Inject(method = {"handleChat", "handleChatCommand"}, at = @At("HEAD"), cancellable = true)

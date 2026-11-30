@@ -41,8 +41,7 @@ abstract class ZeroFirstJoinMixin {
             target = "Lnet/minecraft/server/level/ServerPlayer;setServerLevel(Lnet/minecraft/server/level/ServerLevel;)V"))
     private void auram$startAtOrigin(Connection connection, ServerPlayer player, CallbackInfo ci) {
         if (ZeroDimension.contains(player.level())) {
-            player.moveTo(ZeroDimension.START.x, ZeroDimension.START.y, ZeroDimension.START.z,
-                    player.getYRot(), player.getXRot());
+            ZeroDimension.lockPose(player);
         }
     }
 }
