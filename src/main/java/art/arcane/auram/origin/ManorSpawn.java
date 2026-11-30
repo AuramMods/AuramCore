@@ -21,7 +21,7 @@ import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStruct
 import java.util.Iterator;
 
 final class ManorSpawn {
-    private static final ResourceKey<Structure> MANOR = ResourceKey.create(Registries.STRUCTURE,
+    static final ResourceKey<Structure> MANOR = ResourceKey.create(Registries.STRUCTURE,
             ResourceLocation.fromNamespaceAndPath("trek", "overworld/rare/wooden_manor"));
     private static final int SEARCH_REGIONS = 32;
 

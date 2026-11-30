@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.function.Consumer;
 
 public final class OriginApi {
+    private static final String TRAVEL_UNLOCKED = "TravelUnlocked";
     public static final ResourceLocation KITCHEN_SINK = new ResourceLocation(Auram.MODID, "kitchen_sink");
     public static final ResourceLocation DUNE = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "dune");
     public static final ResourceLocation HELL = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "hell");
@@ -25,6 +26,7 @@ public final class OriginApi {
     public static final ResourceLocation UMBRAL = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "umbral");
     public static final ResourceLocation CLOUD = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "cloud");
     public static final ResourceLocation ARISTOCRAT = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "aristocrat");
+    public static final ResourceLocation RANDOM = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "random");
     private static final Map<ResourceLocation, Integer> BUILTIN_ORDER = Map.of(KITCHEN_SINK, 0, DUNE, 1, HELL, 2,
             ARCANE, 3, UMBRAL, 4, CLOUD, 5, ARISTOCRAT, 6);
     private static final String PROFILE = "auram:origin";
@@ -61,6 +63,7 @@ public final class OriginApi {
 
     /** Publishes the current configuration for an origin ID. Existing selections keep the same ID. */
     public static void define(OriginDefinition definition) {
+        if (RANDOM.equals(definition.id())) throw new IllegalArgumentException("The Random origin ID is reserved");
         DEFINITIONS.put(definition.id(), definition);
     }
 
@@ -95,6 +98,16 @@ public final class OriginApi {
 
     public static Optional<OriginDefinition> currentDefinition(Player player) {
         return currentOrigin(player).flatMap(OriginApi::definition);
+    }
+
+    public static boolean isOriginTravelUnlocked(ServerPlayer player) {
+        return profile(player).getBoolean(TRAVEL_UNLOCKED);
+    }
+
+    public static void setOriginTravelUnlocked(ServerPlayer player, boolean unlocked) {
+        CompoundTag profile = profile(player);
+        profile.putBoolean(TRAVEL_UNLOCKED, unlocked);
+        save(player, profile);
     }
 
     public static CompoundTag playerData(ServerPlayer player) {

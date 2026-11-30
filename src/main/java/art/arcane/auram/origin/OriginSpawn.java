@@ -19,6 +19,7 @@ import java.util.Iterator;
 
 enum OriginSpawn {
     HOLT(Level.NETHER, ResourceLocation.fromNamespaceAndPath("regions_unexplored", "infernal_holt")),
+    TWILIGHT(ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("twilightforest", "twilight_forest")), null),
     VIGILANT_FOREST(ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("midnight", "the_midnight")),
             ResourceLocation.fromNamespaceAndPath("midnight", "towering_vigilant_forest")),
     AETHER(ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("aether", "the_aether")), null);
@@ -38,6 +39,7 @@ enum OriginSpawn {
 
     static OriginSpawn forOrigin(ResourceLocation id) {
         if (OriginApi.HELL.equals(id)) return HOLT;
+        if (OriginApi.ARCANE.equals(id)) return TWILIGHT;
         if (OriginApi.UMBRAL.equals(id)) return VIGILANT_FOREST;
         if (OriginApi.CLOUD.equals(id)) return AETHER;
         return null;
@@ -45,6 +47,10 @@ enum OriginSpawn {
 
     ServerLevel level(MinecraftServer server) {
         return server.getLevel(dimension);
+    }
+
+    ResourceKey<Level> dimension() {
+        return dimension;
     }
 
     boolean in(Level level) {
@@ -57,7 +63,9 @@ enum OriginSpawn {
     }
 
     private int minY(ServerLevel level) {
-        return this == HOLT ? Math.max(level.getMinBuildHeight() + 4, LAVA_SEA_CLEARANCE) : level.getMinBuildHeight();
+        if (this == HOLT) return Math.max(level.getMinBuildHeight() + 4, LAVA_SEA_CLEARANCE);
+        if (this == TWILIGHT) return Math.max(level.getMinBuildHeight() + 16, level.getSeaLevel());
+        return level.getMinBuildHeight();
     }
 
     private int maxY(ServerLevel level) {
@@ -138,8 +146,8 @@ enum OriginSpawn {
         return null;
     }
 
-    private boolean surfaceGround(ServerLevel level, BlockPos position) {
-        if (position.getY() <= level.getMinBuildHeight() || level.isOutsideBuildHeight(position.above())
+    boolean surfaceGround(ServerLevel level, BlockPos position) {
+        if (position.getY() < minY(level) || level.isOutsideBuildHeight(position.above())
                 || !OriginHome.safeGround(level, position) || (biome != null && !level.getBiome(position).is(biome))) return false;
         var floor = level.getBlockState(position.below());
         return !floor.is(BlockTags.LOGS) && !floor.is(BlockTags.LEAVES) && roomToWalk(level, position);

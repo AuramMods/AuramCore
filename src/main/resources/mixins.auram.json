@@ -8,6 +8,7 @@
   "refmap": "auram.refmap.json",
   "mixins": [
     "origin.ZeroFirstJoinMixin",
+    "origin.InitialDimensionSafeSpawnMixin",
     "origin.ResetPlayerListAccess",
     "origin.ResetStatsAccess",
     "origin.ResetWorldStorageAccess",

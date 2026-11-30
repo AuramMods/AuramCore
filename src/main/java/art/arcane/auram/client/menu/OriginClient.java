@@ -10,9 +10,11 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.Connection;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
@@ -31,6 +33,10 @@ public final class OriginClient {
     private static ClientLevel world;
     private static long verifyAt;
     private static long requestAt;
+    private static ClientLevel renderedWorld;
+    private static boolean movementPressed;
+    private static boolean reportedPlaying;
+    private static Vec3 movementStart;
 
     private OriginClient() {}
 
@@ -86,6 +92,7 @@ public final class OriginClient {
             }
         }
         if (!ZeroDimension.contains(client.level)) {
+            checkFirstMovement(client, connection);
             panel = null;
             world = null;
             verifyAt = 0;
@@ -94,6 +101,8 @@ public final class OriginClient {
             return;
         }
 
+        renderedWorld = null;
+        movementStart = null;
         if (world != client.level) {
             world = client.level;
             panel = new OriginScreen();
@@ -110,6 +119,44 @@ public final class OriginClient {
             requestState(client, connection);
         }
         if (client.screen == null) resumePicker(client);
+    }
+
+    @SubscribeEvent
+    public static void worldRendered(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        var client = Minecraft.getInstance();
+        if (client.player == null || client.screen != null || client.getOverlay() != null || ZeroDimension.contains(client.level)
+                || renderedWorld == client.level) return;
+        renderedWorld = client.level;
+        movementPressed = false;
+        reportedPlaying = false;
+        movementStart = null;
+    }
+
+    public static void movementKey(Minecraft client, int key, int scan) {
+        if (reportedPlaying || renderedWorld == null || renderedWorld != client.level
+                || client.screen != null || client.getOverlay() != null) return;
+        var options = client.options;
+        if (options.keyUp.matches(key, scan) || options.keyDown.matches(key, scan)
+                || options.keyLeft.matches(key, scan) || options.keyRight.matches(key, scan)) movementPressed = true;
+    }
+
+    private static void checkFirstMovement(Minecraft client, Connection connection) {
+        if (reportedPlaying || !movementPressed || renderedWorld != client.level || state == null || state.selected() == null) return;
+        var player = client.player;
+        var keys = client.options;
+        if (client.screen != null || client.getOverlay() != null || !client.isWindowActive()
+                || !player.onGround() || player.fallDistance > 0 || player.isInWaterOrBubble() || player.isUnderWater()
+                || player.isInLava() || player.isPassenger()
+                || !(keys.keyUp.isDown() || keys.keyDown.isDown() || keys.keyLeft.isDown() || keys.keyRight.isDown())) {
+            movementStart = null;
+            return;
+        }
+        var position = player.position();
+        if (movementStart == null) movementStart = position;
+        if (position.subtract(movementStart).horizontalDistanceSqr() > 4.0) {
+            reportedPlaying = OriginNetwork.startedPlaying(connection);
+        }
     }
 
     private static void requestState(Minecraft client, Connection connection) {
@@ -143,5 +190,7 @@ public final class OriginClient {
         world = null;
         verifyAt = 0;
         requestAt = 0;
+        renderedWorld = null;
+        movementStart = null;
     }
 }

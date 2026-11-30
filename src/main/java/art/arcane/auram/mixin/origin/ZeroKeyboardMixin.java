@@ -20,7 +20,12 @@ abstract class ZeroKeyboardMixin {
 
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void auram$allowOnlyEscape(long window, int key, int scan, int action, int modifiers, CallbackInfo ci) {
-        if (!ZeroDimension.contains(minecraft.level)) return;
+        if (!ZeroDimension.contains(minecraft.level)) {
+            if (action == GLFW.GLFW_PRESS && window == minecraft.getWindow().getWindow()) {
+                OriginClient.movementKey(minecraft, key, scan);
+            }
+            return;
+        }
         ci.cancel();
         debugCrashKeyTime = -1;
         if (key != GLFW.GLFW_KEY_ESCAPE || action != GLFW.GLFW_PRESS

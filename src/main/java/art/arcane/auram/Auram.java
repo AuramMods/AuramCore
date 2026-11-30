@@ -2,6 +2,7 @@ package art.arcane.auram;
 
 import art.arcane.auram.books.BookNetwork;
 import art.arcane.auram.books.BookLibraryNetwork;
+import art.arcane.auram.origin.AristocratManorLoot;
 import art.arcane.auram.origin.OriginNetwork;
 import art.arcane.auram.origin.OriginResetNetwork;
 import art.arcane.auram.commands.AuramCommands;
@@ -171,6 +172,8 @@ public class Auram {
     @SuppressWarnings("rawtypes")
     public static final RegistryObject[] COMPONENTS = new RegistryObject[]{GEAR, PLATE};
     public static final RegistryObject<Codec<RockLootModifier>> ROCK_MODIFIER = LOOT_MODIFIERS.register("rock_drops", RockLootModifier.CODEC);
+    public static final RegistryObject<Codec<AristocratManorLoot>> MANOR_LOOT =
+            LOOT_MODIFIERS.register("aristocrat_manor", AristocratManorLoot.CODEC);
     public static final Map<Item, Block> ROCK_ITEM_TO_ORE_BLOCK = new HashMap<>();
     public static final Map<ResourceLocation, ResourceLocation> ORE_BLOCK_ID_TO_ROCK_ID = new HashMap<>();
     public static final List<ResourceLocation> GENERATED_ROCKS = new ArrayList<>();

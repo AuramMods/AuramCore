@@ -25,22 +25,14 @@ final class OriginDialog {
 
     private final OriginNetwork.Card card;
     private final Component title;
-    private final String descriptionKey;
-    private final ResourceLocation artwork;
 
     OriginDialog(OriginNetwork.Card card) {
         this.card = card;
         title = Component.translatable(card.nameKey());
-        descriptionKey = card.nameKey() + ".description";
-        artwork = artworkFor(card);
     }
 
     OriginNetwork.Card card() {
         return card;
-    }
-
-    ResourceLocation artwork() {
-        return artwork;
     }
 
     static ResourceLocation artworkFor(OriginNetwork.Card card) {
@@ -60,8 +52,8 @@ final class OriginDialog {
         return new Layout(panel, close, start, inset);
     }
 
-    void render(GuiGraphics graphics, Font font, Layout layout, boolean hasArtwork, float reveal, float progress,
-                boolean preparing, boolean retry, int accent, int mouseX, int mouseY) {
+    void render(GuiGraphics graphics, Font font, Layout layout, Scene scene, float reveal, float progress,
+                float artworkProgress, boolean preparing, boolean retry, int accent, int mouseX, int mouseY) {
         if (reveal < 0.02F) return;
         Bounds panel = layout.panel();
         Bounds close = layout.close();
@@ -75,8 +67,8 @@ final class OriginDialog {
         OriginShapes.gradient(graphics, shadow, PANEL_RADIUS + 2, shadowColor, shadowColor);
         OriginShapes.gradient(graphics, panel, PANEL_RADIUS,
                 fade(0xf2000000 | tint(accent, 0.28F), reveal), fade(0xff090f1c, reveal));
-        if (hasArtwork) {
-            drawArtwork(graphics, panel, accent, reveal, progress);
+        if (scene.artwork().current() != null) {
+            drawArtwork(graphics, scene.artwork(), panel, accent, reveal, artworkProgress);
         } else {
             graphics.enableScissor(panel.x() + PANEL_RADIUS, panel.y(), panel.right() - PANEL_RADIUS, panel.bottom());
             int emblem = Math.min(panel.height() * 3 / 5, panel.width() / 3);
@@ -105,6 +97,7 @@ final class OriginDialog {
 
         int textX = panel.x() + inset;
         int textWidth = Math.max(1, start.x() - textX - 12);
+        String descriptionKey = scene.description().nameKey() + ".description";
         var description = Language.getInstance().has(descriptionKey)
                 ? font.split(Component.translatable(descriptionKey), textWidth) : List.<FormattedCharSequence>of();
         int lines = Math.min(description.size(), Math.max(0, (start.bottom() - close.bottom() - 24) / 11));
@@ -162,15 +155,32 @@ final class OriginDialog {
         }
     }
 
-    private void drawArtwork(GuiGraphics graphics, Bounds panel, int accent, float reveal, float progress) {
+    private static void drawArtwork(GuiGraphics graphics, Artwork artwork, Bounds panel, int accent, float reveal, float progress) {
         float ramp = holdRamp(progress);
         float scale = Math.max((float) panel.width() / ART_WIDTH, (float) panel.height() / ART_HEIGHT);
         scale *= (1.02F + 0.10F * (1 - reveal)) * (1 + 0.65F * ramp);
         float u = Math.min(1, panel.width() / scale / ART_WIDTH);
         float v = Math.min(1, panel.height() / scale / ART_HEIGHT);
-        OriginShapes.artwork(graphics, artwork, panel, PANEL_RADIUS, (1 - u) * 0.5F, (1 - v) * 0.38F, u, v, reveal, 16 * ramp / scale);
+        artwork.draw(graphics, panel, PANEL_RADIUS, (1 - u) * 0.5F, (1 - v) * 0.38F, u, v, reveal, 16 * ramp / scale);
         int tint = fade(0x24000000 | tint(accent, 0.46F), reveal);
         OriginShapes.gradient(graphics, panel, PANEL_RADIUS, tint, tint);
+    }
+
+    record Scene(OriginNetwork.Card description, Artwork artwork) {}
+
+    record Artwork(ResourceLocation current, ResourceLocation incoming, float mix) {
+        Artwork(ResourceLocation current) {
+            this(current, null, 0);
+        }
+
+        void draw(GuiGraphics graphics, Bounds bounds, int radius, float u, float v, float spanU, float spanV,
+                  float opacity, float blur) {
+            if (current == null) return;
+            OriginShapes.artwork(graphics, current, bounds, radius, u, v, spanU, spanV, opacity, blur);
+            if (incoming != null && mix > 0) {
+                OriginShapes.artwork(graphics, incoming, bounds, radius, u, v, spanU, spanV, opacity * mix, blur);
+            }
+        }
     }
 
     static float holdRamp(float progress) {

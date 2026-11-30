@@ -15,8 +15,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -27,13 +29,21 @@ abstract class ZeroFirstJoinMixin {
         if (!keepEverything) OriginHome.prepareDeathRespawn(player);
     }
 
-    @WrapOperation(method = "respawn", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/server/MinecraftServer;overworld()Lnet/minecraft/server/level/ServerLevel;"))
-    private ServerLevel auram$deathFallbackWorld(MinecraftServer server, Operation<ServerLevel> overworld,
-                                               @Local(argsOnly = true) ServerPlayer player,
-                                               @Local(argsOnly = true) boolean keepEverything) {
+    @ModifyVariable(method = "respawn", at = @At(value = "LOAD", ordinal = 0), ordinal = 0)
+    private ServerLevel auram$deathSpawnWorld(ServerLevel spawnWorld, ServerPlayer player, boolean keepEverything) {
+        // Initial Dimension rewrites the saved spawn world when this local is stored.
+        return auram$originDeathWorld(spawnWorld, player, keepEverything);
+    }
+
+    @ModifyVariable(method = "respawn", at = @At(value = "STORE", ordinal = 0), ordinal = 1)
+    private ServerLevel auram$deathDestinationWorld(ServerLevel destination, ServerPlayer player, boolean keepEverything) {
+        return auram$originDeathWorld(destination, player, keepEverything);
+    }
+
+    @Unique
+    private static ServerLevel auram$originDeathWorld(ServerLevel vanilla, ServerPlayer player, boolean keepEverything) {
         var home = keepEverything ? null : OriginHome.deathFallbackLevel(player);
-        return home == null ? overworld.call(server) : home;
+        return home == null ? vanilla : home;
     }
 
     @WrapOperation(method = "placeNewPlayer", at = @At(value = "INVOKE",

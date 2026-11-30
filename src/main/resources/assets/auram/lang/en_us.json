@@ -299,6 +299,8 @@
   "gui.auram.origin.dune.description": "Beneath the dunes, the forge has a heartbeat. In workshops of timber and brass, each cog turns by hand. Overhead, airships drag their shadows across the sand. When the gears go quiet, listen.",
   "gui.auram.origin.kitchen_sink": "Kitchen Sink",
   "gui.auram.origin.kitchen_sink.description": "Begin in the Overworld with a stone axe and 16 bread.",
+  "gui.auram.origin.random": "Random",
+  "gui.auram.origin.random.description": "Start as one of the available origins. Your origin is revealed when you commit.",
   "gui.auram.origin.start": "Start",
   "gui.auram.origin.hold_to_start": "Hold to confirm",
   "gui.auram.origin.preparing": "Preparing spawn…",

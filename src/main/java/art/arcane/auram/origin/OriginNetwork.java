@@ -2,6 +2,7 @@ package art.arcane.auram.origin;
 
 import art.arcane.auram.Auram;
 import io.netty.util.AttributeKey;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.Connection;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,13 +23,20 @@ public final class OriginNetwork {
             .simpleChannel();
     private static final AttributeKey<State> CLIENT_STATE = AttributeKey.valueOf("auram:origin_state");
     private static final ResourceLocation STATE_REQUEST = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "origin_state");
+    private static final ResourceLocation PLAY_STARTED = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "origin_play_started");
+    private static final Card RANDOM_CARD = new Card(OriginApi.RANDOM, "gui.auram.origin.random",
+            ResourceLocation.fromNamespaceAndPath("minecraft", "textures/item/ender_pearl.png"), 0x87cdc7);
 
-    public enum Action { BEGIN, CANCEL, CONFIRM }
+    public enum Action { BEGIN, CANCEL, CONFIRM, REVEAL_SEEN }
     public enum Status { READY, HOLDING, PREPARING, TRY_AGAIN }
 
     private record Choose(Action action, ResourceLocation id) {}
     public record Card(ResourceLocation id, String nameKey, ResourceLocation icon, int color) {}
-    public record State(ResourceLocation selected, List<Card> choices, Status status) {}
+    public record State(ResourceLocation selected, List<Card> choices, Status status, Card revealed) {
+        public State(ResourceLocation selected, List<Card> choices, Status status) {
+            this(selected, choices, status, null);
+        }
+    }
 
     private OriginNetwork() {}
 
@@ -44,6 +52,8 @@ public final class OriginNetwork {
                     if (player == null) return;
                     if (message.action() == Action.CANCEL && STATE_REQUEST.equals(message.id())) {
                         if (ZeroDimension.contains(player.level())) sync(player);
+                    } else if (message.action() == Action.CANCEL && PLAY_STARTED.equals(message.id())) {
+                        OriginSpawnProtection.startedPlaying(player);
                     } else {
                         OriginStart.choose(player, message.action(), message.id());
                     }
@@ -53,26 +63,32 @@ public final class OriginNetwork {
                     out.writeBoolean(message.selected() != null);
                     if (message.selected() != null) out.writeResourceLocation(message.selected());
                     out.writeVarInt(message.choices().size());
-                    for (Card card : message.choices()) {
-                        out.writeResourceLocation(card.id());
-                        out.writeUtf(card.nameKey());
-                        out.writeResourceLocation(card.icon());
-                        out.writeInt(card.color());
-                    }
+                    for (Card card : message.choices()) writeCard(out, card);
                     out.writeEnum(message.status());
+                    if (message.revealed() != null) writeCard(out, message.revealed());
                 })
                 .decoder(in -> {
                     ResourceLocation selected = in.readBoolean() ? in.readResourceLocation() : null;
                     int size = in.readVarInt();
                     if (size < 0 || size > 512) throw new IllegalArgumentException("Invalid number of origin options");
                     List<Card> options = new ArrayList<>(size);
-                    for (int i = 0; i < size; i++) {
-                        options.add(new Card(in.readResourceLocation(), in.readUtf(), in.readResourceLocation(), in.readInt()));
-                    }
-                    return new State(selected, List.copyOf(options), in.readEnum(Status.class));
+                    for (int i = 0; i < size; i++) options.add(readCard(in));
+                    var status = in.readEnum(Status.class);
+                    return new State(selected, List.copyOf(options), status, in.isReadable() ? readCard(in) : null);
                 })
                 .consumerMainThread((message, context) -> context.get().getNetworkManager()
                         .channel().attr(CLIENT_STATE).set(message)).add();
+    }
+
+    private static void writeCard(FriendlyByteBuf out, Card card) {
+        out.writeResourceLocation(card.id());
+        out.writeUtf(card.nameKey());
+        out.writeResourceLocation(card.icon());
+        out.writeInt(card.color());
+    }
+
+    private static Card readCard(FriendlyByteBuf in) {
+        return new Card(in.readResourceLocation(), in.readUtf(), in.readResourceLocation(), in.readInt());
     }
 
     public static State clientState(Connection connection) {
@@ -82,6 +98,10 @@ public final class OriginNetwork {
     public static void requestState(Connection connection) {
         // An older server treats this as an ordinary cancellation for an unknown origin.
         choose(connection, Action.CANCEL, STATE_REQUEST);
+    }
+
+    public static boolean startedPlaying(Connection connection) {
+        return choose(connection, Action.CANCEL, PLAY_STARTED);
     }
 
     public static void supplyLocalState(Connection connection, State expected, State state) {
@@ -114,13 +134,18 @@ public final class OriginNetwork {
     private static State snapshot(ServerPlayer player, Status status) {
         boolean resetting = OriginReset.pending(player);
         var selected = OriginApi.currentOrigin(player).orElse(null);
-        List<Card> choices = !resetting && selected == null && ZeroDimension.contains(player.level())
-                ? OriginApi.definitions().stream()
-                    .filter(origin -> OriginStart.available(player.server, origin.id()))
-                    .limit(512)
-                    .map(origin -> new Card(origin.id(), origin.nameKey(), origin.icon(), origin.color())).toList()
-                : List.of();
-        return new State(selected, choices, resetting ? Status.PREPARING : status);
+        if (resetting || selected != null || !ZeroDimension.contains(player.level())) {
+            return new State(selected, List.of(), resetting ? Status.PREPARING : status);
+        }
+        var choices = new ArrayList<Card>();
+        for (var origin : OriginStart.choices(player.server)) choices.add(card(origin));
+        if (!choices.isEmpty()) choices.add(RANDOM_CARD);
+        var revealed = OriginStart.revealedOrigin(player);
+        return new State(null, List.copyOf(choices), status, revealed == null ? null : card(revealed));
+    }
+
+    private static Card card(OriginDefinition origin) {
+        return new Card(origin.id(), origin.nameKey(), origin.icon(), origin.color());
     }
 
     public static void applySelection(net.minecraft.world.entity.player.Player player, State state) {
