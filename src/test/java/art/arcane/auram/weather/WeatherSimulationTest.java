@@ -113,7 +113,10 @@ public class WeatherSimulationTest {
             second.captureFlux(0, 0, 0.25f);
             first.input(occupied);
             awaitFlux(first, source, 0.8f);
-            assertTrue(first.fluxSnapshot().get(WeatherSweep.key(4, 0)) > 0);
+            assertEquals(0f, first.fluxSnapshot().get(WeatherSweep.key(4, 0)), 0f);
+            long windDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (!first.fluxWindSnapshot().containsKey(source) && System.nanoTime() < windDeadline) Thread.sleep(5);
+            assertTrue(WeatherCellEncoding.valid(first.fluxWindSnapshot().get(source)));
             assertNull(first.cell(0, 0));
             assertTrue(second.fluxSnapshot().isEmpty());
 

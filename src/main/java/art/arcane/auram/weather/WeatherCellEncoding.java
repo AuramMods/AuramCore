@@ -28,6 +28,10 @@ public final class WeatherCellEncoding {
         return Math.round(value * MASK);
     }
 
+    static int encodeWind(WeatherModel.Wind wind) {
+        return VALID | (packedWind(wind.z()) << 6) | packedWind(wind.x());
+    }
+
     private static int packedWind(float value) {
         return Math.round(value * 31) + 31;
     }

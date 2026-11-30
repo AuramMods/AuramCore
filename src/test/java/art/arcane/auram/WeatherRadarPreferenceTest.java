@@ -29,7 +29,14 @@ public class WeatherRadarPreferenceTest {
                 config.load();
                 spec.setConfig(config);
                 assertEquals(WeatherRadarLayer.WIND, setting.get());
-                WeatherRadarTexture.toggle(WeatherRadarLayer.WIND);
+                WeatherRadarTexture.toggle(WeatherRadarLayer.FLUX);
+                assertEquals(WeatherRadarLayer.OFF, WeatherRadarTexture.visibleLayer());
+            }
+            try (var config = CommentedFileConfig.builder(file).sync().build()) {
+                config.load();
+                spec.setConfig(config);
+                assertEquals(WeatherRadarLayer.FLUX, setting.get());
+                WeatherRadarTexture.toggle(WeatherRadarLayer.FLUX);
             }
             try (var config = CommentedFileConfig.builder(file).sync().build()) {
                 config.load();

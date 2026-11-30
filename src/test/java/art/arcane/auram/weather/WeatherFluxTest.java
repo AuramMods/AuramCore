@@ -14,7 +14,7 @@ public class WeatherFluxTest {
     public final TemporaryFolder world = new TemporaryFolder();
 
     @Test
-    public void remembersEmittersAcrossRestartsAndKeepsTheTaperWhileTheyDecay() throws Exception {
+    public void remembersEmittersAcrossRestartsAndKeepsTheirDecay() throws Exception {
         var directory = world.getRoot().toPath();
         var centers = List.of(new WeatherSweep.Center(-64, 0));
         try (var regions = new WeatherRegionStore(directory, 16)) {
@@ -24,13 +24,7 @@ public class WeatherFluxTest {
             flux.drain(regions, Long.MAX_VALUE);
             flux.update(regions, centers, 24, false);
             assertEquals(0.9f, flux.snapshot().get(WeatherSweep.key(-64, 0)), 0);
-            assertEquals(flux.snapshot().get(WeatherSweep.key(-60, 0)),
-                    flux.snapshot().get(WeatherSweep.key(-68, 0)), 0);
-            assertTrue(flux.snapshot().get(WeatherSweep.key(-50, 0)) > 0);
-            assertTrue(flux.snapshot().get(WeatherSweep.key(-50, 0)) < 0.01f);
-            assertEquals(0f, flux.snapshot().get(WeatherSweep.key(-48, 0)), 0);
-            assertEquals(0.9f * (float) Math.exp(-0.19 * 4),
-                    flux.snapshot().get(WeatherSweep.key(-60, 0)), 0.00001f);
+            assertEquals(1, flux.snapshot().size());
         }
         try (var regions = new WeatherRegionStore(directory, 16)) {
             var flux = new WeatherFlux();
@@ -41,8 +35,7 @@ public class WeatherFluxTest {
             flux.drain(regions, Long.MAX_VALUE);
             flux.update(regions, centers, 4, false);
             assertEquals(0.9f * 0.99f, flux.snapshot().get(WeatherSweep.key(-64, 0)), 0.00001f);
-            assertEquals(0.9f * 0.99f * (float) Math.exp(-0.19 * 4),
-                    flux.snapshot().get(WeatherSweep.key(-60, 0)), 0.00001f);
+            assertEquals(1, flux.snapshot().size());
         }
         try (var regions = new WeatherRegionStore(directory, 16)) {
             var flux = new WeatherFlux();
@@ -74,20 +67,20 @@ public class WeatherFluxTest {
     }
 
     @Test
-    public void overlapsUseTheStrongestSourceAndNeverPropagateAnAlreadySpreadValue() throws Exception {
+    public void publishesBoundarySourcesWithoutWritingFluxToNeighboringChunks() throws Exception {
         var directory = world.getRoot().toPath();
         try (var regions = new WeatherRegionStore(directory, 16)) {
             var flux = new WeatherFlux();
             flux.capture(0, 0, 0.5f);
-            flux.capture(4, 0, 0.5f);
+            flux.capture(6, 0, 0.5f);
+            flux.capture(7, 0, 0.5f);
             flux.drain(regions, Long.MAX_VALUE);
             var centers = List.of(new WeatherSweep.Center(0, 0));
-            flux.update(regions, centers, 24, true);
-            float middle = flux.snapshot().get(WeatherSweep.key(2, 0));
-            assertEquals(0.5f * (float) Math.exp(-0.38), middle, 0.00001f);
-            flux.update(regions, centers, 24, true);
-            assertEquals(middle, flux.snapshot().get(WeatherSweep.key(2, 0)), 0);
-            assertEquals(0f, flux.snapshot().get(WeatherSweep.key(21, 0)), 0);
+            flux.update(regions, centers, 5, true);
+            assertEquals(0.5f, flux.snapshot().get(WeatherSweep.key(6, 0)), 0f);
+            assertEquals(0f, flux.snapshot().get(WeatherSweep.key(7, 0)), 0f);
+            assertEquals(0f, flux.snapshot().get(WeatherSweep.key(1, 0)), 0f);
+            assertEquals(0L, regions.region(1, 0).get("auram:thaumcraft_flux", WeatherRegionStore.slot(1, 0), 0L));
         }
     }
 }

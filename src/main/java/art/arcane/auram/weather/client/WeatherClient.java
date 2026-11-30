@@ -1,6 +1,7 @@
 package art.arcane.auram.weather.client;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.weather.FluxVisual;
 import art.arcane.auram.weather.WeatherCellEncoding;
 import art.arcane.auram.weather.WeatherNetwork;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -30,7 +31,7 @@ public final class WeatherClient {
     static boolean clear;
     static int revision;
 
-    record Frame(int x, int z, float[] previous, float arrived, float duration, float[] values, int[] packedCells, byte[] flux) {
+    record Frame(int x, int z, float[] previous, float arrived, float duration, float[] values, int[] packedCells, byte[] flux, byte[] radiation) {
         float fraction(float time) {
             return Math.max(0, Math.min(1, (time - arrived) / duration));
         }
@@ -68,12 +69,12 @@ public final class WeatherClient {
         return hasField() && window.atum();
     }
 
-    public static WeatherNetwork.Window radarWindow() {
-        return hasField() && !window.fluxOnly() ? window : null;
+    public static WeatherNetwork.Window radarWindow(boolean flux) {
+        return hasField() && (flux || !window.fluxOnly()) ? window : null;
     }
 
     /** Copy the latest server values into the radar grid in chunk order, from northwest to southeast. */
-    public static void copyRadarCells(WeatherNetwork.Window view, int[] destination) {
+    public static void copyRadarCells(WeatherNetwork.Window view, int[] destination, boolean flux) {
         Arrays.fill(destination, 0);
         int width = view.radius() * 2 + 1;
         int minX = view.x() - view.radius();
@@ -88,16 +89,17 @@ public final class WeatherClient {
             for (int row = Math.max(minZ, tileZ); row < Math.min(maxZ, tileZ + TILE) && left < right; row++) {
                 int source = (row - tileZ) * TILE + left - tileX;
                 int target = (row - minZ) * width + left - minX;
-                System.arraycopy(frame.packedCells(), source, destination, target, right - left);
+                if (flux) {
+                    for (int i = 0; i < right - left; i++) destination[target + i] = fluxSource(frame, source + i);
+                } else {
+                    System.arraycopy(frame.packedCells(), source, destination, target, right - left);
+                }
             }
         }
     }
 
-    static float flux(int chunkX, int chunkZ) {
-        Frame frame = FRAMES.get(key(Math.floorDiv(chunkX, TILE), Math.floorDiv(chunkZ, TILE)));
-        if (frame == null || frame.flux == null) return 0f;
-        int slot = Math.floorMod(chunkZ, TILE) * TILE + Math.floorMod(chunkX, TILE);
-        return Byte.toUnsignedInt(frame.flux[slot]) / 255f;
+    static int fluxSource(Frame frame, int slot) {
+        return frame.flux == null ? 0 : FluxVisual.encode(Byte.toUnsignedInt(frame.flux[slot]), frame.packedCells[slot]);
     }
 
     public static float shaderPrecipitation(double x, double z) {
@@ -185,7 +187,7 @@ public final class WeatherClient {
 
         float[] previous = new float[values.length];
         if (current != null) current.copyAt(now, previous);
-        FRAMES.put(key, new Frame(tile.x(), tile.z(), previous, now, window.interval() / 1000f, values, tile.cells(), tile.flux()));
+        FRAMES.put(key, new Frame(tile.x(), tile.z(), previous, now, window.interval() / 1000f, values, tile.cells(), tile.flux(), tile.radiation()));
         revision++;
     }
 

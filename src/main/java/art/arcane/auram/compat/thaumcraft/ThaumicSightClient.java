@@ -6,16 +6,20 @@ import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.common.MinecraftForge;
 
 public final class ThaumicSightClient {
-    private static boolean revealing;
+    private static int rank;
 
     private ThaumicSightClient() {}
 
     public static void install() {
-        ThaumicSight.setReceiver(enabled -> revealing = enabled);
-        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> revealing = false);
+        ThaumicSight.setReceiver(ThaumicSightClient::receiveRank);
+        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> receiveRank(0));
     }
 
+    static void receiveRank(int level) { rank = level; }
+
     public static boolean revealsFor(LivingEntity wearer) {
-        return revealing && wearer != null && wearer == Minecraft.getInstance().player;
+        return rank >= 1 && wearer != null && wearer == Minecraft.getInstance().player;
     }
+
+    public static boolean canSeeFluxRadar() { return rank >= 2; }
 }

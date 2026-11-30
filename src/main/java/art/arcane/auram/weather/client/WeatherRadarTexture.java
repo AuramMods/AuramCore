@@ -4,6 +4,8 @@ import art.arcane.auram.Auram;
 import art.arcane.auram.AuramConfig;
 import art.arcane.auram.client.adapt.InsightVisibility;
 import art.arcane.auram.compat.adapt.InsightRanks;
+import art.arcane.auram.compat.thaumcraft.ThaumicSightClient;
+import art.arcane.auram.weather.FluxVisual;
 import art.arcane.auram.weather.WeatherCellEncoding;
 import art.arcane.auram.weather.WeatherNetwork;
 import art.arcane.auram.weather.WeatherRadarLayer;
@@ -33,6 +35,7 @@ public final class WeatherRadarTexture {
     private static ShaderInstance mapShader;
     private static DynamicTexture texture;
     private static int[] cells;
+    private static int rasterSide;
     private static WeatherNetwork.Window sampled;
     private static WeatherRadarLayer sampledLayer;
     private static long nextRefresh;
@@ -47,9 +50,10 @@ public final class WeatherRadarTexture {
 
     public static void drawMapPixels(GuiGraphics graphics, int side) {
         if (mapShader == null) {
-            graphics.blit(LOCATION, 0, 0, side, side, 0, 0, side, side, side, side);
+            graphics.blit(LOCATION, 0, 0, side, side, 0f, 0f, rasterSide, rasterSide, rasterSide, rasterSide);
             return;
         }
+        mapShader.safeGetUniform("BlocksPerSample").set(sampledLayer == WeatherRadarLayer.FLUX ? 8f : 16f);
         RenderSystem.setShader(() -> mapShader);
         RenderSystem.setShaderTexture(0, LOCATION);
         var pose = graphics.pose().last().pose();
@@ -71,18 +75,19 @@ public final class WeatherRadarTexture {
         if (layer == WeatherRadarLayer.OFF) release();
     }
 
-    public static boolean canUse() {
-        return InsightVisibility.permits(InsightRanks.WEATHER_RADAR);
+    public static boolean canUse(WeatherRadarLayer layer) {
+        return layer == WeatherRadarLayer.FLUX ? ThaumicSightClient.canSeeFluxRadar()
+                : InsightVisibility.permits(InsightRanks.WEATHER_RADAR);
     }
 
     public static WeatherRadarLayer visibleLayer() {
         var layer = AuramConfig.CLIENT.weatherRadarLayer.get();
-        return canUse() && layer.available(WeatherClient.hasAtumWeather()) ? layer : WeatherRadarLayer.OFF;
+        return canUse(layer) && layer.available(WeatherClient.hasAtumWeather()) ? layer : WeatherRadarLayer.OFF;
     }
 
     public static WeatherNetwork.Window snapshot() {
         var layer = visibleLayer();
-        var view = layer == WeatherRadarLayer.OFF ? null : WeatherClient.radarWindow();
+        var view = layer == WeatherRadarLayer.OFF ? null : WeatherClient.radarWindow(layer == WeatherRadarLayer.FLUX);
         if (view == null) {
             release();
             return null;
@@ -103,17 +108,23 @@ public final class WeatherRadarTexture {
     private static void refresh(WeatherNetwork.Window view, WeatherRadarLayer layer) {
         int radius = view.radius();
         int side = radius * 2 + 1;
-        if (texture == null || cells.length != side * side) {
+        boolean flux = layer == WeatherRadarLayer.FLUX;
+        int samplesPerChunk = flux ? 2 : 1;
+        int size = side * samplesPerChunk;
+        if (texture == null || rasterSide != size) {
             release();
             cells = new int[side * side];
-            texture = new DynamicTexture(side, side, false);
+            rasterSide = size;
+            texture = new DynamicTexture(size, size, false);
             Minecraft.getInstance().getTextureManager().register(LOCATION, texture);
         }
-        WeatherClient.copyRadarCells(view, cells);
+        WeatherClient.copyRadarCells(view, cells, flux);
         var image = texture.getPixels();
-        for (int z = 0; z < side; z++) {
-            for (int x = 0; x < side; x++) {
-                image.setPixelRGBA(x, z, pixel(layer, cells[z * side + x], x - radius, z - radius, radius));
+        for (int z = 0; z < size; z++) {
+            for (int x = 0; x < size; x++) {
+                int color = flux ? fluxPixel(cells, side, (x + .5f) / 2f, (z + .5f) / 2f, radius)
+                        : pixel(layer, cells[z * side + x], x - radius, z - radius, radius);
+                image.setPixelRGBA(x, z, color);
             }
         }
         texture.upload();
@@ -124,11 +135,6 @@ public final class WeatherRadarTexture {
 
     static int pixel(WeatherRadarLayer layer, int cell, int dx, int dz, int radius) {
         if (!WeatherCellEncoding.valid(cell)) return 0;
-        float limit = radius;
-        float inner = limit - Math.max(2.5f, limit * 0.20f);
-        float distance = Mth.sqrt(dx * dx + dz * dz);
-        float feather = Mth.clamp((limit - distance) / (limit - inner), 0, 1);
-        feather *= feather * (3 - 2 * feather);
         float intensity;
         int color;
         switch (layer) {
@@ -160,6 +166,30 @@ public final class WeatherRadarTexture {
             }
             default -> throw new AssertionError(layer);
         }
+        return radarColor(color, intensity, dx, dz, radius);
+    }
+
+    static int fluxPixel(int[] cells, int side, float x, float z, int radius) {
+        float intensity = 0f;
+        int west = Mth.floor(x - .5f);
+        int north = Mth.floor(z - .5f);
+        for (int row = Math.max(0, north); row <= north + 1 && row < side; row++) {
+            for (int column = Math.max(0, west); column <= west + 1 && column < side; column++) {
+                intensity = Math.max(intensity, FluxVisual.sample(cells[row * side + column],
+                        (x - column - .5f) * 16f, (z - row - .5f) * 16f));
+            }
+        }
+        if (intensity == 0f) return 0;
+        return radarColor(gradient(0x68288f, 0xca58f4, intensity), (float) Math.sqrt(intensity),
+                x - radius - .5f, z - radius - .5f, radius);
+    }
+
+    private static int radarColor(int color, float intensity, float dx, float dz, int radius) {
+        float limit = radius;
+        float inner = limit - Math.max(2.5f, limit * 0.20f);
+        float distance = Mth.sqrt(dx * dx + dz * dz);
+        float feather = Mth.clamp((limit - distance) / (limit - inner), 0, 1);
+        feather *= feather * (3 - 2 * feather);
         int alpha = Math.round(MAX_ALPHA * intensity * feather);
         return (alpha << 24) | ((color & 255) << 16) | (color & 0xff00) | (color >>> 16);
     }

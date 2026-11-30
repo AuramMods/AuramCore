@@ -36,10 +36,10 @@ public final class ThaumcraftAdaptations {
 
     public enum Ability {
         SENSE("thaumic_sense", "Thaumic Sense", "spyglass",
-                "See the aura and hidden details normally shown by Goggles of Revealing.",
+                "See the aura and hidden details normally shown by Goggles of Revealing. Rank 2 unlocks Flux Radar in the map and minimap.",
                 "Discover your first vis crystal.",
-                "Revealing overlays",
-                "Revealing overlays, discovery scans, and a 60% catch-up batch every minute"),
+                "Revealing overlays. Flux Radar on the map and minimap requires rank 2.",
+                "Revealing overlays, discovery scans, a 60% catch-up batch every minute, and Flux Radar on the map and minimap"),
         FORTITUDE("deep_fortitude", "Deep Fortitude", "shield",
                 "Resist incoming Warp and recover from temporary Warp faster.",
                 "Experience Warp firsthand.",

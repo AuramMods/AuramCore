@@ -83,11 +83,14 @@ final class WeatherStreaming {
         int sent = 0;
         int count = Math.min(MAX_TILES_EXAMINED, view.tiles.length);
         var flux = simulation.fluxSnapshot();
+        var fluxWinds = simulation.fluxWindSnapshot();
+        var radiation = simulation.radiationSnapshot();
+        boolean hasRadiation = radiation.hasVisualField();
         var snapshot = simulation.snapshot();
         boolean hasFlux = !flux.isEmpty();
         boolean fluxOnly = view.window.fluxOnly();
         boolean atum = view.window.atum();
-        if (fluxOnly && !hasFlux && view.delivered.isEmpty()) return;
+        if (fluxOnly && !hasFlux && !hasRadiation && view.delivered.isEmpty()) return;
         int[] cells = new int[WeatherNetwork.TILE_CELLS];
         for (int examined = 0; examined < count && sent < MAX_TILES_SENT; examined++) {
             long key = view.tiles[view.cursor];
@@ -99,6 +102,7 @@ final class WeatherStreaming {
             if (atum) haboobFront.prepare(snapshot, minX, minZ);
             boolean any = false;
             byte[] fluxCells = null;
+            byte[] radiationCells = null;
             for (int z = 0; z < SIZE; z++) {
                 for (int x = 0; x < SIZE; x++) {
                     long chunk = WeatherSweep.key(minX + x, minZ + z);
@@ -114,18 +118,28 @@ final class WeatherStreaming {
                         if (intensity > 0) {
                             if (fluxCells == null) fluxCells = new byte[WeatherNetwork.TILE_CELLS];
                             fluxCells[z * SIZE + x] = (byte) intensity;
+                            if (fluxOnly) cells[z * SIZE + x] = fluxWinds.get(chunk);
+                        }
+                    }
+                    if (hasRadiation) {
+                        int strength = radiation.visual(chunk);
+                        if (strength > 0) {
+                            if (radiationCells == null) radiationCells = new byte[WeatherNetwork.TILE_CELLS];
+                            radiationCells[z * SIZE + x] = (byte) strength;
                         }
                     }
                 }
             }
             var previous = view.delivered.get(key);
-            if (previous == null ? !any && fluxCells == null
-                    : Arrays.equals(previous.cells(), cells) && Arrays.equals(previous.flux(), fluxCells)) {
+            boolean occupied = any || fluxCells != null || radiationCells != null;
+            if (previous == null ? !occupied
+                    : Arrays.equals(previous.cells(), cells) && Arrays.equals(previous.flux(), fluxCells)
+                    && Arrays.equals(previous.radiation(), radiationCells)) {
                 continue;
             }
-            var tile = new WeatherNetwork.Tile(view.window.id(), tileX, tileZ, cells, fluxCells);
+            var tile = new WeatherNetwork.Tile(view.window.id(), tileX, tileZ, cells, fluxCells, radiationCells);
             WeatherNetwork.send(player, tile);
-            if (any || fluxCells != null) view.delivered.put(key, tile);
+            if (occupied) view.delivered.put(key, tile);
             else view.delivered.remove(key);
             cells = new int[WeatherNetwork.TILE_CELLS];
             sent++;

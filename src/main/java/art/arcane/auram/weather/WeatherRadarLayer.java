@@ -6,7 +6,8 @@ public enum WeatherRadarLayer {
     PRESSURE("P", "pressure", 0xffdfa861),
     WIND("W", "wind", 0xffadd0fa),
     PRECIPITATION("R", "precipitation", 0xff7faaff),
-    HABOOB("S", "haboob", 0xffdfa66a);
+    HABOOB("S", "haboob", 0xffdfa66a),
+    FLUX("F", "flux", 0xffac55dd);
 
     public final String letter;
     public final String titleKey;

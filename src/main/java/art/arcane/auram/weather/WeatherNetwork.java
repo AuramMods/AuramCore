@@ -11,6 +11,7 @@ import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
+import java.util.Arrays;
 import java.util.function.Consumer;
 
 public final class WeatherNetwork {
@@ -26,11 +27,16 @@ public final class WeatherNetwork {
             .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(VERSION))
             .simpleChannel();
 
-    public record Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension) {
+    public record Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension, boolean localFlux) {
+        public Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension) {
+            this(id, x, z, radius, interval, dimension, true);
+        }
+
         public boolean atum() { return dimension.equals(ATUM); }
         public boolean fluxOnly() { return !atum() && !dimension.equals(Level.OVERWORLD); }
     }
-    public record Tile(long window, int x, int z, int[] cells, byte[] flux) {}
+    public record Tile(long window, int x, int z, int[] cells, byte[] flux, byte[] radiation) {}
+    private static final byte[] EMPTY_FIELD = new byte[TILE_CELLS];
     private record ShaderOverride(boolean clear) {}
 
     private static volatile Consumer<Window> windowConsumer = window -> {};
@@ -47,9 +53,12 @@ public final class WeatherNetwork {
                     buf.writeInt(window.z);
                     buf.writeShort(window.radius);
                     buf.writeShort(window.interval);
-                    if (window.atum() || window.fluxOnly()) buf.writeBoolean(window.atum());
-                    // Keep the original Overworld and Atum prefixes readable by older clients.
-                    if (window.fluxOnly()) buf.writeResourceLocation(window.dimension().location());
+                    if (window.atum() || window.fluxOnly() || window.localFlux()) buf.writeBoolean(window.atum());
+                    // An explicit dimension keeps the original prefix readable before the optional capability byte.
+                    if (window.fluxOnly() || (window.localFlux() && !window.atum())) {
+                        buf.writeResourceLocation(window.dimension().location());
+                    }
+                    if (window.localFlux()) buf.writeBoolean(true);
                 })
                 .decoder(buf -> {
                     long id = buf.readLong();
@@ -60,7 +69,8 @@ public final class WeatherNetwork {
                     boolean atum = buf.isReadable() && buf.readBoolean();
                     var dimension = atum ? ATUM : buf.isReadable()
                             ? ResourceKey.create(Registries.DIMENSION, buf.readResourceLocation()) : Level.OVERWORLD;
-                    return new Window(id, x, z, radius, interval, dimension);
+                    boolean localFlux = buf.isReadable() && buf.readBoolean();
+                    return new Window(id, x, z, radius, interval, dimension, localFlux);
                 })
                 .consumerMainThread((window, context) -> windowConsumer.accept(window))
                 .add();
@@ -73,7 +83,10 @@ public final class WeatherNetwork {
                         buf.writeInt(cell);
                     }
                     // Weather-only peers can still consume the original prefix.
-                    if (tile.flux != null) buf.writeBytes(tile.flux);
+                    if (tile.flux != null || tile.radiation != null) {
+                        buf.writeBytes(tile.flux == null ? EMPTY_FIELD : tile.flux);
+                    }
+                    if (tile.radiation != null) buf.writeBytes(tile.radiation);
                 })
                 .decoder(buf -> {
                     long id = buf.readLong();
@@ -84,11 +97,18 @@ public final class WeatherNetwork {
                         cells[i] = buf.readInt();
                     }
                     byte[] flux = null;
-                    if (buf.readableBytes() == TILE_CELLS) {
+                    byte[] radiation = null;
+                    int tailLength = buf.readableBytes();
+                    if (tailLength == TILE_CELLS || tailLength == 2 * TILE_CELLS) {
                         flux = new byte[TILE_CELLS];
                         buf.readBytes(flux);
                     }
-                    return new Tile(id, x, z, cells, flux);
+                    if (tailLength == 2 * TILE_CELLS) {
+                        radiation = new byte[TILE_CELLS];
+                        buf.readBytes(radiation);
+                        if (Arrays.equals(flux, EMPTY_FIELD)) flux = null;
+                    }
+                    return new Tile(id, x, z, cells, flux, radiation);
                 })
                 .consumerMainThread((tile, context) -> tileConsumer.accept(tile))
                 .add();

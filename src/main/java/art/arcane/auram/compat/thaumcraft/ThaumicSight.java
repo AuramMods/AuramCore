@@ -8,7 +8,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 import java.util.Map;
 import java.util.WeakHashMap;
-import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 public final class ThaumicSight {
     private static final String VERSION = "1";
@@ -18,31 +18,32 @@ public final class ThaumicSight {
             .clientAcceptedVersions(NetworkRegistry.acceptMissingOr(VERSION))
             .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(VERSION))
             .simpleChannel();
-    private static final Map<ServerPlayer, Boolean> SENT = new WeakHashMap<>();
-    private static Consumer<Boolean> receive = enabled -> {};
+    private static final Map<ServerPlayer, Integer> SENT = new WeakHashMap<>();
+    private static IntConsumer receive = rank -> {};
 
     private ThaumicSight() {}
 
     static void register() {
         CHANNEL.messageBuilder(Sight.class, 0, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((sight, buf) -> buf.writeBoolean(sight.enabled()))
-                .decoder(buf -> new Sight(buf.readBoolean()))
-                .consumerMainThread((sight, context) -> receive.accept(sight.enabled()))
+                // The original boolean occupies one byte. Older clients still read either unlocked rank as true.
+                .encoder((sight, buf) -> buf.writeByte(sight.rank()))
+                .decoder(buf -> new Sight(buf.readUnsignedByte()))
+                .consumerMainThread((sight, context) -> receive.accept(sight.rank()))
                 .add();
     }
 
-    public static void setReceiver(Consumer<Boolean> receiver) {
+    public static void setReceiver(IntConsumer receiver) {
         receive = receiver;
     }
 
     static void sync(ServerPlayer player) {
         var connection = player.connection.connection;
         if (!connection.isMemoryConnection() && !CHANNEL.isRemotePresent(connection)) return;
-        boolean enabled = ThaumcraftAdaptations.rank(player, ThaumcraftAdaptations.Ability.SENSE) > 0;
-        if (!Boolean.valueOf(enabled).equals(SENT.put(player, enabled))) {
-            CHANNEL.sendTo(new Sight(enabled), connection, NetworkDirection.PLAY_TO_CLIENT);
+        int rank = ThaumcraftAdaptations.rank(player, ThaumcraftAdaptations.Ability.SENSE);
+        if (!Integer.valueOf(rank).equals(SENT.put(player, rank))) {
+            CHANNEL.sendTo(new Sight(rank), connection, NetworkDirection.PLAY_TO_CLIENT);
         }
     }
 
-    private record Sight(boolean enabled) {}
+    private record Sight(int rank) {}
 }

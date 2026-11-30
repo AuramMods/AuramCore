@@ -3,6 +3,7 @@ package art.arcane.auram.mixin.weather;
 import art.arcane.auram.compat.nomadictents.TentDimensions;
 import art.arcane.auram.weather.OverworldWeather;
 import art.arcane.auram.weather.client.WeatherClient;
+import art.arcane.auram.weather.client.WeatherTexture;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Camera;
@@ -13,6 +14,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LevelRenderer.class)
@@ -29,6 +32,15 @@ abstract class ClientWeatherRendererMixin {
     private float auram$localPrecipitationVisual(ClientLevel level, float partialTick, Operation<Float> vanilla,
                                                 LightTexture light, float tickFraction, double x, double y, double z) {
         return auram$samplePrecipitation(level, partialTick, vanilla, x, z);
+    }
+
+    @ModifyArg(method = "renderSnowAndRain", index = 0, require = 4, expect = 4,
+            slice = @Slice(from = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/LevelRenderer;RAIN_LOCATION:Lnet/minecraft/resources/ResourceLocation;"),
+                    to = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/LevelRenderer;SNOW_LOCATION:Lnet/minecraft/resources/ResourceLocation;")),
+            at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/VertexConsumer;color(FFFF)Lcom/mojang/blaze3d/vertex/VertexConsumer;"))
+    private float auram$markVanillaRain(float red) {
+        // The shared particle shader restores the red channel and tints only rain, even in mixed biomes.
+        return WeatherTexture.marksVanillaRain() ? 0.99f : red;
     }
 
     @WrapOperation(method = "tickRain", at = @At(value = "INVOKE",
