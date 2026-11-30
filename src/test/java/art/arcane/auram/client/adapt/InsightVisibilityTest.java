@@ -106,7 +106,7 @@ public class InsightVisibilityTest {
     }
 
     private static PlayerView player(int rank, PreferenceValue... preferences) {
-        return new PlayerView(new PlayerHeader(0, 0, 0, 0, 0, true), List.of(),
+        return new PlayerView(new PlayerHeader(0, 0, 0, 0, 0), List.of(),
                 rank == 0 ? Map.of() : Map.of(InsightRanks.INSIGHT, rank), List.of(preferences), PlayerAccess.NONE);
     }
 
@@ -117,6 +117,6 @@ public class InsightVisibilityTest {
                 List.of(), List.of());
         var discovery = new SkillView(DISCOVERY, "Discovery", "", ICON, 0, skillEnabled,
                 List.of(), List.of(), List.of(insight));
-        return new CatalogView(1, "en_US", List.of(discovery));
+        return new CatalogView(1, "en_US", List.of(discovery), List.of());
     }
 }

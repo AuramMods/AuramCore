@@ -59,8 +59,8 @@ abstract class AdaptThemedBookMixin {
         return Math.max(first + margin, Math.min(last - margin, origin));
     }
 
-    @ModifyExpressionValue(method = "sheet", at = @At(value = "FIELD",
-            target = "Lart/arcane/adapt/client/theme/ThemedBook;PAPER:I"))
+    @ModifyExpressionValue(method = "sheet", at = @At(value = "INVOKE",
+            target = "Lart/arcane/adapt/client/theme/ThemedBook;paper()I"))
     private int auram$tintPaper(int paper, @Local(argsOnly = true, ordinal = 0) int left,
                                @Local(argsOnly = true, ordinal = 2) int right) {
         return AdaptDarkPalette.page(((ThemedBook) (Object) this).owner((left + right) / 2).color('p'));

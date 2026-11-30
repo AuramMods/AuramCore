@@ -2,11 +2,10 @@ package art.arcane.auram.mixin.adapt;
 
 import art.arcane.adapt.client.hud.HudPaint;
 import art.arcane.auram.client.adapt.AdaptDarkPalette;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = HudPaint.class, remap = false)
@@ -16,12 +15,14 @@ abstract class AdaptHudPaintMixin {
         cir.setReturnValue(AdaptDarkPalette.accent(color));
     }
 
-    @ModifyConstant(method = "paper", constant = @Constant(intValue = 0xff5a3e26))
+    @ModifyExpressionValue(method = "paper(Lart/arcane/adapt/client/ui/UiDraw;IIIIID)V", at = @At(value = "INVOKE",
+            target = "Lart/arcane/adapt/client/hud/HudPaint;paperEdge()I"))
     private static int auram$slipEdge(int color) {
         return AdaptDarkPalette.BORDER;
     }
 
-    @ModifyConstant(method = "inkBar", constant = @Constant(intValue = 0x705a3e26))
+    @ModifyExpressionValue(method = "inkBar", at = @At(value = "INVOKE",
+            target = "Lart/arcane/adapt/client/hud/HudPaint;inkTrack()I"))
     private static int auram$slipTrack(int color) {
         return AdaptDarkPalette.TRACK;
     }

@@ -11,7 +11,7 @@ import static org.junit.Assert.assertTrue;
 public class AdaptDarkPaletteTest {
     @Test
     public void textAndLegacyColorsReadOnDarkControls() {
-        var theme = AdaptDarkPalette.theme(UiTheme.DEFAULT);
+        UiTheme theme = AdaptDarkPalette.theme(UiTheme.LIGHT);
         for (int color : new int[] {theme.text(), theme.textMuted(), theme.textDisabled(), theme.textInverse(),
                 theme.destructive()}) {
             assertTrue(UiContrast.ratio(color, theme.surfaceHover()) >= UiContrast.TEXT);

@@ -8,6 +8,7 @@ import art.arcane.adapt.client.theme.PageTheme;
 import art.arcane.adapt.client.ui.UiDraw;
 import art.arcane.auram.client.adapt.AdaptDarkPalette;
 import art.arcane.auram.client.adapt.AdaptToastStyle;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -52,7 +53,8 @@ abstract class AdaptToastWidgetMixin {
         return color & 0xffffff | 0x24000000;
     }
 
-    @ModifyConstant(method = "divider", constant = @Constant(intValue = 0x705a3e26))
+    @ModifyExpressionValue(method = "divider", at = @At(value = "INVOKE",
+            target = "Lart/arcane/adapt/client/hud/HudPaint;inkTrack()I"))
     private static int auram$useDarkDivider(int color) {
         return AdaptDarkPalette.BORDER;
     }

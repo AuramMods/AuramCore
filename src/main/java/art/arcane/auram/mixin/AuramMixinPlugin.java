@@ -1,10 +1,13 @@
 package art.arcane.auram.mixin;
 
 import art.arcane.auram.client.launch.LaunchProgress;
+import art.arcane.auram.compat.adapt.AdaptHookCheck;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.loading.FMLLoader;
 import net.minecraftforge.fml.loading.FMLPaths;
 import org.objectweb.asm.tree.ClassNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.service.MixinService;
@@ -14,6 +17,39 @@ import java.util.List;
 import java.util.Set;
 
 public final class AuramMixinPlugin implements IMixinConfigPlugin {
+    private static final Logger LOGGER = LoggerFactory.getLogger("Auram");
+    // Adapt hooks that only change how Adapt looks or when it applies edits. One that no longer matches Adapt is
+    // left out with a warning; every other Adapt hook stays required.
+    private static final Set<String> SOFT_ADAPT_HOOKS = Set.of(
+            "art.arcane.auram.mixin.adapt.AdaptAbilityBadgeMixin",
+            "art.arcane.auram.mixin.adapt.AdaptBookBandMixin",
+            "art.arcane.auram.mixin.adapt.AdaptBookClipMixin",
+            "art.arcane.auram.mixin.adapt.AdaptBookDescriptionMixin",
+            "art.arcane.auram.mixin.adapt.AdaptBookDressingMixin",
+            "art.arcane.auram.mixin.adapt.AdaptBookLayoutMixin",
+            "art.arcane.auram.mixin.adapt.AdaptBookScreenMixin",
+            "art.arcane.auram.mixin.adapt.AdaptChromeMixin",
+            "art.arcane.auram.mixin.adapt.AdaptHudColorsMixin",
+            "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin",
+            "art.arcane.auram.mixin.adapt.AdaptHudRendererMixin",
+            "art.arcane.auram.mixin.adapt.AdaptLanguageHotloadMixin",
+            "art.arcane.auram.mixin.adapt.AdaptLevelTextMixin",
+            "art.arcane.auram.mixin.adapt.AdaptOverviewKitMixin",
+            "art.arcane.auram.mixin.adapt.AdaptOverviewPopoverMixin",
+            "art.arcane.auram.mixin.adapt.AdaptOverviewSearchMixin",
+            "art.arcane.auram.mixin.adapt.AdaptProgressColorsMixin",
+            "art.arcane.auram.mixin.adapt.AdaptSkillAccentMixin",
+            "art.arcane.auram.mixin.adapt.AdaptSkillGuideTextMixin",
+            "art.arcane.auram.mixin.adapt.AdaptSkillTrackerMixin",
+            "art.arcane.auram.mixin.adapt.AdaptTextColorsMixin",
+            "art.arcane.auram.mixin.adapt.AdaptThemedBookMixin",
+            "art.arcane.auram.mixin.adapt.AdaptThemeKitMixin",
+            "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin",
+            "art.arcane.auram.mixin.adapt.AdaptTomeMixin",
+            "art.arcane.auram.mixin.adapt.AdaptUiRampMixin",
+            "art.arcane.auram.mixin.adapt.AdaptUiThemeMixin",
+            "art.arcane.auram.mixin.adapt.InsightFocusMixin");
+
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (mixinClassName.equals("art.arcane.auram.mixin.clientmodel.StaticElementsMixin")
@@ -93,11 +129,27 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                 return dependency.methods.stream().noneMatch(method ->
                         method.name.equals("createFocusLink") && method.desc.equals("(Ljava/util/Collection;)V"));
             }
+            if (SOFT_ADAPT_HOOKS.contains(mixinClassName)) {
+                String mismatch = AdaptHookCheck.mismatch(provider.getClassNode(mixinClassName),
+                        provider.getClassNode(targetClassName), AuramMixinPlugin::classNode);
+                if (mismatch != null) {
+                    LOGGER.warn("Skipping {}: {}", mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1), mismatch);
+                    return false;
+                }
+            }
             return true;
         } catch (ClassNotFoundException e) {
             return false;
         } catch (IOException e) {
             throw new IllegalStateException("Cannot read " + optionalTarget, e);
+        }
+    }
+
+    private static ClassNode classNode(String name) {
+        try {
+            return MixinService.getService().getBytecodeProvider().getClassNode(name);
+        } catch (ClassNotFoundException | IOException e) {
+            return null;
         }
     }
 
@@ -292,11 +344,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.adapt.InsightFocusMixin" -> "art.arcane.adapt.client.insight.InsightFocus";
             case "art.arcane.auram.mixin.adapt.InsightHudMixin" -> "art.arcane.adapt.client.insight.InsightHud";
             case "art.arcane.auram.mixin.adapt.AdaptOverlayControlsMixin" -> "art.arcane.adapt.client.screen.AdaptationScreen";
-            case "art.arcane.auram.mixin.adapt.AdaptConfigHotloadMixin" -> "art.arcane.adapt.util.config.ConfigHotload";
-            case "art.arcane.auram.mixin.adapt.AdaptHotloadWritesMixin" ->
-                    "art.arcane.adapt.util.arcane.volmlib.util.hotload.ConfigHotloadEngine";
             case "art.arcane.auram.mixin.adapt.AdaptLanguageHotloadMixin" -> "art.arcane.adapt.localization.AdaptLanguage";
-            case "art.arcane.auram.mixin.adapt.AdaptReloadCommandMixin" -> "art.arcane.adapt.mod.AdaptModBootstrap";
             case "art.arcane.auram.mixin.adapt.AdaptWorldPlayerDataMixin" -> "art.arcane.adapt.engine.world.AdaptPlayer";
             case "art.arcane.auram.mixin.skillassign.AdaptGameplayXpAccessMixin" -> "art.arcane.adapt.engine.xp.XP";
             case "art.arcane.auram.mixin.adapt.AdaptXpCurveMixin" -> "art.arcane.adapt.engine.xp.Curves";

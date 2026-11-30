@@ -32,7 +32,7 @@ abstract class AdaptProgressColorsMixin {
     }
 
     @WrapOperation(method = "framed", at = @At(value = "INVOKE",
-            target = "Lart/arcane/adapt/client/ui/kit/UiContrast;darkenFor(IID)I"))
+            target = "Lart/arcane/adapt/client/ui/kit/UiContrast;against(IID)I"))
     private static int auram$lightenSkillFill(int color, int backdrop, double contrast, Operation<Integer> original) {
         return AdaptDarkPalette.bar(color, AdaptDarkPalette.TRACK);
     }
