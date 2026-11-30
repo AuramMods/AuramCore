@@ -611,6 +611,7 @@
     "kubejs.UpdateCheckMixin",
     "kubejs.OptionalSmithingRecipesMixin",
     "midnight.BogStriderEnchantmentMixin",
+    "midnight.WeatherTargetHeightMixin",
     "aether.QuicksoilMovementMixin",
     "aether.BronzeDungeonTerrainMixin",
     "aether.BronzeDungeonStartMixin",
