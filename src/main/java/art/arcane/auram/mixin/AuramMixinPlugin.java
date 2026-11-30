@@ -287,6 +287,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "art.arcane.adapt.content.adaptation.discovery.DiscoveryInsight";
             case "art.arcane.auram.mixin.adapt.InsightFocusMixin" -> "art.arcane.adapt.client.insight.InsightFocus";
             case "art.arcane.auram.mixin.adapt.InsightHudMixin" -> "art.arcane.adapt.client.insight.InsightHud";
+            case "art.arcane.auram.mixin.adapt.AdaptOverlayControlsMixin" -> "art.arcane.adapt.client.screen.AdaptationScreen";
             case "art.arcane.auram.mixin.adapt.AdaptConfigHotloadMixin" -> "art.arcane.adapt.util.config.ConfigHotload";
             case "art.arcane.auram.mixin.adapt.AdaptHotloadWritesMixin" ->
                     "art.arcane.adapt.util.arcane.volmlib.util.hotload.ConfigHotloadEngine";

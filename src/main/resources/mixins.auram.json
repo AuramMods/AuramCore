@@ -905,6 +905,7 @@
     "ftbchunks.MapDimensionSurfaceMixin",
     "adapt.InsightFocusMixin",
     "adapt.InsightHudMixin",
+    "adapt.AdaptOverlayControlsMixin",
     "jade.JadeOverlayMixin",
     "insight.JadeEntityTooltipMixin",
     "insight.NeatHealthBarMixin",

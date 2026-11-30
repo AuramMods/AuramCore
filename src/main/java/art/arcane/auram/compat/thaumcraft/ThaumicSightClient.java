@@ -1,5 +1,7 @@
 package art.arcane.auram.compat.thaumcraft;
 
+import art.arcane.auram.client.adapt.InsightVisibility;
+import art.arcane.auram.compat.adapt.OverlayPreference;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -21,5 +23,8 @@ public final class ThaumicSightClient {
         return rank >= 1 && wearer != null && wearer == Minecraft.getInstance().player;
     }
 
-    public static boolean canSeeFluxRadar() { return rank >= 2; }
+    public static boolean canSeeFluxRadar() {
+        return rank >= OverlayPreference.FLUX_RADAR.requiredRank
+                && InsightVisibility.overlayEnabled(OverlayPreference.FLUX_RADAR);
+    }
 }

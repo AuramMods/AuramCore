@@ -3,6 +3,7 @@ package art.arcane.auram.mixin.adapt;
 import art.arcane.adapt.api.content.Cooldowns;
 import art.arcane.adapt.api.insight.InsightMark;
 import art.arcane.adapt.api.insight.InsightView;
+import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.content.adaptation.discovery.DiscoveryInsight;
 import art.arcane.adapt.content.adaptation.discovery.InsightTier;
@@ -13,6 +14,8 @@ import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.value.Loc;
 import art.arcane.auram.compat.adapt.InsightFocusNetwork;
 import art.arcane.auram.compat.adapt.InsightRanks;
+import art.arcane.auram.compat.adapt.OverlayPreference;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -24,11 +27,23 @@ import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 @Mixin(value = DiscoveryInsight.class, remap = false)
 abstract class DiscoveryInsightMixin {
+    @Unique private static final PlayerPreference<?> AURAM_JADE = OverlayPreference.JADE.define();
+    @Unique private static final PlayerPreference<?> AURAM_WEATHER_RADAR = OverlayPreference.WEATHER_RADAR.define();
+
+    @ModifyReturnValue(method = "getPlayerPreferences", at = @At("RETURN"))
+    private List<PlayerPreference<?>> auram$addOverlayControls(List<PlayerPreference<?>> preferences) {
+        var controls = new ArrayList<>(preferences);
+        controls.add(AURAM_JADE);
+        controls.add(AURAM_WEATHER_RADAR);
+        return List.copyOf(controls);
+    }
+
     @Inject(method = "<init>", at = @At("RETURN"))
     private void auram$describeInsightRanks(CallbackInfo ci) {
         ((DiscoveryInsight) (Object) this).setDescriptionText(Text.key("auram.insight.description"));
