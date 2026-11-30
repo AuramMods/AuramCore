@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.tweak;
 
+import art.arcane.auram.client.launch.ClientLoadingProgress;
 import art.arcane.auram.client.launch.LaunchProgress;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,8 +15,15 @@ abstract class LaunchFinishedMixin {
         LaunchProgress.finish();
     }
 
+    @Inject(method = "doWorldLoad", at = @At("HEAD"))
+    private void auram$startIntegratedServer(CallbackInfo ci) {
+        var attempt = ClientLoadingProgress.current();
+        if (attempt != null) attempt.mark(ClientLoadingProgress.Phase.STARTING_INTEGRATED_SERVER);
+    }
+
     @Inject(method = "destroy", at = @At("HEAD"))
     private void auram$abandonIncompleteLaunch(CallbackInfo ci) {
         LaunchProgress.abort();
+        ClientLoadingProgress.abort(ClientLoadingProgress.current());
     }
 }

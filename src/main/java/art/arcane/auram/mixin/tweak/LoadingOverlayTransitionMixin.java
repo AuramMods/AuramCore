@@ -1,6 +1,7 @@
 package art.arcane.auram.mixin.tweak;
 
 import art.arcane.auram.client.TransitionSettings;
+import art.arcane.auram.client.launch.ClientLoadingProgress;
 import art.arcane.auram.client.launch.LaunchProgress;
 import art.arcane.auram.client.launch.LaunchSplashBar;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -48,6 +49,8 @@ public abstract class LoadingOverlayTransitionMixin {
             var window = minecraft.getWindow();
             int bottom = window.getGuiScaledHeight();
             LaunchSplashBar.draw(graphics, window.getGuiScaledWidth(), bottom - 1, bottom, 255);
+        } else {
+            ClientLoadingProgress.draw(graphics);
         }
     }
 }

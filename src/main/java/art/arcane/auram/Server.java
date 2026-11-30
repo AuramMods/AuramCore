@@ -1,5 +1,6 @@
 package art.arcane.auram;
 
+import art.arcane.auram.client.launch.LaunchProgress;
 import art.arcane.auram.util.CachedRecipe;
 import art.arcane.auram.util.LootHelper;
 import art.arcane.auram.util.RecipeCache;
@@ -35,6 +36,7 @@ public class Server {
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         refreshRecipeCache(event.getServer());
+        if (event.getServer().isDedicatedServer()) LaunchProgress.finish();
     }
 
     @SubscribeEvent

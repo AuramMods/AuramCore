@@ -22,6 +22,9 @@ public final class AuramLaunchService implements ITransformationService {
                 var splash = new EarlySplash();
                 LaunchProgress.startEarly(game, splash::install);
             });
+        } else if (target.contains("server")) {
+            environment.getProperty(IEnvironment.Keys.GAMEDIR.get())
+                    .ifPresent(game -> LaunchProgress.startServer(game, true));
         }
     }
 }

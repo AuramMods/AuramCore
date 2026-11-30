@@ -65,9 +65,21 @@ record LaunchSignature(long durationMillis, Map<Long, Long> anchors) {
         private static final int LIMIT_PER_SECOND = 50;
         private final Map<Long, Observation> observations = new HashMap<>();
         private final Map<Long, Integer> perSecond = new HashMap<>();
-        private long firstMillis = Long.MIN_VALUE;
+        private long firstMillis;
+
+        Capture() {
+            this(Long.MIN_VALUE);
+        }
+
+        Capture(long firstMillis) {
+            this.firstMillis = firstMillis;
+        }
 
         void record(long timestamp, long hash) {
+            record(timestamp, hash, false);
+        }
+
+        void record(long timestamp, long hash, boolean checkpoint) {
             if (firstMillis == Long.MIN_VALUE) firstMillis = timestamp;
             long elapsed = Math.max(0, timestamp - firstMillis);
             Observation prior = observations.get(hash);
@@ -77,8 +89,8 @@ record LaunchSignature(long durationMillis, Map<Long, Long> anchors) {
             }
             long second = elapsed / 1000;
             int count = perSecond.getOrDefault(second, 0);
-            boolean sampled = count < LIMIT_PER_SECOND;
-            if (sampled) perSecond.put(second, count + 1);
+            boolean sampled = checkpoint || count < LIMIT_PER_SECOND;
+            if (sampled && !checkpoint) perSecond.put(second, count + 1);
             // Track repeats even if either occurrence was outside the sampling limit.
             observations.put(hash, new Observation(elapsed, sampled));
         }

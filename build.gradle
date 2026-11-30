@@ -422,6 +422,7 @@ sourceSets {
         java.include 'art/arcane/auram/client/launch/LaunchLog.java'
         java.include 'art/arcane/auram/client/launch/LaunchProgress.java'
         java.include 'art/arcane/auram/client/launch/LaunchSignature.java'
+        java.include 'art/arcane/auram/client/launch/ProgressSampler.java'
         compileClasspath += sourceSets.main.compileClasspath
     }
 }

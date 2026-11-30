@@ -393,6 +393,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void onLoad(String mixinPackage) {
         if (FMLLoader.getDist() == Dist.CLIENT) LaunchProgress.start(FMLPaths.GAMEDIR.get());
+        else LaunchProgress.startServer(FMLPaths.GAMEDIR.get(), false);
     }
     @Override public String getRefMapperConfig() { return null; }
     @Override public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) { }

@@ -86,6 +86,53 @@ public class LaunchProgressTest {
     }
 
     @Test
+    public void loadingAttemptsShareTheLogButKeepIndependentSignatures() throws Exception {
+        var logs = temp.newFolder().toPath();
+        var latest = logs.resolve("latest.log");
+        long start = Instant.parse("2026-11-30T00:00:00Z").toEpochMilli();
+        long connected = LaunchLog.hash("auram-load-checkpoint", "CONNECTED");
+        var joinPath = logs.resolve(ProgressSampler.Workload.SERVER_JOIN.fileName);
+        var firstJoin = new LaunchSignature(10_000L, Map.of(connected, 4_000L));
+        firstJoin.write(joinPath);
+        Files.writeString(latest, line("29Nov2026 23:59:59.000", "main", "Before join") + "\n"
+                + line("30Nov2026 00:00:03.000", "main", "Joined another server") + "\n");
+        var log = new LaunchLog(latest, ZoneOffset.UTC, start - 10_000L);
+
+        var join = new ProgressSampler(log, logs, ProgressSampler.Workload.SERVER_JOIN, start);
+        join.checkpoint("CONNECTED", start + 2_000);
+        assertTrue(join.update(1_000_000_000L, () -> 0, false));
+        assertEquals(0.04F, join.displayed(), 1e-6F);
+        assertFalse(join.update(2_000_000_000L, () -> -1, false));
+        assertEquals(firstJoin, LaunchSignature.read(joinPath));
+
+        long worldStart = start + 12_000;
+        Files.writeString(latest, line("30Nov2026 00:00:06.000", "main", "Server let the player in") + "\n"
+                + line("30Nov2026 00:00:14.000", "main", "Loading a new local world") + "\n"
+                + line("30Nov2026 00:00:19.000", "main", "After world creation") + "\n",
+                java.nio.file.StandardOpenOption.APPEND);
+        var success = new ProgressSampler(log, logs, ProgressSampler.Workload.SERVER_JOIN, start + 4_000);
+        success.checkpoint("CONNECTED", start + 5_000);
+        assertFalse(success.update(2_100_000_000L, () -> start + 10_000, false));
+        var learnedJoin = LaunchSignature.read(joinPath);
+        assertEquals(8_000, learnedJoin.durationMillis());
+        assertEquals(Map.of(connected, 2_500L,
+                LaunchLog.hash("example/", "Server let the player in"), 2_667L), learnedJoin.anchors());
+
+        var create = new ProgressSampler(log, logs, ProgressSampler.Workload.WORLD_CREATE, worldStart);
+        create.checkpoint("GENERATING_TERRAIN", worldStart + 3_000);
+        assertFalse(create.update(3_000_000_000L, () -> worldStart + 6_000, false));
+
+        var created = LaunchSignature.read(logs.resolve(ProgressSampler.Workload.WORLD_CREATE.fileName));
+        assertEquals(6_000L, created.durationMillis());
+        assertEquals(Map.of(LaunchLog.hash("example/", "Loading a new local world"), 2_000L,
+                LaunchLog.hash("auram-load-checkpoint", "GENERATING_TERRAIN"), 3_000L), created.anchors());
+        assertEquals(learnedJoin, LaunchSignature.read(joinPath));
+        assertFalse(Files.exists(logs.resolve(ProgressSampler.Workload.WORLD_LOAD.fileName)));
+        assertFalse(Files.exists(logs.resolve(ProgressSampler.Workload.SERVER_STARTUP.fileName)));
+        assertFalse(Files.exists(logs.resolve(ProgressSampler.Workload.CLIENT_STARTUP.fileName)));
+    }
+
+    @Test
     public void progressChasesTheTargetByTenPercentAndNeverMovesBackward() {
         assertEquals(0.05, LaunchProgress.chase(0, 0.5), 1e-10);
         assertEquals(0.095, LaunchProgress.chase(0.05, 0.5), 1e-10);
