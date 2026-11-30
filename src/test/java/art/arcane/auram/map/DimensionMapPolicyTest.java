@@ -22,7 +22,7 @@ public class DimensionMapPolicyTest {
 
     @Test
     public void zeroIsAlwaysBlocked() {
-        assertTrue(DimensionMapPolicy.blocked(ZeroDimension.KEY));
+        assertTrue(DimensionMapPolicy.blocked(ZeroDimension.ID));
     }
 
     @Test

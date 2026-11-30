@@ -9,12 +9,15 @@ import net.minecraft.world.phys.Vec3;
 
 public final class ZeroDimension {
     public static final ResourceLocation ID = new ResourceLocation(Auram.MODID, "zero");
-    public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION, ID);
     public static final Vec3 START = new Vec3(0, 16, 0);
 
     private ZeroDimension() {}
 
+    public static ResourceKey<Level> key() {
+        return ResourceKey.create(Registries.DIMENSION, ID);
+    }
+
     public static boolean contains(Level level) {
-        return level != null && level.dimension().equals(KEY);
+        return level != null && ID.equals(level.dimension().location());
     }
 }

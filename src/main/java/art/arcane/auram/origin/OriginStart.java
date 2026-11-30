@@ -60,8 +60,8 @@ public final class OriginStart {
 
     public static ResourceKey<Level> loginDestination(ServerPlayer player, Connection connection, ResourceKey<Level> saved) {
         if (OriginApi.currentOrigin(player).isEmpty() && OriginApi.profile(player).getBoolean(WAITING)
-                && OriginNetwork.available(connection) && player.server.getLevel(ZeroDimension.KEY) != null) {
-            return ZeroDimension.KEY;
+                && OriginNetwork.available(connection) && player.server.getLevel(ZeroDimension.key()) != null) {
+            return ZeroDimension.key();
         }
         return saved;
     }
@@ -72,8 +72,8 @@ public final class OriginStart {
         if (ZeroDimension.contains(player.level())) {
             if (OriginApi.currentOrigin(player).isPresent()) recover(player);
             else keepInZero(player);
-        } else if (loginDestination(player, player.connection.connection, player.level().dimension()).equals(ZeroDimension.KEY)) {
-            ServerLevel zero = player.server.getLevel(ZeroDimension.KEY);
+        } else if (loginDestination(player, player.connection.connection, player.level().dimension()).equals(ZeroDimension.key())) {
+            ServerLevel zero = player.server.getLevel(ZeroDimension.key());
             if (zero != null) player.teleportTo(zero, ZeroDimension.START.x, ZeroDimension.START.y,
                     ZeroDimension.START.z, player.getYRot(), player.getXRot());
         }
@@ -93,8 +93,8 @@ public final class OriginStart {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        if (ZeroDimension.KEY.equals(event.getTo()) && OriginApi.currentOrigin(player).isEmpty()) keepInZero(player);
-        if (ZeroDimension.KEY.equals(event.getFrom())) clear(player);
+        if (ZeroDimension.key().equals(event.getTo()) && OriginApi.currentOrigin(player).isEmpty()) keepInZero(player);
+        if (ZeroDimension.key().equals(event.getFrom())) clear(player);
         OriginNetwork.sync(player);
     }
 
@@ -105,7 +105,7 @@ public final class OriginStart {
     }
 
     public static boolean permitTravel(ServerPlayer player, ResourceKey<Level> destination) {
-        if (ZeroDimension.KEY.equals(destination)) {
+        if (ZeroDimension.key().equals(destination)) {
             if (OriginApi.currentOrigin(player).isPresent()) return false;
             rememberReturnPoint(player);
             return true;
