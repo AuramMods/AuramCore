@@ -73,6 +73,8 @@ import art.arcane.auram.compat.extremereactors.ExtremismMilestoneTask;
 import art.arcane.auram.compat.extremereactors.ExtremismProgress;
 import art.arcane.auram.compat.terramity.AdventuringMilestoneTask;
 import art.arcane.auram.compat.terramity.AdventuringProgress;
+import art.arcane.auram.compat.thermal.ThermodynamicsMilestoneTask;
+import art.arcane.auram.compat.thermal.ThermodynamicsProgress;
 import art.arcane.auram.compat.rootsclassic.DruidProgress;
 import art.arcane.auram.compat.rootsclassic.DruidMilestoneTask;
 import art.arcane.auram.compat.naturesaura.NaturistMilestoneTask;
@@ -302,7 +304,9 @@ public class Auram {
                 if (extremeReactorsLoaded) ExtremismProgress.install();
                 boolean terramityLoaded = ModList.get().isLoaded("terramity");
                 if (terramityLoaded) AdventuringProgress.install();
-                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded, fancyTrinketsLoaded, farmersDelightLoaded, refinedStorageLoaded, hexereiLoaded, ae2Loaded, forbiddenArcanusLoaded, immersiveEngineeringLoaded, qCraftLoaded, psychedelicraftLoaded, nomadicTentsLoaded, occultismLoaded, projectELoaded, satiscraftoryLoaded, aquacultureLoaded, naturesAuraLoaded, rootsClassicLoaded, extremeReactorsLoaded, terramityLoaded);
+                boolean thermalLoaded = ModList.get().isLoaded("thermal");
+                if (thermalLoaded) ThermodynamicsProgress.install();
+                AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded, fancyTrinketsLoaded, farmersDelightLoaded, refinedStorageLoaded, hexereiLoaded, ae2Loaded, forbiddenArcanusLoaded, immersiveEngineeringLoaded, qCraftLoaded, psychedelicraftLoaded, nomadicTentsLoaded, occultismLoaded, projectELoaded, satiscraftoryLoaded, aquacultureLoaded, naturesAuraLoaded, rootsClassicLoaded, extremeReactorsLoaded, terramityLoaded, thermalLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();
                     ThaumcraftAspectReward.register();
@@ -350,6 +354,7 @@ public class Auram {
                 if (questsLoaded && rootsClassicLoaded) DruidMilestoneTask.register();
                 if (questsLoaded && extremeReactorsLoaded) ExtremismMilestoneTask.register();
                 if (questsLoaded && terramityLoaded) AdventuringMilestoneTask.register();
+                if (questsLoaded && thermalLoaded) ThermodynamicsMilestoneTask.register();
                 if (questsLoaded) AdaptQuestTypes.register();
             });
         }
