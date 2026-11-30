@@ -70,17 +70,18 @@ AuramSkills.unassign(player, THAUMATURGE);
 | `PLAYER_NOT_READY` | Adapt or the target player's profile is unavailable. Retry after the profile loads if the discovery was saved. |
 
 An assigned line appears at level zero in Skills. Assignment itself grants no
-XP, knowledge, or Power. Unassigning hides it and stops progression through
-normal skill actions and quest rewards. Reassigning restores access at the
-player's saved level with their prior XP and knowledge. Adapt permissions and
-configuration still apply. Assignment changes are saved on the Adapt profile
+XP, knowledge, or Power. Unassigning hides it and disables its abilities.
+Reassigning or receiving new eligible XP restores access with the player's
+prior progress. Adapt permissions and configuration still apply. Assignment changes are saved on the Adapt profile
 and survive logouts and restarts. Callers working offline can record the
 discovery in their own data and assign when that player is next online.
 
 ## Connect a chapter
 
-Assign the line from the discovery hook before a quest grants XP or knowledge
-for that line. A reward targeting an unassigned line stays claimable for later.
+Assign the line from the discovery hook to reveal it before any rewards.
+The first eligible XP reward also assigns the line and credits the XP, even
+if the discovery hook runs later. A knowledge reward for an unassigned line
+stays claimable for later.
 Level tasks count a managed line only while it is assigned. FTB Quests keeps an
 already completed task in quest history. Existing Adapt skill IDs can still
 be used by quest rewards and level requirements.
@@ -98,8 +99,9 @@ reassignment, and persistence after logging out and restarting the server.
 ## Gameplay XP for content skills
 
 Use `GameplaySkillXp` from a server-side hook after a successful action
-with a known player. It only rewards an available skill assigned to a
-real survival player. All awards go through Adapt's gameplay XP pipeline.
+with a known player. It only rewards an available skill for a real survival
+player. Awards go through Adapt's gameplay XP rules and assign the line when
+XP is credited.
 
 - `repeated(player, skill, activity, amount, windowLimit)` awards up to
   the remaining raw XP budget for that activity in the current fixed

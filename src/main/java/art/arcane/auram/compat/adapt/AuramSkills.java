@@ -5,7 +5,6 @@ import art.arcane.adapt.api.content.ContentIds;
 import art.arcane.adapt.api.content.SimpleSkill;
 import art.arcane.adapt.api.content.SkillConfig;
 import art.arcane.adapt.api.event.KnowledgeEvent;
-import art.arcane.adapt.api.event.SkillXpEvent;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.player.PlayerSection;
 import art.arcane.adapt.api.text.MessageBundle;
@@ -22,10 +21,12 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 
 /** Declares opt-in Adapt skill lines and manages access for individual players. */
 public final class AuramSkills {
     private static final Map<String, Definition> LINES = new ConcurrentHashMap<>();
+    private static final ThreadLocal<XpPermission> XP_PERMISSION = new ThreadLocal<>();
     private static volatile PlayerSection<Assignments> section;
     private static boolean declarationsClosed;
 
@@ -75,7 +76,10 @@ public final class AuramSkills {
         if (!player.server.isSameThread()) throw new IllegalStateException("Change skill access on the server thread");
         String key = skill.toString();
         if (!isManaged(key)) return Change.UNKNOWN_SKILL;
-        var profile = AuramAdapt.profile(player);
+        return changeAssignment(AuramAdapt.profile(player), key, assign);
+    }
+
+    private static Change changeAssignment(PlayerProfile profile, String key, boolean assign) {
         var active = section;
         if (profile == null || active == null) return Change.PLAYER_NOT_READY;
 
@@ -136,6 +140,32 @@ public final class AuramSkills {
         return profile != null && active != null && profile.section(active).skills.contains(id);
     }
 
+    /** Allows Adapt to check native permissions for a gameplay award before the line has been assigned. */
+    public static boolean checkXpPermission(PlayerRef player, Id skill, BooleanSupplier check) {
+        if (!isManaged(skill.toString())) return check.getAsBoolean();
+        XpPermission previous = XP_PERMISSION.get();
+        XP_PERMISSION.set(new XpPermission(player, skill));
+        try {
+            return check.getAsBoolean();
+        } finally {
+            if (previous == null) XP_PERMISSION.remove();
+            else XP_PERMISSION.set(previous);
+        }
+    }
+
+    public static boolean checkingXpPermission(PlayerRef player, Id skill) {
+        XpPermission permission = XP_PERMISSION.get();
+        return permission != null && permission.player() == player && permission.skill().equals(skill);
+    }
+
+    /** Assigns the line at the point Adapt is about to credit eligible XP. */
+    public static boolean unlockForXp(PlayerRef player, Id skill) {
+        return player == null || skill == null || !isManaged(skill.toString())
+                || changeAssignment(AuramAdapt.profile(player), skill.toString(), true) != Change.PLAYER_NOT_READY;
+    }
+
+    private record XpPermission(PlayerRef player, Id skill) {}
+
     private record Definition(ResourceLocation id, String name, String description, ResourceLocation icon, int rgb) {}
 
     private static final class ManagedSkill extends SimpleSkill<SkillConfig> {
@@ -153,11 +183,6 @@ public final class AuramSkills {
 
     public static final class ProgressGuard {
         private ProgressGuard() {}
-
-        @Handle
-        public void on(SkillXpEvent event) {
-            if (!permits(event.player(), event.skill())) event.setCancelled(true);
-        }
 
         @Handle
         public void on(KnowledgeEvent event) {

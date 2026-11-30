@@ -354,6 +354,8 @@
     "questadapt.QuestRewardClaimMixin",
     "questadapt.QuestRewardOwnershipMixin",
     "skillassign.AdaptSkillAccessMixin",
+    "skillassign.AdaptGameplayXpAccessMixin",
+    "skillassign.AdaptSkillUnlockXpMixin",
     "skillassign.AdaptAbilitySkillAccessMixin",
     "skillassign.AdaptAssignedSkillsGuiMixin",
     "skillassign.AdaptSkillKitMixin",

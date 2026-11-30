@@ -270,7 +270,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "art.arcane.adapt.util.arcane.volmlib.util.hotload.ConfigHotloadEngine";
             case "art.arcane.auram.mixin.adapt.AdaptLanguageHotloadMixin" -> "art.arcane.adapt.localization.AdaptLanguage";
             case "art.arcane.auram.mixin.adapt.AdaptReloadCommandMixin" -> "art.arcane.adapt.mod.AdaptModBootstrap";
-            case "art.arcane.auram.mixin.adapt.AdaptXpProgressMixin" -> "art.arcane.adapt.engine.world.PlayerSkillLine";
+            case "art.arcane.auram.mixin.skillassign.AdaptGameplayXpAccessMixin" -> "art.arcane.adapt.engine.xp.XP";
+            case "art.arcane.auram.mixin.adapt.AdaptXpProgressMixin",
+                    "art.arcane.auram.mixin.skillassign.AdaptSkillUnlockXpMixin" -> "art.arcane.adapt.engine.world.PlayerSkillLine";
             case "art.arcane.auram.mixin.adapt.AdaptXpTickerProgressMixin" -> "art.arcane.adapt.engine.notification.Notifier";
             case "art.arcane.auram.mixin.jade.JadeOverlayMixin" -> "snownee.jade.overlay.OverlayRenderer";
             case "art.arcane.auram.mixin.insight.JadeEntityTooltipMixin" -> "snownee.jade.impl.EntityAccessorClientHandler";

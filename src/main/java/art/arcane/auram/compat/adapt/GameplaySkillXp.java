@@ -75,7 +75,6 @@ public final class GameplaySkillXp {
     private static SkillProgress progress(PlayerProfile profile, ResourceLocation skill) {
         if (profile == null) return null;
         Id id = Id.parse(skill.toString());
-        if (!AuramSkills.permits(profile, id)) return null;
         var progress = profile.skill(id);
         return progress.isAvailable() ? progress : null;
     }

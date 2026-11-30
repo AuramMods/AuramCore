@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class AdaptSkillAccessMixin {
     @Inject(method = "hasUsePermission", at = @At("HEAD"), cancellable = true, require = 1)
     private static void auram$requireAssignment(PlayerRef player, Skill<?> skill, CallbackInfoReturnable<Boolean> cir) {
-        if (skill != null && !AuramSkills.permits(player, skill.getId())) cir.setReturnValue(false);
+        if (skill != null && !AuramSkills.permits(player, skill.getId())
+                && !AuramSkills.checkingXpPermission(player, skill.getId())) cir.setReturnValue(false);
     }
 }
