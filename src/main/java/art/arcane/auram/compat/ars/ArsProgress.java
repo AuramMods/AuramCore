@@ -2,6 +2,7 @@ package art.arcane.auram.compat.ars;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -63,6 +64,7 @@ public final class ArsProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Archmage", "Design spells, study the affinities, and overcome the Guardians.",
                 ICON, 0x297C85);
+        CarriedGuideOpened.listen(ArsProgress::isBook, ArsProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(ArsProgress::onLogin);
         bus.addListener(ArsProgress::onTick);

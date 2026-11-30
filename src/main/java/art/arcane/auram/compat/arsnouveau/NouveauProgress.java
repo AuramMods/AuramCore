@@ -2,6 +2,7 @@ package art.arcane.auram.compat.arsnouveau;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -56,6 +57,7 @@ public final class NouveauProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Nouveoua", "Write living spells, route Source, and practice the rites of Archwood.",
                 ICON, 0x68DBDC);
+        CarriedGuideOpened.listen(NouveauProgress::notebook, NouveauProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(NouveauProgress::onEquipment);
         bus.addListener(NouveauProgress::onCraft);

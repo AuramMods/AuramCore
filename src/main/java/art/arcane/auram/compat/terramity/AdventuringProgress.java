@@ -2,6 +2,7 @@ package art.arcane.auram.compat.terramity;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -60,6 +61,7 @@ public final class AdventuringProgress {
 
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Adventuring", "Explore Terramity, master its equipment, and bring down its great encounters.", ICON, 0xD8A676);
+        CarriedGuideOpened.listen(AdventuringProgress::isGuide, AdventuringProgress::readGuide);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(AdventuringProgress::tick);
         bus.addListener(AdventuringProgress::crafted);
@@ -103,6 +105,10 @@ public final class AdventuringProgress {
         return MOD.equals(key.getNamespace()) && ORES.contains(key.getPath());
     }
 
+    private static void readGuide(ServerPlayer player) {
+        work(player, "book/held", 6, "reading", 0, 0);
+    }
+
     private static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
                 || player.tickCount % 20 != 0 || !GameplaySkillXp.eligible(player) || enrollment == null) return;
@@ -119,7 +125,7 @@ public final class AdventuringProgress {
                 work(player, "fairy/captured", 12, "fairies", 0, 0);
         }
         if (!has(player, "discovery") && (isGuide(player.getMainHandItem()) || isGuide(player.getOffhandItem())))
-            work(player, "book/held", 6, "reading", 0, 0);
+            readGuide(player);
         if (!data.assigned && has(player, "discovery")) discover(player);
     }
 

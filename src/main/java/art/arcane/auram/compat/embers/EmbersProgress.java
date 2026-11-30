@@ -2,6 +2,7 @@ package art.arcane.auram.compat.embers;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -60,6 +61,8 @@ public final class EmbersProgress {
         AuramSkills.register(SKILL.getPath(), "Pyrosmith",
                 "Refine Ember, solve alchemical transmutations, and temper gear in the Inferno Forge.",
                 id(CODEX), 0xF6A332);
+        CarriedGuideOpened.listen(stack -> stack.is(RegistryManager.ANCIENT_CODEX.get()),
+                EmbersProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(EmbersProgress::onLogin);
         bus.addListener(EmbersProgress::onTick);

@@ -2,6 +2,7 @@ package art.arcane.auram.compat.extremereactors;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -49,6 +50,7 @@ public final class ExtremismProgress {
 
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Extremism", "Build reactors, run turbines, and refine fuels and coil materials.", ICON, 0xE4C965);
+        CarriedGuideOpened.listen(ExtremismProgress::isGuide, ExtremismProgress::readGuide);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(ExtremismProgress::tick);
         bus.addListener(ExtremismProgress::crafted);
@@ -84,6 +86,10 @@ public final class ExtremismProgress {
                 || player.getStats().getValue(Stats.ITEM_CRAFTED.get(item)) > 0);
     }
 
+    private static void readGuide(ServerPlayer player) {
+        work(player, "book/held", 6, "reading", 0, 0);
+    }
+
     private static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
                 || enrollment == null || player.tickCount % 20 != 0 || !GameplaySkillXp.eligible(player)) return;
@@ -99,7 +105,7 @@ public final class ExtremismProgress {
             }
         }
         if (!has(player, "discovery") && (isGuide(player.getMainHandItem()) || isGuide(player.getOffhandItem())))
-            work(player, "book/held", 6, "reading", 0, 0);
+            readGuide(player);
         if (!data.assigned && has(player, "discovery")) discover(player);
     }
 

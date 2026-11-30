@@ -101,8 +101,9 @@ public final class MekanistProgress {
         if (!GameplaySkillXp.eligible(player) || enrollment == null) return;
         var profile = AuramAdapt.profile(player);
         if (profile == null || profile.section(enrollment).processed) return;
-        if (has(player, "discovery") || configurator(player.getMainHandItem()) || configurator(player.getOffhandItem())
-                || workshop(player.getOffhandItem()) || player.getInventory().items.stream().anyMatch(MekanistProgress::workshop)) {
+        if (has(player, "discovery") || configurator(player.getOffhandItem())
+                || workshop(player.getOffhandItem())
+                || player.getInventory().items.stream().anyMatch(stack -> configurator(stack) || workshop(stack))) {
             discover(player);
             return;
         }

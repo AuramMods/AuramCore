@@ -2,6 +2,7 @@ package art.arcane.auram.compat.industrialforegoing.progression;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -86,6 +87,7 @@ public final class IndustrialistProgress {
         AuramSkills.register(SKILL.getPath(), "Industrialist",
                 "Build useful machines and keep a working Industrial Foregoing production line.",
                 ICON, 0xF3B66E);
+        CarriedGuideOpened.listen(IndustrialistProgress::manual, IndustrialistProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(IndustrialistProgress::login);
         bus.addListener(IndustrialistProgress::tick);

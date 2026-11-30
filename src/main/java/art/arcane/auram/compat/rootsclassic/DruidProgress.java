@@ -2,6 +2,7 @@ package art.arcane.auram.compat.rootsclassic;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -58,6 +59,7 @@ public final class DruidProgress {
 
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Druid", "Practice Roots Classic foraging, spellcraft, and standing-stone rituals.", ICON, 0xA6C66C);
+        CarriedGuideOpened.listen(DruidProgress::isGuide, DruidProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(DruidProgress::tick);
         bus.addListener(DruidProgress::crafted);

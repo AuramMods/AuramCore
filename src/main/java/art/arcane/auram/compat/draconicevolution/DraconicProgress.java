@@ -2,6 +2,7 @@ package art.arcane.auram.compat.draconicevolution;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -55,6 +56,7 @@ public final class DraconicProgress {
         AuramSkills.register(SKILL.getPath(), "Draconic",
                 "Build powered workshops, fit modular equipment, master fusion, and work safely with Chaos.",
                 ICON, 0xDA9B54);
+        CarriedGuideOpened.listen(stack -> itemPath(stack).equals("info_tablet"), DraconicProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(DraconicProgress::login);
         bus.addListener(DraconicProgress::logout);

@@ -2,6 +2,7 @@ package art.arcane.auram.compat.occultism;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -52,6 +53,8 @@ public final class OccultProgress {
 
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Occult", "Open the Otherworld, work pentacles, and bind spirits to useful tasks.", ICON, 0xAE89D2);
+        CarriedGuideOpened.listen(stack -> ICON.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())),
+                OccultProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(OccultProgress::crafted);
         bus.addListener(OccultProgress::tick);

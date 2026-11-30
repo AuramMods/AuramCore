@@ -2,6 +2,7 @@ package art.arcane.auram.compat.theurgy;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -89,6 +90,7 @@ public final class TheurgyProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Theurgy",
                 "Divine materials, separate their three principles, and reform them with Mercury Flux.", ICON, 0xECA869);
+        CarriedGuideOpened.listen(TheurgyProgress::isGuide, TheurgyProgress::readGuide);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(TheurgyProgress::tick);
         bus.addListener(TheurgyProgress::crafted);
@@ -119,6 +121,10 @@ public final class TheurgyProgress {
                 || player.getStats().getValue(Stats.ITEM_CRAFTED.get(item)) > 0);
     }
 
+    private static void readGuide(ServerPlayer player) {
+        work(player, "field/book_held", Activity.DISCOVERY);
+    }
+
     private static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
                 || player.tickCount % 20 != 0 || !GameplaySkillXp.eligible(player) || enrollment == null) return;
@@ -131,7 +137,7 @@ public final class TheurgyProgress {
             if (!has(player, DISCOVERY) && historical(player)) work(player, "field/historical", Activity.DISCOVERY);
         }
         if ((isGuide(player.getMainHandItem()) || isGuide(player.getOffhandItem())) && !has(player, "field/book_held")) {
-            work(player, "field/book_held", Activity.DISCOVERY);
+            readGuide(player);
         }
         if (has(player, DISCOVERY)) enroll(player);
         var data = state(player);

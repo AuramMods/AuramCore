@@ -2,6 +2,7 @@ package art.arcane.auram.compat.botania;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import net.minecraft.nbt.CompoundTag;
@@ -45,6 +46,7 @@ public final class BotaniaProgress {
                 "Tend living flowers, channel mana and deepen your craft in Botania.",
                 id("lexicon"), 0x549C5C);
         BotaniaGameplayXp.install();
+        CarriedGuideOpened.listen(stack -> stack.is(BotaniaItems.lexicon), BotaniaProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(BotaniaProgress::onPickup);
         bus.addListener(BotaniaProgress::onEquipmentChanged);

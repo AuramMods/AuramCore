@@ -2,6 +2,7 @@ package art.arcane.auram.compat.thermal;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -59,6 +60,7 @@ public final class ThermodynamicsProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Thermodynamics",
                 "Work with Thermal machines, fuels, fluid networks, cultivation, tools and rails.", ICON, 0xEBA15F);
+        CarriedGuideOpened.listen(ThermodynamicsProgress::isGuide, ThermodynamicsProgress::readGuide);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(ThermodynamicsProgress::tick);
         bus.addListener(ThermodynamicsProgress::crafted);
@@ -95,6 +97,10 @@ public final class ThermodynamicsProgress {
                 || player.getStats().getValue(Stats.ITEM_CRAFTED.get(item)) > 0);
     }
 
+    private static void readGuide(ServerPlayer player) {
+        work(player, "book/held", Activity.READING);
+    }
+
     private static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
                 || player.tickCount % 20 != 0 || !GameplaySkillXp.eligible(player) || enrollment == null) return;
@@ -111,7 +117,7 @@ public final class ThermodynamicsProgress {
             }
         }
         if (!has(player, "discovery") && (isGuide(player.getMainHandItem()) || isGuide(player.getOffhandItem())))
-            work(player, "book/held", Activity.READING);
+            readGuide(player);
         if (has(player, "discovery")) enroll(player);
         var data = state(player);
         if (data.contains("pending")) {

@@ -2,6 +2,7 @@ package art.arcane.auram.compat.enderio;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -56,6 +57,7 @@ public final class EnderProgress {
         AuramSkills.register(SKILL.getPath(), "Enderneering",
                 "Commission machines, route resources, and build tools powered by Forge Energy and bound souls.",
                 ICON, 0x69B867);
+        CarriedGuideOpened.listen(EnderProgress::guide, EnderProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(EnderProgress::onEquipmentChanged);
         bus.addListener(EnderProgress::onCraft);

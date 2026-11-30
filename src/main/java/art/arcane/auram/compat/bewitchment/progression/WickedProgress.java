@@ -2,6 +2,7 @@ package art.arcane.auram.compat.bewitchment.progression;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -76,6 +77,8 @@ public final class WickedProgress {
         AuramSkills.register(SKILL.getPath(), "Wicked",
                 "Tend a living altar, bottle useful brews, draw circles, bind familiars and bargain with strange powers.",
                 ICON, 0xB687D0);
+        CarriedGuideOpened.listen(stack -> ICON.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())),
+                WickedProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(WickedProgress::login);
         bus.addListener(WickedProgress::logout);
@@ -154,7 +157,9 @@ public final class WickedProgress {
             discover(player);
             return;
         }
-        if (STARTERS.contains(itemPath(player.getMainHandItem())) || STARTERS.contains(itemPath(player.getOffhandItem()))) {
+        if (STARTERS.contains(itemPath(player.getMainHandItem())) || STARTERS.contains(itemPath(player.getOffhandItem()))
+                || player.getInventory().items.stream().map(WickedProgress::itemPath)
+                        .anyMatch(path -> !path.equals("book_of_shadows") && STARTERS.contains(path))) {
             discover(player);
             return;
         }
@@ -301,8 +306,8 @@ public final class WickedProgress {
     private static void discover(ServerPlayer player) {
         if (enrollment == null || !GameplaySkillXp.eligible(player)) return;
         var profile = AuramAdapt.profile(player);
-        if (profile == null) return;
         remember(player, "discovery");
+        if (profile == null) return;
         var state = profile.section(enrollment);
         if (state.enrolled) return;
         var change = AuramSkills.assign(player, SKILL);

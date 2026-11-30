@@ -120,10 +120,11 @@ public final class EquivalenceProgress {
                     discover(player);
             });
         }
-        if (has(player, "discovery") || held(player.getMainHandItem()) || held(player.getOffhandItem())) discover(player);
+        if (has(player, "discovery") || starter(player.getOffhandItem())
+                || player.getInventory().items.stream().anyMatch(EquivalenceProgress::starter)) discover(player);
     }
 
-    private static boolean held(ItemStack stack) {
+    private static boolean starter(ItemStack stack) {
         var id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         return MOD.equals(id.getNamespace()) && STARTERS.contains(id.getPath());
     }

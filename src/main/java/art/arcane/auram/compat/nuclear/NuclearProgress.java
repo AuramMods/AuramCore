@@ -2,6 +2,7 @@ package art.arcane.auram.compat.nuclear;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -54,6 +55,7 @@ public final class NuclearProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Nuclear",
                 "Control air, heat, electronics, tools, and automated PneumaticCraft work.", ICON, 0xE6A05D);
+        CarriedGuideOpened.listen(NuclearProgress::isGuide, NuclearProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(NuclearProgress::tick);
         bus.addListener(NuclearProgress::held);

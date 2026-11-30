@@ -2,6 +2,7 @@ package art.arcane.auram.compat.naturesaura;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -46,6 +47,7 @@ public final class NaturistProgress {
 
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Naturist", "Tend Aura, perform Forest rituals, and power natural devices.", ICON, 0xA9CF65);
+        CarriedGuideOpened.listen(NaturistProgress::isGuide, NaturistProgress::readGuide);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(NaturistProgress::tick);
         bus.addListener(NaturistProgress::crafted);
@@ -90,6 +92,10 @@ public final class NaturistProgress {
         return advancement != null && player.getAdvancements().getOrStartProgress(advancement).isDone();
     }
 
+    private static void readGuide(ServerPlayer player) {
+        work(player, "book/held", 6, "reading", 0, 0);
+    }
+
     private static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
                 || enrollment == null || player.tickCount % 20 != 0 || !GameplaySkillXp.eligible(player)) return;
@@ -107,7 +113,7 @@ public final class NaturistProgress {
                 work(player, "book/arrived", 6, "reading", 0, 0);
         }
         if (!has(player, "discovery") && (isGuide(player.getMainHandItem()) || isGuide(player.getOffhandItem())))
-            work(player, "book/held", 6, "reading", 0, 0);
+            readGuide(player);
         if (!data.assigned && has(player, "discovery")) discover(player);
         if (data.assigned && !has(player, "environment/surplus") && achieved(player, "positive_imbalance"))
             work(player, "environment/surplus", 14, "environment", 0, 0);

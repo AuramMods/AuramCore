@@ -2,6 +2,7 @@ package art.arcane.auram.compat.forging;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -74,6 +75,7 @@ public final class ForgingProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Forging", "Build and maintain your tools, work the molten metals, and explore the slimewilds.",
                 ICON, 0xDF8756);
+        CarriedGuideOpened.listen(stack -> MANUALS.contains(nativeItem(stack)), ForgingProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(ForgingProgress::heldBook);
         bus.addListener(ForgingProgress::crafted);

@@ -2,6 +2,7 @@ package art.arcane.auram.compat.astral;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import hellfirepvp.astralsorcery.common.component.StoredLumenComponent;
@@ -46,6 +47,7 @@ public final class AstralProgress {
                 "Practice Astrosorcery through starlight, constellations, attunement, and lumen.",
                 id("tome"), 0x344C92);
         AstralGameplayXp.install();
+        CarriedGuideOpened.listen(stack -> stack.is(ItemsAS.TOME.get()), AstralProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(EventPriority.LOWEST, AstralProgress::onBreak);
         bus.addListener(AstralProgress::onPickup);

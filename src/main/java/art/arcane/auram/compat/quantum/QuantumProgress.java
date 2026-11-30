@@ -2,6 +2,7 @@ package art.arcane.auram.compat.quantum;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -54,6 +55,7 @@ public final class QuantumProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Quantum",
                 "Program quantum faces, share observations, and operate paired qCraft stations.", ICON, 0x1EC76A);
+        CarriedGuideOpened.listen(QuantumProgress::guide, QuantumProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(QuantumProgress::crafted);
         bus.addListener(QuantumProgress::tick);

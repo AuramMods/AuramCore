@@ -2,6 +2,7 @@ package art.arcane.auram.compat.drugs;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -56,6 +57,7 @@ public final class DrugsProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Drugs",
                 "Raise workshop crops, finish native batches, and study Reality Rifts.", ICON, 0xBF5475);
+        CarriedGuideOpened.listen(DrugsProgress::guide, DrugsProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(DrugsProgress::crafted);
         bus.addListener(DrugsProgress::smelted);

@@ -2,6 +2,7 @@ package art.arcane.auram.compat.malum;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -57,6 +58,9 @@ public final class MalumProgress {
         AuramSkills.register(SKILL.getPath(), "Malyk",
                 "Harvest spirits, practice arcana, and trace Malum's rites into the Void.",
                 id("encyclopedia_arcana"), 0x555060);
+        CarriedGuideOpened.listen(stack -> stack.is(ItemRegistry.ENCYCLOPEDIA_ARCANA.get())
+                || stack.is(ItemRegistry.ENCYCLOPEDIA_ESOTERICA.get()),
+                MalumProgress::openedBook);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(MalumProgress::onLogin);
         bus.addListener(MalumProgress::onTick);

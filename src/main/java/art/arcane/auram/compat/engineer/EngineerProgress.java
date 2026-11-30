@@ -2,6 +2,7 @@ package art.arcane.auram.compat.engineer;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -47,6 +48,8 @@ public final class EngineerProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Engineer",
                 "Build power grids, run industrial machinery, and survey deposits with Immersive Engineering.", ICON, 0xD6A057);
+        CarriedGuideOpened.listen(stack -> ICON.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())),
+                EngineerProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(EngineerProgress::crafted);
         bus.addListener(EngineerProgress::boughtSurveyMap);

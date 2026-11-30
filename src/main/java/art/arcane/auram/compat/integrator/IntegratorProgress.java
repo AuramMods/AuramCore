@@ -2,6 +2,7 @@ package art.arcane.auram.compat.integrator;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -44,6 +45,7 @@ public final class IntegratorProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Integrator",
                 "Process Menril, program logic, and connect readers, machines, and terminals.", ICON, 0x5BCED2);
+        CarriedGuideOpened.listen(IntegratorProgress::isGuide, IntegratorProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(IntegratorProgress::tick);
         bus.addListener(IntegratorProgress::held);

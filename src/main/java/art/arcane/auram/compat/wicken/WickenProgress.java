@@ -2,6 +2,7 @@ package art.arcane.auram.compat.wicken;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -36,6 +37,7 @@ public final class WickenProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Wicken",
                 "Practice witchcraft, tend familiars, and master Hexerei's workshop and broom flight.", ICON, 0xB894E1);
+        CarriedGuideOpened.listen(WickenProgress::isGuide, WickenProgress::readGuide);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(WickenProgress::crafted);
         bus.addListener(WickenProgress::tick);
@@ -106,6 +108,10 @@ public final class WickenProgress {
         }
     }
 
+    private static void readGuide(ServerPlayer player) {
+        work(player, "guide/held", 6, "guide", 0, 0);
+    }
+
     private static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
                 || player.tickCount % 20 != 0 || !GameplaySkillXp.eligible(player) || enrollment == null) return;
@@ -123,7 +129,7 @@ public final class WickenProgress {
             }
         }
         if (!has(player, "guide/held") && (isGuide(player.getMainHandItem()) || isGuide(player.getOffhandItem()))) {
-            work(player, "guide/held", 6, "guide", 0, 0);
+            readGuide(player);
         } else if (has(player, "discovery")) {
             discover(player);
         }

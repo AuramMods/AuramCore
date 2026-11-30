@@ -2,6 +2,8 @@ package art.arcane.auram.compat.create.progression;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.Auram;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -81,6 +83,7 @@ public final class CreationistProgress {
         AuramSkills.register(SKILL.getPath(), "Creationist",
                 "Build rotary machines, moving contraptions, working railways, and factories that serve each other.",
                 ICON, 0xDEAC63);
+        CarriedGuideOpened.listen(stack -> stack.is(Auram.CREATE_INSPIRATION_BOOK.get()), CreationistProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(CreationistProgress::login);
         bus.addListener(CreationistProgress::tick);
@@ -109,7 +112,8 @@ public final class CreationistProgress {
         if (enrollment == null || !GameplaySkillXp.eligible(player)) return;
         var profile = AuramAdapt.profile(player);
         if (profile == null || profile.section(enrollment).enrolled) return;
-        if (has(player, "discovery") || starter(player.getMainHandItem()) || starter(player.getOffhandItem())) {
+        if (has(player, "discovery") || starter(player.getOffhandItem())
+                || player.getInventory().items.stream().anyMatch(CreationistProgress::starter)) {
             discover(player);
             reconcileNative(player);
             return;

@@ -2,9 +2,11 @@ package art.arcane.auram.compat.witchery;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
+import art.arcane.witchery.item.GuideBookItem;
 import art.arcane.witchery.capability.WitcheryPlayerDataProvider;
 import art.arcane.witchery.entity.CovenWitch;
 import art.arcane.witchery.infusion.InfusionEnergy;
@@ -78,6 +80,7 @@ public final class WitcheryProgress {
         AuramSkills.register(SKILL.getPath(), "Witchery",
                 "Tend the witchwood groves, brew their reagents, and master the circles, spirits, and curses of Witchery.",
                 ICON, 0xBC82D3);
+        CarriedGuideOpened.listen(stack -> stack.getItem() instanceof GuideBookItem, WitcheryProgress::readGuide);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(WitcheryProgress::tick);
         bus.addListener(WitcheryProgress::crafted);

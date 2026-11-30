@@ -2,6 +2,7 @@ package art.arcane.auram.compat.butchery;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -50,6 +51,7 @@ public final class ButcherProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Butcher",
                 "Process mob drops, cure hides, prepare food, and make workshop trophies.", ICON, 0xCB8C69);
+        CarriedGuideOpened.listen(ButcherProgress::guide, ButcherProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(ButcherProgress::login);
         bus.addListener(ButcherProgress::logout);

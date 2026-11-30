@@ -2,6 +2,7 @@ package art.arcane.auram.compat.bloodmagic;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -57,6 +58,7 @@ public final class BloodMagicProgress {
         AuramSkills.register(SKILL.getPath(), "Demonic",
                 "Practice blood rites, shape Demon Will, and carve a path through the Demon Realm.",
                 ResourceLocation.fromNamespaceAndPath("bloodmagic", "weakbloodorb"), 0xA83D50);
+        CarriedGuideOpened.listen(BloodMagicProgress::isDiscoveryBook, BloodMagicProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(BloodMagicProgress::onPickup);
         bus.addListener(BloodMagicProgress::onCraft);
@@ -239,13 +241,13 @@ public final class BloodMagicProgress {
     }
 
     public static void collectedWorkshopOutput(Player actor, TileInventory tile, int slot, ItemStack formerOutput) {
-        if (!(actor instanceof ServerPlayer player) || !GameplaySkillXp.eligible(player) || !discovered(player)) return;
-        if (formerOutput.isEmpty()) return;
+        if (!(actor instanceof ServerPlayer player) || !GameplaySkillXp.eligible(player) || formerOutput.isEmpty()) return;
         var remaining = tile.getItem(slot);
         if (ItemStack.isSameItemSameTags(remaining, formerOutput) && remaining.getCount() >= formerOutput.getCount()) return;
         boolean forge = tile instanceof TileSoulForge;
         boolean chamber = tile instanceof TileAlchemicalReactionChamber;
         if (!forge && !chamber) return;
+        discover(player);
         String activity = forge ? "hellfire" : "reaction_chamber";
         mark(player, activity);
         output(player, formerOutput);
@@ -254,13 +256,15 @@ public final class BloodMagicProgress {
 
     public static void arrayCraft(TileAlchemyArray array) {
         var player = supplier(array, 1);
-        if (!GameplaySkillXp.eligible(player) || !discovered(player)) return;
+        if (!GameplaySkillXp.eligible(player)) return;
+        discover(player);
         mark(player, "array");
         GameplaySkillXp.repeated(player, SKILL, "array", 16, 220);
     }
 
     public static void activatedRitual(Player actor, Ritual ritual) {
-        if (!(actor instanceof ServerPlayer player) || !GameplaySkillXp.eligible(player) || !discovered(player)) return;
+        if (!(actor instanceof ServerPlayer player) || !GameplaySkillXp.eligible(player)) return;
+        discover(player);
         mark(player, "ritual");
         mark(player, "ritual/" + ritual.getName());
         GameplaySkillXp.first(player, SKILL, "ritual", ritual.getName(),

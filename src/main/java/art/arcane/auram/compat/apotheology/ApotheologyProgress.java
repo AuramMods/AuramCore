@@ -2,6 +2,7 @@ package art.arcane.auram.compat.apotheology;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -79,6 +80,7 @@ public final class ApotheologyProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Apotheology", "Read the Chronicle of Shadows and put its six arts to work.",
                 ICON, 0x9D7ADF);
+        CarriedGuideOpened.listen(ApotheologyProgress::chronicle, ApotheologyProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(ApotheologyProgress::login);
         bus.addListener(ApotheologyProgress::tick);

@@ -55,6 +55,10 @@
       "required": false
     },
     {
+      "id": "hexerei:book_of_shadows",
+      "required": false
+    },
+    {
       "id": "immersiveengineering:manual",
       "required": false
     },
@@ -64,6 +68,10 @@
     },
     {
       "id": "malum:encyclopedia_arcana",
+      "required": false
+    },
+    {
+      "id": "malum:encyclopedia_esoterica",
       "required": false
     },
     "minecraft:writable_book",
@@ -77,6 +85,10 @@
       "required": false
     },
     {
+      "id": "occultism:dictionary_of_spirits",
+      "required": false
+    },
+    {
       "id": "open_blocks:info_book",
       "required": false
     },
@@ -86,6 +98,10 @@
     },
     {
       "id": "rftoolsbase:manual",
+      "required": false
+    },
+    {
+      "id": "rootsclassic:runic_tablet",
       "required": false
     },
     {
@@ -121,7 +137,43 @@
       "required": false
     },
     {
+      "id": "witchery:book_brews_and_infusions",
+      "required": false
+    },
+    {
+      "id": "witchery:book_circle_magic",
+      "required": false
+    },
+    {
+      "id": "witchery:book_collecting_fumes",
+      "required": false
+    },
+    {
+      "id": "witchery:book_conjuration_and_fetishes",
+      "required": false
+    },
+    {
+      "id": "witchery:book_distilling",
+      "required": false
+    },
+    {
       "id": "witchery:book_herbology",
+      "required": false
+    },
+    {
+      "id": "witchery:book_of_biomes",
+      "required": false
+    },
+    {
+      "id": "witchery:book_symbology",
+      "required": false
+    },
+    {
+      "id": "witchery:bookbiomes2",
+      "required": false
+    },
+    {
+      "id": "witchery:cauldronbook",
       "required": false
     }
   ]

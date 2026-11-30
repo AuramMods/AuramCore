@@ -2,6 +2,7 @@ package art.arcane.auram.compat.satiscraftory;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -55,6 +56,7 @@ public final class OptimizationProgress {
 
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Optimization", "Route materials and run efficient working factories.", ICON, 0xF2B54D);
+        CarriedGuideOpened.listen(OptimizationProgress::isGuide, OptimizationProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(OptimizationProgress::crafted);
         bus.addListener(OptimizationProgress::tick);

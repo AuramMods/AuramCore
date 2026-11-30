@@ -10,6 +10,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.FilteredText;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -103,7 +105,7 @@ public final class BookNetwork {
         player.resetLastActionTime();
         ItemStack before = owned.stack().copy();
         boolean signed = before.is(Items.WRITTEN_BOOK);
-        ItemStack result = BookHand.with(player, owned.stack(), hand -> {
+        var use = BookHand.with(player, owned.stack(), hand -> {
             if (ForgeHooks.onItemRightClick(player, InteractionHand.MAIN_HAND) != null) {
                 reply(player, request.token(), false, ItemStack.EMPTY);
                 return null;
@@ -113,10 +115,13 @@ public final class BookNetwork {
                 // Queue client-side activation before any native packet the server-side item use sends.
                 reply(player, request.token(), true, ItemStack.EMPTY);
             }
-            return use(player, hand);
+            return useNative(player, hand);
         });
 
-        if (result == null) return;
+        if (use == null) return;
+        ItemStack result = use.getObject();
+        // A client-side guide can return PASS on the server. An explicit denial does not count.
+        if (use.getResult() != InteractionResult.FAIL) CarriedGuideOpened.post(player, before);
         if ((result != owned.stack() || !ItemStack.matches(before, result)) && owned.save(result)) {
             player.getInventory().setChanged();
         }
@@ -129,12 +134,17 @@ public final class BookNetwork {
         CHANNEL.sendTo(new Reply(token, allowed, signed), player.connection.connection, NetworkDirection.PLAY_TO_CLIENT);
     }
 
-    public static ItemStack use(Player player, BookHand hand) {
+    public static void use(Player player, BookHand hand) {
+        useNative(player, hand);
+    }
+
+    private static InteractionResultHolder<ItemStack> useNative(Player player, BookHand hand) {
         ItemStack before = hand.stack();
         boolean wasUsing = player.isUsingItem();
         try {
             var result = before.use(player.level(), player, InteractionHand.MAIN_HAND);
-            return result.getObject() == before ? hand.stack() : result.getObject();
+            return new InteractionResultHolder<>(result.getResult(),
+                    result.getObject() == before ? hand.stack() : result.getObject());
         } finally {
             hand.finishUse(player, wasUsing);
         }

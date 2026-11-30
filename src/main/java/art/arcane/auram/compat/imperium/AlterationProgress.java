@@ -2,6 +2,7 @@ package art.arcane.auram.compat.imperium;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -43,6 +44,7 @@ public final class AlterationProgress {
         AuramSkills.register(SKILL.getPath(), "Alteration",
                 "Link a Roh network, lay out a worksite, and bring paid alterations from plan to world.",
                 ICON, 0x77C2FA);
+        CarriedGuideOpened.listen(AlterationProgress::guide, AlterationProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(AlterationProgress::heldBook);
         bus.addListener(AlterationProgress::onCraft);

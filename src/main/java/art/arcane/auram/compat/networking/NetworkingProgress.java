@@ -7,6 +7,7 @@ import appeng.api.stacks.AEKey;
 import appeng.core.stats.AeStats;
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
@@ -41,6 +42,7 @@ public final class NetworkingProgress {
     public static void install() {
         AuramSkills.register(SKILL.getPath(), "Networking",
                 "Build, operate, and extend Applied Energistics ME networks.", ICON, 0x90ADEB);
+        CarriedGuideOpened.listen(NetworkingProgress::isGuide, NetworkingProgress::readGuide);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(NetworkingProgress::crafted);
         bus.addListener(NetworkingProgress::tick);
@@ -117,6 +119,10 @@ public final class NetworkingProgress {
         if (starter || has(player, "discovery")) work(player, "make/" + item, starter ? 9 : 5, "craft", 1, 20);
     }
 
+    private static void readGuide(ServerPlayer player) {
+        work(player, "guide/held", 6, "guide", 0, 0);
+    }
+
     private static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
                 || player.tickCount % 20 != 0 || !GameplaySkillXp.eligible(player) || enrollment == null) return;
@@ -136,7 +142,7 @@ public final class NetworkingProgress {
             restoreTransfer(player, AeStats.ItemsExtracted, "out");
         }
         if (!has(player, "guide/held") && (isGuide(player.getMainHandItem()) || isGuide(player.getOffhandItem()))) {
-            work(player, "guide/held", 6, "guide", 0, 0);
+            readGuide(player);
         } else if (has(player, "discovery")) {
             discover(player);
         }
