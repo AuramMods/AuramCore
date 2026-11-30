@@ -1,0 +1,20 @@
+{
+  "name": "The Hephaestus Forge",
+  "category": "auram:workshop",
+  "icon": "forbidden_arcanus:hephaestus_forge",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The floor plan on the next page uses P for Polished Darkstone, A for Arcane Chiseled Polished Darkstone, and C for Chiseled Arcane Polished Darkstone. X marks the empty corners.$(br2)Build the floor and place a Smithing Table above its central A. Sneak and use Mundabitur Dust on the table to transform it."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "XXXPPPXXX$(br)XPPPAPPPX$(br)XPAPPPAPX$(br)PPPPCPPPP$(br)PAPCACPAP$(br)PPPPCPPPP$(br)XPAPPPAPX$(br)XPPPAPPPX$(br)XXXPPPXXX"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Place ritual pedestals at forge height. Count three blocks out along each straight axis and two blocks along both axes at each diagonal. Put one ingredient on each required pedestal, load the main ingredient in the forge slot, and follow JEI for the ritual’s essence costs."
+    }
+  ]
+}

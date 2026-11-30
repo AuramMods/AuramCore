@@ -95,7 +95,7 @@ public final class OptimizationProgress {
                 || player.getStats().getValue(Stats.ITEM_CRAFTED.get(item)) > 0);
     }
 
-    private static void discover(ServerPlayer player) {
+    public static void discover(ServerPlayer player) {
         if (!has(player, "discovery")) save(player, data -> data.putBoolean("discovery", true));
         var profile = enrollment == null ? null : AuramAdapt.profile(player);
         if (profile == null) return;

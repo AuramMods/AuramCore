@@ -1,0 +1,19 @@
+{
+  "name": "Build a Storage Network",
+  "category": "auram:refined_storage",
+  "icon": "refinedstorage:controller",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Prepare Quartz Enriched Iron, Silicon, and Processor Binding. Follow JEI to craft the raw processors and smelt them before using them in devices."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Supply FE to a Controller. Connect a Disk Drive and a Grid to it with Cable or place them directly against connected devices. Insert a finished Storage Disk into the drive and use the Grid to deposit and retrieve items."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Start with a small disk and leave an open face on the network for expansion. Add a Crafting Grid if you want to craft from the same stored inventory."
+    }
+  ]
+}

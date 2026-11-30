@@ -1,0 +1,5 @@
+{
+  "name": "The Inventory Office",
+  "description": "Wire a workshop so its stock stays within reach.",
+  "icon": "toms_storage:ts.inventory_connector"
+}

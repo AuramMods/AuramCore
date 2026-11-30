@@ -156,7 +156,7 @@ public final class BloodMagicProgress {
         if (discovered(player)) discover(player);
     }
 
-    private static void discover(ServerPlayer player) {
+    public static void discover(ServerPlayer player) {
         if (!GameplaySkillXp.eligible(player)) return;
         mark(player, "discovery");
         var profile = AuramAdapt.profile(player);

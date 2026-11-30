@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.origin;
 
+import art.arcane.auram.origin.OriginHome;
 import art.arcane.auram.origin.OriginStart;
 import art.arcane.auram.origin.ZeroDimension;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -17,9 +18,24 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(PlayerList.class)
 abstract class ZeroFirstJoinMixin {
+    @Inject(method = "respawn", at = @At("HEAD"))
+    private void auram$prepareDeathRespawn(ServerPlayer player, boolean keepEverything, CallbackInfoReturnable<ServerPlayer> cir) {
+        if (!keepEverything) OriginHome.prepareDeathRespawn(player);
+    }
+
+    @WrapOperation(method = "respawn", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/MinecraftServer;overworld()Lnet/minecraft/server/level/ServerLevel;"))
+    private ServerLevel auram$deathFallbackWorld(MinecraftServer server, Operation<ServerLevel> overworld,
+                                               @Local(argsOnly = true) ServerPlayer player,
+                                               @Local(argsOnly = true) boolean keepEverything) {
+        var home = keepEverything ? null : OriginHome.deathFallbackLevel(player);
+        return home == null ? overworld.call(server) : home;
+    }
+
     @WrapOperation(method = "placeNewPlayer", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/players/PlayerList;load(Lnet/minecraft/server/level/ServerPlayer;)Lnet/minecraft/nbt/CompoundTag;"))
     private CompoundTag auram$rememberFirstJoin(PlayerList list, ServerPlayer player, Operation<CompoundTag> load) {

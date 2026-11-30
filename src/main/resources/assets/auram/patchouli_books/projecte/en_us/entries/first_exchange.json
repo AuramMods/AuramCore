@@ -1,0 +1,19 @@
+{
+  "name": "Your First Exchange",
+  "category": "auram:transmutation",
+  "icon": "projecte:transmutation_table",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Make a Philosopher’s Stone from a diamond, four redstone dust, and four glowstone dust. Use the Stone with obsidian and stone blocks to craft a Transmutation Table."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Insert an item with an EMC value into the table’s burn slot. The table learns that item and adds its value to your balance. Choose a learned item from the output wheel to spend EMC and take a copy. Your balance and learned items follow you between tables."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Check item values in JEI before stocking the workshop. Plain stone has an EMC value in Auram. Cobblestone has zero."
+    }
+  ]
+}

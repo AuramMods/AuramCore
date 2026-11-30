@@ -149,7 +149,7 @@ public final class AstralProgress {
         if (event.getEntity() instanceof ServerPlayer player && discovered(player)) enroll(player);
     }
 
-    private static void discover(ServerPlayer player) {
+    public static void discover(ServerPlayer player) {
         if (!eligible(player)) return;
         mark(player, "discovered");
         enroll(player);

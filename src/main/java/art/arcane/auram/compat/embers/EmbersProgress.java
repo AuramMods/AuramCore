@@ -115,7 +115,7 @@ public final class EmbersProgress {
         if (GameplaySkillXp.eligible(player) && carriesCodex(player)) discover(player);
     }
 
-    private static void discover(ServerPlayer player) {
+    public static void discover(ServerPlayer player) {
         if (discovered(player)) return;
         mark(player, "discovery");
         enroll(player);

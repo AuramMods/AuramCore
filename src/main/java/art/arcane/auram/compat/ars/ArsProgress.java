@@ -260,9 +260,10 @@ public final class ArsProgress {
         GameplaySkillXp.first(player, SKILL, source, flag, xp);
     }
 
-    private static void discover(ServerPlayer player) {
-        if (!GameplaySkillXp.eligible(player) || enrollment == null) return;
+    public static void discover(ServerPlayer player) {
+        if (!GameplaySkillXp.eligible(player)) return;
         mark(player, "discovery");
+        if (enrollment == null) return;
         var profile = AuramAdapt.profile(player);
         if (profile == null) return;
         var state = profile.section(enrollment);

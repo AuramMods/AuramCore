@@ -1,0 +1,16 @@
+{
+  "name": "Crystals and Runes",
+  "category": "auram:workshop",
+  "icon": "forbidden_arcanus:arcane_crystal",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Search deep stone for Arcane Crystal Ore and Runic Stone. Auram’s arcane surface rocks can yield your first crystal as well. Save some runes for Darkstone blocks and later forge work."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Grind Arcane Crystals into dust. Use the recipes in JEI to prepare Mundabitur Dust for building rituals, Corrupti Dust for corrupted materials, and Deorum for your workshop tools. Keep a spare pinch of Mundabitur for the forge."
+    }
+  ]
+}

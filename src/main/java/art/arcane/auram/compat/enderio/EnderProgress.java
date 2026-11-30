@@ -181,9 +181,10 @@ public final class EnderProgress {
         }
     }
 
-    private static void discover(ServerPlayer player) {
-        if (!GameplaySkillXp.eligible(player) || enrollment == null) return;
+    public static void discover(ServerPlayer player) {
+        if (!GameplaySkillXp.eligible(player)) return;
         remember(player, "discovery");
+        if (enrollment == null) return;
         var profile = AuramAdapt.profile(player);
         if (profile == null) return;
         var state = profile.section(enrollment);

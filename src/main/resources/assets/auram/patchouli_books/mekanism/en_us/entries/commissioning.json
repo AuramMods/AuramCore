@@ -1,0 +1,19 @@
+{
+  "name": "Commission the Infuser",
+  "category": "auram:mekanism",
+  "icon": "mekanism:metallurgic_infuser",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Smelt raw osmium and follow JEI to craft a Metallurgic Infuser. Connect power directly or with a Universal Cable. A fueled Heat Generator is one early source of power."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Feed coal or charcoal into the supplement slot and iron into the main input to make Enriched Iron. Run that iron through another carbon batch to make Steel Dust, then smelt it into ingots."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The infuser holds one type of supplement at a time. Use the machine’s dump control when switching to another reagent. Set the side configuration before adding pipes so inputs and outputs face the right way."
+    }
+  ]
+}

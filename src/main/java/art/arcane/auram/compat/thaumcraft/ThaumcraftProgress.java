@@ -6,6 +6,7 @@ import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import com.leclowndu93150.thaumaturge.api.capability.PlayerResearchAccess;
 import com.leclowndu93150.thaumaturge.api.infusion.InfusionCraftedEvent;
+import com.leclowndu93150.thaumaturge.content.research.ResearchManager;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,6 +22,8 @@ import net.minecraftforge.fml.DistExecutor;
 
 public final class ThaumcraftProgress {
     private static final ResourceLocation CRYSTALS = ResourceLocation.fromNamespaceAndPath("thaumaturge", "gotcrystals");
+    private static final ResourceLocation DREAM = ResourceLocation.fromNamespaceAndPath("thaumaturge", "gotdream");
+    private static final ResourceLocation THAUMONOMICON = ResourceLocation.fromNamespaceAndPath("thaumaturge", "gotthaumonomicon");
     private static final String INFUSED = "auram.thaumcraft.infused";
     static final ResourceLocation SKILL = ResourceLocation.fromNamespaceAndPath("auram", "thaumaturge");
     private static volatile PlayerSection<Enrollment> enrollment;
@@ -52,6 +55,13 @@ public final class ThaumcraftProgress {
     static boolean hasResearch(ServerPlayer player, ResourceLocation id, boolean discovered) {
         var research = PlayerResearchAccess.of(player);
         return discovered ? research.knows(id) : research.hasCompleted(id);
+    }
+
+    public static void startWithThaumonomicon(ServerPlayer player) {
+        ResearchManager.complete(player, CRYSTALS);
+        ResearchManager.complete(player, DREAM);
+        ResearchManager.complete(player, THAUMONOMICON);
+        enroll(player);
     }
 
     static boolean hasInfused(ServerPlayer player) {

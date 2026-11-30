@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** World-owned records keyed by player UUID. No record participates in inventory or equipment. */
@@ -67,6 +68,18 @@ final class BookLibrary extends SavedData {
         if (player instanceof FakePlayer || OriginReset.pending(player)) return;
         var books = books(player);
         if (capture(books, CarriedBooks.fromStack(stack))) changed(player, books);
+    }
+
+    void grantGuides(ServerPlayer player, Set<ResourceLocation> skills) {
+        if (player instanceof FakePlayer || OriginReset.pending(player)) return;
+        var books = books(player);
+        boolean changed = false;
+        for (var guide : JournalGuides.guides()) {
+            if (skills.contains(guide.skill()) && guide.installed()) {
+                changed |= store(books, guide.key(), guide.template(), false);
+            }
+        }
+        if (changed) changed(player, books);
     }
 
     private boolean capture(CompoundTag books, Map<String, CarriedBooks.Entry> carried) {

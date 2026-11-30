@@ -12,19 +12,45 @@ OriginApi.define(new OriginDefinition(
         "gui.example.origin.workshop",
         new ResourceLocation("example", "textures/gui/origins/workshop.png"),
         0x82d4bc,
-        List.of(new ItemStack(Items.BREAD, 4)),
+        List.of(new ItemStack(Items.STONE_PICKAXE)),
         Map.of(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET)),
         List.of(new ItemStack(guideItem)),
         20.0,
         data));
 ```
 
-Starter items go into the player’s inventory. Equipment goes into the specified slots. Starter books enter the same persistent Books library as other readable guides and use the same supported book formats. Starting max health sets the base health attribute once, at selection. Kitchen Sink has an empty kit. `extraData()` supplies origin-wide configuration, while `playerData()` is stored per player. Both return copies.
+The starter inventory combines the shared template and the origin’s own `items`, in that order. The default shared template contains 16 bread, and Kitchen Sink adds one stone axe. Use `OriginApi.setGlobalStarterItems(List.of(...))` during common setup to replace the shared template, or pass `false` as the last `OriginDefinition` argument to skip the template for one origin. `OriginApi.starterItems(origin)` returns the combined inventory as fresh stacks. Players receive the kit when they finish selecting an origin.
+
+Equipment goes into the specified slots. Starter books enter the same persistent Books library as other readable guides and use the same supported book formats. Starting max health sets the base health attribute once, at selection. `extraData()` supplies origin-wide configuration, while `playerData()` is stored per player. Both return copies.
 
 - `OriginApi.currentOrigin(player)` returns the saved ID, if the player has selected one.
 - `OriginApi.currentDefinition(player)` returns the current definition for that ID, if it is registered.
 - `OriginApi.updatePlayerData(serverPlayer, tag -> tag.putBoolean("example:quest_started", true))` stores quest-specific data on the server thread.
-- Subscribe to `OriginSelectedEvent` on the Forge event bus to act once after the player reaches the Overworld and receives the starting kit. Its `player()` and `origin()` methods expose the player and the applied definition.
+- Subscribe to `OriginSelectedEvent` on the Forge event bus to act once after the player reaches the origin’s destination and receives the starting kit. Its `player()` and `origin()` methods expose the player and the applied definition.
+
+## Dune
+
+Dune sends the player directly from Zero to a farmhouse airship in Atum. The airship is placed once per world and its deck is the Dune death respawn point. If the deck is dismantled, the respawn uses a safe nearby part of the ship or the sands below. Dune inherits the shared inventory and grants guides through Books. It starts the discovery quests and skill lines for Create, Tinkers’ Construct, Immersive Engineering, Satiscraftory, and Tom’s Simple Storage.
+
+## Hell
+
+Hell sends players from Zero to dry, walkable ground in the Nether’s Infernal Holt. The starter inventory uses the shared template. The origin adds the guides and discovery quests for Blood Magic, Embers, Arcane Archives, Terramity, and Hexerei. Nether arrival unlocks Hellscape through the usual dimension progression.
+
+## Arcane
+
+Arcane starts on solid ground near Twilight Forest’s world spawn. The Books library receives the Thaumonomicon, Botania’s Lexica Botania, and the Forbidden & Arcanus Field Guide. Thaumaturge records the crystal discovery, Strange Dreams, and obtaining the Thaumonomicon so First Steps is ready. Arcane uses the shared starter inventory.
+
+## Umbral
+
+Umbral starts on walkable ground in the Midnight’s Towering Vigilant Forest. It uses the shared starter inventory and grants Books guides and Journal discovery for ProjectE, Malum, Witchery, Bewitchment, Occultism, Applied Energistics 2, and Ender IO. Death returns the player to their Midnight landing site or safe ground nearby.
+
+## Cloud
+
+Cloud starts on walkable ground in the Aether and uses the shared starter inventory. It grants Books guides and Journal discovery for Apotheosis, Ars Magica Legacy, Ars Nouveau, Astral Sorcery, Mekanism, Refined Storage, and Extreme Reactors. Falling into the Aether void kills Cloud players, who respawn in the Aether.
+
+## Death respawns
+
+Players respawn in their origin’s world. Kitchen Sink uses the Overworld, Hell uses the Nether, and Arcane uses Twilight Forest. A valid bed or respawn anchor in the starter world can replace the original position. Dune returns to its airship in Atum.
 
 ## Resetting a player
 
@@ -32,4 +58,6 @@ Starter items go into the player’s inventory. Equipment goes into the specifie
 
 The reset moves the player to Zero and clears their vanilla inventory, ender chest, progression, persistent Forge data, default-backed capabilities, Adapt profile, archived books, and the supported mod integrations. It keeps the player's UUID. Players in a shared FTB party leave before their personal quest data is cleared. If the player owns a shared party, ownership passes to the highest-ranked remaining member with UUID used to break ties. A one-player party keeps its identity and claims.
 
-Subscribe to `OriginPlayerResetEvent` to clear external progression keyed to the player. This event runs on the server thread in Zero and can run again if a reset is interrupted. Make the handler idempotent and limit it to the target's records. Progress stored in a mod's separate database needs an integration if a fresh Forge capability does not cover it.
+Subscribe to `OriginPlayerResetEvent` to clear external progression keyed to the player. This event runs on the server thread in Zero. Make the handler idempotent and limit it to the target’s records. Progress stored in a mod’s separate database needs an integration if a fresh Forge capability does not cover it.
+
+An interrupted reset returns the player to the origin selector, including after reconnecting. The player can choose a new origin even if some prior progress remains.

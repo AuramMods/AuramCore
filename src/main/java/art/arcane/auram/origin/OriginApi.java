@@ -5,8 +5,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -15,14 +19,36 @@ import java.util.function.Consumer;
 
 public final class OriginApi {
     public static final ResourceLocation KITCHEN_SINK = new ResourceLocation(Auram.MODID, "kitchen_sink");
+    public static final ResourceLocation DUNE = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "dune");
+    public static final ResourceLocation HELL = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "hell");
+    public static final ResourceLocation ARCANE = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "arcane");
+    public static final ResourceLocation UMBRAL = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "umbral");
+    public static final ResourceLocation CLOUD = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "cloud");
+    private static final Map<ResourceLocation, Integer> BUILTIN_ORDER = Map.of(KITCHEN_SINK, 0, DUNE, 1, HELL, 2, ARCANE, 3, UMBRAL, 4, CLOUD, 5);
     private static final String PROFILE = "auram:origin";
     private static final String ID = "Id";
     private static final String DATA = "Data";
     private static final Map<ResourceLocation, OriginDefinition> DEFINITIONS = new ConcurrentSkipListMap<>();
+    private static volatile List<ItemStack> globalStarterItems = List.of(new ItemStack(Items.BREAD, 16));
 
     static {
         define(new OriginDefinition(KITCHEN_SINK, "gui.auram.origin.kitchen_sink",
                 new ResourceLocation(Auram.MODID, "textures/gui/origins/kitchen_sink.png"), 0x87cdc7,
+                List.of(new ItemStack(Items.STONE_AXE)), Map.of(), List.of(), 20, new CompoundTag()));
+        define(new OriginDefinition(DUNE, "gui.auram.origin.dune",
+                ResourceLocation.fromNamespaceAndPath("minecraft", "textures/item/spyglass.png"), 0xdca76b,
+                List.of(), Map.of(), List.of(), 20, new CompoundTag()));
+        define(new OriginDefinition(HELL, "gui.auram.origin.hell",
+                ResourceLocation.fromNamespaceAndPath("minecraft", "textures/item/blaze_powder.png"), 0xf06a38,
+                List.of(), Map.of(), List.of(), 20, new CompoundTag()));
+        define(new OriginDefinition(ARCANE, "gui.auram.origin.arcane",
+                ResourceLocation.fromNamespaceAndPath("minecraft", "textures/item/amethyst_shard.png"), 0xa58bdf,
+                List.of(), Map.of(), List.of(), 20, new CompoundTag()));
+        define(new OriginDefinition(UMBRAL, "gui.auram.origin.umbral",
+                ResourceLocation.fromNamespaceAndPath("minecraft", "textures/block/crying_obsidian.png"), 0x9368d4,
+                List.of(), Map.of(), List.of(), 20, new CompoundTag()));
+        define(new OriginDefinition(CLOUD, "gui.auram.origin.cloud",
+                ResourceLocation.fromNamespaceAndPath("minecraft", "textures/item/feather.png"), 0xe1bc68,
                 List.of(), Map.of(), List.of(), 20, new CompoundTag()));
     }
 
@@ -34,11 +60,27 @@ public final class OriginApi {
     }
 
     public static Collection<OriginDefinition> definitions() {
-        return List.copyOf(DEFINITIONS.values());
+        return DEFINITIONS.values().stream()
+                .sorted(Comparator.comparingInt(origin -> BUILTIN_ORDER.getOrDefault(origin.id(), BUILTIN_ORDER.size())))
+                .toList();
     }
 
     public static Optional<OriginDefinition> definition(ResourceLocation id) {
         return id == null ? Optional.empty() : Optional.ofNullable(DEFINITIONS.get(id));
+    }
+
+    /** Replaces the inventory items shared by origins for future selections. */
+    public static void setGlobalStarterItems(List<ItemStack> items) {
+        globalStarterItems = OriginDefinition.copyStacks(items);
+    }
+
+    /** Returns fresh stacks in grant order, with shared items first when the origin inherits them. */
+    public static List<ItemStack> starterItems(OriginDefinition origin) {
+        List<ItemStack> additions = origin.items();
+        if (!origin.inheritsGlobalStarterItems()) return additions;
+        var items = new ArrayList<>(OriginDefinition.copyStacks(globalStarterItems));
+        items.addAll(additions);
+        return List.copyOf(items);
     }
 
     public static Optional<ResourceLocation> currentOrigin(Player player) {
@@ -64,7 +106,11 @@ public final class OriginApi {
     }
 
     static CompoundTag profile(Player player) {
-        return player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(PROFILE);
+        return profileFromForgeData(player.getPersistentData());
+    }
+
+    static CompoundTag profileFromForgeData(CompoundTag forgeData) {
+        return forgeData.getCompound(Player.PERSISTED_NBT_TAG).getCompound(PROFILE);
     }
 
     static void save(Player player, CompoundTag profile) {

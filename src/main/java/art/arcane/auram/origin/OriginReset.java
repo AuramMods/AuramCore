@@ -18,6 +18,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetExperiencePacket;
 import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -26,6 +27,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
@@ -53,7 +55,12 @@ public final class OriginReset {
         Request holding(long timestamp) { return new Request(token, requester, expires, timestamp); }
     }
 
-    private record Running(UUID token, CommandSourceStack source) {}
+    private record Running(UUID token, CommandSourceStack source, MinecraftServer server) {}
+
+    @FunctionalInterface
+    interface ResetStep {
+        void run() throws Exception;
+    }
 
     private OriginReset() {}
 
@@ -136,76 +143,105 @@ public final class OriginReset {
     }
 
     static void resume(ServerPlayer player) {
-        if (pending(player) && !RUNNING.containsKey(player.getUUID())) start(player, UUID.randomUUID(), null);
+        if (!pending(player)) return;
+        if (RUNNING.containsKey(player.getUUID())) {
+            OriginNetwork.sync(player);
+            return;
+        }
+        LOGGER.info("Returning {} to the origin selector after an interrupted reset", player.getStringUUID());
+        openSelector(player, UUID.randomUUID(), false);
     }
 
     private static void start(ServerPlayer player, UUID token, CommandSourceStack source) {
         UUID id = player.getUUID();
-        Running run = new Running(token, source);
+        var server = player.server;
+        Running run = new Running(token, source, server);
         if (RUNNING.putIfAbsent(id, run) != null) return;
 
-        var server = player.server;
-        var zero = server.getLevel(ZeroDimension.key());
-        if (zero == null) {
-            failed(player, run, new IllegalStateException("Zero is unavailable"));
+        attempt(player, "closing the confirmation", () -> OriginResetNetwork.send(player, token, OriginResetNetwork.Status.CLOSED, ""));
+        if (!attempt(player, "entering Zero", () -> enterZero(player))) {
+            RUNNING.remove(id, run);
+            report(source, player, openSelector(player, token, false), false);
             return;
         }
 
-        OriginResetNetwork.send(player, token, OriginResetNetwork.Status.CLOSED, "");
-        boolean resuming = pending(player);
-        setPending(player, true);
+        attempt(player, "syncing the pending reset", () -> OriginNetwork.sync(player));
+        attempt(player, "saving the pending reset", () -> savePlayer(player));
+        boolean wiped = attempt(player, "clearing vanilla data", () -> wipeVanilla(player));
+        wiped &= OriginResetIntegrations.wipe(player);
+        wiped &= attempt(player, "calling reset integrations", () -> MinecraftForge.EVENT_BUS.post(new OriginPlayerResetEvent(player)));
+        attempt(player, "saving cleared player data", () -> savePlayer(player));
+        boolean localWipeSucceeded = wiped;
         try {
-            if (player.level() != zero) {
-                player.teleportTo(zero, ZeroDimension.START.x, ZeroDimension.START.y, ZeroDimension.START.z,
-                        ZeroDimension.START_YAW, ZeroDimension.START_PITCH);
-            }
-            if (player.level() != zero) {
-                if (!resuming) setPending(player, false);
-                throw new IllegalStateException("The transfer to Zero was denied");
-            }
-            OriginStart.freezeForReset(player);
-            OriginNetwork.sync(player);
-            savePlayer(player);
-            wipeVanilla(player);
-            OriginResetIntegrations.wipe(player);
-            MinecraftForge.EVENT_BUS.post(new OriginPlayerResetEvent(player));
-            savePlayer(player);
-
-            OriginResetIntegrations.wipeAdapt(player).whenComplete((ignored, error) -> server.execute(() -> {
-                var live = server.getPlayerList().getPlayer(id);
-                if (live == null || live.hasDisconnected()) {
-                    RUNNING.remove(id, run);
-                    return;
-                }
-                if (live != player) {
-                    RUNNING.remove(id, run);
-                    resume(live);
-                    return;
-                }
-                if (error != null) {
-                    failed(player, run, error);
-                    return;
-                }
-                try {
-                    // Archive after all integrations and Adapt are clear, so discovery cannot repopulate the library.
-                    BookLibraryNetwork.reset(player);
-                    OriginStart.finishReset(player);
-                    savePlayer(player);
-                    removeOldPlayerBackup(player);
-                    DimensionJournalNetwork.sync(player);
-                    RUNNING.remove(id, run);
-                    OriginResetNetwork.send(player, token, OriginResetNetwork.Status.COMPLETED, "");
-                    OriginNetwork.sync(player);
-                    if (source != null) source.sendSuccess(() ->
-                            Component.translatable("command.auram.origin.reset.finished", player.getDisplayName()), true);
-                } catch (Exception e) {
-                    setPending(player, true);
-                    failed(player, run, e);
-                }
-            }));
-        } catch (Exception e) {
-            failed(player, run, e);
+            OriginResetIntegrations.wipeAdapt(player).whenComplete((ignored, error) ->
+                    server.execute(() -> complete(player, run, localWipeSucceeded, error)));
+        } catch (Exception | LinkageError error) {
+            complete(player, run, localWipeSucceeded, error);
         }
+    }
+
+    private static void enterZero(ServerPlayer player) {
+        var zero = player.server.getLevel(ZeroDimension.key());
+        if (zero == null) throw new IllegalStateException("Zero is unavailable");
+        setPending(player, true);
+        if (player.level() != zero) {
+            player.teleportTo(zero, ZeroDimension.START.x, ZeroDimension.START.y, ZeroDimension.START.z,
+                    ZeroDimension.START_YAW, ZeroDimension.START_PITCH);
+        }
+        if (player.level() != zero) throw new IllegalStateException("The transfer to Zero was denied");
+        OriginStart.freezeForReset(player);
+    }
+
+    private static void complete(ServerPlayer player, Running run, boolean wiped, Throwable error) {
+        UUID id = player.getUUID();
+        if (!RUNNING.remove(id, run)) return;
+        if (error != null) logFailure(player, "clearing Adapt data", error);
+        var live = player.server.getPlayerList().getPlayer(id);
+        if (live == null || live.hasDisconnected()) return;
+        boolean complete = wiped && error == null && live == player;
+        // Clear the archive last, while discovery-based book grants are still suspended.
+        complete &= attempt(live, "clearing the book library", () -> BookLibraryNetwork.reset(live));
+        boolean opened = openSelector(live, run.token(), complete);
+        report(run.source(), live, opened, complete);
+    }
+
+    private static boolean openSelector(ServerPlayer player, UUID token, boolean wiped) {
+        if (!ZeroDimension.contains(player.level())) attempt(player, "returning to Zero", () -> enterZero(player));
+        if (!ZeroDimension.contains(player.level())) {
+            setPending(player, false);
+            OriginResetNetwork.send(player, token, OriginResetNetwork.Status.CLOSED, "");
+            player.sendSystemMessage(Component.translatable("command.auram.origin.reset.failed"));
+            return false;
+        }
+        OriginStart.finishReset(player);
+        boolean saved = attempt(player, "saving origin selection", () -> savePlayer(player));
+        if (wiped && saved) attempt(player, "removing the old player backup", () -> removeOldPlayerBackup(player));
+        attempt(player, "syncing dimension progress", () -> DimensionJournalNetwork.sync(player));
+        OriginResetNetwork.send(player, token, OriginResetNetwork.Status.COMPLETED, "");
+        OriginNetwork.sync(player);
+        return true;
+    }
+
+    private static void report(CommandSourceStack source, ServerPlayer player, boolean opened, boolean wiped) {
+        if (source == null) return;
+        if (!opened) source.sendFailure(Component.translatable("command.auram.origin.reset.failed"));
+        else source.sendSuccess(() -> Component.translatable(wiped ? "command.auram.origin.reset.finished"
+                : "command.auram.origin.reset.partial", player.getDisplayName()), true);
+    }
+
+    static boolean attempt(ServerPlayer player, String stage, ResetStep step) {
+        try {
+            step.run();
+            return true;
+        } catch (Exception | LinkageError error) {
+            logFailure(player, stage, error);
+            return false;
+        }
+    }
+
+    private static void logFailure(ServerPlayer player, String stage, Throwable error) {
+        if (error instanceof CompletionException && error.getCause() != null) error = error.getCause();
+        LOGGER.error("Origin reset failed while {} for {}", stage, player.getStringUUID(), error);
     }
 
     private static void wipeVanilla(ServerPlayer player) {
@@ -266,45 +302,36 @@ public final class OriginReset {
         stats.save();
     }
 
-    private static void savePlayer(ServerPlayer player) throws IOException {
+    private static void savePlayer(ServerPlayer player) {
         var server = player.server;
         var list = server.getPlayerList();
         ((ResetPlayerListAccess) list).auram$saveResetPlayer(player);
-        var playerFile = server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(player.getStringUUID() + ".dat");
-        verifySavedPlayer(player, NbtIo.readCompressed(playerFile.toFile()));
-
         if (OriginStart.isLocalOwner(player)) {
             // The integrated owner is loaded from level.dat ahead of the UUID save.
             ((ResetWorldStorageAccess) server).auram$worldStorage()
-                    .saveDataTag(server.registryAccess(), server.getWorldData(), list.getSingleplayerData());
-            var worldFile = server.getWorldPath(LevelResource.LEVEL_DATA_FILE);
-            verifySavedPlayer(player, NbtIo.readCompressed(worldFile.toFile()).getCompound("Data").getCompound("Player"));
-        }
-    }
-
-    private static void verifySavedPlayer(ServerPlayer player, CompoundTag tag) throws IOException {
-        if (!tag.hasUUID("UUID") || !player.getUUID().equals(tag.getUUID("UUID"))
-                || !ZeroDimension.ID.toString().equals(tag.getString("Dimension"))
-                || isPending(tag.getCompound("ForgeData")) != pending(player)) {
-            throw new IOException("Could not write the current Zero reset state");
+                    .saveDataTag(server.registryAccess(), server.getWorldData(), player.saveWithoutId(new CompoundTag()));
         }
     }
 
     private static void removeOldPlayerBackup(ServerPlayer player) throws IOException {
-        Files.deleteIfExists(player.server.getWorldPath(LevelResource.PLAYER_DATA_DIR)
-                .resolve(player.getStringUUID() + ".dat_old"));
-    }
-
-    private static void failed(ServerPlayer player, Running run, Throwable error) {
-        RUNNING.remove(player.getUUID(), run);
-        if (error instanceof CompletionException && error.getCause() != null) error = error.getCause();
-        LOGGER.error("Origin reset failed for {}", player.getStringUUID(), error);
-        OriginResetNetwork.send(player, run.token(), OriginResetNetwork.Status.FAILED, "");
-        if (run.source() != null) run.source().sendFailure(Component.translatable("command.auram.origin.reset.failed"));
+        var dir = player.server.getWorldPath(LevelResource.PLAYER_DATA_DIR);
+        var saved = NbtIo.readCompressed(dir.resolve(player.getStringUUID() + ".dat").toFile());
+        var forgeData = saved.getCompound("ForgeData");
+        var profile = OriginApi.profileFromForgeData(forgeData);
+        if (saved.hasUUID("UUID") && player.getUUID().equals(saved.getUUID("UUID"))
+                && ZeroDimension.ID.toString().equals(saved.getString("Dimension")) && !isPending(forgeData)
+                && OriginStart.waitingForSelection(profile)) {
+            Files.deleteIfExists(dir.resolve(player.getStringUUID() + ".dat_old"));
+        }
     }
 
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) REQUESTS.remove(player);
+    }
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        RUNNING.values().removeIf(run -> run.server() == event.getServer());
     }
 }

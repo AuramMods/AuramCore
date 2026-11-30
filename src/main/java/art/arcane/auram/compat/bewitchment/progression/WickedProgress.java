@@ -303,10 +303,11 @@ public final class WickedProgress {
                 || player.getInventory().armor.stream().anyMatch(stack -> stack.is(item)));
     }
 
-    private static void discover(ServerPlayer player) {
-        if (enrollment == null || !GameplaySkillXp.eligible(player)) return;
-        var profile = AuramAdapt.profile(player);
+    public static void discover(ServerPlayer player) {
+        if (!GameplaySkillXp.eligible(player)) return;
         remember(player, "discovery");
+        if (enrollment == null) return;
+        var profile = AuramAdapt.profile(player);
         if (profile == null) return;
         var state = profile.section(enrollment);
         if (state.enrolled) return;

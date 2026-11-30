@@ -115,7 +115,9 @@ public final class OriginNetwork {
         boolean resetting = OriginReset.pending(player);
         var selected = OriginApi.currentOrigin(player).orElse(null);
         List<Card> choices = !resetting && selected == null && ZeroDimension.contains(player.level())
-                ? OriginApi.definitions().stream().limit(512)
+                ? OriginApi.definitions().stream()
+                    .filter(origin -> OriginStart.available(player.server, origin.id()))
+                    .limit(512)
                     .map(origin -> new Card(origin.id(), origin.nameKey(), origin.icon(), origin.color())).toList()
                 : List.of();
         return new State(selected, choices, resetting ? Status.PREPARING : status);

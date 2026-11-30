@@ -12,7 +12,13 @@ import java.util.stream.Collectors;
 
 public record OriginDefinition(ResourceLocation id, String nameKey, ResourceLocation icon, int color,
                                List<ItemStack> items, Map<EquipmentSlot, ItemStack> equipment, List<ItemStack> books,
-                               double startingMaxHealth, CompoundTag extraData) {
+                               double startingMaxHealth, CompoundTag extraData, boolean inheritsGlobalStarterItems) {
+    public OriginDefinition(ResourceLocation id, String nameKey, ResourceLocation icon, int color,
+                            List<ItemStack> items, Map<EquipmentSlot, ItemStack> equipment, List<ItemStack> books,
+                            double startingMaxHealth, CompoundTag extraData) {
+        this(id, nameKey, icon, color, items, equipment, books, startingMaxHealth, extraData, true);
+    }
+
     public OriginDefinition {
         Objects.requireNonNull(id);
         Objects.requireNonNull(nameKey);
@@ -31,7 +37,7 @@ public record OriginDefinition(ResourceLocation id, String nameKey, ResourceLoca
     @Override public List<ItemStack> books() { return copyStacks(books); }
     @Override public CompoundTag extraData() { return extraData.copy(); }
 
-    private static List<ItemStack> copyStacks(List<ItemStack> stacks) {
+    static List<ItemStack> copyStacks(List<ItemStack> stacks) {
         return stacks.stream().map(ItemStack::copy).toList();
     }
 

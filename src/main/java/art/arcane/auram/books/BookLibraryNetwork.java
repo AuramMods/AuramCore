@@ -24,6 +24,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
@@ -270,6 +271,13 @@ public final class BookLibraryNetwork {
         library.reset(player);
         var session = SESSIONS.get(player);
         stopReading(player, session);
+        if (session != null && session.subscribed) sync(player, session, library);
+    }
+
+    public static void grantJournalGuides(ServerPlayer player, Set<ResourceLocation> skills) {
+        var library = BookLibrary.get(player);
+        library.grantGuides(player, skills);
+        var session = SESSIONS.get(player);
         if (session != null && session.subscribed) sync(player, session, library);
     }
 

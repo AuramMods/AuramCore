@@ -27,15 +27,25 @@ import java.util.concurrent.CompletableFuture;
 final class OriginResetIntegrations {
     private OriginResetIntegrations() {}
 
-    static void wipe(ServerPlayer player) throws CommandSyntaxException {
+    static boolean wipe(ServerPlayer player) {
         var mods = ModList.get();
-        if (mods.isLoaded("ftbquests") && mods.isLoaded("ftbteams")) Quests.wipe(player);
-        if (mods.isLoaded("thaumaturge")) Thaumaturge.wipe(player);
-        if (mods.isLoaded("projecte")) ProjectE.wipe(player);
-        if (mods.isLoaded("gamestages")) {
-            var source = player.createCommandSourceStack().withPermission(4).withSuppressedOutput();
-            player.server.getCommands().performPrefixedCommand(source, "gamestage clear @s");
+        boolean complete = true;
+        if (mods.isLoaded("ftbquests") && mods.isLoaded("ftbteams")) {
+            complete &= OriginReset.attempt(player, "clearing FTB Quests data", () -> Quests.wipe(player));
         }
+        if (mods.isLoaded("thaumaturge")) {
+            complete &= OriginReset.attempt(player, "clearing Thaumaturge research", () -> Thaumaturge.wipe(player));
+        }
+        if (mods.isLoaded("projecte")) {
+            complete &= OriginReset.attempt(player, "clearing ProjectE knowledge", () -> ProjectE.wipe(player));
+        }
+        if (mods.isLoaded("gamestages")) {
+            complete &= OriginReset.attempt(player, "clearing Game Stages", () -> {
+                var source = player.createCommandSourceStack().withPermission(4).withSuppressedOutput();
+                player.server.getCommands().performPrefixedCommand(source, "gamestage clear @s");
+            });
+        }
+        return complete;
     }
 
     static CompletableFuture<Void> wipeAdapt(ServerPlayer player) {

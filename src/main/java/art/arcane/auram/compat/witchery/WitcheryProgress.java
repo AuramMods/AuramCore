@@ -116,6 +116,10 @@ public final class WitcheryProgress {
         return false;
     }
 
+    public static void discover(ServerPlayer player) {
+        record(player, DISCOVERY, Activity.DISCOVERY.first);
+    }
+
     public static void readGuide(ServerPlayer player) {
         work(player, "field/guide_read", Activity.DISCOVERY);
     }

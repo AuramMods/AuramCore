@@ -154,7 +154,7 @@ public final class NetworkingProgress {
         }
     }
 
-    private static void discover(ServerPlayer player) {
+    public static void discover(ServerPlayer player) {
         remember(player, "discovery");
         if (enrollment == null) return;
         var profile = AuramAdapt.profile(player);
