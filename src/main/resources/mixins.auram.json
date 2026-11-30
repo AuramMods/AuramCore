@@ -492,6 +492,8 @@
     "witchery.AltarInspectionMixin",
     "witchery.PredictionWorkMixin",
     "witchery.MutatingSprigMixin",
+    "witchery.AnointingPasteMixin",
+    "witchery.WitchPetMixin",
     "thermodynamics.CropHarvestMixin",
     "thermodynamics.DynamoFuelMixin",
     "thermodynamics.MachineBatchMixin",

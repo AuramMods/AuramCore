@@ -64,7 +64,7 @@ public final class WitcheryProgress {
             "rite_of_binding_a_familiar", "rite_of_witch_summoning", "rite_of_infusion_recharging", "rite_of_necromantic_stone",
             "rite_of_necromancy_spectral_stone", "rite_of_necromancy_bind_spectral_stone", "rite_of_binding_scarecrow",
             "rite_of_binding_trent", "rite_of_binding_witchsladder", "rite_of_imp_summoning", "curse_of_the_wolf",
-            "cure_lycanthropy", "remove_vampirism", "curse_of_misfortune", "cure_of_misfortune",
+            "cure_lycanthropy", "curse_of_misfortune", "cure_of_misfortune",
             "infusion_of_the_light", "infusion_of_the_overworld", "infusion_of_otherwhere", "infusion_of_the_infernal");
     private static PlayerSection<Enrollment> enrollment;
 
@@ -118,9 +118,25 @@ public final class WitcheryProgress {
     }
 
     public static void finishedRite(ServerPlayer caster, ResourceLocation recipe) {
-        if (!MOD.equals(recipe.getNamespace())) return;
+        if (!MOD.equals(recipe.getNamespace()) || recipe.getPath().equals("remove_vampirism")) return;
         if (RITES.contains(recipe.getPath())) work(caster, "rite/" + recipe.getPath(), Activity.MILESTONE);
         work(caster, "field/circle", Activity.RITE);
+    }
+
+    public static int vampireRank(ServerPlayer player) {
+        return WitcheryPlayerDataProvider.get(player).map(data -> data.getVampireLevel()).orElse(0);
+    }
+
+    public static void curedVampire(ServerPlayer caster) {
+        record(caster, "rite/remove_vampirism", 13);
+    }
+
+    public static void anointedCauldron(ServerPlayer player) {
+        work(player, "place/cauldron", Activity.DISCOVERY);
+    }
+
+    public static void tamedPet(ServerPlayer player) {
+        work(player, "field/tamed_pet", Activity.FIELD);
     }
 
     public static void collected(ServerPlayer player, String station, ItemStack output) {
@@ -181,8 +197,10 @@ public final class WitcheryProgress {
     public static void setOperator(BlockEntity station, ServerPlayer actor) {
         if (GameplaySkillXp.eligible(actor)) {
             station.getPersistentData().putUUID(OPERATOR, actor.getUUID());
-        } else {
+        } else if (station.getPersistentData().contains(OPERATOR)) {
             station.getPersistentData().remove(OPERATOR);
+        } else {
+            return;
         }
         station.setChanged();
     }
