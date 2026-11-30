@@ -19,6 +19,10 @@ public final class EmptyBeardifier {
 
     private EmptyBeardifier() {}
 
+    public static boolean isEmpty(DensityFunctions.BeardifierOrMarker beardifier) {
+        return beardifier == EMPTY;
+    }
+
     public static DensityFunctions.BeardifierOrMarker simplify(DensityFunctions.BeardifierOrMarker candidate) {
         if (candidate.getClass() != Beardifier.class) return candidate;
         var beardifier = (Beardifier) candidate;

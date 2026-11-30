@@ -588,6 +588,8 @@
     "minecraft.NoiseChunkMappingMixin",
     "minecraft.DrySkyAquiferMixin",
     "minecraft.DrySkyNoiseChunkMixin",
+    "minecraft.DrySkyNoiseCellsMixin",
+    "minecraft.DrySkyGeneratorCellsMixin",
     "tectonic.FluidPickerMixin",
     "minecraft.NoiseSplineContextMixin",
     "minecraft.SplinePointMixin",
