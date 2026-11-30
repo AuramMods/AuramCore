@@ -1,0 +1,90 @@
+package art.arcane.auram.client.launch;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.nio.file.Files;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Map;
+
+import static org.junit.Assert.*;
+
+public class LaunchProgressTest {
+    @Rule public final TemporaryFolder temp = new TemporaryFolder();
+
+    @Test
+    public void samplesOnlyNewCompleteCurrentLaunchLinesAndHashesStableContent() throws Exception {
+        var path = temp.newFile("latest.log").toPath();
+        long processStart = Instant.parse("2026-11-29T23:59:59Z").toEpochMilli();
+        var tail = new LaunchLog(path, ZoneOffset.UTC, processStart);
+        var entries = new ArrayList<LaunchLog.Entry>();
+
+        Files.writeString(path, line("28Nov2026 23:59:59.500", "old", "Outdated") + "\r\n"
+                + line("29Nov2026 23:59:59.500", "worker-1", "Loaded test.jar%502 in 0.34 s") + "\r\n"
+                + "\tat some.Exception.stacktrace\n"
+                + line("30Nov2026 00:00:00.500", "worker-4", "Loaded test.jar%78 in 1.95 s"));
+        tail.readNew(entries::add);
+        assertEquals(1, entries.size());
+        Files.writeString(path, "\n", java.nio.file.StandardOpenOption.APPEND);
+        tail.readNew(entries::add);
+        tail.readNew(entries::add);
+        assertEquals(2, entries.size());
+        assertEquals(entries.get(0).hash(), entries.get(1).hash());
+        assertEquals(1_000, entries.get(1).timestamp() - entries.get(0).timestamp());
+    }
+
+    @Test
+    public void discardsRepeatsEvenOutsideSampledLinesAndLimitsEachSecond() {
+        var capture = new LaunchSignature.Capture();
+        for (long hash = 1; hash <= 52; hash++) capture.record(1_000 + hash, hash);
+        capture.record(1_750, 1);
+        capture.record(2_050, 2);
+        capture.record(2_200, 51);
+        capture.record(2_400, 90);
+        var result = capture.finish(4_001, LaunchSignature.EMPTY);
+        assertEquals(49, result.anchors().size());
+        assertFalse(result.anchors().containsKey(1L));
+        assertFalse(result.anchors().containsKey(2L));
+        assertFalse(result.anchors().containsKey(51L));
+        assertFalse(result.anchors().containsKey(52L));
+        assertEquals(1_399L, result.anchors().get(90L).longValue());
+    }
+
+    @Test
+    public void foldsNewTimingsHalfwayIntoTheSignatureAndMatchesByHistoricalProgress() throws Exception {
+        var old = new LaunchSignature(10_000, Map.of(1L, 2_000L, 2L, 4_000L, 3L, 8_000L));
+        var capture = new LaunchSignature.Capture();
+        capture.record(10_000, 8);
+        capture.record(16_000, 1);
+        capture.record(25_000, 2);
+        capture.record(34_000, 4);
+        var learned = capture.finish(40_000, old);
+
+        assertEquals(0.2, old.progress(1), 1e-10);
+        assertEquals(0.4, old.progress(2), 1e-10);
+        assertEquals(0, old.progress(123), 0);
+        assertEquals(20_000, learned.durationMillis());
+        assertEquals(Map.of(8L, 0L, 1L, 4_000L, 2L, 9_500L, 4L, 16_000L), learned.anchors());
+
+        var path = temp.newFolder().toPath().resolve("auram-launch-progress.tsv");
+        old.write(path);
+        learned.write(path);
+        assertEquals(learned, LaunchSignature.read(path));
+        Files.writeString(path, "auram-launch-v1\t20000\n4000\tnot-a-hash\n");
+        assertEquals(LaunchSignature.EMPTY, LaunchSignature.read(path));
+    }
+
+    @Test
+    public void progressChasesTheTargetByTenPercentAndNeverMovesBackward() {
+        assertEquals(0.05, LaunchProgress.chase(0, 0.5), 1e-10);
+        assertEquals(0.095, LaunchProgress.chase(0.05, 0.5), 1e-10);
+        assertEquals(0.095, LaunchProgress.chase(0.095, 0.02), 1e-10);
+    }
+
+    private static String line(String date, String thread, String message) {
+        return "[" + date + "] [" + thread + "/INFO] [example/]: " + message;
+    }
+}
