@@ -1,6 +1,7 @@
 package art.arcane.auram.util;
 
 import it.unimi.dsi.fastutil.HashCommon;
+import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseSettings;
 
 import java.util.concurrent.atomic.AtomicReferenceArray;
@@ -9,14 +10,21 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 public final class PreliminarySurfaceCache {
     private static final int SIZE = 1 << 15;
     private final NoiseSettings settings;
+    private final DensityFunction[] columnTerms;
     private final AtomicReferenceArray<Entry> slots = new AtomicReferenceArray<>(SIZE);
 
-    public PreliminarySurfaceCache(NoiseSettings settings) {
+    public PreliminarySurfaceCache(NoiseSettings settings, DensityFunction[] columnTerms) {
         this.settings = settings;
+        this.columnTerms = columnTerms;
     }
 
     public boolean matches(NoiseSettings settings) {
         return this.settings.equals(settings);
+    }
+
+    public int search(long column, DensityFunction density, int step) {
+        return columnTerms == null ? PreliminarySurfaceSearch.UNSUPPORTED
+                : PreliminarySurfaceSearch.find(columnTerms, density, column, settings, step);
     }
 
     public Entry lookup(long column) {

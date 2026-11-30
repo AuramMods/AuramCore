@@ -13,6 +13,8 @@ import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /** Certifies the unblended preliminary graph before sharing its integer heights. */
 public final class PreliminaryDensity {
@@ -40,6 +42,94 @@ public final class PreliminaryDensity {
         } catch (ReflectiveOperationException | LinkageError | SecurityException exception) {
             return false;
         }
+    }
+
+    public static DensityFunction[] monotonicColumnTerms(DensityFunction function, MethodHandles.Lookup lookup) {
+        try {
+            var graph = new PreliminaryDensity(lookup);
+            var horizontal = new LinkedHashSet<DensityFunction>();
+            double bound = graph.monotonicBound(function, horizontal);
+            return Double.isFinite(bound) ? horizontal.toArray(DensityFunction[]::new) : null;
+        } catch (ReflectiveOperationException | LinkageError | SecurityException exception) {
+            return null;
+        }
+    }
+
+    private double monotonicBound(DensityFunction function, Set<DensityFunction> horizontal)
+            throws ReflectiveOperationException {
+        Axes axis = axes(function);
+        if (axis == Axes.UNSUPPORTED) return Double.NaN;
+        if (axis == Axes.HORIZONTAL) {
+            horizontal.add(function);
+            return PreliminarySurfaceSearch.COLUMN_TERM_LIMIT;
+        }
+        if (function instanceof DensityFunctions.HolderHolder holder) {
+            return monotonicBound(holder.function().value(), horizontal);
+        }
+        if (function instanceof DensityFunctions.MarkerOrMarked marker) {
+            return monotonicBound(marker.wrapped(), horizontal);
+        }
+
+        double bound = switch (function.getClass().getSimpleName()) {
+            case "YClampedGradient" -> {
+                int fromY = (int) read(function, "fromY", "f_208481_");
+                int toY = (int) read(function, "toY", "f_208482_");
+                yield fromY == toY ? Double.NaN
+                        : Math.max(Math.abs(function.minValue()), Math.abs(function.maxValue()));
+            }
+            case "Clamp" -> {
+                double child = monotonicBound(child(function, "input", "f_208584_"), horizontal);
+                yield Double.isFinite(child) && function.minValue() <= function.maxValue()
+                        ? Math.max(Math.abs(function.minValue()), Math.abs(function.maxValue())) : Double.NaN;
+            }
+            case "Mapped" -> {
+                String type = kind(function, "type", "f_208654_");
+                yield type.equals("HALF_NEGATIVE") || type.equals("QUARTER_NEGATIVE")
+                        ? monotonicBound(child(function, "input", "f_208655_"), horizontal) : Double.NaN;
+            }
+            case "Ap2" -> {
+                String type = kind(function, "type", "f_208397_");
+                var first = child(function, "argument1", "f_208398_");
+                var second = child(function, "argument2", "f_208399_");
+                // A fixed term may reverse the direction, so the search checks both ends.
+                // Two independent varying terms could create an interior maximum.
+                yield axes(first) == Axes.VERTICAL && axes(second) == Axes.VERTICAL ? Double.NaN
+                        : combineBounds(type, monotonicBound(first, horizontal), monotonicBound(second, horizontal));
+            }
+            case "MulOrAdd" -> combineBounds(kind(function, "specificType", "f_208746_"),
+                    monotonicBound(child(function, "input", "f_208747_"), horizontal),
+                    Math.abs((double) read(function, "argument", "f_208750_")));
+            default -> Double.NaN;
+        };
+        // Leave finite arithmetic ample headroom, including gradient interpolation.
+        return bound <= 1.0e100 ? bound : Double.NaN;
+    }
+
+    private static double combineBounds(String type, double first, double second) {
+        return switch (type) {
+            case "ADD" -> Math.nextUp(first + second);
+            case "MUL" -> Math.nextUp(first * second);
+            default -> Double.NaN;
+        };
+    }
+
+    private DensityFunction child(DensityFunction function, String named, String srg) throws ReflectiveOperationException {
+        return (DensityFunction) read(function, named, srg);
+    }
+
+    private String kind(DensityFunction function, String named, String srg) throws ReflectiveOperationException {
+        return ((Enum<?>) read(function, named, srg)).name();
+    }
+
+    private Object read(DensityFunction function, String named, String srg) throws ReflectiveOperationException {
+        Class<?> type = function.getClass();
+        Field field;
+        try {
+            field = type.getDeclaredField(srg);
+        } catch (NoSuchFieldException notSrg) {
+            field = type.getDeclaredField(named);
+        }
+        return read(function, field);
     }
 
     public static boolean canShareClimate(NoiseRouter router, MethodHandles.Lookup lookup) {

@@ -51,7 +51,9 @@ public abstract class RandomStateSurfaceCacheMixin implements PreliminarySurface
     private synchronized void auram$initializeSurfaceCache(NoiseSettings settings, MethodHandles.Lookup lookup) {
         if (auram$surfaceCacheInitialized) return;
         var root = ((RandomState) (Object) this).router().initialDensityWithoutJaggedness();
-        if (PreliminaryDensity.canShare(root, lookup)) auram$surfaceCache = new PreliminarySurfaceCache(settings);
+        if (PreliminaryDensity.canShare(root, lookup)) {
+            auram$surfaceCache = new PreliminarySurfaceCache(settings, PreliminaryDensity.monotonicColumnTerms(root, lookup));
+        }
         auram$surfaceCacheInitialized = true;
     }
 }
