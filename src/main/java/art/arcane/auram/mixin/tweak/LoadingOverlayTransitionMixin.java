@@ -46,7 +46,8 @@ public abstract class LoadingOverlayTransitionMixin {
             minecraft.setOverlay(null);
         } else if (auram$launchSplash && minecraft.getOverlay() == (Object) this) {
             var window = minecraft.getWindow();
-            LaunchSplashBar.draw(graphics, window.getGuiScaledWidth(), window.getGuiScaledHeight(), 255);
+            int bottom = window.getGuiScaledHeight();
+            LaunchSplashBar.draw(graphics, window.getGuiScaledWidth(), bottom - 1, bottom, 255);
         }
     }
 }

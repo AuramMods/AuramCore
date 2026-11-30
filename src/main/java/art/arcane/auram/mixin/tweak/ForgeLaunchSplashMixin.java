@@ -29,6 +29,7 @@ abstract class ForgeLaunchSplashMixin {
         long fadeMillis = fadeOutStart < 0 ? 0 : Math.max(0, Util.getMillis() - fadeOutStart - 1000);
         int alpha = Math.max(0, 255 - (int) (fadeMillis * 255 / 1000));
         var window = minecraft.getWindow();
-        LaunchSplashBar.draw(graphics, window.getGuiScaledWidth(), window.getGuiScaledHeight(), alpha);
+        // Forge leaves a bottom-up projection in framebuffer pixels after drawing its splash.
+        LaunchSplashBar.draw(graphics, window.getWidth(), 0, Math.min(2, window.getHeight()), alpha);
     }
 }

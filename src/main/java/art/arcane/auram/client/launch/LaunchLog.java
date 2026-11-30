@@ -15,6 +15,7 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 final class LaunchLog {
+    static final String PROGRESS_LOGGER = "Auram Launch Progress";
     private static final Pattern HEADER = Pattern.compile("^\\[([^]]+)] \\[([^]]+)] \\[([^]]*)]: (.+)$");
     private static final Pattern DURATION = Pattern.compile("(?<![\\w.])\\d+(?:\\.\\d+)?\\s*(?:ms|s|seconds?|milliseconds?)\\b");
     private static final Pattern LOADER_INDEX = Pattern.compile("(?<=\\.jar)%\\d+");
@@ -75,9 +76,10 @@ final class LaunchLog {
     static Entry parse(String line, ZoneId zone) {
         var header = HEADER.matcher(line);
         if (!header.matches()) return null;
+        String logger = header.group(3);
+        if (logger.equals(PROGRESS_LOGGER) || logger.startsWith(PROGRESS_LOGGER + "/")) return null;
         try {
             long timestamp = LocalDateTime.parse(header.group(1), LOG_TIME).atZone(zone).toInstant().toEpochMilli();
-            String logger = header.group(3);
             String message = header.group(4);
             // The launcher arguments can include account credentials and change every run.
             if (message.startsWith("ModLauncher running: args")) message = "ModLauncher running";

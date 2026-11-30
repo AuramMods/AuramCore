@@ -5,6 +5,7 @@ plugins {
     id "io.freefair.lombok" version "9.2.0"
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
     id 'org.spongepowered.mixin' version '0.7.+'
+    id 'com.gradleup.shadow' version '8.3.6' apply false
 }
 
 version = mod_version
@@ -409,6 +410,28 @@ tasks.register('brandingZip', Zip) {
 }
 tasks.named('assemble') { dependsOn 'brandingZip' }
 tasks.named('build') { dependsOn ':bootstrap:build' }
+
+// Forge discovers transformation services before game mods, so the early splash ships in its own jar.
+sourceSets {
+    launchEarly {
+        java.srcDir 'src/main/java'
+        java.include 'art/arcane/auram/launchbootstrap/**'
+        java.include 'art/arcane/auram/client/launch/LaunchLog.java'
+        java.include 'art/arcane/auram/client/launch/LaunchProgress.java'
+        java.include 'art/arcane/auram/client/launch/LaunchSignature.java'
+        compileClasspath += sourceSets.main.compileClasspath
+    }
+}
+
+tasks.register('launchEarlyJar', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar) {
+    dependsOn tasks.named('launchEarlyClasses')
+    archiveBaseName = 'auram-launch-early'
+    from sourceSets.launchEarly.output
+    configurations = []
+    relocate 'art.arcane.auram.client.launch', 'art.arcane.auram.launchbootstrap.internal.progress'
+    manifest.attributes('Automatic-Module-Name': 'auram.launch.early', 'Implementation-Version': project.version)
+}
+tasks.named('assemble') { dependsOn 'launchEarlyJar' }
 
 def extraModsDir = 'extra-mods-1.20.1'
 task addnewfoldersmods(type: DefaultTask){

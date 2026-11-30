@@ -16,43 +16,66 @@ import java.util.concurrent.TimeUnit;
 
 /** Tracks one client startup. Splash renderers read the published value without doing log I/O or advancing it. */
 public final class LaunchProgress {
-    private static final Logger LOGGER = LogManager.getLogger("Auram Launch Progress");
+    private static final Logger LOGGER = LogManager.getLogger(LaunchLog.PROGRESS_LOGGER);
+    private static final String EARLY = "auram.launch.early";
+    private static final String DISPLAYED = "auram.launch.displayed";
+    private static final String FINISHED = "auram.launch.finished";
+    private static final String HANDOFF = "auram.launch.handoff";
     private static volatile Session session;
 
     private LaunchProgress() {}
 
     public static synchronized void start(Path gameDirectory) {
+        if (!Boolean.getBoolean(EARLY)) startWorker(gameDirectory, null);
+    }
+
+    public static synchronized void startEarly(Path gameDirectory, Runnable attachSplash) {
+        if (gameDirectory == null || session != null) return;
+        System.setProperty(EARLY, "true");
+        startWorker(gameDirectory, attachSplash);
+    }
+
+    private static void startWorker(Path gameDirectory, Runnable attachSplash) {
         if (session != null || gameDirectory == null) return;
-        var launch = new Session(gameDirectory.resolve("logs"));
+        var launch = new Session(gameDirectory.resolve("logs"), attachSplash);
         session = launch;
         launch.worker.scheduleWithFixedDelay(launch::tick, 0, 100, TimeUnit.MILLISECONDS);
     }
 
     public static boolean collecting() {
         Session launch = session;
-        return launch != null && launch.finishedAt == 0;
+        return launch != null ? launch.finishedAt == 0
+                : Boolean.getBoolean(EARLY) && System.getProperty(FINISHED) == null;
     }
 
     public static void handOffSplash() {
-        Session launch = session;
-        if (launch != null) launch.minecraftSplash = true;
+        if (Boolean.getBoolean(EARLY) && !Boolean.getBoolean(HANDOFF)) System.setProperty(HANDOFF, "true");
+    }
+
+    public static boolean earlySplashActive() {
+        return !Boolean.getBoolean(HANDOFF);
     }
 
     public static float value() {
         Session launch = session;
-        return launch == null ? 0 : launch.displayed;
+        return launch != null ? launch.displayed : Float.parseFloat(System.getProperty(DISPLAYED, "0"));
     }
 
     public static void finish() {
-        Session launch = session;
-        if (launch != null && launch.finishedAt == 0) {
-            launch.finishedAt = System.currentTimeMillis();
-        }
+        finishAt(System.currentTimeMillis());
     }
 
     public static void abort() {
+        finishAt(-1);
+    }
+
+    private static void finishAt(long end) {
         Session launch = session;
-        if (launch != null && launch.finishedAt == 0) launch.finishedAt = -1;
+        if (launch != null) {
+            if (launch.finishedAt == 0) launch.finishedAt = end;
+        } else if (Boolean.getBoolean(EARLY) && System.getProperty(FINISHED) == null) {
+            System.setProperty(FINISHED, Long.toString(end));
+        }
     }
 
     static double chase(double displayed, double target) {
@@ -70,16 +93,16 @@ public final class LaunchProgress {
         final LaunchSignature.Capture capture = new LaunchSignature.Capture();
         final Set<Long> candidates = new HashSet<>();
         volatile long finishedAt;
-        volatile boolean minecraftSplash;
+        final Runnable attachSplash;
         volatile float displayed;
         LaunchSignature previous;
         double target;
         double eased;
         long nextRead;
-        boolean earlySplashHandled;
         boolean saved;
 
-        Session(Path logs) {
+        Session(Path logs, Runnable attachSplash) {
+            this.attachSplash = attachSplash;
             long processStart = ProcessHandle.current().info().startInstant().orElse(Instant.EPOCH).toEpochMilli();
             log = new LaunchLog(logs.resolve("latest.log"), ZoneId.systemDefault(), processStart);
             signaturePath = logs.resolve("auram-launch-progress.tsv");
@@ -95,7 +118,7 @@ public final class LaunchProgress {
         }
 
         private void update() {
-            long end = finishedAt;
+            long end = attachSplash == null ? finishedAt : Long.getLong(FINISHED, 0L);
             if (end < 0) {
                 capture.clear();
                 previous = LaunchSignature.EMPTY;
@@ -113,13 +136,12 @@ public final class LaunchProgress {
                 }
             }
 
-            if (!previous.anchors().isEmpty() && !earlySplashHandled && !minecraftSplash && end == 0) {
-                earlySplashHandled = ForgeEarlyLaunchBar.tryInstall(() -> minecraftSplash ? 0 : displayed);
-            }
+            if (attachSplash != null && end == 0 && earlySplashActive()) attachSplash.run();
             long now = System.nanoTime();
             if (!saved && (end > 0 || nextRead == 0 || now - nextRead >= 0)) {
                 nextRead = now + TimeUnit.SECONDS.toNanos(1);
-                sample();
+                sample(end);
+                if (end == 0) reportProgress();
             }
             if (end > 0 && !saved) {
                 saved = true;
@@ -140,17 +162,19 @@ public final class LaunchProgress {
             }
 
             eased = chase(eased, target);
-            displayed = (float) eased;
-            if (saved && eased >= 0.999) {
-                displayed = 1.0F;
-                worker.shutdown();
-            }
+            displayed = saved && eased >= 0.999 ? 1.0F : (float) eased;
+            if (attachSplash != null) System.setProperty(DISPLAYED, Float.toString(displayed));
+            if (displayed == 1.0F) worker.shutdown();
         }
 
-        private void sample() {
+        private void reportProgress() {
+            LOGGER.info(String.format(java.util.Locale.ROOT, "Launch progress: %.1f%% estimated, %.1f%% shown",
+                    target * 100, displayed * 100));
+        }
+
+        private void sample(long end) {
             try {
                 log.readNew(entry -> {
-                    long end = finishedAt;
                     if (end != 0 && entry.timestamp() >= end) return;
                     capture.record(entry.timestamp(), entry.hash());
                     if (previous.progress(entry.hash()) > target) candidates.add(entry.hash());

@@ -37,6 +37,14 @@ public class LaunchProgressTest {
     }
 
     @Test
+    public void excludesAllProgressDiagnosticsFromTheLaunchSignature() {
+        String prefix = "[29Nov2026 23:59:59.500] [Auram launch progress/INFO] [";
+        assertNull(LaunchLog.parse(prefix + "Auram Launch Progress/]: Launch progress: 25.0% estimated, 10.0% shown", ZoneOffset.UTC));
+        assertNull(LaunchLog.parse(prefix + "Auram Launch Progress/STARTUP]: Launch progress: 50.0% estimated, 20.0% shown", ZoneOffset.UTC));
+        assertNotNull(LaunchLog.parse(prefix + "Another Logger/]: Launch progress: 50.0% estimated", ZoneOffset.UTC));
+    }
+
+    @Test
     public void discardsRepeatsEvenOutsideSampledLinesAndLimitsEachSecond() {
         var capture = new LaunchSignature.Capture();
         for (long hash = 1; hash <= 52; hash++) capture.record(1_000 + hash, hash);
