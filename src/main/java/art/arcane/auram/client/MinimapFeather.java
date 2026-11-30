@@ -35,7 +35,12 @@ public final class MinimapFeather {
         shader.safeGetUniform("MinimapBounds").set(centerU, centerV, uvRadius);
         shader.safeGetUniform("CircularMinimap").set(circular ? 1 : 0);
         shader.safeGetUniform("RadarBounds").set(0f, 0f, 0f);
+        setPreviousTerrain(0F, 0F, 0F, 1F);
         RenderSystem.setShader(() -> shader);
+    }
+
+    public static void setPreviousTerrain(float offsetX, float offsetZ, float scale, float progress) {
+        shader.safeGetUniform("PreviousTerrain").set(offsetX, offsetZ, scale, progress);
     }
 
     public static void setRadarBounds(WeatherNetwork.Window snapshot, double blockX, double blockZ, float zoom) {

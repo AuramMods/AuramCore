@@ -4,7 +4,7 @@ import art.arcane.auram.map.SurfaceTile;
 import com.mojang.blaze3d.platform.NativeImage;
 
 public interface MapRegionSurfaceAccess {
-    MapTileFades auram$tileFades();
+    MapTerrainTransition auram$terrainTransition();
 
     int auram$fullscreenTexture(RegionMapSurfaceAccess map);
 

@@ -7,10 +7,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
 
 interface SurfaceMapRenderer {
-    enum Kind { JOURNEYMAP, FTB_CHUNKS }
-
-    Kind kind();
-
     /** Null means this mapper has no visible view in the active world dimension. */
     SurfaceMapView view(Minecraft minecraft, LocalPlayer player);
 

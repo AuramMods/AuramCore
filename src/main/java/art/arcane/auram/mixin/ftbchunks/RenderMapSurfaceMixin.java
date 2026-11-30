@@ -25,9 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = RenderMapImageTask.class, remap = false)
 abstract class RenderMapSurfaceMixin {
     @Shadow @Final private MapRegion region;
-    @Shadow private static boolean alwaysRenderChunksOnMap;
     @Unique private SurfaceTile[] auram$tiles;
-    @Unique private boolean auram$drawShared;
     @Unique private NativeImage auram$raster;
     @Unique private NativeImage auram$destination;
 
@@ -47,7 +45,6 @@ abstract class RenderMapSurfaceMixin {
     @Inject(method = "runMapTask", at = @At("HEAD"))
     private void auram$readSurface(CallbackInfo ci) {
         auram$tiles = SurfaceMapClient.active() ? ((MapRegionSurfaceAccess) region).auram$tiles() : null;
-        auram$drawShared = false;
     }
 
     @ModifyVariable(method = "runMapTask", at = @At("STORE"), ordinal = 0)
@@ -59,31 +56,23 @@ abstract class RenderMapSurfaceMixin {
             target = "Ldev/ftb/mods/ftbchunks/client/map/MapRegion;getMapChunk(Ldev/ftb/mods/ftblibrary/math/XZ;)Ldev/ftb/mods/ftbchunks/client/map/MapChunk;"))
     private MapChunk auram$preferNativeTerrain(MapRegion region, XZ chunk, Operation<MapChunk> original) {
         MapChunk nativeChunk = original.call(region, chunk);
-        auram$drawShared = false;
         if (auram$tiles == null || FtbChunksSurface.hasNativeTerrain(nativeChunk)) return nativeChunk;
         var tile = FtbChunksSurface.tile(auram$tiles, chunk.x(), chunk.z());
         int slot = SurfaceTile.slot(chunk.x(), chunk.z());
         if (tile == null || !tile.contains(slot)) return nativeChunk;
-        if (tile.columns(slot) != null) {
-            // Supply a transient chunk so FTB paints the columns without storing a second terrain copy.
-            return nativeChunk == null ? new MapChunk(region, chunk) : nativeChunk;
-        }
-        auram$drawShared = true;
-        return null;
+        // A transient chunk lets FTB paint the streamed columns without duplicating terrain.
+        return nativeChunk == null ? new MapChunk(region, chunk) : nativeChunk;
     }
 
     @WrapOperation(method = "runMapTask", at = @At(value = "INVOKE",
             target = "Ldev/ftb/mods/ftbchunks/client/map/MapRegion;setRenderedMapImageRGBA(III)V"))
     private void auram$writeWorkerRaster(MapRegion region, int x, int z, int color, Operation<Void> original) {
-        if (!auram$drawShared) auram$workRaster().setPixelRGBA(x, z, color);
+        auram$workRaster().setPixelRGBA(x, z, color);
     }
 
     @Inject(method = "runMapTask", at = @At(value = "INVOKE",
             target = "Ldev/ftb/mods/ftbchunks/client/map/MapRegion;afterImageRenderTask()V"))
     private void auram$paintSurface(CallbackInfo ci) {
-        if (auram$tiles != null && SurfaceMapClient.active()) {
-            FtbChunksSurface.paint(region, auram$workRaster(), auram$tiles, alwaysRenderChunksOnMap);
-        }
         if (auram$raster != null) {
             ((MapRegionSurfaceAccess) region).auram$publishRaster(auram$destination, auram$raster);
         }

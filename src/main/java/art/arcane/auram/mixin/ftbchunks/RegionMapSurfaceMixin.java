@@ -179,7 +179,9 @@ abstract class RegionMapSurfaceMixin extends Panel implements RegionMapSurfaceAc
         int size = largeMap.getRegionTileSize();
         double pixelsPerBlock = size / 512D;
         var window = minecraft.getWindow();
-        int level = SurfaceOverview.level(pixelsPerBlock * auram$zoomScale() * window.getGuiScale());
+        double screenPixelsPerBlock = pixelsPerBlock * auram$zoomScale() * window.getGuiScale();
+        if (screenPixelsPerBlock > 0.5D) return;
+        int level = SurfaceOverview.level(screenPixelsPerBlock);
         GuiHelper.pushScissor(window, x, y, w, h);
         try {
             SurfaceMapClient.drawOverview(graphics, view, level, pixelsPerBlock,

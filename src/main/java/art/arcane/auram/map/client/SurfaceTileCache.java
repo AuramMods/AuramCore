@@ -3,7 +3,6 @@ package art.arcane.auram.map.client;
 import art.arcane.auram.map.SurfaceTile;
 import net.minecraft.resources.ResourceLocation;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,7 +33,8 @@ final class SurfaceTileCache {
                 if (name.length == 3) {
                     try (var input = Files.newInputStream(file)) {
                         var key = new SurfaceTile.Key(dimension, Integer.parseInt(name[0]), Integer.parseInt(name[1]));
-                        index.put(key, SurfaceTile.readVersion(input));
+                        var version = SurfaceTile.readVersion(input);
+                        if (version.detailed() != 0) index.put(key, version);
                     } catch (IOException | NumberFormatException ignored) {
                         // A partial or invalid cache entry can be fetched again.
                     }
@@ -53,7 +53,7 @@ final class SurfaceTileCache {
     }
 
     SurfaceTile store(SurfaceTile.Key key, byte[] encoded) throws IOException {
-        SurfaceTile tile = SurfaceTile.read(new ByteArrayInputStream(encoded));
+        SurfaceTile tile = SurfaceTile.readNetwork(encoded);
         Path file = path(key);
         Files.createDirectories(file.getParent());
         Path temp = file.resolveSibling(file.getFileName() + ".tmp");

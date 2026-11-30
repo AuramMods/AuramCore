@@ -70,6 +70,6 @@ final class SavedSurfaceColumns {
                 chunk.setHeightmap(type, heightmaps.getLongArray(type.getSerializationKey()));
             }
         }
-        return SurfaceColumns.capture(chunk, ceiling, logicalHeight, null);
+        return SurfaceColumns.capture(chunk, ceiling, logicalHeight);
     }
 }

@@ -2,6 +2,7 @@ package art.arcane.auram.mixin.ftbchunks;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.client.MinimapFeather;
+import art.arcane.auram.client.MinimapTerrainUpload;
 import art.arcane.auram.map.client.MapLighting;
 import art.arcane.auram.weather.client.WeatherRadarTexture;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -57,14 +58,14 @@ abstract class MinimapOverlayMixin {
             MinimapFeather.use(centerU, centerV, uvRadius, circular, MapLighting.minimapBrightness());
         }
         if (radar == null) {
-            draw.call(tessellator);
+            MinimapTerrainUpload.draw(() -> draw.call(tessellator));
             return;
         }
         int previousTexture = RenderSystem.getShaderTexture(1);
         MinimapFeather.setRadarBounds(radar, playerX, playerZ, zoom);
         RenderSystem.setShaderTexture(1, WeatherRadarTexture.textureId());
         try {
-            draw.call(tessellator);
+            MinimapTerrainUpload.draw(() -> draw.call(tessellator));
         } finally {
             RenderSystem.setShaderTexture(1, previousTexture);
         }

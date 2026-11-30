@@ -43,9 +43,9 @@ abstract class MapTileFadeMixin {
             target = "Ldev/ftb/mods/ftblibrary/ui/GuiHelper;drawTexturedRect(Lnet/minecraft/client/gui/GuiGraphics;IIIILdev/ftb/mods/ftblibrary/icon/Color4I;FFFF)V"))
     private void auram$fadeNewTiles(GuiGraphics graphics, int x, int y, int width, int height, Color4I color,
                                     float u0, float v0, float u1, float v1, Operation<Void> original) {
-        var fades = ((MapRegionSurfaceAccess) region).auram$tileFades();
+        var transition = ((MapRegionSurfaceAccess) region).auram$terrainTransition();
         int shade = MapLighting.fullscreenShade(region.dimension.dimension);
-        if (!MapTileFadeRenderer.draw(fades, graphics, x, y, width, height, shade)) {
+        if (!MapTileFadeRenderer.draw(transition, graphics, x, y, width, height, shade)) {
             var tint = shade == 255 ? color : Color4I.rgba(
                     (color.redi() * shade + 127) / 255,
                     (color.greeni() * shade + 127) / 255,

@@ -5,6 +5,7 @@ import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.Fluids;
@@ -21,11 +22,21 @@ public final class SurfaceColumns {
     private static final int COUNT = SurfaceTile.CHUNK_PIXELS;
     private static final int WATER = 0x8000;
     private static final ResourceLocation PLAINS = new ResourceLocation("minecraft", "plains");
-    private final short[] surfaces = new short[COUNT];
-    private final ResourceLocation[] blocks = new ResourceLocation[COUNT];
-    private final ResourceLocation[] biomes = new ResourceLocation[COUNT];
+    private final short[] surfaces;
+    private final ResourceLocation[] blocks;
+    private final ResourceLocation[] biomes;
 
-    static SurfaceColumns capture(ChunkAccess chunk, boolean ceiling, int logicalHeight, SurfaceSnapshot preview) {
+    SurfaceColumns() {
+        this(COUNT);
+    }
+
+    SurfaceColumns(int count) {
+        surfaces = new short[count];
+        blocks = new ResourceLocation[count];
+        biomes = new ResourceLocation[count];
+    }
+
+    static SurfaceColumns capture(ChunkAccess chunk, boolean ceiling, int logicalHeight) {
         SurfaceColumns columns = new SurfaceColumns();
         var chunkPos = chunk.getPos();
         var pos = new BlockPos.MutableBlockPos();
@@ -36,7 +47,7 @@ public final class SurfaceColumns {
                 pos.set(chunkPos.getMinBlockX() + x, 0, chunkPos.getMinBlockZ() + z);
                 int top;
                 if (ceiling) {
-                    top = preview == null ? SurfaceSnapshot.ceilingSurface(chunk, pos, ceilingY) : preview.height(index);
+                    top = ceilingSurface(chunk, pos, ceilingY);
                 } else {
                     top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
                 }
@@ -65,6 +76,26 @@ public final class SurfaceColumns {
             }
         }
         return columns;
+    }
+
+    private static int ceilingSurface(ChunkAccess chunk, BlockPos.MutableBlockPos cursor, int ceilingY) {
+        int open = 0;
+        for (int y = ceilingY; y >= chunk.getMinBuildHeight(); y--) {
+            BlockState state = chunk.getBlockState(cursor.setY(y));
+            if (state.isAir()) {
+                open++;
+            } else {
+                if (open >= 2 && !state.is(Blocks.BEDROCK)) {
+                    return y;
+                }
+                open = 0;
+            }
+        }
+        return Math.max(chunk.getMinBuildHeight(), ceilingY - 8);
+    }
+
+    public boolean has(int index) {
+        return blocks[index] != null;
     }
 
     void set(int index, int height, boolean wet, ResourceLocation block, ResourceLocation biome) {
@@ -96,33 +127,38 @@ public final class SurfaceColumns {
 
     void write(DataOutputStream output) throws IOException {
         Map<ResourceLocation, Integer> palette = new LinkedHashMap<>();
-        for (int index = 0; index < COUNT; index++) {
-            palette.computeIfAbsent(blocks[index], key -> palette.size());
-            palette.computeIfAbsent(biomes[index], key -> palette.size());
+        for (int index = 0; index < blocks.length; index++) {
+            if (has(index)) {
+                palette.computeIfAbsent(blocks[index], key -> palette.size() + 1);
+                palette.computeIfAbsent(biomes[index], key -> palette.size() + 1);
+            }
         }
         output.writeShort(palette.size());
         for (ResourceLocation value : palette.keySet()) output.writeUTF(value.toString());
-        for (int index = 0; index < COUNT; index++) {
+        for (int index = 0; index < blocks.length; index++) {
             output.writeShort(surfaces[index]);
-            output.writeShort(palette.get(blocks[index]));
-            output.writeShort(palette.get(biomes[index]));
+            output.writeShort(palette.getOrDefault(blocks[index], 0));
+            output.writeShort(palette.getOrDefault(biomes[index], 0));
         }
     }
 
-    static SurfaceColumns read(DataInputStream input) throws IOException {
+    static SurfaceColumns read(DataInputStream input, int count, boolean legacy) throws IOException {
         int size = input.readUnsignedShort();
-        if (size == 0 || size > COUNT * 2) throw new IOException("Invalid surface column palette");
-        ResourceLocation[] palette = new ResourceLocation[size];
-        for (int i = 0; i < size; i++) {
+        if (size == 0 || size > count * 2) throw new IOException("Invalid surface column palette");
+        int first = legacy ? 0 : 1;
+        ResourceLocation[] palette = new ResourceLocation[size + first];
+        for (int i = first; i < palette.length; i++) {
             palette[i] = ResourceLocation.tryParse(input.readUTF());
             if (palette[i] == null) throw new IOException("Invalid surface column registry name");
         }
-        var columns = new SurfaceColumns();
-        for (int index = 0; index < COUNT; index++) {
+        var columns = new SurfaceColumns(count);
+        for (int index = 0; index < count; index++) {
             columns.surfaces[index] = input.readShort();
             int block = input.readUnsignedShort();
             int biome = input.readUnsignedShort();
-            if (block >= size || biome >= size) throw new IOException("Invalid surface column index");
+            if (block >= palette.length || biome >= palette.length || (!legacy && (block == 0) != (biome == 0))) {
+                throw new IOException("Invalid surface column index");
+            }
             columns.blocks[index] = palette[block];
             columns.biomes[index] = palette[biome];
         }

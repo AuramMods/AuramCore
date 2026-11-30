@@ -1,97 +1,133 @@
 package art.arcane.auram.map;
 
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.ChunkPos;
 import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Random;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.InflaterInputStream;
 
 import static org.junit.Assert.*;
 
 public class SurfaceTileTest {
-    private static final ResourceLocation DIMENSION = new ResourceLocation("test", "surface");
+    private static final ResourceLocation SAND = new ResourceLocation("atum", "sand");
+    private static final ResourceLocation OASIS = new ResourceLocation("atum", "oasis");
 
     @Test
-    public void negativeChunkCoordinatesKeepTheirTileAndSlot() {
-        var key = SurfaceTile.Key.atChunk(DIMENSION, -1, -9);
+    public void roundTripsCoverageAcrossNegativeTileBoundaries() throws IOException {
+        var key = SurfaceTile.Key.atChunk(new ResourceLocation("minecraft", "overworld"), -1, -1);
         assertEquals(-1, key.x());
-        assertEquals(-2, key.z());
-        assertEquals(63, SurfaceTile.slot(-1, -9));
-        assertEquals(new ChunkPos(-1, -9), key.chunkAt(63));
-    }
+        assertEquals(-1, key.z());
+        assertEquals(63, SurfaceTile.slot(-1, -1));
+        assertEquals(-1, key.chunkAt(63).x);
+        assertEquals(-1, key.chunkAt(63).z);
 
-    @Test
-    public void partialTileRoundTripsAndOnlyChangesRevisionWhenPixelsChange() throws IOException {
         var tile = new SurfaceTile();
-        int[] colors = new int[SurfaceTile.CHUNK_PIXELS];
-        Arrays.fill(colors, 0xff1177bb);
-        assertTrue(tile.put(0, colors));
-        assertTrue(tile.put(63, colors));
-        assertFalse(tile.put(63, colors));
-        ByteArrayOutputStream encoded = new ByteArrayOutputStream();
-        tile.write(encoded);
-        SurfaceTile copy = SurfaceTile.read(new ByteArrayInputStream(encoded.toByteArray()));
+        assertTrue(tile.putColumns(0, columns()));
+        assertTrue(tile.putColumns(63, columns()));
+        assertFalse(tile.putColumns(63, columns()));
+        byte[] encoded = encode(tile);
+        var copy = SurfaceTile.readNetwork(encoded);
         assertEquals(tile.version(), copy.version());
         assertEquals(2, copy.version().revision());
-        assertTrue(copy.version().contains(63));
-        assertFalse(copy.version().contains(1));
-        assertEquals(0xff1177bb, copy.pixel(63, 15, 15));
-        assertEquals(0, copy.pixel(1, 0, 0));
+        assertTrue(copy.contains(63));
+        assertFalse(copy.contains(1));
+        assertTrue(copy.columns(63).sameAs(columns()));
+        assertSame(encoded, SurfaceTile.forNetwork(encoded));
     }
 
     @Test
-    public void fullIncompressibleTileFitsPacketAndTruncationFails() throws IOException {
-        var tile = new SurfaceTile();
-        Random random = new Random(1);
-        int[] colors = new int[SurfaceTile.CHUNK_PIXELS];
-        for (int slot = 0; slot < 64; slot++) {
-            for (int i = 0; i < colors.length; i++) {
-                colors[i] = random.nextInt();
-            }
-            tile.put(slot, colors);
+    public void migratesOldDetailedTilesWithoutShippingAnyOfTheirPreviewPixels() throws IOException {
+        byte[] legacy = oldTile(true);
+        assertThrows(IOException.class, () -> SurfaceTile.readNetwork(legacy));
+        var archive = SurfaceTile.read(new ByteArrayInputStream(legacy));
+        assertEquals(1 | Long.MIN_VALUE, archive.version().coverage());
+        assertEquals(Long.MIN_VALUE, archive.version().detailed());
+        assertFalse(archive.contains(0));
+
+        byte[] migrated = SurfaceTile.forNetwork(legacy);
+        var imported = SurfaceTile.readNetwork(migrated);
+        assertEquals(archive.version(), imported.version());
+        assertEquals(-17, imported.columns(63).height(255));
+        assertTrue(imported.columns(63).water(255));
+        assertEquals(SAND, imported.columns(63).block(255));
+        assertEquals(OASIS, imported.columns(63).biome(255));
+
+        try (var payload = new InflaterInputStream(new ByteArrayInputStream(migrated, 28, migrated.length - 28))) {
+            var expected = new ByteArrayOutputStream();
+            columns().write(new DataOutputStream(expected));
+            assertArrayEquals(expected.toByteArray(), payload.readAllBytes());
         }
-        ByteArrayOutputStream encoded = new ByteArrayOutputStream();
-        tile.write(encoded);
-        assertTrue(encoded.size() <= SurfaceTile.MAX_ENCODED_BYTES);
-        byte[] truncated = Arrays.copyOf(encoded.toByteArray(), encoded.size() - 17);
-        assertThrows(IOException.class, () -> SurfaceTile.read(new ByteArrayInputStream(truncated)));
     }
 
     @Test
-    public void preservesLegacyPixelsAndStreamsDetailOnlyToSupportedClients() throws IOException {
+    public void previewOnlyFilesAreBackfillHintsButNeverNetworkTiles() throws IOException {
+        byte[] legacy = oldTile(false);
+        var archive = SurfaceTile.read(new ByteArrayInputStream(legacy));
+        assertEquals(1 | Long.MIN_VALUE, archive.version().coverage());
+        assertEquals(0, archive.version().detailed());
+        assertFalse(archive.contains(0));
+        assertArrayEquals(new byte[0], SurfaceTile.forNetwork(legacy));
+        assertThrows(IOException.class, () -> SurfaceTile.readNetwork(legacy));
+        assertTrue(archive.putColumns(0, columns()));
+        assertEquals(1, SurfaceTile.readNetwork(encode(archive)).version().detailed());
+    }
+
+    @Test
+    public void fullDetailedTileFitsPacketAndTruncationFails() throws IOException {
         var tile = new SurfaceTile();
+        var random = new Random(1);
+        for (int slot = 0; slot < 64; slot++) {
+            var columns = new SurfaceColumns();
+            for (int i = 0; i < SurfaceTile.CHUNK_PIXELS; i++) {
+                columns.set(i, random.nextInt(4096) - 2048, random.nextBoolean(),
+                        new ResourceLocation("test", "block" + random.nextInt(1000)), OASIS);
+            }
+            tile.putColumns(slot, columns);
+        }
+        byte[] encoded = encode(tile);
+        assertTrue(encoded.length <= SurfaceTile.MAX_ENCODED_BYTES);
+        byte[] truncated = Arrays.copyOf(encoded, encoded.length - 17);
+        assertThrows(IOException.class, () -> SurfaceTile.readNetwork(truncated));
+    }
+
+    private static SurfaceColumns columns() {
         var columns = new SurfaceColumns();
-        var sand = new ResourceLocation("atum", "sand");
-        var oasis = new ResourceLocation("atum", "oasis");
-        int[] pixels = new int[SurfaceTile.CHUNK_PIXELS];
-        Arrays.fill(pixels, 0xff804020);
-        for (int i = 0; i < pixels.length; i++) columns.set(i, -17, i == 255, sand, oasis);
-        assertTrue(tile.put(0, pixels));
-        assertTrue(tile.put(63, pixels));
-        assertTrue(tile.putColumns(63, columns));
-        assertFalse(tile.putColumns(63, columns));
+        for (int i = 0; i < SurfaceTile.CHUNK_PIXELS; i++) columns.set(i, -17, i == 255, SAND, OASIS);
+        return columns;
+    }
 
-        var detailed = new ByteArrayOutputStream();
-        tile.write(detailed);
-        var copy = SurfaceTile.read(new ByteArrayInputStream(detailed.toByteArray()));
-        assertEquals(tile.version(), copy.version());
-        assertEquals(Long.MIN_VALUE, copy.version().detailed());
-        assertNull(copy.columns(0));
-        assertEquals(-17, copy.columns(63).height(255));
-        assertTrue(copy.columns(63).water(255));
-        assertEquals(sand, copy.columns(63).block(255));
-        assertEquals(oasis, copy.columns(63).biome(255));
+    private static byte[] encode(SurfaceTile tile) throws IOException {
+        var output = new ByteArrayOutputStream();
+        tile.write(output);
+        return output.toByteArray();
+    }
 
-        var legacy = new ByteArrayOutputStream();
-        tile.write(legacy, false);
-        var preview = SurfaceTile.read(new ByteArrayInputStream(legacy.toByteArray()));
-        assertEquals(tile.version().streamRevision(false), preview.version().revision());
-        assertNotEquals(tile.version().streamRevision(true), preview.version().revision());
-        assertEquals(0, preview.version().detailed());
-        assertEquals(copy.pixel(63, 15, 15), preview.pixel(63, 15, 15));
+    private static byte[] oldTile(boolean withColumns) throws IOException {
+        var output = new ByteArrayOutputStream();
+        var header = new DataOutputStream(output);
+        header.writeInt(withColumns ? 0x41534d02 : 0x41534d01);
+        header.writeLong(7);
+        header.writeLong(1 | Long.MIN_VALUE);
+        if (withColumns) header.writeLong(Long.MIN_VALUE);
+        try (var data = new DataOutputStream(new DeflaterOutputStream(output))) {
+            for (int i = 0; i < 2 * SurfaceTile.CHUNK_PIXELS; i++) data.writeInt(0xff804020);
+            if (withColumns) {
+                data.writeShort(2);
+                data.writeUTF(SAND.toString());
+                data.writeUTF(OASIS.toString());
+                for (int i = 0; i < SurfaceTile.CHUNK_PIXELS; i++) {
+                    data.writeShort((-17 & 0x7fff) | (i == 255 ? 0x8000 : 0));
+                    data.writeShort(0);
+                    data.writeShort(1);
+                }
+            }
+        }
+        return output.toByteArray();
     }
 }

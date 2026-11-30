@@ -66,23 +66,11 @@ public class FullscreenMapAnimationTest {
     }
 
     @Test
-    public void onlyFirstUploadsFadeAndPreviousUploadsStayOpaque() {
-        var fades = new MapTileFades();
-        int[] alphas = new int[MapTileFades.CHUNK_COUNT];
-        fades.uploaded(index -> index == 0, false, 0);
-        fades.uploaded(index -> index <= 1, true, 25);
-        assertTrue(fades.fillAlphas(alphas, 25));
-        assertEquals(255, alphas[0]);
-        assertEquals(0, alphas[1]);
-
-        fades.uploaded(index -> index <= 2, true, 250_000_025);
-        assertTrue(fades.fillAlphas(alphas, 250_000_025));
-        assertTrue(alphas[1] > 190 && alphas[1] < 255);
-        assertEquals(0, alphas[2]);
-
-        assertFalse(fades.fillAlphas(alphas, 1_250_000_025));
-        fades.releaseImage();
-        fades.uploaded(index -> index <= 2, true, 2_000_000_025);
-        assertFalse(fades.fillAlphas(alphas, 2_000_000_025));
+    public void terrainCrossfadeHasStableEndpoints() {
+        assertEquals(0F, MapTerrainTransition.progress(-1), 0);
+        assertEquals(0F, MapTerrainTransition.progress(0), 0);
+        assertEquals(0.5F, MapTerrainTransition.progress(90_000_000), 0.00001);
+        assertEquals(1F, MapTerrainTransition.progress(180_000_000), 0);
+        assertEquals(1F, MapTerrainTransition.progress(300_000_000), 0);
     }
 }

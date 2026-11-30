@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.ftbchunks;
 
+import art.arcane.auram.client.MinimapFeather;
 import art.arcane.auram.client.MinimapTerrainUpload;
 import art.arcane.auram.client.MinimapZoom;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -7,6 +8,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.platform.TextureUtil;
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.ftb.mods.ftbchunks.client.FTBChunksClient;
 import dev.ftb.mods.ftbchunks.client.FTBChunksClientConfig;
 import dev.ftb.mods.ftbchunks.client.map.MapDimension;
@@ -41,6 +43,8 @@ abstract class MinimapZoomMixin {
     @Unique private int auram$textureChunks = MinimapZoom.STOCK_TEXTURE_CHUNKS;
     @Unique private static final long AURAM$UPLOAD_PERIOD = 200_000_000L;
     @Unique private long auram$lastUpload;
+    @Unique private int auram$resizeTexture = -1;
+    @Unique private int auram$uploadedSpan = MinimapZoom.STOCK_TEXTURE_CHUNKS;
     @Unique private WeakReference<ClientLevel> auram$uploadedLevel = new WeakReference<>(null);
     @Unique private WeakReference<MapDimension> auram$uploadedDimension = new WeakReference<>(null);
 
@@ -78,12 +82,12 @@ abstract class MinimapZoomMixin {
         if (chunks != auram$textureChunks) {
             auram$textureChunks = chunks;
             if (minimapTextureId != -1) {
-                TextureUtil.releaseTextureId(minimapTextureId);
+                auram$resizeTexture = minimapTextureId;
                 // FTB allocates a new texture and queues its full upload immediately below.
                 minimapTextureId = -1;
             }
         }
-        if (minimapTextureId == -1) auram$uploadedLevel.clear();
+        if (minimapTextureId == -1 && auram$resizeTexture == -1) auram$uploadedLevel.clear();
     }
 
     @ModifyExpressionValue(method = "renderHud", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
@@ -94,20 +98,38 @@ abstract class MinimapZoomMixin {
                                          @Local(name = "zoom0") float zoom, @Local(name = "minimapBlur") boolean blur) {
         var level = Minecraft.getInstance().level;
         boolean freshTexture = auram$uploadedLevel.get() != level || auram$uploadedDimension.get() != dimension;
-        if (!scheduled && !freshTexture) return false;
+        if (!scheduled && !freshTexture && auram$resizeTexture == -1) return false;
 
         long now = System.nanoTime();
-        if (!freshTexture && now - auram$lastUpload < AURAM$UPLOAD_PERIOD
+        if (!freshTexture && auram$resizeTexture == -1 && now - auram$lastUpload < AURAM$UPLOAD_PERIOD
                 && auram$coversTerrain(playerX, playerZ, zoom)) {
             // Keep FTB's dirty flag set until the next upload.
             return false;
         }
 
         updateMinimapScheduled = false;
+        int previous = auram$resizeTexture;
+        auram$resizeTexture = -1;
+        if (MinimapFeather.isLoaded()) {
+            if (freshTexture && previous != -1) {
+                TextureUtil.releaseTextureId(previous);
+                previous = -1;
+            } else if (!freshTexture && previous == -1) {
+                previous = minimapTextureId;
+                int side = auram$textureChunks * 16;
+                minimapTextureId = ((FTBChunksClient) (Object) this).generateTextureId(side, side);
+            }
+            MinimapTerrainUpload.fadeFrom(previous, currentPlayerChunkX, currentPlayerChunkZ, auram$uploadedSpan,
+                    chunkX, chunkZ, auram$textureChunks, now);
+        } else if (previous != -1) {
+            TextureUtil.releaseTextureId(previous);
+        }
+        RenderSystem.bindTextureForSetup(minimapTextureId);
         MinimapTerrainUpload.upload(dimension, chunkX, chunkZ, auram$textureChunks, blur);
         currentPlayerChunkX = chunkX;
         currentPlayerChunkZ = chunkZ;
         auram$lastUpload = now;
+        auram$uploadedSpan = auram$textureChunks;
         if (freshTexture) {
             auram$uploadedLevel = new WeakReference<>(level);
             auram$uploadedDimension = new WeakReference<>(dimension);

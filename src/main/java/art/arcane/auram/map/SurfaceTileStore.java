@@ -8,8 +8,6 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import org.slf4j.Logger;
 
 import java.io.BufferedInputStream;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -45,9 +43,8 @@ final class SurfaceTileStore implements AutoCloseable {
     private volatile boolean stopping;
     private volatile UUID worldId;
     private final AtomicBoolean captureWarning = new AtomicBoolean();
-    private final AtomicBoolean columnsWarning = new AtomicBoolean();
 
-    private record Work(SurfaceTile.Key key, int slot, SurfaceSnapshot snapshot, SurfaceColumns columns, boolean refresh) {}
+    private record Work(SurfaceTile.Key key, int slot, SurfaceColumns columns, boolean refresh) {}
 
     SurfaceTileStore(Path root) {
         this.root = root;
@@ -73,17 +70,9 @@ final class SurfaceTileStore implements AutoCloseable {
         }
 
         try {
-            var snapshot = SurfaceSnapshot.capture(level, chunk);
-            SurfaceColumns columns = null;
-            try {
-                columns = SurfaceColumns.capture(chunk, level.dimensionType().hasCeiling(),
-                        level.dimensionType().logicalHeight(), snapshot);
-            } catch (RuntimeException ex) {
-                if (columnsWarning.compareAndSet(false, true)) {
-                    LOGGER.warn("Could not capture map terrain columns at {} in {}", pos, key.dimension(), ex);
-                }
-            }
-            snapshots.add(new Work(key, slot, snapshot, columns, refresh));
+            var columns = SurfaceColumns.capture(chunk, level.dimensionType().hasCeiling(),
+                    level.dimensionType().logicalHeight());
+            snapshots.add(new Work(key, slot, columns, refresh));
             LockSupport.unpark(worker);
             return true;
         } catch (RuntimeException ex) {
@@ -98,7 +87,7 @@ final class SurfaceTileStore implements AutoCloseable {
     boolean backfill(SurfaceTile.Key key, int slot, SurfaceColumns columns) {
         if (DimensionMapPolicy.blocked(key.dimension())) return true;
         if (stopping || !snapshotSlots.tryAcquire()) return false;
-        snapshots.add(new Work(key, slot, null, columns, false));
+        snapshots.add(new Work(key, slot, columns, false));
         LockSupport.unpark(worker);
         return true;
     }
@@ -139,12 +128,7 @@ final class SurfaceTileStore implements AutoCloseable {
                 }
             }
         }
-        boolean changed = work.snapshot != null && (work.refresh || !tile.contains(work.slot))
-                && tile.put(work.slot, work.snapshot.render());
-        if (work.columns != null && (work.refresh || tile.columns(work.slot) == null)) {
-            changed |= tile.putColumns(work.slot, work.columns);
-        }
-        if (changed) {
+        if ((work.refresh || !tile.contains(work.slot)) && tile.putColumns(work.slot, work.columns)) {
             dirty.put(work.key, tile);
         }
         recent.put(work.key, tile);
@@ -199,18 +183,15 @@ final class SurfaceTileStore implements AutoCloseable {
         return published.get(key);
     }
 
-    byte[] encodedTile(SurfaceTile.Key key, boolean includeDetails) throws IOException {
+    byte[] encodedTile(SurfaceTile.Key key) throws IOException {
         try (var input = Files.newInputStream(path(key))) {
             byte[] encoded = input.readNBytes(SurfaceTile.MAX_ENCODED_BYTES + 1);
             if (encoded.length > SurfaceTile.MAX_ENCODED_BYTES) {
                 throw new IOException("Oversized surface tile");
             }
-            if (includeDetails || SurfaceTile.readVersion(new ByteArrayInputStream(encoded)).detailed() == 0) {
-                return encoded;
-            }
-            var legacy = new ByteArrayOutputStream();
-            SurfaceTile.read(new ByteArrayInputStream(encoded)).write(legacy, false);
-            return legacy.toByteArray();
+            byte[] network = SurfaceTile.forNetwork(encoded);
+            if (network.length > SurfaceTile.MAX_ENCODED_BYTES) throw new IOException("Oversized surface tile");
+            return network;
         }
     }
 
@@ -238,7 +219,7 @@ final class SurfaceTileStore implements AutoCloseable {
     List<Entry> available(ResourceLocation dimension, int centerX, int centerZ) {
         List<Entry> entries = new ArrayList<>();
         published.forEach((key, version) -> {
-            if (key.dimension().equals(dimension)) {
+            if (key.dimension().equals(dimension) && version.detailed() != 0) {
                 entries.add(new Entry(key, version));
             }
         });
