@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = "me.cortex.voxy.client.config.VoxyConfig", remap = false)
 abstract class ZeroVoxyRenderMixin {
-    @Inject(method = "isRenderingEnabled", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "isRenderingEnabled(Lnet/minecraft/resources/ResourceLocation;)Z", at = @At("HEAD"), cancellable = true)
     private void auram$disableZeroVoxyRendering(ResourceLocation dimension, CallbackInfoReturnable<Boolean> cir) {
         if (ZeroDimension.ID.equals(dimension)) cir.setReturnValue(false);
     }
