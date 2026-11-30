@@ -640,6 +640,7 @@
     "dreamtinker.ScatterReplaceOreMixin",
     "relics.FluidCollisionMixin",
     "immersiveweathering.BlockGrowthFastPathMixin",
+    "immersiveweathering.FluidGeneratorReadinessMixin",
     "immersiveweathering.SnowGrowthMixin",
     "immersiveweathering.LeafPileBlockMixin",
     "immersiveweathering.LeafPileSpeedMixin",

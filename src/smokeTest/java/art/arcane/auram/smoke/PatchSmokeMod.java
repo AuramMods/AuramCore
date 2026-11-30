@@ -123,6 +123,11 @@ public final class PatchSmokeMod {
                 Files.writeString(Path.of("auram-" + mode + "-pass.txt"), "PASS fluid behavior and chunk readiness checks\n");
                 return;
             }
+            if (smokeMode.equals("weatheringfluid") || smokeMode.equals("weatheringfluidreference")) {
+                WeatheringFluidSmoke.run(event.getServer().overworld(), smokeMode.equals("weatheringfluidreference"));
+                Files.writeString(Path.of("auram-" + smokeMode + "-pass.txt"), "PASS fluid chunk readiness\n");
+                return;
+            }
             if (smokeMode.equals("midnighttarget") || smokeMode.equals("midnighttargetreference")) {
                 MidnightTargetSmoke.run(event.getServer().overworld(), smokeMode.equals("midnighttargetreference"));
                 Files.writeString(Path.of("auram-" + smokeMode + "-pass.txt"),
