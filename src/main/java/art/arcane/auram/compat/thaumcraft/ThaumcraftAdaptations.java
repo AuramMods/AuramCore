@@ -39,13 +39,13 @@ public final class ThaumcraftAdaptations {
                 "See the aura and hidden details normally shown by Goggles of Revealing.",
                 "Discover your first vis crystal.",
                 "Revealing overlays",
-                "Revealing overlays, discovery scans, and a 30% catch-up batch every minute"),
+                "Revealing overlays, discovery scans, and a 60% catch-up batch every minute"),
         FORTITUDE("deep_fortitude", "Deep Fortitude", "shield",
                 "Resist incoming Warp and recover from temporary Warp faster.",
                 "Experience Warp firsthand.",
-                "10% less incoming Warp and 17% faster temporary Warp decay",
                 "20% less incoming Warp and 33% faster temporary Warp decay",
-                "30% less incoming Warp and 50% faster temporary Warp decay"),
+                "40% less incoming Warp and 67% faster temporary Warp decay",
+                "60% less incoming Warp and 100% faster temporary Warp decay"),
         STEADY_HAND("steady_hand", "Steady Hand", "amethyst_shard",
                 "Steady the Runic Matrix when you personally start an infusion.",
                 "Successfully complete an infusion.",
@@ -57,7 +57,7 @@ public final class ThaumcraftAdaptations {
         CONSERVATION("primal_conservation", "Primal Conservation", "blaze_rod",
                 "Recover a small share of the vis used by a successful non-combat wand cast.",
                 "Build a Recharge Pedestal.",
-                "5% refund, 10-second cooldown", "8% refund, 8-second cooldown", "12% refund, 6-second cooldown"),
+                "Up to 10% refund, 10-second cooldown", "Up to 16% refund, 8-second cooldown", "Up to 24% refund, 6-second cooldown"),
         FOREMAN("golem_foreman", "Golem Foreman", "bell",
                 "Hold a golem bell and look at your golem to inspect the first blocked step of its route.",
                 "Complete Golem Logistics.",
@@ -175,13 +175,13 @@ public final class ThaumcraftAdaptations {
         int rank = rank(player, Ability.FORTITUDE);
         if (rank == 0) return amount;
         String key = "warp_discount_" + type.name();
-        return amount - accrue(player, key, (long) amount * rank, 10);
+        return amount - accrue(player, key, (long) amount * rank * 2, 10);
     }
 
     public static int temporaryDecay(ServerPlayer player, int amount) {
         if (amount != -1 || WarpHelper.getWarp(player).get(WarpType.TEMPORARY) <= 1) return amount;
         int rank = rank(player, Ability.FORTITUDE);
-        return rank == 0 ? amount : amount - accrue(player, "warp_decay", rank, 6);
+        return rank == 0 ? amount : amount - accrue(player, "warp_decay", rank * 2L, 6);
     }
 
     private static int accrue(ServerPlayer player, String key, long numerator, int denominator) {

@@ -31,17 +31,17 @@ public final class NuclearAdaptations {
 
     public enum Perk {
         PROCESSOR("processor_calibration", "Processor Calibration", "manufactory", "shop/process",
-                "Complete a powered processor batch with a locally loaded input.", "%d%% of stock FE for your locally loaded processor batches", 94, 87, 80),
+                "Complete a powered processor batch with a locally loaded input.", "%d%% of stock FE for your locally loaded processor batches", 88, 74, 60),
         FURNACE("sustained_heat", "Sustained Heat", "nuclear_furnace", "shop/furnace",
-                "Complete or collect a genuine Nuclear Furnace smelt.", "%d%% of the usual burn duration on personally loaded fuel", 110, 120, 132),
+                "Complete or collect a genuine Nuclear Furnace smelt.", "%d%% of the usual burn duration on personally loaded fuel", 120, 140, 164),
         SHIELD("shield_fit", "Shield Fit", "chest_hazmat", "field/shield",
-                "Equip effective protection after taking a Geiger reading.", "%d%% of positive equipped radiation resistance", 108, 116, 125),
+                "Equip effective protection after taking a Geiger reading.", "%d%% of positive equipped radiation resistance", 116, 132, 150),
         MEDICINE("field_medicine", "Field Medicine", "radaway", "field/treat",
-                "Use RadAway while carrying a measurable dose.", "%d%% of the native dose removal rate from RadAway", 110, 125, 145),
+                "Use RadAway while carrying a measurable dose.", "%d%% of the native dose removal rate from RadAway", 120, 150, 190),
         SCRUBBER("filter_tuning", "Filter Tuning", "radiation_scrubber", "field/scrub",
-                "Complete a paid Radiation Scrubber batch using your own media.", "%d%% of the usual FE for your Scrubber batch", 95, 90, 85),
+                "Complete a paid Radiation Scrubber batch using your own media.", "%d%% of the usual FE for your Scrubber batch", 90, 80, 70),
         STRIDE("wasteland_surefoot", "Wasteland Surefoot", "wasteland_earth", "field/wasteland",
-                "Enter NuclearCraft's Wasteland.", "+%d%% movement speed in the Wasteland", 4, 8, 12);
+                "Enter NuclearCraft's Wasteland.", "+%d%% movement speed in the Wasteland", 8, 16, 24);
 
         private final Id id;
         private final String name;

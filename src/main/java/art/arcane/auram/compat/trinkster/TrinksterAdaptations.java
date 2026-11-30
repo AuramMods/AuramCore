@@ -25,13 +25,13 @@ public final class TrinksterAdaptations {
 
     public enum Perk {
         ESSENCE("essence_eye", "Essence Eye", "skeleton_essence", "loot/essence",
-                "Earn a real Fancy Trinkets essence from your own mob loot.", "%d%% of the original Fancy Trinkets essence roll chance", 108, 115, 122),
+                "Earn a real Fancy Trinkets essence from your own mob loot.", "%d%% of the original Fancy Trinkets essence roll chance", 116, 130, 144),
         REFORGE("reforge_recovery", "Reforge Recovery", "experience_crafter", "bench/reforge_paid",
-                "Complete an Experience Crafter reforge that consumed stored experience.", "Retain %d%% of the reserve consumed on a real reforge", 7, 12, 18),
+                "Complete an Experience Crafter reforge that consumed stored experience.", "Retain %d%% of the reserve consumed on a real reforge", 14, 24, 36),
         WARD("ward_polish", "Ward Polish", "gold_ring", "effects/ward",
-                "Use an active Fancy Trinkets ward to reduce real damage.", "%d%% of the remaining damage after a partial Fancy Trinkets ward", 92, 85, 78),
+                "Use an active Fancy Trinkets ward to reduce real damage.", "%d%% of the remaining damage after a partial Fancy Trinkets ward", 84, 70, 56),
         WARP("warp_attunement", "Warp Attunement", "blue_pearl", "effects/warp",
-                "Successfully move using an equipped Fancy Trinkets Warp Pearl.", "%d%% of the native Warp Pearl range", 105, 110, 115),
+                "Successfully move using an equipped Fancy Trinkets Warp Pearl.", "%d%% of the native Warp Pearl range", 110, 120, 130),
         GROW("growth_tending", "Growth Tending", "charm1", "effects/growth",
                 "Advance a crop through a worn Charm of Growth.", "%d additional samples in the stock Charm of Growth area", 1, 2, 3);
 

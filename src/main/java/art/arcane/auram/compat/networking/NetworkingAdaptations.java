@@ -25,17 +25,17 @@ public final class NetworkingAdaptations {
 
     public enum Perk {
         CHARGE("charge_control", "Charge Control", "charger", "charger/work",
-                "Pay for a charge or complete a conversion through a Charger you placed.", "Owned Chargers charge tools %d%% faster", 15, 30, 50),
+                "Pay for a charge or complete a conversion through a Charger you placed.", "Owned Chargers charge tools %d%% faster", 30, 60, 100),
         INSCRIBE("inscriber_efficiency", "Inscriber Efficiency", "inscriber", "inscriber/work",
-                "Complete a real recipe in an Inscriber you placed.", "Owned Inscribers use %d%% less AE per step", 10, 20, 30),
+                "Complete a real recipe in an Inscriber you placed.", "Owned Inscribers use %d%% less AE per step", 20, 40, 60),
         BUS("bus_scheduling", "Bus Scheduling", "import_bus", "bus/transfer",
                 "Move real stock through an ME Bus you placed.", "Owned ME Buses can run %d additional operations per work cycle", 1, 2, 3),
         MIGRATE("cell_migration", "Cell Migration", "io_port", "cell/migrate",
-                "Move stock between an ME cell and a grid using an IO Port you placed.", "Owned IO Ports have a %d%% larger stock transfer budget", 15, 30, 50),
+                "Move stock between an ME cell and a grid using an IO Port you placed.", "Owned IO Ports have a %d%% larger stock transfer budget", 30, 60, 100),
         ASSEMBLE("assembler_tuning", "Assembler Tuning", "molecular_assembler", "assembler/work",
-                "Produce an actual output on a Molecular Assembler you placed.", "Owned Molecular Assemblers can run %d%% more powered work per cycle", 20, 35, 50),
+                "Produce an actual output on a Molecular Assembler you placed.", "Owned Molecular Assemblers can run %d%% more powered work per cycle", 40, 70, 100),
         REACH("signal_reach", "Signal Reach", "wireless_access_point", "wireless/open",
-                "Open an active linked Wireless Terminal within range.", "Linked wireless points have %d%% more range for your terminal", 20, 35, 50);
+                "Open an active linked Wireless Terminal within range.", "Linked wireless points have %d%% more range for your terminal", 40, 70, 100);
 
         private final Id id;
         private final String name;

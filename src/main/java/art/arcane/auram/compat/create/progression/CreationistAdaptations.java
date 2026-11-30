@@ -26,25 +26,25 @@ public final class CreationistAdaptations {
     private enum Perk {
         MILL("millstone_clock", "Millstone Clock", "millstone", "work/mill",
                 "Produce a genuine Millstone result. Your owned mills spend less time on future recipes.",
-                "%d%% less time on paid Millstone recipes", 8),
+                "%d%% less time on paid Millstone recipes", 16),
         MIX("mixer_dwell", "Mixer Dwell", "mechanical_mixer", "work/mix",
                 "Finish a Basin recipe with a powered Mixer. Your Mixer spends less time stirring each later batch.",
-                "%d%% shorter Mixer dwell after reaching the Basin", 10),
+                "%d%% shorter Mixer dwell after reaching the Basin", 20),
         SPOUT("spout_metering", "Spout Metering", "spout", "fluid/fill",
                 "Fill an item with a supplied Spout. Save some liquid after each later fill.",
-                "Recover %d%% of the liquid spent on an item fill", 5),
+                "Recover %d%% of the liquid spent on an item fill", 10),
         DISPATCH("dispatch_clock", "Dispatch Clock", "packager", "freight/pack",
                 "Pack real stock in a Packager. Owned standalone redstone dispatches reset more quickly.",
                 "%d fewer cooldown ticks after forming a redstone package", 4),
         AIR("air_metering", "Air Metering", "copper_backtank", "gear/air",
                 "Use a charged Backtank underwater or with an air-powered tool. Reduce its future air cost.",
-                "%d%% less air spent for a native Backtank charge", 10),
+                "%d%% less air spent for a native Backtank charge", 20),
         TRAIN("rail_stoker", "Rail Stoker", "track_station", "rail/fuel",
                 "Run a train on real fuel from its mounted storage. Future fuel lasts longer in trains you own.",
-                "%d%% more powered ticks per consumed train fuel", 8),
+                "%d%% more powered ticks per consumed train fuel", 16),
         PRINT("printer_cadence", "Printer Cadence", "schematicannon", "build/paid_shot",
                 "Build from a deployed schematic using your Schematicannon and real materials. Reduce its delay.",
-                "%d%% less shot delay on a paid Schematicannon build", 10);
+                "%d%% less shot delay on a paid Schematicannon build", 20);
 
         final Id id;
         final String name;

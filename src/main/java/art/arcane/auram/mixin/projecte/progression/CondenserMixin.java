@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.At;
 abstract class CondenserMixin {
     @Shadow(remap = false) protected abstract boolean hasSpace();
     @Unique private int auram$successfulPushes;
-    @Unique private int auram$operationsSinceExtra;
+    @Unique private int auram$cycleCredit;
     @Unique private long auram$lastExtra = Long.MIN_VALUE;
     @Unique private long auram$lastReward = Long.MIN_VALUE;
 
@@ -32,13 +32,13 @@ abstract class CondenserMixin {
                 || machine.requiredEmc <= 0 || before == state.auram$successfulPushes) return;
         int threshold = EquivalenceAdaptations.benefit(EquivalenceProgress.owner(machine), EquivalenceAdaptations.Perk.STEP);
         if (threshold == 0) {
-            state.auram$operationsSinceExtra = 0;
+            state.auram$cycleCredit = 0;
             return;
         }
-        state.auram$operationsSinceExtra = Math.min(threshold, state.auram$operationsSinceExtra + 1);
+        if (state.auram$cycleCredit < threshold) state.auram$cycleCredit += 2;
         long tick = machine.getLevel().getGameTime();
-        if (state.auram$operationsSinceExtra == threshold && state.auram$lastExtra != tick && state.hasSpace()) {
-            state.auram$operationsSinceExtra = 0;
+        if (state.auram$cycleCredit >= threshold && state.auram$lastExtra != tick && state.hasSpace()) {
+            state.auram$cycleCredit %= threshold;
             state.auram$lastExtra = tick;
             original.call(machine);
         }

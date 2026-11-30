@@ -27,17 +27,17 @@ public final class NaturistAdaptations {
 
     public enum Perk {
         GRAFT("deft_grafting", "Deft Grafting", "gold_fiber", "gold/harvest",
-                "Harvest fully mature Golden Leaves.", "Save Brilliant Fiber on %d%% of real grafts", 10, 20, 30),
+                "Harvest fully mature Golden Leaves.", "Save Brilliant Fiber on %d%% of real grafts", 20, 40, 60),
         RHYTHM("ritual_rhythm", "Ritual Rhythm", "wood_stand", "ritual/completed",
                 "Finish an owned Ritual of the Forest.", "Advance the native ritual by %d progress each pulse", 6, 7, 8),
         INFUSION("measured_infusion", "Measured Infusion", "nature_altar", "infusion/completed",
-                "Complete a paid recipe in an owned Natural Altar.", "Save %d%% of each paid altar recipe debit", 5, 10, 15),
+                "Complete a paid recipe in an owned Natural Altar.", "Save %d%% of each paid altar recipe debit", 10, 20, 30),
         CACHE("cache_conduit", "Cache Conduit", "aura_cache", "storage/charged",
                 "Charge a portable container in an owned Altar.", "Transfer up to %d Aura into storage each tick", 1250, 1500, 1750),
         BIRTHING("tender_birthing", "Tender Birthing", "animal_spawner", "devices/birth",
-                "Complete a paid native Altar of Birthing spawn.", "Save %d%% of each birthing debit", 5, 10, 15),
+                "Complete a paid native Altar of Birthing spawn.", "Save %d%% of each birthing debit", 10, 20, 30),
         CURRENT("green_current", "Green Current", "rf_converter", "devices/fe_output",
-                "Deliver genuine Forge Energy from an owned Energetic Aura Forge.", "Save %d%% of the native Aura generation debit", 5, 10, 15);
+                "Deliver genuine Forge Energy from an owned Energetic Aura Forge.", "Save %d%% of the native Aura generation debit", 10, 20, 30);
 
         private final Id id;
         private final String name;

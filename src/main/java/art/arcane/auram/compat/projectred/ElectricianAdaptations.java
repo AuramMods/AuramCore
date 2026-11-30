@@ -27,7 +27,7 @@ public final class ElectricianAdaptations {
     public enum Perk {
         SERVICE("tool_service", "Tool Service", "projectred_core:screwdriver", "tool/adjusted",
                 "Adjust a working gate or orientable machine with a screwdriver.",
-                "%d%% chance to save one use of a Project Red screwdriver", 15, 25, 35),
+                "%d%% chance to save one use of a Project Red screwdriver", 30, 50, 70),
         SURVEY("grid_surveyor", "Grid Surveyor", "projectred_core:multimeter", "meter/circuit",
                 "Install a Project Red wire and use a Multimeter on a real circuit.",
                 "Bundled strengths, plus orientation at II and volts/current at III", 1, 2, 3),
@@ -39,7 +39,7 @@ public final class ElectricianAdaptations {
                 "%d W drawn per powered plotting tick", 90, 82, 75),
         ETCH("wafer_quality", "Wafer Quality", "projectred_fabrication:rough_silicon_wafer", "ic/die",
                 "Collect a working die produced by the Lithography Table.",
-                "%d%% defect chance per candidate on a rough wafer", 45, 40, 35),
+                "%d%% defect chance per candidate on a rough wafer", 40, 30, 20),
         PACKAGE("packaging_rhythm", "Packaging Rhythm", "projectred_fabrication:packaging_table", "ic/packaged",
                 "Collect a tested design packaged as a Fabricated Gate.",
                 "%d powered ticks to package a gate", 360, 328, 300);

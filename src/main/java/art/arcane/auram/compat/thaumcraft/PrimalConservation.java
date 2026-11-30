@@ -17,7 +17,7 @@ public final class PrimalConservation {
     private static final Set<String> UTILITY_EFFECTS = Set.of("break", "exchange", "harvest", "ward", "blink");
     private static final Set<String> UTILITY_DELIVERY = Set.of("ray", "projectile", "self", "architect");
     private static final Set<String> UTILITY_MODIFIERS = Set.of("stat", "scatter", "fan", "echo");
-    private static final int[] REFUND_PERCENT = {0, 5, 8, 12};
+    private static final int[] REFUND_PERCENT = {0, 10, 16, 24};
     private static final int[] PER_ASPECT_CAP = {0, 20, 30, 40};
     private static final String COOLDOWN = "conservation_next";
 

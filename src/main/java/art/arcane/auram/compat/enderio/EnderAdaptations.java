@@ -27,22 +27,22 @@ public final class EnderAdaptations {
     public enum Ability {
         DRAFT("furnace_draft", "Furnace Draft", "stirling_generator", "generation",
                 "Burn fuel in your Stirling Generator. Fuel lasts longer in generators you own while you are online.",
-                8, "+%d%% fuel burn duration"),
+                16, "+%d%% fuel burn duration"),
         ALLOY("crucible_control", "Crucible Control", "conductive_alloy_ingot", "operation/alloy_smelter",
                 "Finish a batch in your Alloy Smelter. Its recipes cost less FE while you are online.",
-                5, "%d%% less Alloy Smelter energy per job"),
+                10, "%d%% less Alloy Smelter energy per job"),
         MILL("balanced_rotor", "Balanced Rotor", "conductive_alloy_grinding_ball", "operation/sag_mill",
                 "Finish a batch in your SAG Mill. Your milling jobs cost less FE while you are online.",
-                5, "%d%% less SAG Mill energy per job"),
+                10, "%d%% less SAG Mill energy per job"),
         VAT("culture_clock", "Culture Clock", "vat", "operation/vat",
                 "Finish fermenting a fluid in your VAT. Batches in your VAT finish sooner while you are online.",
-                8, "%d%% shorter VAT batch time"),
+                16, "%d%% shorter VAT batch time"),
         BINDER("soul_impedance", "Soul Impedance", "ender_crystal", "operation/soul_binder",
                 "Complete a Soul Binder recipe in your workshop. Its batches cost less FE while you are online.",
-                6, "%d%% less Soul Binder energy per job"),
+                12, "%d%% less Soul Binder energy per job"),
         SKY("storm_timing", "Storm Timing", "weather_crystal", "operation/weather_obelisk",
                 "Complete a weather change at your Weather Obelisk. It charges the next weather job faster while you are online.",
-                10, "%d%% shorter Weather Obelisk charge time");
+                20, "%d%% shorter Weather Obelisk charge time");
 
         final Id id;
         final String name;

@@ -27,22 +27,22 @@ public final class ThermodynamicsAdaptations {
     public enum Perk {
         PROCESS("calibrated_process", "Calibrated Process", "machine_frame", "batch/any", null,
                 "Finish a paid Thermal machine batch you operate.",
-                "Use %d%% less energy on positive-cost Thermal machine batches", 5, 10, 15),
+                "Use %d%% less energy on positive-cost Thermal machine batches", 10, 20, 30),
         HEAT("heat_recovery", "Heat Recovery", "dynamo_stirling", "generation/any", "thermal_expansion",
                 "Generate power with a Thermal Dynamo you operate.",
-                "Recover %d%% more energy from each accepted Dynamo fuel charge", 5, 10, 15),
+                "Recover %d%% more energy from each accepted Dynamo fuel charge", 10, 20, 30),
         DRIVE("lean_drive", "Lean Drive", "flux_drill", "tool/mined", "thermal_innovation",
                 "Spend RF mining an appropriate block with an Innovation tool.",
-                "Spend %d%% less RF when mining with the Fluxbore or Fluxsaw", 5, 10, 15),
+                "Spend %d%% less RF when mining with the Fluxbore or Fluxsaw", 10, 20, 30),
         WATER("water_steward", "Water Steward", "watering_can", "water/crops", "thermal_cultivation",
                 "Water a plot containing a Thermal crop.",
-                "Use %d%% less water on Thermal crops", 10, 20, 30),
+                "Use %d%% less water on Thermal crops", 20, 40, 60),
         PUMP("pump_tuning", "Pump Tuning", "servo_attachment", "fluid/any", "thermal_dynamics",
                 "Transfer fluid through a Servo or Turbo Servo on your Fluiduct.",
-                "Raise the working Servo's transfer budget by %d%%", 8, 16, 24),
+                "Raise the working Servo's transfer budget by %d%%", 16, 32, 48),
         AIR("submerged_reserve", "Submerged Reserve", "underwater_minecart", "cart/air", "thermal_locomotion",
                 "Receive a breath while riding a submerged Underwater Minecart.",
-                "Save %d%% of the cart's otherwise consumed air", 10, 20, 30);
+                "Save %d%% of the cart's otherwise consumed air", 20, 40, 60);
 
         private final Id id;
         private final String name;

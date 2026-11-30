@@ -32,10 +32,10 @@ public final class MekanistAdaptations {
     private enum Ability {
         WINDING("low_loss_winding", "Low-Loss Winding", "metallurgic_infuser", "work/infuse",
                 "Complete a paid Metallurgic Infuser batch. Infusers and infusing factories you own use less energy.",
-                5, "%d%% less energy for infusing"),
+                10, "%d%% less energy for infusing"),
         FEED("screened_feed", "Screened Feed", "enrichment_chamber", "work/enrich",
                 "Complete a powered Enrichment Chamber batch. Your enrichment cycles need fewer powered ticks.",
-                6, "%d%% fewer enrichment ticks"),
+                12, "%d%% fewer enrichment ticks"),
         MANIFOLD("parallel_manifold", "Parallel Manifold", "electrolytic_separator", "work/separate",
                 "Split a batch in your Electrolytic Separator. It can then process more operations with enough energy and tank room.",
                 1, "+%d possible separating operations per tick"),

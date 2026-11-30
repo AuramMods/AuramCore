@@ -29,13 +29,13 @@ public final class QuantumAdaptations {
         MINE("luminous_prospecting", "Luminous Prospecting", "quantum_ore", "mine/luminous",
                 "Mine Quantum Ore with a tool that releases experience.", "Quantum Ore drops %d more ordinary Minecraft experience", 1, 2, 3),
         IMPRINT("imprint_recovery", "Imprint Recovery", "observation_essence", "imprint",
-                "Craft a programmed observer-dependent or quantum block.", "Recover an essence on %d%% of completed face imprints", 15, 30, 45),
+                "Craft a programmed observer-dependent or quantum block.", "Recover an essence on %d%% of completed face imprints", 30, 60, 90),
         PAIR("resonant_pairing", "Resonant Pairing", "entanglement_essence", "pair",
-                "Craft a matched pair of qBlocks or Quantum Computers.", "Recover the essence on %d%% of completed pairs", 10, 20, 30),
+                "Craft a matched pair of qBlocks or Quantum Computers.", "Recover the essence on %d%% of completed pairs", 20, 40, 60),
         ICE("ice_salvage", "Ice Salvage", "coolant_cell", "coolant/refill",
-                "Refill a worn Coolant Cell with Blue Ice.", "Recover Blue Ice on %d%% of completed refills", 10, 20, 30),
+                "Refill a worn Coolant Cell with Blue Ice.", "Recover Blue Ice on %d%% of completed refills", 20, 40, 60),
         COOLANT("cryogenic_recovery", "Cryogenic Recovery", "quantum_computer", "swap/cargo",
-                "Energize stations and exchange actual cargo blocks.", "Preserve a charge on %d%% of completed cargo swaps", 10, 20, 30);
+                "Energize stations and exchange actual cargo blocks.", "Preserve a charge on %d%% of completed cargo swaps", 20, 40, 60);
 
         private final Id id;
         private final String name;

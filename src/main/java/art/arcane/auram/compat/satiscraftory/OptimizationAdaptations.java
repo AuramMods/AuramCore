@@ -25,15 +25,15 @@ public final class OptimizationAdaptations {
 
     public enum Perk {
         THERMAL("thermal_tuning", "Thermal Tuning", "smelter", "machine/smelter",
-                "Use a real owned Smelter recipe with accepted output.", "Save %d%% of the native RF for a paid smelt", 5, 10, 15),
+                "Use a real owned Smelter recipe with accepted output.", "Save %d%% of the native RF for a paid smelt", 10, 20, 30),
         EFFICIENT("efficient_assembly", "Efficient Assembly", "constructor", "machine/craft",
-                "Finish a paid recipe in a crafter you placed.", "Save %d%% of the native recipe power cost", 5, 10, 15),
+                "Finish a paid recipe in a crafter you placed.", "Save %d%% of the native recipe power cost", 10, 20, 30),
         STAGING("production_staging", "Production Staging", "assembler", "machine/multistage",
                 "Complete a recipe in your own Assembler or Manufacturer.", "Stage up to %d recipe batches per ingredient type", 3, 4, 5),
         SALVAGE("cargo_salvager", "Cargo Salvager", "conveyor_2", "belt/pickup",
                 "Pick up actual cargo from a live conveyor.", "Recover up to %d cargo units on a clean personal dismantle", 1, 2, 3),
         RELEASE("quick_release", "Quick Release", "conveyor_3", "belt/dismantle",
-                "Dismantle an actual placed conveyor by hand.", "Increase native conveyor dismantle progress by %d%%", 10, 20, 30),
+                "Dismantle an actual placed conveyor by hand.", "Increase native conveyor dismantle progress by %d%%", 20, 40, 60),
         READOUT("routing_readout", "Routing Readout", "smart_splitter", "route/smart",
                 "Run a paid item transfer through your Smart Splitter.", "Show routing information up to detail level %d", 1, 2, 3);
 

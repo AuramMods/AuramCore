@@ -35,22 +35,22 @@ public final class BloodMagicAdaptations {
     enum Ability {
         YIELD("crimson_yield", "Crimson Yield", "sacrificialdagger", "offering",
                 "Fill an altar with your own Sacrificial Knife to unlock this. Your offerings yield more Life Essence.",
-                10, "+%d%% Life Essence from your own offerings"),
+                20, "+%d%% Life Essence from your own offerings"),
         LAB("swift_brewing", "Swift Brewing", "alchemytable", "alchemy",
                 "Finish a recipe using your bound orb. Your funded Alchemy Table recipes and flasks finish faster.",
-                8, "%d%% shorter Alchemy Table crafts"),
+                16, "%d%% shorter Alchemy Table crafts"),
         SIGILS("sigil_frugality", "Sigil Frugality", "divinationsigil", "array",
                 "Complete an Alchemy Array. Pay less when a sigil uses your own Soul Network.",
-                5, "%d%% lower own-network sigil cost"),
+                10, "%d%% lower own-network sigil cost"),
         EDGE("sentient_edge", "Sentient Edge", "soulsword", "sentient_kill",
                 "Defeat a hostile mob with a Sentient Sword. Your Sentient Sword strikes hit hostile mobs harder.",
-                4, "+%d%% Sentient Sword damage against hostile mobs"),
+                8, "+%d%% Sentient Sword damage against hostile mobs"),
         LIVING("living_study", "Living Study", "livingplate", "living_trained",
                 "Train Living Armour firsthand. Its upgrades learn faster from your actions.",
-                10, "+%d%% Living Armour training experience"),
+                20, "+%d%% Living Armour training experience"),
         WARD("realm_ward", "Realm Ward", "minekey", "realm_combat",
                 "Defeat a hostile mob in the Demon Realm. Resist damage from its hostile mobs on later expeditions.",
-                5, "%d%% less damage from hostile mobs in the Demon Realm");
+                10, "%d%% less damage from hostile mobs in the Demon Realm");
 
         final Id id;
         final String name;

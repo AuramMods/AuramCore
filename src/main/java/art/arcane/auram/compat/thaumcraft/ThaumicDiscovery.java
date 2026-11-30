@@ -155,7 +155,7 @@ public final class ThaumicDiscovery {
         var eligible = ScanningManager.unscanned(player, unique.values());
         int size = eligible.size();
         if (size == 0) return 0;
-        int count = (int) ((size * 3L + 9L) / 10L);
+        int count = (int) ((size * 6L + 9L) / 10L);
         int start = Math.floorMod(cursor, size);
         var batch = new ArrayList<ScanTarget>(count);
         for (int i = 0; i < count; i++) batch.add(eligible.get((start + i) % size));

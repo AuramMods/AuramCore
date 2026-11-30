@@ -31,22 +31,22 @@ public final class ArsAdaptations {
     public enum Ability {
         MANA("mana_discipline", "Mana Discipline", "mana_cake", "cast",
                 "Complete a paid spell cast. Your natural mana recovery is quicker.",
-                5, "+%d%% natural mana recovery"),
+                10, "+%d%% natural mana recovery"),
         COOL("cool_casting", "Cool Casting", "mana_martini", "native_level_10",
                 "Reach native magic level 10. Your natural Burnout recovery quickens.",
-                8, "+%d%% natural Burnout recovery"),
+                16, "+%d%% natural Burnout recovery"),
         AIM("true_aim", "True Aim", "yellow_rune", "projectile_hit",
                 "Land a component through a Legacy spell projectile. Your spell projectiles travel faster.",
-                8, "+%d%% spell projectile speed"),
+                16, "+%d%% spell projectile speed"),
         HEAL("restorative_weave", "Restorative Weave", "pink_rune", "effect/heal",
                 "Restore missing health with Heal. Your Heal spell restores more health.",
-                5, "+%d%% health restored by Heal"),
+                10, "+%d%% health restored by Heal"),
         WARD("aegis_layer", "Aegis Layer", "mage_chestplate", "effect/shield",
                 "Activate the Shield component. While that effect is active on you, incoming damage is reduced.",
-                4, "%d%% less incoming damage while under Legacy's Shield effect"),
+                8, "%d%% less incoming damage while under Legacy's Shield effect"),
         GUARDIAN("elemental_instinct", "Elemental Instinct", "crystal_wrench", "guardian",
                 "Defeat a true Guardian. Your Legacy damage components hit Guardians harder.",
-                5, "+%d%% Legacy damage on Guardians");
+                10, "+%d%% Legacy damage on Guardians");
 
         final Id id;
         final String name;

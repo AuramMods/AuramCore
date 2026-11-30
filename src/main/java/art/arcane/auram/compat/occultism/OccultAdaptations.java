@@ -27,13 +27,13 @@ public final class OccultAdaptations {
         EMBER("ember_reader", "Ember Reader", "datura", "fire/convert",
                 "Convert a personally thrown ingredient in Spirit Fire.", "Earn %d ordinary XP from eligible later Spirit Fire conversions", 1, 2, 3),
         CHALK("chalk_keeper", "Chalk Keeper", "chalk_white", "chalk/mark",
-                "Draw a new pentacle mark with paid native Chalk.", "Save native chalk wear on %d%% of qualified strokes", 15, 30, 45),
+                "Draw a new pentacle mark with paid native Chalk.", "Save native chalk wear on %d%% of qualified strokes", 30, 60, 90),
         RITES("well_timed_rites", "Well-Timed Rites", "golden_sacrificial_bowl", "ritual/complete",
-                "Finish a fully paid native ritual.", "Shorten the casting cadence by %d%% on subsequent timed rituals", 10, 20, 30),
+                "Finish a fully paid native ritual.", "Shorten the casting cadence by %d%% on subsequent timed rituals", 20, 40, 60),
         CRUSHER("crusher_rapport", "Crusher Rapport", "book_of_binding_bound_foliot", "crusher/work",
-                "A crusher bound to you must pay an input and produce a result.", "Your crusher's existing work cycle is %d%% shorter", 10, 20, 30),
+                "A crusher bound to you must pay an input and produce a result.", "Your crusher's existing work cycle is %d%% shorter", 20, 40, 60),
         LAMP("lamp_steward", "Lamp Steward", "miner_foliot_unspecialized", "miner/output",
-                "Your placed Dimensional Mineshaft must accept a mined result.", "Save lamp wear on %d%% of operations that accepted output", 10, 20, 30),
+                "Your placed Dimensional Mineshaft must accept a mined result.", "Save lamp wear on %d%% of operations that accepted output", 20, 40, 60),
         TENDER("spirit_tender", "Spirit Tender", "demons_dream_essence", "spirit/heal",
                 "Heal a damaged supported spirit using a native reagent.", "A successful native offering restores %d extra health", 1, 2, 3);
 

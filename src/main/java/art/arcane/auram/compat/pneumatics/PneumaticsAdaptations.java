@@ -25,17 +25,17 @@ public final class PneumaticsAdaptations {
 
     public enum Perk {
         PUMP("pump_technique", "Pump Technique", "manual_compressor", "air/manual_cycle",
-                "Produce air from your own full Manual Compressor cycle.", "%d%% of the usual exhaustion per pump stroke", 90, 80, 70),
+                "Produce air from your own full Manual Compressor cycle.", "%d%% of the usual exhaustion per pump stroke", 80, 60, 40),
         UV("photolithography", "Photolithography", "uv_light_box", "circuit/exposed",
-                "Personally prepare or collect an exposed board at a UV Light Box.", "%d%% of each exposure interval on personally loaded boards", 90, 82, 75),
+                "Personally prepare or collect an exposed board at a UV Light Box.", "%d%% of each exposure interval on personally loaded boards", 80, 64, 50),
         COUPLER("charge_coupler", "Charge Coupler", "charging_station", "air/charged_item",
-                "Personally load and charge a tool at a Charging Station.", "%d%% of the normal transfer limit for personally slotted tools", 112, 125, 140),
+                "Personally load and charge a tool at a Charging Station.", "%d%% of the normal transfer limit for personally slotted tools", 124, 150, 180),
         DRILL("efficient_drill", "Efficient Drill", "jackhammer", "tools/drilled",
-                "Complete a paid native Jackhammer block break.", "%d%% of native air expenditure per completed Jackhammer action", 92, 84, 75),
+                "Complete a paid native Jackhammer block break.", "%d%% of native air expenditure per completed Jackhammer action", 84, 68, 50),
         BOOTS("boot_regulation", "Boot Regulation", "pneumatic_boots", "armor/lift",
-                "Start paid flight using a charged Jet Boots Upgrade.", "%d%% of the native lift air drain", 90, 82, 75),
+                "Start paid flight using a charged Jet Boots Upgrade.", "%d%% of the native lift air drain", 80, 64, 50),
         DRONE("propeller_trim", "Propeller Trim", "drone", "drone/export",
-                "Transfer items into a destination with a charged Drone that you own.", "Waive every %dth one-mL acceleration fee", 10, 5, 4);
+                "Transfer items into a destination with a charged Drone that you own.", "Waive two of every %d one-mL acceleration fees", 10, 5, 4);
 
         private final Id id;
         private final String name;

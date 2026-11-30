@@ -27,25 +27,25 @@ public final class WickedAdaptations {
     public enum Perk {
         BARK("bark_reader", "Bark Reader", "athame", "hedge/strip",
                 "Strip a suitable log with an Athame. Recover bark more often on future cuts.",
-                "+%d percentage points to bark recovery", 8),
+                "+%d percentage points to bark recovery", 16),
         BOTTLE("bottle_keeper", "Bottle Keeper", "aqua_cerate", "brew/bottled",
                 "Bottle a real Witch Cauldron brew. Beneficial timed effects last longer in future bottles.",
-                "+%d%% duration for beneficial timed brew effects", 8),
+                "+%d%% duration for beneficial timed brew effects", 16),
         CIRCLE("circle_economy", "Circle Economy", "golden_chalk", "circle/paid",
                 "Complete a paid glyph rite. Future rites use less altar energy.",
-                "%d%% less ME after the native familiar discount", 8),
+                "%d%% less ME after the native familiar discount", 16),
         SIGIL("sigil_engraving", "Sigil Engraving", "sentinel_sigil", "ward/sigil",
                 "Apply a native Sigil. Your newly placed finite sigils last for more uses.",
-                "+%d%% finite uses when applying a Sigil", 10),
+                "+%d%% finite uses when applying a Sigil", 20),
         OMEN("quick_omen", "Quick Omen", "crystal_ball", "signs/fortune",
                 "Receive an actual Crystal Ball fortune. Future fortunes arrive sooner.",
-                "%d%% shorter waiting time for a fortune", 10),
+                "%d%% shorter waiting time for a fortune", 20),
         INCENSE("long_incense", "Long Incense", "brazier", "signs/incense",
                 "Wake with a native incense effect. Future incense effects last longer.",
-                "+%d%% duration for incense received during sleep", 8),
+                "+%d%% duration for incense received during sleep", 16),
         PACT("lasting_pact", "Lasting Pact", "demonic_contract", "demon/contract",
                 "Sign a valid demon contract. Future bargains last longer.",
-                "+%d%% duration for both sides of a signed bargain", 10);
+                "+%d%% duration for both sides of a signed bargain", 20);
 
         final Id id;
         final String name;

@@ -52,13 +52,9 @@ public final class PneumaticsEquipment {
             PROPULSION.remove(drone);
             return cost;
         }
-        int current = PROPULSION.getOrDefault(drone, 0) + 1;
-        if (current >= interval) {
-            PROPULSION.put(drone, 0);
-            return 0;
-        }
-        PROPULSION.put(drone, current);
-        return cost;
+        int current = Math.min(PROPULSION.getOrDefault(drone, 0), interval - 1) + 2;
+        PROPULSION.put(drone, current % interval);
+        return current >= interval ? 0 : cost;
     }
 
     private static final class DrillResult {

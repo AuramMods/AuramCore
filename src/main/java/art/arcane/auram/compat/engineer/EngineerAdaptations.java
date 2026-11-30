@@ -25,17 +25,17 @@ public final class EngineerAdaptations {
 
     public enum Perk {
         WIRE("line_surveyor", "Line Surveyor", "wirecoil_copper", "wire/connection",
-                "Connect a real wire between two validated terminals.", "Your maximum wire span is %d%% longer", 10, 20, 30),
+                "Connect a real wire between two validated terminals.", "Your maximum wire span is %d%% longer", 20, 40, 60),
         COKE("coking_practice", "Coking Practice", "coal_coke", "work/coke_oven",
-                "Complete a batch in your Coke Oven.", "New batches in your Coke Oven take %d%% fewer working ticks", 10, 20, 30),
+                "Complete a batch in your Coke Oven.", "New batches in your Coke Oven take %d%% fewer working ticks", 20, 40, 60),
         CLOCHE("glasshouse_timing", "Glasshouse Timing", "cloche", "work/cloche",
-                "Grow a crop in your Garden Cloche.", "Each paid Cloche growth tick adds %d%% more progress", 15, 30, 45),
+                "Grow a crop in your Garden Cloche.", "Each paid Cloche growth tick adds %d%% more progress", 30, 60, 90),
         SAMPLE("survey_drill_economy", "Survey Drill Economy", "sample_drill", "survey/sample",
-                "Retrieve an actual Core Sample.", "Your Core Sample Drill uses %d%% less energy each work tick", 15, 25, 40),
+                "Retrieve an actual Core Sample.", "Your Core Sample Drill uses %d%% less energy each work tick", 30, 50, 80),
         CHARGE("charge_controller", "Charge Controller", "charging_station", "work/charging_station",
-                "Deliver power to equipment at your Charging Station.", "Your Charging Station requests %d%% more energy throughput", 15, 30, 50),
+                "Deliver power to equipment at your Charging Station.", "Your Charging Station requests %d%% more energy throughput", 30, 60, 100),
         DIESEL("diesel_metering", "Diesel Metering", "biodiesel_bucket", "work/diesel_generator",
-                "Run your Diesel Generator under an electrical load.", "Your Diesel Generator uses %d%% less fuel per paid draw", 10, 20, 30);
+                "Run your Diesel Generator under an electrical load.", "Your Diesel Generator uses %d%% less fuel per paid draw", 20, 40, 60);
 
         private final Id id;
         private final String name;

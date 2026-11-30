@@ -29,11 +29,11 @@ public final class EquivalenceAdaptations {
         DIVINING("deep_divining", "Deep Divining", "divining_rod_3", "survey/scan",
                 "Read a genuine result from a Divining Rod.", "Survey %d additional blocks along the selected face", 2, 4, 6),
         KLEIN("klein_calibration", "Klein Calibration", "klein_star_ein", "relay/charge_klein",
-                "Charge a Klein Star in a Relay you placed.", "Raise the Relay's Klein Star charging limit by %d%%", 10, 20, 30),
+                "Charge a Klein Star in a Relay you placed.", "Raise the Relay's Klein Star charging limit by %d%%", 20, 40, 60),
         HEAT("refined_heat", "Refined Heat", "dm_furnace", "furnace/smelt",
-                "Complete a smelting cycle in a Matter Furnace you placed.", "Get %d%% more burning time per solid fuel", 10, 20, 30),
+                "Complete a smelting cycle in a Matter Furnace you placed.", "Get %d%% more burning time per solid fuel", 20, 40, 60),
         STEP("stepped_condensation", "Stepped Condensation", "condenser_mk1", "condenser/output",
-                "Accept a real paid target in an Energy Condenser you placed.", "MK1 can run an extra paid cycle after %d useful cycles", 4, 3, 2),
+                "Accept a real paid target in an Energy Condenser you placed.", "MK1 can run two extra paid cycles per %d useful cycles", 4, 3, 2),
         REPAIR("careful_repair", "Careful Repair", "repair_talisman", "repair/action",
                 "Receive a real personal repair from a Repair Talisman.", "Restore %d additional durability to each eligible repaired stack", 1, 2, 3);
 

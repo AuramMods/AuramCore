@@ -25,15 +25,15 @@ public final class StoragousAdaptations {
 
     public enum Perk {
         BUS("bus_calibration", "Bus Calibration", "importer", "bus/transfer",
-                "Complete a real transfer using a Refined Storage bus you placed.", "Standard Importer and Exporter intervals are %d%% shorter", 15, 25, 40),
+                "Complete a real transfer using a Refined Storage bus you placed.", "Standard Importer and Exporter intervals are %d%% shorter", 30, 50, 80),
         DISK("disk_service", "Disk Service", "disk_manipulator", "disk/service",
-                "Move items or fluids through a Disk Manipulator you placed.", "Disk Manipulator intervals are %d%% shorter", 15, 25, 40),
+                "Move items or fluids through a Disk Manipulator you placed.", "Disk Manipulator intervals are %d%% shorter", 30, 50, 80),
         CRAFTER("crafter_timing", "Crafter Timing", "crafter", "craft/execute",
-                "Run a successful autocrafting step in a Refined Storage Crafter you placed.", "Standard Crafter intervals are %d%% shorter", 15, 25, 40),
+                "Run a successful autocrafting step in a Refined Storage Crafter you placed.", "Standard Crafter intervals are %d%% shorter", 30, 50, 80),
         RANGE("signal_tuning", "Signal Tuning", "wireless_transmitter", "wireless/open",
-                "Open a powered and authorized Refined Storage wireless tool.", "The permitted wireless transmitter radius is %d%% larger", 20, 35, 50),
+                "Open a powered and authorized Refined Storage wireless tool.", "The permitted wireless transmitter radius is %d%% larger", 40, 70, 100),
         BATTERY("wireless_efficiency", "Wireless Efficiency", "wireless_grid", "wireless/paid",
-                "Complete a wireless action that consumed charge.", "Refined Storage wireless actions use %d%% less FE", 10, 18, 26);
+                "Complete a wireless action that consumed charge.", "Refined Storage wireless actions use %d%% less FE", 20, 36, 52);
 
         private final Id id;
         private final String name;

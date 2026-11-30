@@ -25,17 +25,17 @@ public final class DrugsAdaptations {
 
     public enum Perk {
         SHEARING("careful_shearing", "Careful Shearing", "agave_leaf", "harvest/agave",
-                "Shear a grown Agave and remove a growth stage.", "Recover an extra leaf on %d%% of paid Agave harvests", 20, 40, 60),
+                "Shear a grown Agave and remove a growth stage.", "Recover an extra leaf on %d%% of paid Agave harvests", 40, 80, 100),
         DRYING("dry_bench", "Dry Bench", "drying_table", "dry/finished",
                 "Take a finished batch from a Drying Table by hand.", "Collect %d more ordinary XP per three hand-dried items", 1, 2, 3),
         FERMENT("open_vat", "Open Vat", "mash_tub", "process/ferment",
-                "Finish a fermentation stage in your supplied Mash Tub.", "Fermentation stages take %d%% less time", 10, 20, 30),
+                "Finish a fermentation stage in your supplied Mash Tub.", "Fermentation stages take %d%% less time", 20, 40, 60),
         MATURE("cellar_keeper", "Cellar Keeper", "oak_barrel", "process/mature",
-                "Finish a maturation stage in your supplied Barrel.", "Maturation stages take %d%% less time", 10, 20, 30),
+                "Finish a maturation stage in your supplied Barrel.", "Maturation stages take %d%% less time", 20, 40, 60),
         DISTILL("heat_control", "Heat Control", "distillery", "process/distill",
-                "Finish distilling a stage in your supplied Distillery.", "Distillation stages take %d%% less time after heat", 8, 16, 24),
+                "Finish distilling a stage in your supplied Distillery.", "Distillation stages take %d%% less time after heat", 16, 32, 48),
         RIFT("glass_anchor", "Glass Anchor", "rift_jar", "rift/capture",
-                "Operate a Rift Jar that takes reserve from a living Reality Rift.", "Collect living rift reserve %d%% faster", 10, 20, 30);
+                "Operate a Rift Jar that takes reserve from a living Reality Rift.", "Collect living rift reserve %d%% faster", 20, 40, 60);
 
         private final Id id;
         private final String name;

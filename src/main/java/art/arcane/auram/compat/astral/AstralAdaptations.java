@@ -40,16 +40,16 @@ public final class AstralAdaptations {
                 "Lists up to one constellation", "Lists up to three constellations", "Lists up to five constellations"),
         INFUSION("precision_infusion", "Precision Infusion", "resonating_gem",
                 "Finish your own Starlight Infuser recipes sooner. Complete an infusion.",
-                "10% shorter infusions", "18% shorter infusions", "25% shorter infusions"),
+                "20% shorter infusions", "36% shorter infusions", "50% shorter infusions"),
         FACET("facet_keeper", "Facet Keeper", "rock_crystal",
                 "Reduce durability wear when you use Astral crystal or iridescent tools. Obtain a Rock Crystal and reach Illumination.",
-                "10% less wear", "20% less wear", "30% less wear"),
+                "20% less wear", "40% less wear", "60% less wear"),
         GATEWAY("gateway_stride", "Gateway Stride", "celestial_gateway",
                 "Arrive through an Astral Celestial Gateway with a short burst of Speed I. Make a successful gateway trip.",
                 "3 seconds of Speed I", "5 seconds of Speed I", "7 seconds of Speed I"),
         MOMENTUM("astral_momentum", "Astral Momentum", "constellation_paper",
                 "Earn more native Astral perk XP while attuned under a clear night sky. Attune yourself to a constellation.",
-                "5% more native perk XP", "10% more native perk XP", "15% more native perk XP");
+                "10% more native perk XP", "20% more native perk XP", "30% more native perk XP");
 
         final Id id;
         final String name;
@@ -176,9 +176,9 @@ public final class AstralAdaptations {
 
     public static int infusionDuration(ServerPlayer player, int duration) {
         int reduction = switch (rank(player, Ability.INFUSION)) {
-            case 3 -> 25;
-            case 2 -> 18;
-            case 1 -> 10;
+            case 3 -> 50;
+            case 2 -> 36;
+            case 1 -> 20;
             default -> 0;
         };
         return duration - (int) ((long) duration * reduction / 100);
@@ -189,7 +189,7 @@ public final class AstralAdaptations {
         int rank = rank(player, Ability.FACET);
         if (rank == 0) return damage;
         var state = AstralProgress.data(player);
-        long savedTenths = (long) damage * rank + state.getInt("crystal_wear_remainder");
+        long savedTenths = (long) damage * rank * 2 + state.getInt("crystal_wear_remainder");
         state.putInt("crystal_wear_remainder", (int) (savedTenths % 10));
         AstralProgress.save(player, state);
         return damage - (int) (savedTenths / 10);
@@ -207,7 +207,7 @@ public final class AstralAdaptations {
         if (amount <= 0.0 || !AstralProgress.eligible(player) || !openNight(player)
                 || !AstralProgress.research(player).isAttuned()) return amount;
         int rank = rank(player, Ability.MOMENTUM);
-        return amount * (1.0 + rank * 0.05);
+        return amount * (1.0 + rank * 0.10);
     }
 
     public static final class Unlocks {

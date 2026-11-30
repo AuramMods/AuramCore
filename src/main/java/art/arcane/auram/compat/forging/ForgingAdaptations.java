@@ -31,19 +31,19 @@ public final class ForgingAdaptations {
                 2, "%d seconds of Haste I on a successful harvest"),
         TEMPER("heat_treat", "Heat Treat", "hepatizon_ingot", "cast/metal",
                 "Collect a cooled Iron or Copper tool part. Your use of Tinker equipment consumes less durability.",
-                5, "%d%% less equipment wear on average"),
+                10, "%d%% less equipment wear on average"),
         PATCH("field_patch", "Field Patch", "repair_kit", "work/repair",
                 "Repair one of your tools. Compatible repair kits applied directly to tools in your inventory repair more durability.",
-                10, "%d%% more effective inventory repair kits"),
+                20, "%d%% more effective inventory repair kits"),
         DRAW("true_draw", "True Draw", "bow_limb_cast", "field/ranged",
                 "Hit a hostile creature with a Tinker bow or crossbow. Your Tinker launchers shoot with less random spread.",
-                10, "%d%% less random launcher spread"),
+                20, "%d%% less random launcher spread"),
         PLATE("plate_temper", "Plate Temper", "chestplate_plating_cast", "gear/plate",
                 "Make or cast Plate armor. Each intact Plate piece you wear takes some force out of melee and projectile hits.",
-                2, "%d%% less impact damage per intact Plate piece"),
+                4, "%d%% less impact damage per intact Plate piece"),
         TREAD("slime_tread", "Slime Tread", "sky_slime_ball", "travel/landing",
                 "Take a fall in Traveler’s Boots or Slime Boots. These boots soften subsequent falls.",
-                10, "%d%% less fall damage in Traveler’s Boots or Slime Boots");
+                20, "%d%% less fall damage in Traveler’s Boots or Slime Boots");
 
         final Id id;
         final String name;

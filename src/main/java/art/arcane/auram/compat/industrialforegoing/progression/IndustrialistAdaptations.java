@@ -31,22 +31,22 @@ public final class IndustrialistAdaptations {
                 "Save %d mB Latex per Tiny Dry Rubber", 25),
         CHAMBER("chamber_timing", "Chamber Timing", "dissolution_chamber", "work/dissolve",
                 "Complete a Dissolution Chamber recipe. Your future batches take fewer ticks.",
-                "%d%% fewer ticks per Dissolution batch", 5),
+                "%d%% fewer ticks per Dissolution batch", 10),
         BEDS("waterwise_beds", "Waterwise Beds", "hydroponic_bed", "farm/hydroponic",
                 "Run a productive Hydroponic Bed. Your beds use less water or lava.",
                 "Save %d mB water or lava per paid growth cycle", 1),
         LASER("laser_economy", "Laser Economy", "laser_drill", "laser/ore",
                 "Produce ore with a powered Laser Drill and Ore Laser Base. Future drill pulses spend less FE.",
-                "%d%% less FE spent per successful Laser Drill pulse", 5),
+                "%d%% less FE spent per successful Laser Drill pulse", 10),
         BIOFUEL("diverse_brew", "Diverse Brew", "bioreactor", "power/diverse",
                 "Make Biofuel with at least three distinct ingredients. Get more Biofuel from diverse recipes.",
-                "%d%% extra Biofuel from batches with three or more inputs", 5),
+                "%d%% extra Biofuel from batches with three or more inputs", 10),
         FREIGHT("freight_batching", "Freight Batching", "item_transporter_type", "transport/items",
                 "Deliver items through a configured Item Transporter. It can send a larger batch per pull.",
                 "Up to %d more items per Item Transporter pull", 1),
         CHARGE("charge_recovery", "Charge Recovery", "infinity_drill", "tools/mining",
                 "Pay to break a block with an Infinity Drill or Saw. Recover some of their future FE or Biofuel charges.",
-                "Recover %d%% FE or %d mB Biofuel, leaving at least one unit spent", 5);
+                "Recover %d%% FE or %d mB Biofuel, leaving at least one unit spent", 10);
 
         final Id id;
         final String name;

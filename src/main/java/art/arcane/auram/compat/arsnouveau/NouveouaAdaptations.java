@@ -34,7 +34,7 @@ public final class NouveouaAdaptations {
     public enum Ability {
         DISCOUNT("economy_of_form", "Economy of Form", "novice_spell_book", "cast",
                 "Spend mana casting from a spellbook. Personal spellbooks then spend less mana per spell.",
-                5, "%d%% lower spellbook mana cost"),
+                10, "%d%% lower spellbook mana cost"),
         RESERVOIR("living_margin", "Living Margin", "glyph_light", "glyph",
                 "Memorize a new glyph to increase the capacity of your personal mana pool.",
                 15, "+%d maximum mana"),
@@ -43,10 +43,10 @@ public final class NouveouaAdaptations {
                 1, "+%d mana per second"),
         ARTIFICE("quickened_ring", "Quickened Ring", "enchanting_apparatus", "apparatus",
                 "Finish an Apparatus recipe you started. Later recipes you start finish sooner.",
-                8, "%d%% fewer Apparatus crafting ticks"),
+                16, "%d%% fewer Apparatus crafting ticks"),
         BATTLE("keen_stroke", "Keen Stroke", "glyph_harm", "combat",
                 "Land a spellbook hit on a hostile creature. Later spellbook hits deal extra damage to hostile creatures.",
-                5, "+%d%% spellbook damage against hostile creatures");
+                10, "+%d%% spellbook damage against hostile creatures");
 
         final Id id;
         final String name;

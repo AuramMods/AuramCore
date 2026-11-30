@@ -27,10 +27,11 @@ abstract class ObeliskPulseMixin {
             original.call(manager, type, amount);
             return;
         }
-        int rank = ArcaneAdaptations.benefit(owner, ArcaneAdaptations.Perk.OBELISK);
+        int extraPerFourPulses = ArcaneAdaptations.benefit(owner, ArcaneAdaptations.Perk.OBELISK);
         int phase = (int) ((level.getGameTime() / 100 + pos.asLong()) & 3);
+        int extra = extraPerFourPulses / 4 + (phase < extraPerFourPulses % 4 ? 1 : 0);
         int before = manager.getEssence(type);
-        original.call(manager, type, amount + (phase < rank ? 1 : 0));
+        original.call(manager, type, amount + extra);
         if (manager.getEssence(type) > before) ArcaneProgress.work(owner, "obelisk/deposit", 11, "obelisk", 0, 0);
     }
 }

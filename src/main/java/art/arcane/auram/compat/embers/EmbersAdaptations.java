@@ -33,19 +33,19 @@ public final class EmbersAdaptations {
     enum Ability {
         WARD("golem_ward", "Golem Ward", "ancient_motive_core", "golem",
                 "Defeat an Ancient Golem. Reduce damage from later golem strikes and fireballs.",
-                5, "%d%% less Ancient Golem damage"),
+                10, "%d%% less Ancient Golem damage"),
         CLOCKWORK("clockwork_economy", "Clockwork Economy", "clockwork_pickaxe", "clockwork",
                 "Spend Ember using a powered Clockwork tool. Your Clockwork tools consume less Ember per use.",
-                7, "%d%% less Ember spent by Clockwork tools"),
+                14, "%d%% less Ember spent by Clockwork tools"),
         WEAPON("cinder_economy", "Cinder Economy", "cinder_staff", "weapon",
                 "Charge a Cinder Staff or Blazing Ray from stored Ember. Charging costs less afterward.",
-                6, "%d%% less Ember spent charging a Cinder Staff or Blazing Ray"),
+                12, "%d%% less Ember spent charging a Cinder Staff or Blazing Ray"),
         EDGE("tyrfing_edge", "Tyrfing Edge", "tyrfing", "tyrfing",
                 "Defeat a hostile mob with Tyrfing. Your direct Tyrfing strikes deal more damage to hostiles.",
-                4, "+%d%% Tyrfing melee damage to hostile mobs"),
+                8, "+%d%% Tyrfing melee damage to hostile mobs"),
         INSULATION("ashen_insulation", "Ashen Insulation", "ashen_cloak", "alchemy",
                 "Retrieve a successful transmutation from an Alchemy Tablet. Wearing an Ashen Cloak then reduces fire damage.",
-                5, "%d%% less fire damage while wearing an Ashen Cloak");
+                10, "%d%% less fire damage while wearing an Ashen Cloak");
 
         final Id id;
         final String name;

@@ -33,17 +33,17 @@ public final class PsionicAdaptations {
 
     public enum Perk {
         FOCUS("efficient_focus", "Efficient Focus", "cad_assembly_iron", "cast/manual",
-                "Execute a paid spell directly from a held CAD with a Basic Spell Bullet.", "%d%% less Psi for ordinary personal CAD casting", 5, 10, 15),
+                "Execute a paid spell directly from a held CAD with a Basic Spell Bullet.", "%d%% less Psi for ordinary personal CAD casting", 10, 20, 30),
         RESERVE("reserve_tuning", "Reserve Tuning", "cad_battery_basic", "cad/reserve_used",
                 "Assemble a CAD with a battery and draw on its reserve during a paid cast.", "+%d regen points while your CAD battery is charging", 3, 6, 9),
         CONSTRUCT("lingering_constructs", "Lingering Constructs", "programmer", "construct/timed",
-                "Place a temporary native conjured block or light.", "%d%% longer temporary constructs, up to 10 additional seconds", 25, 50, 75),
+                "Place a temporary native conjured block or light.", "%d%% longer temporary constructs, up to 10 additional seconds", 50, 100, 150),
         REPAIR("psimetal_tempering", "Psimetal Tempering", "psimetal_pickaxe", "cast/tool",
                 "Execute a spell triggered by a native Psimetal tool.", "%d Psi per point of stowed Psimetal tool repair", 135, 120, 105),
         SENSOR("sensor_capacitor", "Sensor Capacitor", "exosuit_sensor_trigger", "cast/sensor",
-                "Execute a spell through a real native Exosuit trigger.", "%d%% less remaining Psi after the sensor's normal reserve credit", 8, 14, 20),
+                "Execute a spell through a real native Exosuit trigger.", "%d%% less remaining Psi after the sensor's normal reserve credit", 16, 28, 40),
         LOOP("loop_stabilizer", "Loop Stabilizer", "spell_bullet_loop", "cast/loop_ended",
-                "Resolve multiple Loopcast pulses and end the loop normally.", "%d%% less Psi per Loopcast pulse after the first two", 5, 10, 15);
+                "Resolve multiple Loopcast pulses and end the loop normally.", "%d%% less Psi per Loopcast pulse after the first two", 10, 20, 30);
 
         private final Id id;
         private final String name;

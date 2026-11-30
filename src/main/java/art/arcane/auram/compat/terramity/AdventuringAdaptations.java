@@ -26,17 +26,17 @@ public final class AdventuringAdaptations {
 
     public enum Perk {
         PROSPECT("prospectors_edge", "Prospector's Edge", "ruby", "ore/any",
-                "Harvest a Terramity ore with a suitable tool.", "Save pickaxe wear on %d%% of eligible ore breaks", 8, 16, 24),
+                "Harvest a Terramity ore with a suitable tool.", "Save pickaxe wear on %d%% of eligible ore breaks", 16, 32, 48),
         DASH("short_step", "Short Step", "sarashi", "dash/completed",
-                "Complete a Terramity dash with a Curio equipped.", "Reduce the native dash cooldown by %d%%", 5, 10, 15),
+                "Complete a Terramity dash with a Curio equipped.", "Reduce the native dash cooldown by %d%%", 10, 20, 30),
         MARK("steady_mark", "Steady Mark", "gold_round", "round/landed",
-                "Land Terramity ammunition on a hostile mob.", "Increase eligible landed ammunition damage by %d%%", 4, 8, 12),
+                "Land Terramity ammunition on a hostile mob.", "Increase eligible landed ammunition damage by %d%%", 8, 16, 24),
         MUSIC("lasting_encore", "Lasting Encore", "music_sheet_of_tempo", "music/support",
-                "Finish an Ocarina cast that applies a support buff.", "Extend timed Ocarina support buffs by %d%%", 10, 20, 30),
+                "Finish an Ocarina cast that applies a support buff.", "Extend timed Ocarina support buffs by %d%%", 20, 40, 60),
         FAIRY("fairy_keeper", "Fairy Keeper", "pink_fairy_bottle", "fairy/healed",
                 "Restore health by opening a Pink Fairy Bottle.", "Restore %d extra health with a Pink Fairy", 1, 2, 3),
         DECAY("patient_decay", "Patient Decay", "perish_staff", "perish/converted",
-                "Decay Bedrock or Black Matter Ore with the Perish Staff.", "Save the Perish Staff charge on %d%% of successful casts", 10, 20, 30);
+                "Decay Bedrock or Black Matter Ore with the Perish Staff.", "Save the Perish Staff charge on %d%% of successful casts", 20, 40, 60);
 
         private final Id id;
         private final String name;

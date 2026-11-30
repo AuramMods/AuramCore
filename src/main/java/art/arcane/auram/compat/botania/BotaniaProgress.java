@@ -178,8 +178,8 @@ public final class BotaniaProgress {
 
     static boolean countCraft(ServerPlayer player, String key, int needed) {
         var data = data(player);
-        int crafts = data.getInt(key) + 1;
-        data.putInt(key, crafts >= needed ? 0 : crafts);
+        int crafts = Math.min(data.getInt(key), needed - 1) + 2;
+        data.putInt(key, crafts % needed);
         save(player, data);
         return crafts >= needed;
     }

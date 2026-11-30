@@ -25,15 +25,15 @@ public final class ChefAdaptations {
 
     public enum Perk {
         KNIFE("knife_care", "Knife Care", "iron_knife", "cutting/knife",
-                "Complete a real knife recipe on a Cutting Board.", "%d%% chance to save one knife durability on a manual cut", 12, 20, 30),
+                "Complete a real knife recipe on a Cutting Board.", "%d%% chance to save one knife durability on a manual cut", 24, 40, 60),
         POT("stockpot_rhythm", "Stockpot Rhythm", "cooking_pot", "kitchen/pot",
-                "Serve or collect a real Cooking Pot meal.", "Attended Cooking Pot recipes take %d%% less time", 8, 14, 20),
+                "Serve or collect a real Cooking Pot meal.", "Attended Cooking Pot recipes take %d%% less time", 16, 28, 40),
         PAN("pan_hand", "Pan Hand", "skillet", "kitchen/pan",
-                "Finish cooking a real recipe in a handheld Skillet.", "Handheld Skillet recipes take %d%% less time", 8, 14, 20),
+                "Finish cooking a real recipe in a handheld Skillet.", "Handheld Skillet recipes take %d%% less time", 16, 28, 40),
         GARDEN("kitchen_garden", "Kitchen Garden", "tomato", "farm/harvest",
-                "Pick a ripe tomato or harvest a mature Farmer’s Delight crop.", "%d%% chance of one extra harvested crop", 10, 18, 26),
+                "Pick a ripe tomato or harvest a mature Farmer’s Delight crop.", "%d%% chance of one extra harvested crop", 20, 36, 52),
         TABLE("sustaining_table", "Sustaining Table", "chicken_soup", "food/effect",
-                "Eat a Farmer’s Delight dish that gives Comfort or Nourishment.", "Comfort and Nourishment from eligible dishes last %d%% longer", 10, 18, 26);
+                "Eat a Farmer’s Delight dish that gives Comfort or Nourishment.", "Comfort and Nourishment from eligible dishes last %d%% longer", 20, 36, 52);
 
         private final Id id;
         private final String name;

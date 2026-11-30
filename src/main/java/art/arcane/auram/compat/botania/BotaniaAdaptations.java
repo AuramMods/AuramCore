@@ -36,22 +36,22 @@ public final class BotaniaAdaptations {
     enum Ability {
         PETAL("petal_keeper", "Petal Keeper", "white_petal",
                 "Finish a Petal Apothecary recipe yourself. Your own wheat-seed finishes occasionally return one seed.",
-                "Return a seed every 8 crafts", "Return a seed every 6 crafts", "Return a seed every 4 crafts"),
+                "Return a seed every 4 crafts", "Return a seed every 3 crafts", "Return a seed every 2 crafts"),
         STEWARD("mana_steward", "Mana Steward", "twig_wand",
                 "Obtain a Runic Altar. Sneak with a Wand of the Forest and aim at a Mana Pool to inspect it.",
                 "Mana fill from 6 blocks", "Adds transfer mode from 9 blocks", "Adds exact mana and capacity from 12 blocks"),
         RUNES("runescribe", "Runescribe", "rune_mana",
                 "Finish a Runic Altar recipe yourself. Your own wand finishes occasionally return one Livingrock.",
-                "Return Livingrock every 10 crafts", "Return Livingrock every 7 crafts", "Return Livingrock every 5 crafts"),
+                "Return Livingrock every 5 crafts", "Return two Livingrock per 7 crafts", "Return two Livingrock per 5 crafts"),
         ARMOR("living_armorer", "Living Armorer", "manasteel_chestplate",
                 "Obtain Terrasteel. Manasteel, Elementium and Terrasteel armor take less wear before mana repair.",
-                "8% less incoming wear", "16% less incoming wear", "24% less incoming wear"),
+                "16% less incoming wear", "32% less incoming wear", "48% less incoming wear"),
         STEP("canopy_step", "Canopy Step", "travel_belt",
                 "Successfully open the Alfheim portal. Fall damage is reduced further while wearing a Botania travel sash.",
-                "10% less fall damage", "20% less fall damage", "30% less fall damage"),
+                "20% less fall damage", "40% less fall damage", "60% less fall damage"),
         GAIA("gaia_resolve", "Gaia Resolve", "life_essence",
                 "Defeat a Guardian of Gaia. Take less damage from the Guardian’s own attacks in later rituals.",
-                "5% less Guardian damage", "10% less Guardian damage", "15% less Guardian damage");
+                "10% less Guardian damage", "20% less Guardian damage", "30% less Guardian damage");
 
         final Id id;
         final String name;
@@ -127,7 +127,7 @@ public final class BotaniaAdaptations {
         if (amount <= 0) return amount;
         int rank = rank(player, Ability.ARMOR);
         if (rank == 0) return amount;
-        long savings = (long) amount * rank * 8;
+        long savings = (long) amount * rank * 16;
         int saved = (int) (savings / 100);
         if (player.getRandom().nextInt(100) < savings % 100) saved++;
         return amount - saved;
@@ -138,14 +138,14 @@ public final class BotaniaAdaptations {
         int rank = rank(player, Ability.STEP);
         if (rank > 0 && !EquipmentHandler.findOrEmpty(
                 stack -> stack.getItem() instanceof SojournersSashItem, player).isEmpty()) {
-            event.setDamageMultiplier(event.getDamageMultiplier() * (1.0F - rank * 0.10F));
+            event.setDamageMultiplier(event.getDamageMultiplier() * (1.0F - rank * 0.20F));
         }
     }
 
     static void onHurt(LivingHurtEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && event.getSource().getEntity() instanceof GaiaGuardianEntity) {
             int rank = rank(player, Ability.GAIA);
-            if (rank > 0) event.setAmount(event.getAmount() * (1.0F - rank * 0.05F));
+            if (rank > 0) event.setAmount(event.getAmount() * (1.0F - rank * 0.10F));
         }
     }
 

@@ -25,11 +25,11 @@ public final class DruidAdaptations {
 
     public enum Perk {
         BARK("steady_peeling", "Steady Peeling", "bark_knife", "bark/harvest",
-                "Collect a genuine Bark Knife drop.", "%d%% chance to save knife wear on a successful cut", 10, 20, 30),
+                "Collect a genuine Bark Knife drop.", "%d%% chance to save knife wear on a successful cut", 20, 40, 60),
         STAFF("staffwright", "Staffwright", "staff", "imbue/completed",
                 "Imbue a bound wooden staff.", "Add %d uses to future wooden staffs you imbue", 3, 6, 9),
         TERRA("terra_thrift", "Terra Thrift", "runic_tablet", "cast/completed",
-                "Pay Terra for a successful spell.", "Recover %d%% of the Terra spent on each cast", 5, 10, 15),
+                "Pay Terra for a successful spell.", "Recover %d%% of the Terra spent on each cast", 10, 20, 30),
         CIRCLE("steady_circle", "Steady Circle", "altar", "ritual/completed",
                 "Complete an initiated Altar ritual.", "Shave %d ticks off the ritual after valid activation", 20, 40, 60),
         HERBS("herbal_care", "Herbal Care", "healing_poultice", "food/poultice",

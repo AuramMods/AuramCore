@@ -28,10 +28,10 @@ public final class AlterationAdaptations {
     public enum Ability {
         SURVEY("survey_prism", "Survey Prism", "roh_core", "edit/set",
                 "Complete a paid Set job. Your new authorized jobs spend less Roh on scanning.",
-                8, "%d%% less Roh spent on scanning"),
+                16, "%d%% less Roh spent on scanning"),
         PACE("paced_form", "Paced Form", "roh_accelerator", "shape",
                 "Finish a Roh shape. Your authorized edits apply faster within the same server tick ceiling.",
-                5, "+%d%% applying speed"),
+                10, "+%d%% applying speed"),
         FIELD("field_hand", "Field Hand", "wand", "farm",
                 "Finish a till, sow, reap, or replant job. Field orders grant brief Haste for hands-on follow-up.",
                 5, "%d seconds of Haste I per completed field job"),
@@ -40,7 +40,7 @@ public final class AlterationAdaptations {
                 3, "%d seconds of Speed I per completed route"),
         SALVAGE("salvage_ledger", "Salvage Ledger", "pod", "pod/decomposed",
                 "Decompose an unused Matter Pod. Other pod returns incur a smaller fraction of the configured refund tax.",
-                10, "%d%% less of the configured pod refund tax");
+                20, "%d%% less of the configured pod refund tax");
 
         final Id id;
         final String name;

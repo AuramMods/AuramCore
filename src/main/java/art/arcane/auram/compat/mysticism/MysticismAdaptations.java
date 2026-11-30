@@ -29,19 +29,19 @@ public final class MysticismAdaptations {
                 "%d ticks between Mystical crop watering pulses", 4, 3, 2),
         SEED("seed_steward", "Seed Steward", "inferium_farmland", "field/seed_soil",
                 "Harvest a mature crop from Essence Farmland that allows extra seeds.",
-                "+%d percentage points on the existing second-seed roll", 5, 10, 15),
+                "+%d percentage points on the existing second-seed roll", 10, 20, 30),
         INFUSE("focused_infusion", "Focused Infusion", "infusion_altar", "altar/seed",
                 "Collect a seed from a finished Infusion Altar recipe.",
                 "%d work ticks for your Infusion Altar batch", 90, 82, 75),
         SOUL("soul_resonance", "Soul Resonance", "soulium_dagger", "soul/captured",
                 "Use a Soulium Dagger to add souls to a Soul Jar.",
-                "+%d%% soul capture with a native Soulium Dagger", 10, 20, 30),
+                "+%d%% soul capture with a native Soulium Dagger", 20, 40, 60),
         RECYCLE("reprocessor_calibration", "Reprocessor Calibration", "seed_reprocessor", "machine/reprocessed",
                 "Take the essence a Seed Reprocessor produced from a seed.",
-                "%d%% less energy for your seed reprocessing operation", 10, 18, 25),
+                "%d%% less energy for your seed reprocessing operation", 20, 36, 50),
         AWAKEN("elemental_conservation", "Elemental Conservation", "essence_vessel", "altar/awakened",
                 "Collect a finished product from the Awakening Altar.",
-                "Return up to %d%% of the elemental essence spent", 10, 20, 30);
+                "Return up to %d%% of the elemental essence spent", 20, 40, 60);
 
         private final Id id;
         private final String name;

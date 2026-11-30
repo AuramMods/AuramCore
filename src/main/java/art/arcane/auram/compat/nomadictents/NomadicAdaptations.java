@@ -27,11 +27,11 @@ public final class NomadicAdaptations {
         PEGS("sure_pegs", "Sure Pegs", "mallet", "frame/finished",
                 "Finish a registered tent frame with a mallet.", "Normal mallet strikes add %d more stages", 1, 2, 3),
         STEWARD("mallet_steward", "Mallet Steward", "golden_mallet", "frame/assembled",
-                "Finish the outside shell of a properly pitched tent.", "Save native mallet wear on %d%% of finished frames", 12, 24, 36),
+                "Finish the outside shell of a properly pitched tent.", "Save native mallet wear on %d%% of finished frames", 24, 48, 72),
         TRAIL("trail_legs", "Trail Legs", "tiny_tepee", "travel/exit",
                 "Take a real interior door back to the camp.", "Gain %d seconds of Speed I on later exits (30-second cooldown)", 2, 4, 6),
         BRACE("braced_joinery", "Braced Joinery", "golden_crossbeams", "size/crossbeams",
-                "Take a room upgrade that consumes the native Crossbeams.", "Recover a consumed Crossbeam on %d%% of qualified upgrades", 10, 20, 30),
+                "Take a room upgrade that consumes the native Crossbeams.", "Recover a consumed Crossbeam on %d%% of qualified upgrades", 20, 40, 60),
         DIG("careful_excavation", "Careful Excavation", "stone_tent_shovel", "floor/layer",
                 "Take a real native Layer Upgrade recipe result.", "Recover %d of the consumed dirt ingredients on later floor upgrades", 1, 2, 3);
 

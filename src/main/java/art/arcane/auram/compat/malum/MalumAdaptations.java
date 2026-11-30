@@ -33,22 +33,22 @@ public final class MalumAdaptations {
     enum Ability {
         REAP("scythecraft", "Scythecraft", "crude_scythe", "reap",
                 "Slay a hostile with a Malum scythe. Your scythe blows hit hostile mobs harder.",
-                4, "+%d%% Malum scythe damage against hostiles"),
+                8, "+%d%% Malum scythe damage against hostiles"),
         INFUSE("infusion_rhythm", "Infusion Rhythm", "spirit_altar", "infusion",
                 "Complete a hand-fed Spirit Altar recipe. Your own altar batches finish sooner.",
-                8, "%d%% shorter hand-fed infusions"),
+                16, "%d%% shorter hand-fed infusions"),
         FOCUS("steady_focus", "Steady Focus", "spirit_crucible", "focusing",
                 "Focus an impetus in a Spirit Crucible you supplied. Your focussing takes less time.",
-                7, "%d%% shorter focusing cycles with your impetus"),
+                14, "%d%% shorter focusing cycles with your impetus"),
         WARD("wardweaver", "Wardweaver", "soul_stained_steel_chestplate", "ward",
                 "Let Soul Ward absorb a hit. Your ward recovers more quickly between its pulses.",
-                8, "%d%% shorter Soul Ward recovery intervals"),
+                16, "%d%% shorter Soul Ward recovery intervals"),
         ETCH("careful_etching", "Careful Etching", "runic_workbench", "runework",
                 "Complete a Runic Workbench recipe. Your successful workbench crafts can spare one secondary ingredient.",
-                6, "%d%% chance to save one secondary ingredient"),
+                12, "%d%% chance to save one secondary ingredient"),
         VOID("void_temper", "Void Temper", "malignant_stronghold_chestplate", "well",
                 "Complete a Weeping Well exchange. Resist magic while wearing a Malignant Stronghold chestplate.",
-                5, "%d%% less magic damage in a Malignant Stronghold chestplate");
+                10, "%d%% less magic damage in a Malignant Stronghold chestplate");
 
         final Id id;
         final String name;

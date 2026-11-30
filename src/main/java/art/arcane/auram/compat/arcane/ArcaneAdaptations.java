@@ -25,17 +25,17 @@ public final class ArcaneAdaptations {
 
     public enum Perk {
         SOUL("soulkeeper", "Soulkeeper", "soul_extractor", "soul/sand",
-                "Finish extracting a Soul from Soul Sand.", "Completed sand extractions have a %d%% chance to spare extractor wear", 15, 30, 45),
+                "Finish extracting a Soul from Soul Sand.", "Completed sand extractions have a %d%% chance to spare extractor wear", 30, 60, 90),
         BLOOD("sanguine_collection", "Sanguine Collection", "mystical_dagger", "blood/tube",
-                "Fill a Test Tube with the Mystical Dagger.", "Your dagger captures %d%% more blood in test tubes", 15, 30, 50),
+                "Fill a Test Tube with the Mystical Dagger.", "Your dagger captures %d%% more blood in test tubes", 30, 60, 100),
         FUEL("clibano_keeper", "Clibano Keeper", "clibano_core", "clibano/work",
-                "Complete an owned Clibano batch or take a real Clibano result.", "New fuel charges in your Clibano last %d%% longer", 15, 30, 50),
+                "Complete an owned Clibano batch or take a real Clibano result.", "New fuel charges in your Clibano last %d%% longer", 30, 60, 100),
         OBELISK("obelisk_attunement", "Obelisk Attunement", "arcane_crystal_block", "obelisk/deposit",
-                "Power an owned Hephaestus Forge with an Arcane Crystal Obelisk.", "One extra Aureal on %d of every four pulses to your Forge", 1, 2, 3),
+                "Power an owned Hephaestus Forge with an Arcane Crystal Obelisk.", "Add %d Aureal per four pulses to your Forge", 2, 4, 6),
         RITUAL("ritual_reclamation", "Ritual Reclamation", "mundabitur_dust", "ritual/work",
-                "Start and complete a real Hephaestus Forge ritual.", "Successful rituals refund %d%% of Aureal paid", 10, 20, 30),
+                "Start and complete a real Hephaestus Forge ritual.", "Successful rituals refund %d%% of Aureal paid", 20, 40, 60),
         FLIGHT("aerial_reservoir", "Aerial Reservoir", "orb_of_temporary_flight", "flight/orb",
-                "Use an Orb of Temporary Flight.", "Orbs add %d%% more ticks to your native flight timer", 15, 30, 45);
+                "Use an Orb of Temporary Flight.", "Orbs add %d%% more ticks to your native flight timer", 30, 60, 90);
 
         private final Id id;
         private final String name;

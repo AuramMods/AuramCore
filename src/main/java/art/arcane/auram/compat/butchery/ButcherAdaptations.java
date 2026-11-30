@@ -26,19 +26,19 @@ public final class ButcherAdaptations {
     public enum Perk {
         CURE("careful_curing", "Careful Curing", "skin_rack", "rack/leather",
                 "Collect leather from a cured hide. Your next salted and wetted hide cures sooner.",
-                "%d%% shorter Skin Rack cure", 10, 18, 25),
+                "%d%% shorter Skin Rack cure", 20, 36, 50),
         GRINDER("steady_crank", "Steady Crank", "meat_grinder", "grinder/output",
                 "Take a finished Meat Grinder product. Future batches finish sooner while you work at the grinder.",
-                "%d%% shorter active Meat Grinder processing", 10, 18, 25),
+                "%d%% shorter active Meat Grinder processing", 20, 36, 50),
         BASIN("salt_keeper", "Salt Keeper", "basin", "basin/salt",
                 "Collect evaporated salt from a Basin. Basins you fill evaporate in shorter steps.",
-                "%d%% shorter Basin evaporation intervals", 10, 18, 25),
+                "%d%% shorter Basin evaporation intervals", 20, 36, 50),
         HEAT("even_heat", "Even Heat", "wooden_spit_rotisserie", "spit/cooked",
                 "Take cooked cuts from a pig roasting on a spit. Future cooked cuts keep longer before burning.",
-                "%d%% longer to collect cooked rotisserie cuts", 15, 30, 45),
+                "%d%% longer to collect cooked rotisserie cuts", 30, 60, 90),
         CLEANUP("careful_cleanup", "Careful Cleanup", "rag", "work/clean",
                 "Clean workshop blood with a Rag or Sponge. You sometimes retain its wetness charge.",
-                "%d%% chance to retain one wetness charge", 10, 20, 30);
+                "%d%% chance to retain one wetness charge", 20, 40, 60);
 
         private final Id id;
         private final String name;

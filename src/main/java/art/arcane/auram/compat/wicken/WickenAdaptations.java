@@ -25,17 +25,17 @@ public final class WickenAdaptations {
 
     public enum Perk {
         STIR("stirring_rhythm", "Stirring Rhythm", "mixing_cauldron", "cauldron/batch",
-                "Finish a personally loaded Mixing Cauldron batch.", "Active cauldrons stir %d%% faster", 15, 25, 40),
+                "Finish a personally loaded Mixing Cauldron batch.", "Active cauldrons stir %d%% faster", 30, 50, 80),
         AIR("airing_rack", "Airing Rack", "herb_drying_rack", "rack/dry",
-                "Finish drying an ingredient you hung on the rack.", "Your rack slots dry %d%% sooner", 15, 25, 40),
+                "Finish drying an ingredient you hung on the rack.", "Your rack slots dry %d%% sooner", 30, 50, 80),
         GRIND("steady_pestle", "Steady Pestle", "pestle_and_mortar", "mortar/grind",
-                "Finish grinding a recipe you loaded into the Pestle and Mortar.", "Your mortar batches grind %d%% sooner", 15, 25, 40),
+                "Finish grinding a recipe you loaded into the Pestle and Mortar.", "Your mortar batches grind %d%% sooner", 30, 50, 80),
         DIP("candlecraft", "Candlecraft", "candle_dipper", "dipper/finish",
-                "Finish a Candle Dipper recipe you started.", "Your candle dips and repeat drying intervals are %d%% shorter", 15, 25, 40),
+                "Finish a Candle Dipper recipe you started.", "Your candle dips and repeat drying intervals are %d%% shorter", 30, 50, 80),
         BRUSH("brushkeeper", "Brushkeeper", "moon_dust_brush", "broom/wear",
-                "Fly a broom through a brush wear step.", "Your flight brush has a %d%% chance to avoid a wear attempt", 15, 25, 40),
+                "Fly a broom through a brush wear step.", "Your flight brush has a %d%% chance to avoid a wear attempt", 30, 50, 80),
         SAGE("slow_burning_sage", "Slow-Burning Sage", "dried_sage_bundle", "sage/ignite",
-                "Light a fueled Sage Burning Plate.", "Your lit Sage Bundles last %d%% longer", 20, 35, 50);
+                "Light a fueled Sage Burning Plate.", "Your lit Sage Bundles last %d%% longer", 40, 70, 100);
 
         private final Id id;
         private final String name;
