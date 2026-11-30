@@ -12,6 +12,7 @@ import dev.ftb.mods.ftbchunks.client.gui.LargeMapScreen;
 import dev.ftb.mods.ftbchunks.client.map.MapChunk;
 import dev.ftb.mods.ftbchunks.client.map.MapDimension;
 import dev.ftb.mods.ftbchunks.client.map.MapRegion;
+import dev.ftb.mods.ftbchunks.client.map.MapRegionData;
 import dev.ftb.mods.ftblibrary.icon.Color4I;
 import dev.ftb.mods.ftblibrary.math.XZ;
 import dev.ftb.mods.ftblibrary.ui.ScreenWrapper;
@@ -19,9 +20,11 @@ import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.property.TeamProperties;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biomes;
 
 import java.util.UUID;
 
@@ -94,14 +97,46 @@ public final class FtbChunksSurface implements SurfaceMapRenderer {
         return SurfaceMapClient.covered(Kind.FTB_CHUNKS, dimension, chunkX, chunkZ);
     }
 
-    public static boolean hasChunk(SurfaceTile[] tiles, int x, int z) {
-        var tile = tiles[x / SurfaceTile.CHUNKS + z / SurfaceTile.CHUNKS * REGION_TILES];
-        return tile != null && tile.contains(SurfaceTile.slot(x, z));
+    public static SurfaceTile tile(SurfaceTile[] tiles, int x, int z) {
+        return tiles[x / SurfaceTile.CHUNKS + z / SurfaceTile.CHUNKS * REGION_TILES];
     }
 
     public static boolean hasNativeTerrain(MapChunk chunk) {
         // Claims can create a MapChunk before FTB has recorded any terrain for it.
         return chunk != null && chunk.getVersion() > 0;
+    }
+
+    public static boolean installColumns(MapRegion region, MapRegionData data, int tileIndex, SurfaceTile tile) {
+        var world = Minecraft.getInstance().level;
+        if (world == null) return false;
+        var biomes = world.registryAccess().registryOrThrow(Registries.BIOME);
+        var manager = region.dimension.getManager();
+        for (long chunks = tile.version().detailed(); chunks != 0; chunks &= chunks - 1) {
+            int slot = Long.numberOfTrailingZeros(chunks);
+            int cx = tileIndex % REGION_TILES * SurfaceTile.CHUNKS + slot % SurfaceTile.CHUNKS;
+            int cz = tileIndex / REGION_TILES * SurfaceTile.CHUNKS + slot / SurfaceTile.CHUNKS;
+            if (hasNativeTerrain(region.getMapChunk(XZ.of(cx, cz)))) continue;
+            var columns = tile.columns(slot);
+            int rx = cx * 16;
+            int rz = cz * 16;
+            for (int z = 0; z < 16; z++) {
+                for (int x = 0; x < 16; x++) {
+                    int local = z * 16 + x;
+                    int index = (rz + z) * 512 + rx + x;
+                    var biome = biomes.get(columns.biome(local));
+                    if (biome == null) biome = biomes.getHolderOrThrow(Biomes.PLAINS).value();
+                    data.height[index] = (short) columns.height(local);
+                    data.waterLightAndBiome[index] = (short) ((columns.water(local) ? 0x8000 : 0)
+                            | (manager.getBiomeColorIndex(biomes, biome, biome) & 0x7FF));
+                    data.foliage[index] = biome.getFoliageColor();
+                    data.grass[index] = biome.getGrassColor(region.pos.x() * 512 + rx + x,
+                            region.pos.z() * 512 + rz + z);
+                    data.water[index] = biome.getWaterColor();
+                    data.setBlockIndex(index, manager.getBlockColorIndex(columns.block(local)));
+                }
+            }
+        }
+        return true;
     }
 
     public static void paint(MapRegion region, SurfaceTile[] tiles, boolean showAllClaims) {
@@ -116,7 +151,7 @@ public final class FtbChunksSurface implements SurfaceMapRenderer {
                 if (tile == null) {
                     continue;
                 }
-                for (long chunks = tile.version().coverage(); chunks != 0; chunks &= chunks - 1) {
+                for (long chunks = tile.version().coverage() & ~tile.version().detailed(); chunks != 0; chunks &= chunks - 1) {
                     int slot = Long.numberOfTrailingZeros(chunks);
                     int x = i % REGION_TILES * SurfaceTile.CHUNKS + slot % SurfaceTile.CHUNKS;
                     int z = i / REGION_TILES * SurfaceTile.CHUNKS + slot / SurfaceTile.CHUNKS;

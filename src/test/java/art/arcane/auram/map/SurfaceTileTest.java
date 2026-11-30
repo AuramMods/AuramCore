@@ -60,4 +60,38 @@ public class SurfaceTileTest {
         byte[] truncated = Arrays.copyOf(encoded.toByteArray(), encoded.size() - 17);
         assertThrows(IOException.class, () -> SurfaceTile.read(new ByteArrayInputStream(truncated)));
     }
+
+    @Test
+    public void preservesLegacyPixelsAndStreamsDetailOnlyToSupportedClients() throws IOException {
+        var tile = new SurfaceTile();
+        var columns = new SurfaceColumns();
+        var sand = new ResourceLocation("atum", "sand");
+        var oasis = new ResourceLocation("atum", "oasis");
+        int[] pixels = new int[SurfaceTile.CHUNK_PIXELS];
+        Arrays.fill(pixels, 0xff804020);
+        for (int i = 0; i < pixels.length; i++) columns.set(i, -17, i == 255, sand, oasis);
+        assertTrue(tile.put(0, pixels));
+        assertTrue(tile.put(63, pixels));
+        assertTrue(tile.putColumns(63, columns));
+        assertFalse(tile.putColumns(63, columns));
+
+        var detailed = new ByteArrayOutputStream();
+        tile.write(detailed);
+        var copy = SurfaceTile.read(new ByteArrayInputStream(detailed.toByteArray()));
+        assertEquals(tile.version(), copy.version());
+        assertEquals(Long.MIN_VALUE, copy.version().detailed());
+        assertNull(copy.columns(0));
+        assertEquals(-17, copy.columns(63).height(255));
+        assertTrue(copy.columns(63).water(255));
+        assertEquals(sand, copy.columns(63).block(255));
+        assertEquals(oasis, copy.columns(63).biome(255));
+
+        var legacy = new ByteArrayOutputStream();
+        tile.write(legacy, false);
+        var preview = SurfaceTile.read(new ByteArrayInputStream(legacy.toByteArray()));
+        assertEquals(tile.version().streamRevision(false), preview.version().revision());
+        assertNotEquals(tile.version().streamRevision(true), preview.version().revision());
+        assertEquals(0, preview.version().detailed());
+        assertEquals(copy.pixel(63, 15, 15), preview.pixel(63, 15, 15));
+    }
 }

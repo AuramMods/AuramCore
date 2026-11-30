@@ -41,7 +41,7 @@ final class SurfaceSnapshot {
         return snapshot;
     }
 
-    private static int ceilingSurface(ChunkAccess chunk, BlockPos.MutableBlockPos cursor, int ceilingY) {
+    static int ceilingSurface(ChunkAccess chunk, BlockPos.MutableBlockPos cursor, int ceilingY) {
         int open = 0;
         for (int y = ceilingY; y >= chunk.getMinBuildHeight(); y--) {
             BlockState state = chunk.getBlockState(cursor.setY(y));
@@ -55,6 +55,10 @@ final class SurfaceSnapshot {
             }
         }
         return Math.max(chunk.getMinBuildHeight(), ceilingY - 8);
+    }
+
+    int height(int index) {
+        return heights[index];
     }
 
     int[] render() {

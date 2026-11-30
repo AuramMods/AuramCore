@@ -1,6 +1,7 @@
 package art.arcane.auram.mixin.ftbchunks;
 
 import art.arcane.auram.map.client.MapRegionSurfaceAccess;
+import art.arcane.auram.map.client.FtbChunksSurface;
 import art.arcane.auram.map.client.MapTileFades;
 import art.arcane.auram.map.SurfaceTile;
 import art.arcane.auram.map.client.SurfaceMapClient;
@@ -9,6 +10,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.ftb.mods.ftbchunks.client.gui.LargeMapScreen;
 import dev.ftb.mods.ftbchunks.client.map.MapRegion;
+import dev.ftb.mods.ftbchunks.client.map.MapRegionData;
 import dev.ftb.mods.ftblibrary.ui.ScreenWrapper;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,11 +18,14 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = MapRegion.class, remap = false)
 abstract class MapRegionSurfaceMixin implements MapRegionSurfaceAccess {
     @Unique private volatile SurfaceTile[] auram$surfaceTiles;
     @Unique private volatile boolean auram$streamOnly;
+    @Unique private SurfaceTile[] auram$installedColumns;
+    @Unique private MapRegionData auram$columnData;
     @Unique private final MapTileFades auram$tileFades = new MapTileFades();
 
     @Override
@@ -64,7 +69,44 @@ abstract class MapRegionSurfaceMixin implements MapRegionSurfaceAccess {
             next[slot] = tile;
             auram$surfaceTiles = next;
             region.update(false);
+            if (tile.version().detailed() != 0) auram$refreshNeighbors(region, slot);
             return previous == null;
+        }
+    }
+
+    @Inject(method = "getDataBlockingNoSync", at = @At("RETURN"))
+    private void auram$installStreamedColumns(CallbackInfoReturnable<MapRegionData> ci) {
+        var tiles = auram$surfaceTiles;
+        if (tiles == null || !SurfaceMapClient.active()) return;
+        var data = ci.getReturnValue();
+        if (auram$columnData != data) {
+            auram$columnData = data;
+            auram$installedColumns = new SurfaceTile[tiles.length];
+        }
+        var region = (MapRegion) (Object) this;
+        for (int i = 0; i < tiles.length; i++) {
+            var tile = tiles[i];
+            if (tile != null && tile.version().detailed() != 0 && tile != auram$installedColumns[i]
+                    && FtbChunksSurface.installColumns(region, data, i, tile)) {
+                auram$installedColumns[i] = tile;
+            }
+        }
+    }
+
+    @Unique
+    private static void auram$refreshNeighbors(MapRegion region, int slot) {
+        int x = slot % 4;
+        int z = slot / 4;
+        int west = x == 0 ? -1 : 0;
+        int east = x == 3 ? 1 : 0;
+        int north = z == 0 ? -1 : 0;
+        int south = z == 3 ? 1 : 0;
+        for (int dz = north; dz <= south; dz++) {
+            for (int dx = west; dx <= east; dx++) {
+                if (dx == 0 && dz == 0) continue;
+                var neighbor = region.dimension.getRegions().get(region.pos.offset(dx, dz));
+                if (neighbor != null) neighbor.update(false);
+            }
         }
     }
 
@@ -80,6 +122,8 @@ abstract class MapRegionSurfaceMixin implements MapRegionSurfaceAccess {
         synchronized (region.dimension.getManager().lock) {
             var previous = auram$surfaceTiles;
             auram$surfaceTiles = null;
+            auram$installedColumns = null;
+            auram$columnData = null;
             if (previous != null) {
                 for (int slot = 0; slot < previous.length; slot++) {
                     if (previous[slot] != null) {

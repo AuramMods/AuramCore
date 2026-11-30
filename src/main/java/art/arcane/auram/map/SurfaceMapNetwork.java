@@ -24,6 +24,12 @@ public final class SurfaceMapNetwork {
             .clientAcceptedVersions(SurfaceMapNetwork::accepts)
             .serverAcceptedVersions(SurfaceMapNetwork::accepts)
             .simpleChannel();
+    private static final SimpleChannel TERRAIN_COLUMNS = NetworkRegistry.ChannelBuilder
+            .named(new ResourceLocation(Auram.MODID, "surface_columns"))
+            .networkProtocolVersion(() -> VERSION)
+            .clientAcceptedVersions(SurfaceMapNetwork::accepts)
+            .serverAcceptedVersions(SurfaceMapNetwork::accepts)
+            .simpleChannel();
 
     public record Hello(UUID world, int nearbyRate, double backgroundRate) {}
     public record View(SurfaceMapView bounds) {}
@@ -160,6 +166,10 @@ public final class SurfaceMapNetwork {
 
     static boolean available(ServerPlayer player) {
         return CHANNEL.isRemotePresent(player.connection.connection);
+    }
+
+    static boolean supportsColumns(ServerPlayer player) {
+        return TERRAIN_COLUMNS.isRemotePresent(player.connection.connection);
     }
 
     static void send(ServerPlayer player, Object message) {

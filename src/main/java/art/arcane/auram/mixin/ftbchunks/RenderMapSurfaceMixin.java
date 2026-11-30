@@ -42,9 +42,17 @@ abstract class RenderMapSurfaceMixin {
             target = "Ldev/ftb/mods/ftbchunks/client/map/MapRegion;getMapChunk(Ldev/ftb/mods/ftblibrary/math/XZ;)Ldev/ftb/mods/ftbchunks/client/map/MapChunk;"))
     private MapChunk auram$preferNativeTerrain(MapRegion region, XZ chunk, Operation<MapChunk> original) {
         MapChunk nativeChunk = original.call(region, chunk);
-        auram$drawShared = auram$tiles != null && !FtbChunksSurface.hasNativeTerrain(nativeChunk)
-                && FtbChunksSurface.hasChunk(auram$tiles, chunk.x(), chunk.z());
-        return auram$drawShared ? null : nativeChunk;
+        auram$drawShared = false;
+        if (auram$tiles == null || FtbChunksSurface.hasNativeTerrain(nativeChunk)) return nativeChunk;
+        var tile = FtbChunksSurface.tile(auram$tiles, chunk.x(), chunk.z());
+        int slot = SurfaceTile.slot(chunk.x(), chunk.z());
+        if (tile == null || !tile.contains(slot)) return nativeChunk;
+        if (tile.columns(slot) != null) {
+            // Supply a transient chunk so FTB paints the columns without storing a second terrain copy.
+            return nativeChunk == null ? new MapChunk(region, chunk) : nativeChunk;
+        }
+        auram$drawShared = true;
+        return null;
     }
 
     @WrapOperation(method = "runMapTask", at = @At(value = "INVOKE",

@@ -6,7 +6,7 @@ The server stores tiles under `auram-surface-map` in the world directory. Each t
 
 On a participating server, both minimaps and fullscreen maps show the same surface layer underground and at night. The same pixels are available in the FTB Chunks claim screen. The Nether and other ceiling dimensions sample beneath the roof. Each mapper keeps its local surface fallback for uncovered chunks and skips its local terrain scans or rasterizer for imported chunks.
 
-FTB Chunks uses its native claim controls, team colors, borders, force-load markers, and map icons. The shared tiles contain pixels and coverage. FTB Chunks can show elevation at positions with local height data, while a location known only from a streamed tile displays an unknown elevation.
+FTB Chunks uses its native claim controls, team colors, borders, force-load markers, and map icons. When a streamed tile includes terrain columns, FTB renders its block colors, elevations, biome tints, and water through the same renderer as local terrain. The server upgrades older previews in the visible area using already-saved chunks on a background worker. Preview pixels remain available where saved terrain is unavailable. Existing clients can still receive the preview format.
 
 ## Server settings
 

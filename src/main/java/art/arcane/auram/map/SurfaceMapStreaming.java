@@ -3,6 +3,7 @@ package art.arcane.auram.map;
 import art.arcane.auram.AuramConfig;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.io.IOException;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -27,6 +29,8 @@ final class SurfaceMapStreaming implements AutoCloseable {
     private static final int MAX_QUEUED = 2 * SurfaceMapNetwork.MAX_REQUESTS;
     private final SurfaceTileStore tiles;
     private final Map<UUID, Session> sessions = new HashMap<>();
+    private final Map<SurfaceTile.Key, Boolean> attemptedBackfills = new LinkedHashMap<>();
+    private Backfill backfill;
     private final ThreadPoolExecutor io = new ThreadPoolExecutor(2, 2, 0L, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(24), work -> {
                 Thread worker = new Thread(work, "Auram surface tile transfer");
@@ -40,7 +44,7 @@ final class SurfaceMapStreaming implements AutoCloseable {
 
     void joined(ServerPlayer player) {
         if (SurfaceMapNetwork.available(player)) {
-            sessions.put(player.getUUID(), new Session());
+            sessions.put(player.getUUID(), new Session(SurfaceMapNetwork.supportsColumns(player)));
         }
     }
 
@@ -127,10 +131,11 @@ final class SurfaceMapStreaming implements AutoCloseable {
             if (nearby != null && view.equals(nearby.view)) {
                 session.nearCatalog = new Catalog(nearby.entries);
                 session.nearDue = now + NEARBY_REFRESH;
+                if (session.supportsColumns) upgradeSavedTile(player.serverLevel(), nearby.entries);
             }
         }
         if (session.nearCatalog != null) {
-            sendPage(player, view.dimension(), false, session.nearCatalog);
+            sendPage(player, view.dimension(), false, session.nearCatalog, session.supportsColumns);
             if (!session.nearCatalog.hasMore()) {
                 session.nearCatalog = null;
             }
@@ -149,7 +154,7 @@ final class SurfaceMapStreaming implements AutoCloseable {
             return;
         }
         if (session.discovery != null) {
-            sendPage(player, view.dimension(), true, session.discovery);
+            sendPage(player, view.dimension(), true, session.discovery, session.supportsColumns);
             session.wantsDiscovery = false;
             if (!session.discovery.hasMore()) {
                 session.discovery = null;
@@ -161,8 +166,9 @@ final class SurfaceMapStreaming implements AutoCloseable {
         }
     }
 
-    private static void sendPage(ServerPlayer player, ResourceLocation dimension, boolean background, Catalog catalog) {
-        List<SurfaceMapNetwork.Stamp> page = catalog.next();
+    private static void sendPage(ServerPlayer player, ResourceLocation dimension, boolean background, Catalog catalog,
+                                 boolean supportsColumns) {
+        List<SurfaceMapNetwork.Stamp> page = catalog.next(supportsColumns);
         SurfaceMapNetwork.send(player, new SurfaceMapNetwork.Manifest(dimension, background, catalog.hasMore(), page));
     }
 
@@ -196,21 +202,62 @@ final class SurfaceMapStreaming implements AutoCloseable {
         SurfaceTile.Key key = nextTile(session, view, now);
         if (key != null) {
             long known = session.queued.get(key);
-            session.read = submit(() -> read(key, known));
+            session.read = submit(() -> read(key, known, session.supportsColumns));
         }
     }
 
-    private SurfaceMapNetwork.Tile read(SurfaceTile.Key key, long known) {
+    private SurfaceMapNetwork.Tile read(SurfaceTile.Key key, long known, boolean supportsColumns) {
         byte[] data = new byte[0];
         var version = tiles.version(key);
-        if (version != null && version.revision() != known) {
+        if (version != null && version.streamRevision(supportsColumns) != known) {
             try {
-                data = tiles.encodedTile(key);
+                data = tiles.encodedTile(key, supportsColumns);
             } catch (IOException ignored) {
                 // The catalog will advertise the latest committed version again.
             }
         }
         return new SurfaceMapNetwork.Tile(key.dimension(), key.x(), key.z(), data);
+    }
+
+    private void upgradeSavedTile(ServerLevel level, List<SurfaceTileStore.Entry> visible) {
+        if (backfill != null) {
+            if (!backfill.finished().isDone()) return;
+            if (backfill.finished().getNow(false)) {
+                attemptedBackfills.put(backfill.key(), true);
+                if (attemptedBackfills.size() > 2048) {
+                    attemptedBackfills.remove(attemptedBackfills.keySet().iterator().next());
+                }
+            }
+            backfill = null;
+        }
+        for (var entry : visible) {
+            long missing = entry.version().coverage() & ~entry.version().detailed();
+            if (missing == 0 || attemptedBackfills.containsKey(entry.key())) continue;
+            var finished = submit(() -> backfill(level, entry.key(), missing));
+            if (finished != null) backfill = new Backfill(entry.key(), finished);
+            return;
+        }
+    }
+
+    private boolean backfill(ServerLevel level, SurfaceTile.Key key, long missing) {
+        for (long remaining = missing; remaining != 0 && !Thread.currentThread().isInterrupted(); remaining &= remaining - 1) {
+            int slot = Long.numberOfTrailingZeros(remaining);
+            var version = tiles.version(key);
+            if (version != null && (version.detailed() & (1L << slot)) != 0) continue;
+            var pos = key.chunkAt(slot);
+            try {
+                var saved = level.getChunkSource().chunkMap.read(pos).get();
+                if (saved.isEmpty()) continue;
+                var columns = SavedSurfaceColumns.read(level, pos, saved.get());
+                if (columns != null && !tiles.backfill(key, slot, columns)) return false;
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return false;
+            } catch (ExecutionException | RuntimeException ignored) {
+                // Keep the existing preview for missing, unreadable or older saved terrain.
+            }
+        }
+        return !Thread.currentThread().isInterrupted();
     }
 
     private static SurfaceTile.Key nextTile(Session session, SurfaceMapView view, long now) {
@@ -253,6 +300,7 @@ final class SurfaceMapStreaming implements AutoCloseable {
     }
 
     private record Nearby(SurfaceMapView view, List<SurfaceTileStore.Entry> entries) {}
+    private record Backfill(SurfaceTile.Key key, CompletableFuture<Boolean> finished) {}
 
     private static final class Catalog {
         private final List<SurfaceTileStore.Entry> entries;
@@ -266,10 +314,11 @@ final class SurfaceMapStreaming implements AutoCloseable {
             return cursor < entries.size();
         }
 
-        List<SurfaceMapNetwork.Stamp> next() {
+        List<SurfaceMapNetwork.Stamp> next(boolean supportsColumns) {
             int end = Math.min(entries.size(), cursor + SurfaceMapNetwork.MANIFEST_PAGE_SIZE);
             List<SurfaceMapNetwork.Stamp> page = entries.subList(cursor, end).stream()
-                    .map(entry -> new SurfaceMapNetwork.Stamp(entry.key().x(), entry.key().z(), entry.version().revision()))
+                    .map(entry -> new SurfaceMapNetwork.Stamp(entry.key().x(), entry.key().z(),
+                            entry.version().streamRevision(supportsColumns)))
                     .toList();
             cursor = end;
             return page;
@@ -277,6 +326,7 @@ final class SurfaceMapStreaming implements AutoCloseable {
     }
 
     private static final class Session {
+        private final boolean supportsColumns;
         private final Map<SurfaceTile.Key, Long> queued = new LinkedHashMap<>();
         private final TileUploadRate totalRate = new TileUploadRate();
         private final TileUploadRate nearbyRate = new TileUploadRate();
@@ -293,6 +343,10 @@ final class SurfaceMapStreaming implements AutoCloseable {
         private CompletableFuture<SurfaceMapNetwork.Tile> read;
         private long bytesStart;
         private int bytesSent;
+
+        Session(boolean supportsColumns) {
+            this.supportsColumns = supportsColumns;
+        }
 
         void clearCoverage() {
             queued.clear();
