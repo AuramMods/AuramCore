@@ -32,9 +32,14 @@ public final class DimensionMilestoneTask extends AbstractBooleanTask {
     public static void register() {
         type = TaskTypes.register(ResourceLocation.fromNamespaceAndPath("auram", "dimension_milestone"),
                 DimensionMilestoneTask::new, () -> ItemIcon.getItemIcon(Items.COMPASS));
+        if (DimensionSkill.NIGHTOWL.available()) TwilightQuestProgress.register();
     }
 
     static void queueClaimableAdaptRewards(ServerPlayer player) {
+        queueClaimableAdaptRewards(player, null);
+    }
+
+    static void queueClaimableAdaptRewards(ServerPlayer player, DimensionSkill onlyRealm) {
         var file = ServerQuestFile.INSTANCE;
         if (file == null) return;
         var group = file.getChapterGroup(DIMENSIONS_GROUP);
@@ -42,9 +47,11 @@ public final class DimensionMilestoneTask extends AbstractBooleanTask {
         var team = file.getOrCreateTeamData(player);
         for (var chapter : group.getChapters()) {
             DimensionSkill realm = DimensionSkill.forChapter(chapter.getFilename());
-            if (realm == null || !DimensionProgress.hasArrived(player, realm.level)) continue;
+            if (realm == null || (onlyRealm != null && realm != onlyRealm)
+                    || !DimensionProgress.hasArrived(player, realm.level)) continue;
             for (var quest : chapter.getQuests()) {
                 if (!team.isCompleted(quest)) continue;
+                if (realm == DimensionSkill.NIGHTOWL) TwilightQuestProgress.unlock(player, quest);
                 for (var reward : quest.getRewards()) {
                     if (reward instanceof AdaptQuestReward adapt
                             && team.getClaimType(player.getUUID(), reward) == RewardClaimType.CAN_CLAIM) {
@@ -53,6 +60,10 @@ public final class DimensionMilestoneTask extends AbstractBooleanTask {
                 }
             }
         }
+    }
+
+    ResourceLocation milestoneId() {
+        return milestone.isEmpty() ? null : ResourceLocation.tryParse(milestone);
     }
 
     @Override
@@ -86,7 +97,7 @@ public final class DimensionMilestoneTask extends AbstractBooleanTask {
             return false;
         }
         if (milestone.isEmpty()) return true;
-        ResourceLocation proof = ResourceLocation.tryParse(milestone);
+        ResourceLocation proof = milestoneId();
         return proof != null && DimensionProgress.completed(player, proof);
     }
 
