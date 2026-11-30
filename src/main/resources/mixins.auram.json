@@ -250,6 +250,8 @@
     "adapt.AdaptHotloadWritesMixin",
     "adapt.AdaptLanguageHotloadMixin",
     "adapt.AdaptReloadCommandMixin",
+    "adapt.AdaptXpCurveMixin",
+    "adapt.AdaptXpCurveCodecMixin",
     "adapt.AdaptXpProgressMixin",
     "adapt.AdaptXpTickerProgressMixin",
     "skillassign.AdaptRealPlayerBindingMixin",

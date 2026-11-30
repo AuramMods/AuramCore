@@ -10,7 +10,7 @@ public final class AdaptXpProgress {
         AdaptConfig config = AdaptConfig.get();
         Curves curve = config.getXpCurve();
         // These curves return whole levels, so their inverse has no fractional progress.
-        if (curve != Curves.SKYRIM && curve != Curves.WOW) return reported;
+        if (curve != Curves.SKYRIM && curve != Curves.WOW && curve.getCurve() != AuramXpCurve.INSTANCE) return reported;
         if (level >= Math.max(1, config.getExperienceMaxLevel())) return reported;
 
         double start = curve.getCurve().getXPForLevel(level);
