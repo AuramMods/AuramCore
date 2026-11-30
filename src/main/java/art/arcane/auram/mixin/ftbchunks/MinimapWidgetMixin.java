@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.ftbchunks;
 
+import art.arcane.auram.map.DimensionMapPolicy;
 import art.arcane.auram.client.CompassHeading;
 import art.arcane.auram.client.MinimapWidgetCache;
 import art.arcane.auram.weather.client.WeatherRadarTexture;
@@ -54,6 +55,7 @@ abstract class MinimapWidgetMixin {
             auram$widget.invalidate();
             auram$heading.reset();
         }
+        if (DimensionMapPolicy.blocked(level)) return;
         try {
             render.call(graphics, tickDelta);
         } finally {

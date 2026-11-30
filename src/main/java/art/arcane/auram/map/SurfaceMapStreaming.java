@@ -328,7 +328,7 @@ final class SurfaceMapStreaming implements AutoCloseable {
     }
 
     private static boolean onDimension(ServerPlayer player, ResourceLocation dimension) {
-        return player.serverLevel().dimension().location().equals(dimension);
+        return player.serverLevel().dimension().location().equals(dimension) && !DimensionMapPolicy.blocked(dimension);
     }
 
     private <T> CompletableFuture<T> submit(Supplier<T> work) {

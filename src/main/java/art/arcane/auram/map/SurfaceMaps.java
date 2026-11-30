@@ -110,7 +110,7 @@ public final class SurfaceMaps {
     }
 
     public static void blockChanged(ServerLevel level, BlockPos pos) {
-        if (store == null || !level.getServer().isSameThread()) {
+        if (store == null || DimensionMapPolicy.blocked(level) || !level.getServer().isSameThread()) {
             return;
         }
         LevelChunk chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
@@ -126,6 +126,10 @@ public final class SurfaceMaps {
     public static void onTick(TickEvent.LevelTickEvent event) {
         SurfaceTileStore tiles = store;
         if (tiles == null || event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) {
+            return;
+        }
+        if (DimensionMapPolicy.blocked(level)) {
+            dirty.remove(level);
             return;
         }
         Long2LongMap pending = dirty.get(level);

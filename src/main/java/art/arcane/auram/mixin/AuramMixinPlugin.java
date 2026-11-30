@@ -234,6 +234,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("art.arcane.auram.mixin.journeymap.")) {
             return "journeymap.client.JourneymapClient";
         }
+        if (mixinClassName.equals("art.arcane.auram.mixin.ftbchunks.RestrictedClaimMixin")) {
+            return "dev.ftb.mods.ftbchunks.data.ChunkTeamDataImpl";
+        }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.ftbchunks.")) {
             return "dev.ftb.mods.ftbchunks.client.FTBChunksClient";
         }
