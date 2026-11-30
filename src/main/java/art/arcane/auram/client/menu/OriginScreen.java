@@ -122,6 +122,10 @@ final class OriginScreen extends Screen {
 
         int cardTop = cardTop(h);
         List<OriginNetwork.Card> cards = cards();
+        if (cards.isEmpty()) {
+            graphics.drawCenteredString(client.font, Component.translatable("gui.auram.origin.loading"),
+                    w / 2, cardTop + 12, 0xffdfcce9);
+        }
         graphics.enableScissor(0, cardTop - 15, w, Math.max(cardTop - 15, h - 12));
         for (int index = rowOffset * columns(w); index < cards.size(); index++) {
             OriginNetwork.Card card = cards.get(index);

@@ -236,10 +236,19 @@ public final class AuramMenu {
         }
     }
 
+    public static boolean renderZeroSystemBackground(Screen screen, GuiGraphics graphics) {
+        var client = Minecraft.getInstance();
+        if (!ZeroDimension.contains(client.level) || !isSystem(screen)) return false;
+        glass.drawWhole(client, graphics, screen.width, screen.height);
+        graphics.fillGradient(0, 0, screen.width, screen.height, 0x380b1324, 0x71040916);
+        return true;
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void background(ScreenEvent.BackgroundRendered event) {
         if (!active(event.getScreen())) return;
         var currentTab = tab(event.getScreen());
+        if (currentTab == Tab.SYSTEM && ZeroDimension.contains(Minecraft.getInstance().level)) return;
         if (currentTab == Tab.SYSTEM || currentTab == Tab.SKILLS || currentTab == Tab.BOOKS) {
             backdrop.render(event.getGuiGraphics(), event.getScreen().width, event.getScreen().height, 1.0F);
             if (currentTab == Tab.BOOKS) MenuBackdrop.shadeCanvas(event.getGuiGraphics(), event.getScreen().width);

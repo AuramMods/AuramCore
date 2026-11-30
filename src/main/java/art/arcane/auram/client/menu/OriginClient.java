@@ -8,14 +8,14 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.Connection;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.ViewportEvent;
-import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -30,6 +30,7 @@ public final class OriginClient {
     private static OriginScreen panel;
     private static ClientLevel world;
     private static long verifyAt;
+    private static long requestAt;
 
     private OriginClient() {}
 
@@ -37,22 +38,9 @@ public final class OriginClient {
         return state;
     }
 
-    @Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
-    public static final class Registration {
-        @SubscribeEvent
-        public static void register(RegisterKeyMappingsEvent event) {
-            OriginNetwork.setReceiver(OriginClient::receive);
-        }
-    }
-
-    private static void receive(OriginNetwork.State received) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player != null) OriginNetwork.applySelection(client.player, received);
-        state = received;
-        verifyAt = 0;
-        if (panel != null) panel.stateChanged(received);
-        if (client.screen instanceof OriginScreen && received.status() == OriginNetwork.Status.PREPARING
-                && received.choices().isEmpty()) client.setScreen(null);
+    private static boolean shouldShowPicker() {
+        return state == null || state.selected() == null
+                && (state.status() != OriginNetwork.Status.PREPARING || !state.choices().isEmpty());
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -64,10 +52,11 @@ public final class OriginClient {
     }
 
     @SubscribeEvent
-    public static void hideManaInZero(RenderGuiOverlayEvent.Pre event) {
-        if (ARS_MANA.equals(event.getOverlay().id()) && ZeroDimension.contains(Minecraft.getInstance().level)) {
-            event.setCanceled(true);
-        }
+    public static void hideOverlaysInZero(RenderGuiOverlayEvent.Pre event) {
+        var id = event.getOverlay().id();
+        if ((ARS_MANA.equals(id) || VanillaGuiOverlay.HOTBAR.id().equals(id)
+                || VanillaGuiOverlay.DEBUG_TEXT.id().equals(id) || VanillaGuiOverlay.FPS_GRAPH.id().equals(id))
+                && ZeroDimension.contains(Minecraft.getInstance().level)) event.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -83,33 +72,66 @@ public final class OriginClient {
         if (ZeroDimension.contains(Minecraft.getInstance().level)) verifyAt = 0;
     }
 
-    @SubscribeEvent
-    public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
-        Minecraft client = Minecraft.getInstance();
+    public static void tick(Minecraft client) {
+        var listener = client.getConnection();
+        if (client.player == null || listener == null) return;
+        Connection connection = listener.getConnection();
+        var received = OriginNetwork.clientState(connection);
+        if (received != state) {
+            state = received;
+            verifyAt = 0;
+            if (received != null) {
+                OriginNetwork.applySelection(client.player, received);
+                if (panel != null) panel.stateChanged(received);
+            }
+        }
         if (!ZeroDimension.contains(client.level)) {
             panel = null;
             world = null;
             verifyAt = 0;
+            requestAt = 0;
             if (client.screen instanceof OriginScreen) client.setScreen(null);
             return;
         }
 
-        if (client.player == null || client.getOverlay() != null) return;
         if (world != client.level) {
             world = client.level;
             panel = new OriginScreen();
             verifyAt = 0;
+            requestAt = 0;
         }
+        if (!shouldShowPicker() && client.screen instanceof OriginScreen) client.setScreen(null);
+
         long now = System.nanoTime();
         if (verifyAt != 0 && now - verifyAt < 0) return;
         verifyAt = now + VERIFY_NANOS;
+        if ((state == null || state.choices().isEmpty()) && (requestAt == 0 || now - requestAt >= 0)) {
+            requestAt = now + VERIFY_NANOS;
+            requestState(client, connection);
+        }
         if (client.screen == null) resumePicker(client);
     }
 
-    static boolean resumePicker(Minecraft client) {
+    private static void requestState(Minecraft client, Connection connection) {
+        var server = client.getSingleplayerServer();
+        if (server == null || !connection.isMemoryConnection()) {
+            OriginNetwork.requestState(connection);
+            return;
+        }
+        // A newly created integrated world may have sent its first packet before the client entered play.
+        var id = client.player.getUUID();
+        var expected = state;
+        server.execute(() -> {
+            var player = server.getPlayerList().getPlayer(id);
+            if (player != null && ZeroDimension.contains(player.level())) {
+                OriginNetwork.supplyLocalState(connection, expected, OriginNetwork.snapshot(player));
+            }
+        });
+    }
+
+    public static boolean resumePicker(Minecraft client) {
         if (panel == null || world != client.level || client.player == null || client.getOverlay() != null
-                || state == null || state.selected() != null || state.choices().isEmpty()) return false;
+                || !shouldShowPicker()) return false;
         client.setScreen(panel);
         return client.screen == panel;
     }
@@ -120,5 +142,6 @@ public final class OriginClient {
         panel = null;
         world = null;
         verifyAt = 0;
+        requestAt = 0;
     }
 }

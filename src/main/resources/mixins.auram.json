@@ -758,6 +758,10 @@
   "client": [
     "questadapt.DimensionChapterVisibilityMixin",
     "origin.ZeroLocalPlayerMixin",
+    "origin.ZeroMinecraftMixin",
+    "origin.ZeroKeyboardMixin",
+    "origin.ZeroMouseMixin",
+    "origin.ZeroPauseBackgroundMixin",
     "origin.ZeroClientConnectionMixin",
     "arcane.FlightTimerOverlayMixin",
     "minecraft.ClientKeepAliveMixin",
