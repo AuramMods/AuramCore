@@ -5,6 +5,7 @@ import art.arcane.adapt.engine.world.AdaptServer;
 import com.leclowndu93150.thaumaturge.api.capability.PlayerResearchAccess;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.util.UUIDTypeAdapter;
 import dev.ftb.mods.ftbquests.net.SyncTeamDataMessage;
 import dev.ftb.mods.ftbquests.quest.ServerQuestFile;
 import dev.ftb.mods.ftbquests.quest.TeamData;
@@ -13,6 +14,7 @@ import dev.ftb.mods.ftbteams.api.FTBTeamsAPI;
 import dev.ftb.mods.ftbteams.api.Team;
 import dev.ftb.mods.ftbteams.data.PartyTeam;
 import moze_intel.projecte.api.capabilities.PECapabilities;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.fml.ModList;
 
@@ -38,6 +40,14 @@ final class OriginResetIntegrations {
 
     static CompletableFuture<Void> wipeAdapt(ServerPlayer player) {
         return ModList.get().isLoaded("adapt") ? Adapt.wipe(player) : CompletableFuture.completedFuture(null);
+    }
+
+    static void clearSharedQuestHistory(CompoundTag data, UUID playerId) {
+        var rewards = data.getCompound("claimed_rewards");
+        for (String key : new ArrayList<>(rewards.getAllKeys())) {
+            if (playerId.equals(QuestKey.fromString(key).uuid())) rewards.remove(key);
+        }
+        data.getCompound("player_data").remove(UUIDTypeAdapter.fromUUID(playerId));
     }
 
     private static final class Adapt {
@@ -104,11 +114,7 @@ final class OriginResetIntegrations {
         private static void clearPersonalHistory(ServerQuestFile file, Team team, UUID id) {
             var existing = file.getOrCreateTeamData(team);
             var tag = existing.serializeNBT();
-            var rewards = tag.getCompound("claimed_rewards");
-            for (String key : new ArrayList<>(rewards.getAllKeys())) {
-                if (QuestKey.fromString(key).uuid().equals(id)) rewards.remove(key);
-            }
-            tag.getCompound("player_data").remove(id.toString());
+            clearSharedQuestHistory(tag, id);
             var replacement = new TeamData(team.getId(), file);
             replacement.deserializeNBT(tag);
             file.addData(replacement, true);
