@@ -659,7 +659,11 @@ public final class VaporClient {
         }
 
         private boolean inWindow(Position section) {
-            return window.contains(section);
+            // The sorted window contains every section in these inclusive bounds.
+            return firstSection != null
+                    && section.x() >= firstSection.x() && section.x() <= lastSection.x()
+                    && section.y() >= firstSection.y() && section.y() <= lastSection.y()
+                    && section.z() >= firstSection.z() && section.z() <= lastSection.z();
         }
     }
 
