@@ -21,6 +21,17 @@ abstract class LaunchFinishedMixin {
         if (attempt != null) attempt.mark(ClientLoadingProgress.Phase.STARTING_INTEGRATED_SERVER);
     }
 
+    @Inject(method = "doWorldLoad", at = @At(value = "INVOKE", target = "Ljava/lang/Thread;yield()V"))
+    private void auram$refreshWhileAwaitingWorld(CallbackInfo ci) {
+        ClientLoadingProgress.refreshWhileLoading();
+    }
+
+    @Inject(method = "runTick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;render(FJZ)V"))
+    private void auram$beforeRenderingAFrame(CallbackInfo ci) {
+        ClientLoadingProgress.beforeFrame((Minecraft) (Object) this);
+    }
+
     @Inject(method = "destroy", at = @At("HEAD"))
     private void auram$abandonIncompleteLaunch(CallbackInfo ci) {
         LaunchProgress.abort();

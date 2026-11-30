@@ -1,6 +1,8 @@
 package art.arcane.auram.client.launch;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.client.ClientBranding;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.realmsclient.gui.screens.RealmsGenericErrorScreen;
 import com.mojang.realmsclient.gui.screens.RealmsLongRunningMcoTaskScreen;
 import net.minecraft.client.Minecraft;
@@ -24,7 +26,6 @@ import net.minecraft.realms.DisconnectedRealmsScreen;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -56,6 +57,7 @@ public final class ClientLoadingProgress {
     });
     private static volatile Attempt current;
     private static LaunchLog log;
+    private static int titlePercent = -1;
 
     private ClientLoadingProgress() {}
 
@@ -152,27 +154,65 @@ public final class ClientLoadingProgress {
         if (attempt != null && attempt.playConnection != null) abort(attempt);
     }
 
-    @SubscribeEvent
-    public static synchronized void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+    public static void beforeFrame(Minecraft client) {
         Attempt attempt = current;
-        if (attempt == null || attempt.playConnection == null) return;
-        Minecraft client = Minecraft.getInstance();
+        if (attempt == null) {
+            restoreTitle();
+            return;
+        }
+        attempt.lastFrameWasLoading = false;
+        if (attempt.playConnection == null) return;
         if (client.screen == null && client.getOverlay() == null && client.level != null && client.player != null
                 && attempt.playConnection.isConnected() && client.getConnection() != null
                 && client.getConnection().getConnection() == attempt.playConnection) {
-            end(attempt, System.currentTimeMillis());
+            synchronized (ClientLoadingProgress.class) {
+                if (current == attempt) end(attempt, System.currentTimeMillis());
+            }
+            restoreTitle();
         }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void render(ScreenEvent.Render.Post event) {
+        Attempt attempt = current;
         Screen screen = event.getScreen();
-        if (current == null || Minecraft.getInstance().getOverlay() != null) return;
+        if (attempt == null || Minecraft.getInstance().getOverlay() != null) return;
         if (screen instanceof ConnectScreen || screen instanceof ReceivingLevelScreen
                 || screen instanceof LevelLoadingScreen || screen instanceof ProgressScreen
                 || screen instanceof GenericDirtMessageScreen || screen instanceof RealmsLongRunningMcoTaskScreen) {
             draw(event.getGuiGraphics());
+            attempt.lastFrameWasLoading = true;
+            attempt.nextRefresh = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+            restoreTitle();
+        }
+    }
+
+    /** Called at yield points in world preparation and JEI's synchronous client work. */
+    public static void refreshWhileLoading() {
+        Attempt attempt = current;
+        if (attempt == null || !RenderSystem.isOnRenderThread()) return;
+        long now = System.nanoTime();
+        if ((attempt.nextRefresh != 0 && now - attempt.nextRefresh < 0) || LaunchProgress.collecting()) return;
+        attempt.nextRefresh = now + TimeUnit.SECONDS.toNanos(1);
+
+        Minecraft client = Minecraft.getInstance();
+        float progress = attempt.sampler.displayed();
+        if (attempt.lastFrameWasLoading && LoadingFrame.present(client.getWindow(), client.getMainRenderTarget(), progress)) {
+            restoreTitle();
+            return;
+        }
+
+        int percent = Math.min(99, Math.round(progress * 100));
+        if (percent != titlePercent) {
+            client.getWindow().setTitle(ClientBranding.name() + " " + percent + "%");
+            titlePercent = percent;
+        }
+    }
+
+    private static void restoreTitle() {
+        if (titlePercent >= 0 && RenderSystem.isOnRenderThread()) {
+            Minecraft.getInstance().updateTitle();
+            titlePercent = -1;
         }
     }
 
@@ -191,6 +231,8 @@ public final class ClientLoadingProgress {
         private final EnumSet<Phase> phases = EnumSet.noneOf(Phase.class);
         private volatile long endedAt;
         private Connection playConnection;
+        private boolean lastFrameWasLoading;
+        private long nextRefresh;
 
         private Attempt(ProgressSampler.Workload workload, ProgressSampler sampler) {
             this.workload = workload;
