@@ -1,4 +1,7 @@
 {
+  "auram.quest.extremism.discovery": "Hold The Extreme Book or begin Extreme Reactors work",
+  "auram.quest.extremism.milestone": "Complete the workshop operation described below",
+  "auram.quest.extremism.gear": "Acquire %s",
   "auram.quest.druid.discovery": "Hold a Runic Tablet or finish Roots Classic work",
   "auram.quest.druid.milestone": "Complete the Roots Classic work described below",
   "auram.quest.druid.gear": "Acquire %s",
