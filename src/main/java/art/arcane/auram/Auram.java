@@ -7,6 +7,9 @@ import art.arcane.auram.commands.AuramCommands;
 import art.arcane.auram.compat.adapt.AdaptKnowledgeNetwork;
 import art.arcane.auram.compat.adapt.InsightFocusNetwork;
 import art.arcane.auram.compat.adapt.AuramAdapt;
+import art.arcane.auram.compat.dimensions.DimensionJournalNetwork;
+import art.arcane.auram.compat.dimensions.DimensionMilestoneTask;
+import art.arcane.auram.compat.dimensions.DimensionProgress;
 import art.arcane.auram.compat.quests.AdaptQuestTypes;
 import art.arcane.auram.compat.astral.AstralMilestoneTask;
 import art.arcane.auram.compat.astral.AstralProgress;
@@ -216,6 +219,7 @@ public class Auram {
         BookNetwork.register();
         BookLibraryNetwork.register();
         OriginNetwork.register();
+        DimensionJournalNetwork.register();
         AdaptKnowledgeNetwork.register();
         InsightFocusNetwork.register();
         MinecraftForge.EVENT_BUS.register(new AuramCommands());
@@ -226,6 +230,7 @@ public class Auram {
         if (ModList.get().isLoaded("adapt")) {
             event.enqueueWork(() -> {
                 boolean questsLoaded = ModList.get().isLoaded("ftbquests");
+                DimensionProgress.install();
                 boolean thaumaturgeLoaded = ModList.get().isLoaded("thaumaturge");
                 if (thaumaturgeLoaded) ThaumcraftProgress.install();
                 boolean astralLoaded = ModList.get().isLoaded("astralsorcery");
@@ -371,7 +376,10 @@ public class Auram {
                 if (questsLoaded && thermalLoaded) ThermodynamicsMilestoneTask.register();
                 if (questsLoaded && theurgyLoaded) TheurgyMilestoneTask.register();
                 if (questsLoaded && witcheryLoaded) WitcheryMilestoneTask.register();
-                if (questsLoaded) AdaptQuestTypes.register();
+                if (questsLoaded) {
+                    AdaptQuestTypes.register();
+                    DimensionMilestoneTask.register();
+                }
             });
         }
     }

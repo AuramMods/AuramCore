@@ -1,4 +1,6 @@
 [
+  {"chapter": "7AD1030000000000", "skill": "auram:heavenly", "item": "aether:book_of_lore"},
+  {"chapter": "7AD1060000000000", "skill": "auram:arid", "item": "patchouli:guide_book", "patchouli": "atum:atum"},
   {"chapter": "7AFA000000000000", "skill": "auram:networking", "item": "ae2:guide"},
   {"chapter": "7AB2000000000000", "skill": "auram:apotheology", "item": "patchouli:guide_book", "patchouli": "apotheosis:apoth_chronicle"},
   {"chapter": "7AAC000000000000", "skill": "auram:archival", "item": "arcanearchives:tome_arcana"},
