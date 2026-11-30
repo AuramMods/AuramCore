@@ -178,13 +178,12 @@ public final class FtbChunksSurface implements SurfaceMapRenderer {
         return true;
     }
 
-    public static void paint(MapRegion region, SurfaceTile[] tiles, boolean showAllClaims) {
+    public static void paint(MapRegion region, NativeImage image, SurfaceTile[] tiles, boolean showAllClaims) {
         var ownTeam = FTBTeamsAPI.api().getClientManager().selfTeam().getTeamId();
         boolean ownClaims = showAllClaims || FTBChunksClientConfig.OWN_CLAIMED_CHUNKS_ON_MAP.get();
         boolean otherClaims = showAllClaims || FTBChunksClientConfig.CLAIMED_CHUNKS_ON_MAP.get();
         boolean grid = FTBChunksClientConfig.CHUNK_GRID.get();
         synchronized (region.dimension.getManager().lock) {
-            NativeImage image = region.getRenderedMapImage();
             for (int i = 0; i < tiles.length; i++) {
                 SurfaceTile tile = tiles[i];
                 if (tile == null) {

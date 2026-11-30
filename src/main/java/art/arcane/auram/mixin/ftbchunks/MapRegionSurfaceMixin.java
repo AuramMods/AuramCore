@@ -3,17 +3,21 @@ package art.arcane.auram.mixin.ftbchunks;
 import art.arcane.auram.map.client.MapRegionSurfaceAccess;
 import art.arcane.auram.map.client.FtbChunksSurface;
 import art.arcane.auram.map.client.MapTileFades;
+import art.arcane.auram.map.client.RegionMapSurfaceAccess;
 import art.arcane.auram.map.SurfaceTile;
 import art.arcane.auram.map.client.SurfaceMapClient;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.NativeImage;
+import dev.ftb.mods.ftbchunks.client.FTBChunksClient;
 import dev.ftb.mods.ftbchunks.client.gui.LargeMapScreen;
 import dev.ftb.mods.ftbchunks.client.map.MapRegion;
 import dev.ftb.mods.ftbchunks.client.map.MapRegionData;
 import dev.ftb.mods.ftblibrary.ui.ScreenWrapper;
 import net.minecraft.client.Minecraft;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -22,6 +26,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = MapRegion.class, remap = false)
 abstract class MapRegionSurfaceMixin implements MapRegionSurfaceAccess {
+    @Shadow private NativeImage renderedMapImage;
+    @Shadow private int renderedMapImageTextureId;
+    @Shadow private boolean updateRenderedMapImage;
+    @Shadow private boolean updateRenderedMapTexture;
+    @Shadow private boolean renderingMapImage;
+    @Shadow private boolean mapImageLoaded;
+
+    @Unique private volatile boolean auram$rasterReady;
+    @Unique private volatile boolean auram$preparationQueued;
+    @Unique private boolean auram$uploadingFullscreenRaster;
     @Unique private volatile SurfaceTile[] auram$surfaceTiles;
     @Unique private volatile boolean auram$streamOnly;
     @Unique private SurfaceTile[] auram$installedColumns;
@@ -31,6 +45,63 @@ abstract class MapRegionSurfaceMixin implements MapRegionSurfaceAccess {
     @Override
     public MapTileFades auram$tileFades() {
         return auram$tileFades;
+    }
+
+    @Override
+    public int auram$fullscreenTexture(RegionMapSurfaceAccess map) {
+        MapRegion region = (MapRegion) (Object) this;
+        if (auram$rasterReady && updateRenderedMapTexture && !renderingMapImage && renderedMapImage != null) {
+            if (map.auram$takeRegionWork()) {
+                auram$uploadingFullscreenRaster = true;
+                try {
+                    return region.getRenderedMapImageTextureId();
+                } finally {
+                    auram$uploadingFullscreenRaster = false;
+                }
+            }
+        } else if (!auram$preparationQueued && !renderingMapImage
+                && (renderedMapImage == null || updateRenderedMapImage) && map.auram$takeRegionWork()) {
+            auram$preparationQueued = true;
+            FTBChunksClient.MAP_EXECUTOR.execute(() -> {
+                try {
+                    if (!region.dimension.getManager().isInvalid()) region.getRenderedMapImage();
+                } finally {
+                    auram$preparationQueued = false;
+                }
+            });
+        }
+        // An existing texture already contains a complete image, even when a repaint is queued.
+        return renderedMapImageTextureId;
+    }
+
+    @WrapOperation(method = {"getRenderedMapImageTextureId", "uploadRenderedMapImage"},
+            at = @At(value = "INVOKE",
+                    target = "Ldev/ftb/mods/ftbchunks/client/map/MapRegion;getRenderedMapImage()Lcom/mojang/blaze3d/platform/NativeImage;"))
+    private NativeImage auram$uploadCompletedRaster(MapRegion region, Operation<NativeImage> original) {
+        if (auram$uploadingFullscreenRaster && renderedMapImage != null) return renderedMapImage;
+        return original.call(region);
+    }
+
+    @WrapOperation(method = "getRenderedMapImage", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
+            target = "Ldev/ftb/mods/ftbchunks/client/map/MapRegion;mapImageLoaded:Z"))
+    private void auram$keepPreviousTextureVisible(MapRegion region, boolean loaded, Operation<Void> original) {
+        if (loaded || !mapImageLoaded) original.call(region, loaded);
+    }
+
+    @Override
+    public void auram$publishRaster(NativeImage destination, NativeImage raster) {
+        MapRegion region = (MapRegion) (Object) this;
+        synchronized (region.dimension.getManager().lock) {
+            if (destination == renderedMapImage) {
+                destination.copyFrom(raster);
+            }
+        }
+    }
+
+    @Inject(method = "afterImageRenderTask", at = @At("RETURN"))
+    private void auram$markRasterReady(CallbackInfo ci) {
+        // Publish the worker's completion after FTB has marked the texture dirty.
+        auram$rasterReady = renderedMapImage != null;
     }
 
     @WrapOperation(method = "uploadRenderedMapImage", at = @At(value = "INVOKE", remap = true,
@@ -43,6 +114,7 @@ abstract class MapRegionSurfaceMixin implements MapRegionSurfaceAccess {
         auram$tileFades.uploaded(index -> image.getPixelRGBA((index % 32) * 16 + 8, (index / 32) * 16 + 8) >>> 24 != 0,
                 fullscreen, System.nanoTime());
         original.call(image, level, x, z, close);
+        auram$rasterReady = false;
     }
 
     @Override
@@ -117,6 +189,7 @@ abstract class MapRegionSurfaceMixin implements MapRegionSurfaceAccess {
 
     @Inject(method = "releaseMapImage", at = @At("HEAD"))
     private void auram$releaseSurface(CallbackInfo ci) {
+        auram$rasterReady = false;
         auram$tileFades.releaseImage();
         MapRegion region = (MapRegion) (Object) this;
         synchronized (region.dimension.getManager().lock) {

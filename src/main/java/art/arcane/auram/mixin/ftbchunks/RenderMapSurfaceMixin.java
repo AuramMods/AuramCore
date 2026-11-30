@@ -4,8 +4,10 @@ import art.arcane.auram.map.client.MapRegionSurfaceAccess;
 import art.arcane.auram.map.SurfaceTile;
 import art.arcane.auram.map.client.FtbChunksSurface;
 import art.arcane.auram.map.client.SurfaceMapClient;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.platform.NativeImage;
 import dev.ftb.mods.ftbchunks.client.map.MapChunk;
 import dev.ftb.mods.ftbchunks.client.map.MapMode;
 import dev.ftb.mods.ftbchunks.client.map.MapRegion;
@@ -26,6 +28,21 @@ abstract class RenderMapSurfaceMixin {
     @Shadow private static boolean alwaysRenderChunksOnMap;
     @Unique private SurfaceTile[] auram$tiles;
     @Unique private boolean auram$drawShared;
+    @Unique private NativeImage auram$raster;
+    @Unique private NativeImage auram$destination;
+
+    @WrapMethod(method = "runMapTask")
+    private void auram$closeRaster(Operation<Void> original) {
+        try {
+            original.call();
+        } finally {
+            if (auram$raster != null) {
+                auram$raster.close();
+                auram$raster = null;
+            }
+            auram$destination = null;
+        }
+    }
 
     @Inject(method = "runMapTask", at = @At("HEAD"))
     private void auram$readSurface(CallbackInfo ci) {
@@ -57,15 +74,32 @@ abstract class RenderMapSurfaceMixin {
 
     @WrapOperation(method = "runMapTask", at = @At(value = "INVOKE",
             target = "Ldev/ftb/mods/ftbchunks/client/map/MapRegion;setRenderedMapImageRGBA(III)V"))
-    private void auram$keepSharedPixelsUntilPaint(MapRegion region, int x, int z, int color, Operation<Void> original) {
-        if (!auram$drawShared) original.call(region, x, z, color);
+    private void auram$writeWorkerRaster(MapRegion region, int x, int z, int color, Operation<Void> original) {
+        if (!auram$drawShared) auram$workRaster().setPixelRGBA(x, z, color);
     }
 
     @Inject(method = "runMapTask", at = @At(value = "INVOKE",
             target = "Ldev/ftb/mods/ftbchunks/client/map/MapRegion;afterImageRenderTask()V"))
     private void auram$paintSurface(CallbackInfo ci) {
         if (auram$tiles != null && SurfaceMapClient.active()) {
-            FtbChunksSurface.paint(region, auram$tiles, alwaysRenderChunksOnMap);
+            FtbChunksSurface.paint(region, auram$workRaster(), auram$tiles, alwaysRenderChunksOnMap);
         }
+        if (auram$raster != null) {
+            ((MapRegionSurfaceAccess) region).auram$publishRaster(auram$destination, auram$raster);
+        }
+    }
+
+    @Unique
+    private NativeImage auram$workRaster() {
+        if (auram$raster == null) {
+            // Keep the image private during rasterization and preserve pixels the task skips.
+            synchronized (region.dimension.getManager().lock) {
+                auram$destination = region.getRenderedMapImage();
+                auram$raster = new NativeImage(auram$destination.format(), auram$destination.getWidth(),
+                        auram$destination.getHeight(), false);
+                auram$raster.copyFrom(auram$destination);
+            }
+        }
+        return auram$raster;
     }
 }

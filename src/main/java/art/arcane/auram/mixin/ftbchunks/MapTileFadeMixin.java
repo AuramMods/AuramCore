@@ -3,6 +3,7 @@ package art.arcane.auram.mixin.ftbchunks;
 import art.arcane.auram.map.client.MapLighting;
 import art.arcane.auram.map.client.MapRegionSurfaceAccess;
 import art.arcane.auram.map.client.MapTileFadeRenderer;
+import art.arcane.auram.map.client.RegionMapSurfaceAccess;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.ftb.mods.ftbchunks.client.gui.MapTileWidget;
@@ -26,6 +27,16 @@ abstract class MapTileFadeMixin {
                                              CallbackInfo ci) {
         var surface = (MapRegionSurfaceAccess) region;
         if (surface.auram$isStreamOnly() && surface.auram$tiles() == null) ci.cancel();
+    }
+
+    @WrapOperation(method = "draw", at = @At(value = "INVOKE",
+            target = "Ldev/ftb/mods/ftbchunks/client/map/MapRegion;getRenderedMapImageTextureId()I"))
+    private int auram$drawAvailableTexture(MapRegion region, Operation<Integer> original) {
+        var parent = ((MapTileWidget) (Object) this).getParent();
+        if (parent instanceof RegionMapSurfaceAccess map) {
+            return ((MapRegionSurfaceAccess) region).auram$fullscreenTexture(map);
+        }
+        return original.call(region);
     }
 
     @WrapOperation(method = "draw", at = @At(value = "INVOKE",

@@ -32,6 +32,8 @@ abstract class RegionMapSurfaceMixin extends Panel implements RegionMapSurfaceAc
     @Shadow @Final private LargeMapScreen largeMap;
     @Shadow private int regionMinX;
     @Shadow private int regionMinZ;
+    @Unique private static final int AURAM_REGION_WORK_PER_FRAME = 4;
+    @Unique private int auram$regionWorkRemaining;
     @Unique private boolean auram$regionsChanged;
     @Unique private boolean auram$hasDrawn;
     @Unique private FullscreenMapZoom auram$zoom;
@@ -137,6 +139,13 @@ abstract class RegionMapSurfaceMixin extends Panel implements RegionMapSurfaceAc
     }
 
     @Override
+    public boolean auram$takeRegionWork() {
+        if (auram$regionWorkRemaining <= 0) return false;
+        auram$regionWorkRemaining--;
+        return true;
+    }
+
+    @Override
     public void auram$addedRegion() {
         auram$regionsChanged = true;
     }
@@ -184,6 +193,7 @@ abstract class RegionMapSurfaceMixin extends Panel implements RegionMapSurfaceAc
 
     @Inject(method = "draw", at = @At("HEAD"))
     private void auram$showNewRegions(GuiGraphics graphics, Theme theme, int x, int y, int w, int h, CallbackInfo ci) {
+        auram$regionWorkRemaining = AURAM_REGION_WORK_PER_FRAME;
         if (!auram$regionsChanged) {
             return;
         }

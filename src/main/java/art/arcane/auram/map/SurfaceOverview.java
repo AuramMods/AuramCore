@@ -111,7 +111,7 @@ public record SurfaceOverview(long revision, int[] pixels) {
         header.writeInt(MAGIC);
         header.writeLong(revision);
         try (var data = new DataOutputStream(new DeflaterOutputStream(output))) {
-            for (int color : pixels) data.writeInt(color);
+            new SurfaceRasterIO().write(data, pixels, 0, pixels.length);
         }
     }
 
@@ -127,7 +127,7 @@ public record SurfaceOverview(long revision, int[] pixels) {
         long revision = readRevision(input);
         int[] pixels = new int[SIZE * SIZE];
         try (var data = new DataInputStream(new InflaterInputStream(input))) {
-            for (int i = 0; i < pixels.length; i++) pixels[i] = data.readInt();
+            new SurfaceRasterIO().read(data, pixels, 0, pixels.length);
             if (data.read() != -1) throw new IOException("Oversized surface overview raster");
         }
         return new SurfaceOverview(revision, pixels);

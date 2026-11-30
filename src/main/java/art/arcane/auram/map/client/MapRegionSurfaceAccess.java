@@ -1,9 +1,14 @@
 package art.arcane.auram.map.client;
 
 import art.arcane.auram.map.SurfaceTile;
+import com.mojang.blaze3d.platform.NativeImage;
 
 public interface MapRegionSurfaceAccess {
     MapTileFades auram$tileFades();
+
+    int auram$fullscreenTexture(RegionMapSurfaceAccess map);
+
+    void auram$publishRaster(NativeImage destination, NativeImage raster);
 
     void auram$markStreamOnly();
 

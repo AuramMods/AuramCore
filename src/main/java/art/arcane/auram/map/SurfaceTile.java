@@ -106,11 +106,10 @@ public final class SurfaceTile {
         header.writeLong(coverage);
         if (detailMask != 0) header.writeLong(detailMask);
         try (DataOutputStream data = new DataOutputStream(new BufferedOutputStream(new DeflaterOutputStream(output)))) {
+            var raster = new SurfaceRasterIO();
             for (long remaining = coverage; remaining != 0; remaining &= remaining - 1) {
                 int offset = Long.numberOfTrailingZeros(remaining) * CHUNK_PIXELS;
-                for (int i = 0; i < CHUNK_PIXELS; i++) {
-                    data.writeInt(pixels[offset + i]);
-                }
+                raster.write(data, pixels, offset, CHUNK_PIXELS);
             }
             for (long remaining = detailMask; remaining != 0; remaining &= remaining - 1) {
                 columns[Long.numberOfTrailingZeros(remaining)].write(data);
@@ -149,11 +148,10 @@ public final class SurfaceTile {
         tile.coverage = version.coverage();
         tile.detailed = version.detailed();
         try (DataInputStream data = new DataInputStream(new BufferedInputStream(new InflaterInputStream(input)))) {
+            var raster = new SurfaceRasterIO();
             for (long remaining = tile.coverage; remaining != 0; remaining &= remaining - 1) {
                 int offset = Long.numberOfTrailingZeros(remaining) * CHUNK_PIXELS;
-                for (int i = 0; i < CHUNK_PIXELS; i++) {
-                    tile.pixels[offset + i] = data.readInt();
-                }
+                raster.read(data, tile.pixels, offset, CHUNK_PIXELS);
             }
             if (!includeColumns) return tile;
             for (long remaining = tile.detailed; remaining != 0; remaining &= remaining - 1) {
