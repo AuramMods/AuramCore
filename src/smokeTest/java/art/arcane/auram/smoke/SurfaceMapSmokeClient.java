@@ -17,7 +17,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -82,7 +81,6 @@ public final class SurfaceMapSmokeClient {
         lastCommand = line;
         switch (args[0]) {
             case "close" -> client.setScreen(null);
-            case "open", "pan", "remap", "inspect" -> JourneySurfaceSmokeClient.command(client, args);
             default -> FtbSurfaceSmokeClient.command(client, args);
         }
     }
@@ -101,10 +99,10 @@ public final class SurfaceMapSmokeClient {
             return;
         }
         try {
-            var version = SurfaceTile.readVersion(new ByteArrayInputStream(message.encoded()));
+            var version = SurfaceTile.readNetwork(message.encoded()).version();
             System.out.printf(Locale.ROOT, "SURFACE_TEST TILE %d %s %d %d %b %d %d%n",
                     System.nanoTime(), message.dimension(), message.x(), message.z(), view.contains(message.key()),
-                    version.revision(), Long.bitCount(version.coverage()));
+                    version.revision(), Long.bitCount(version.detailed()));
         } catch (IOException ex) {
             throw new AssertionError("Could not read streamed tile header", ex);
         }

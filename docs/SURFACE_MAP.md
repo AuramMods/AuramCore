@@ -2,13 +2,11 @@
 
 AuramCore captures decorated terrain at Minecraft’s FEATURES stage. Ordinary chunk generation and Distant Horizons in INTERNAL_SERVER mode use this stage. The capture copies the surface of the supplied chunk. A bounded worker assembles, compresses, and writes the tiles without posting chunk tickets. The server also fills missing coverage on natural loads and batches refreshes after surface edits.
 
-The server stores tiles under `auram-surface-map` in the world directory. Each tile contains up to 64 chunks in an 8×8 square and can be sent with partial coverage. Client caches live under `auram-surface-cache` in the instance directory, keyed by the server’s world ID and dimension. JourneyMap and FTB Chunks share a download queue and disk cache. They load visible pixels from that cache into their own textures. Either mapper can run independently.
+The server stores tiles under `auram-surface-map` in the world directory. Each tile contains up to 64 chunks. The server sends terrain height, block IDs, biome IDs, and water flags. The client caches those columns under `auram-surface-cache`, keyed by world ID and dimension. FTB Chunks uses the same terrain renderer for streamed and locally mapped chunks.
 
-On a participating server, both minimaps and fullscreen maps show the same surface layer underground and at night. The same pixels are available in the FTB Chunks claim screen. The Nether and other ceiling dimensions sample beneath the roof. Each mapper keeps its local surface fallback for uncovered chunks and skips its local terrain scans or rasterizer for imported chunks.
+Both maps show the surface layer. The Nether and other ceiling dimensions sample beneath the roof. FTB Chunks retains its claim controls, team colors, force-load markers, and map icons. The server keeps existing detailed columns and can fill missing columns from saved chunks without loading them into the world. Areas without terrain remain transparent. New coverage fades in, and updated textures crossfade.
 
-FTB Chunks uses its native claim controls, team colors, borders, force-load markers, and map icons. When a streamed tile includes terrain columns, FTB renders its block colors, elevations, biome tints, and water through the same renderer as local terrain. The server upgrades older previews in the visible area using already-saved chunks on a background worker. Preview pixels remain available where saved terrain is unavailable. Existing clients can still receive the preview format.
-
-The FTB fullscreen map draws a disk-cached overview while its native regions load. Overview images have 128 pixels per side and cover 256, 512, or 1,024 blocks per side, depending on zoom. Each successive level halves the linear resolution. Unknown chunks stay transparent. Detail, claims, and map icons continue to use the normal FTB draw path. Updated clients and servers negotiate overview streaming separately from full-detail tiles, so older compatible servers can still use the client's saved terrain to build previews.
+At distant zoom levels the fullscreen map requests 128×128 grids sampled from the same surface columns, covering 256, 512, or 1,024 blocks per side. The client colors these grids using FTB block and biome colors and draws them behind the detailed regions. Both endpoints need the shared terrain protocol introduced with this format.
 
 ## Server settings
 
@@ -21,9 +19,9 @@ nearbyTilesPerSecond = 10
 backgroundTilesPerSecond = 1.0
 ```
 
-The visible minimap, fullscreen map, or claim screen takes priority. When both minimaps are visible, the client requests their combined area through one stream. The client keeps prefetching outside the viewport in the current dimension while the fullscreen map is closed. The server applies the rates per player, and the background rate accepts fractional values. Both mappers use their normal mapping behavior when the server disables streaming or does not support it.
+The visible minimap, fullscreen map, or claim screen takes priority. The client keeps prefetching outside the viewport in the current dimension while the fullscreen map is closed. The server applies the rates per player, and the background rate accepts fractional values. FTB Chunks uses local mapping when the server disables streaming or runs a different shared map protocol.
 
-## JourneyMap validation
+## Historical JourneyMap validation
 
 Live fixtures used Minecraft 1.20.1, Forge 47.4.10, JourneyMap 5.10.3, and Distant Horizons 2.4.5-b. The full Auram dedicated server wrote tiles in the Overworld, Nether, End, and Aether. With no players connected, a DH pregen run at block (2048, 2048) produced six partial surface tiles in that area. The focused client rendered a separate live DH pregen tile at chunk (128, 128) with vanilla view distance set to four. The JourneyMap texture pixel matched the server tile and remained available after reconnect without another tile body for that coordinate.
 
@@ -56,7 +54,7 @@ The enabled run persisted all 48 requested chunks. Four ticks in that run took m
 
 The repeat ran in reverse order with JFR and GC logging. Across 173 main-thread capture calls, mapping took 23.40 ms in total and 2.78 ms for the longest call. G1 recorded full collections in both arms. The longest was 2.32 s with mapping enabled and 10.58 s with mapping disabled. The direction of the throughput difference changed between pairs, so these runs do not establish a stable throughput cost.
 
-## FTB Chunks validation
+## Historical FTB Chunks validation
 
 The isolated client and dedicated server ran Forge 47.4.10, FTB Chunks 2001.3.6, FTB Library 2001.2.12, FTB Teams 2001.3.1, JourneyMap 5.10.3, and Distant Horizons 2.4.5-b. With no players online, DH pregen produced an Overworld tile at chunk (128, 128). Both mappers displayed its server pixel `ff30996d` while the client chunk was unloaded. The client downloaded that revision once while switching between the two maps. Separate FTB-only and JourneyMap-only clients each displayed a controlled remote tile at chunk (512, 512), with the matching pixel `ffa01739` and no loaded chunk. On reconnect, FTB displayed `ff30996d` at (128, 128) from Auram's disk cache after the native FTB map directory was moved aside. The server sent zero tile bodies for that coordinate during the reconnect. A separate run with streaming disabled and an empty native FTB map directory rendered local terrain through FTB Chunks.
 

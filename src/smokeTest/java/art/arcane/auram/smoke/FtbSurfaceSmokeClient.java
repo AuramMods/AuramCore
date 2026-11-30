@@ -1,6 +1,8 @@
 package art.arcane.auram.smoke;
 
+import art.arcane.auram.map.SurfaceTile;
 import art.arcane.auram.map.client.FtbChunksSurface;
+import art.arcane.auram.map.client.MapRegionSurfaceAccess;
 import art.arcane.auram.map.client.SurfaceMapClient;
 import art.arcane.auram.mixin.ftbchunks.LargeMapSurfaceAccess;
 import art.arcane.auram.smoke.mixin.FtbSurfaceClaimProbeMixin;
@@ -64,7 +66,7 @@ public final class FtbSurfaceSmokeClient {
 
     static void inspect(Minecraft client, int x, int z) {
         var dim = MapDimension.getCurrent().orElseThrow();
-        boolean covered = FtbChunksSurface.covered(dim.dimension.location(), x, z);
+        boolean covered = false;
         boolean loaded = client.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false) != null;
         var region = dim.getRegions().get(XZ.regionFromChunk(x, z));
         int first = 0;
@@ -73,6 +75,9 @@ public final class FtbSurfaceSmokeClient {
         boolean forced = false;
         if (region != null) {
             synchronized (dim.getManager().lock) {
+                var tiles = ((MapRegionSurfaceAccess) region).auram$tiles();
+                var tile = tiles == null ? null : FtbChunksSurface.tile(tiles, x & 31, z & 31);
+                covered = tile != null && tile.contains(SurfaceTile.slot(x, z));
                 var image = region.getRenderedMapImage();
                 int bx = (x & 31) * 16;
                 int bz = (z & 31) * 16;

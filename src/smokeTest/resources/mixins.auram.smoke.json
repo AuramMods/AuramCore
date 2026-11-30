@@ -62,7 +62,6 @@
     "FtbSurfaceClaimShiftMixin",
     "SurfaceMapWireProbeMixin",
     "SurfaceMapReceptionProbeMixin",
-    "SurfaceMapRenderProbeMixin",
     "DhClientKeepAliveMixin",
     "DhJeiIndexingMixin",
     "TomeCopyProbeMixin",
