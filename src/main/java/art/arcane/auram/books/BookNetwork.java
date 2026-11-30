@@ -120,11 +120,11 @@ public final class BookNetwork {
 
         if (use == null) return;
         ItemStack result = use.getObject();
-        // A client-side guide can return PASS on the server. An explicit denial does not count.
-        if (use.getResult() != InteractionResult.FAIL) CarriedGuideOpened.post(player, before);
         if ((result != owned.stack() || !ItemStack.matches(before, result)) && owned.save(result)) {
             player.getInventory().setChanged();
         }
+        // A client-side guide can return PASS on the server. An explicit denial does not count.
+        if (use.getResult() != InteractionResult.FAIL) CarriedGuideOpened.post(player, before);
         if (signed) {
             reply(player, request.token(), result.is(Items.WRITTEN_BOOK), result.is(Items.WRITTEN_BOOK) ? result : ItemStack.EMPTY);
         }
@@ -134,8 +134,8 @@ public final class BookNetwork {
         CHANNEL.sendTo(new Reply(token, allowed, signed), player.connection.connection, NetworkDirection.PLAY_TO_CLIENT);
     }
 
-    public static void use(Player player, BookHand hand) {
-        useNative(player, hand);
+    public static ItemStack use(Player player, BookHand hand) {
+        return useNative(player, hand).getObject();
     }
 
     private static InteractionResultHolder<ItemStack> useNative(Player player, BookHand hand) {
@@ -143,8 +143,10 @@ public final class BookNetwork {
         boolean wasUsing = player.isUsingItem();
         try {
             var result = before.use(player.level(), player, InteractionHand.MAIN_HAND);
-            return new InteractionResultHolder<>(result.getResult(),
-                    result.getObject() == before ? hand.stack() : result.getObject());
+            if (result.getObject() == before && hand.stack() != before) {
+                return new InteractionResultHolder<>(result.getResult(), hand.stack());
+            }
+            return result;
         } finally {
             hand.finishUse(player, wasUsing);
         }
