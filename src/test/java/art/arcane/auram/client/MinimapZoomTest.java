@@ -2,6 +2,8 @@ package art.arcane.auram.client;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertFalse;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -31,5 +33,13 @@ public class MinimapZoomTest {
         assertEquals(31, wideChunks);
         // At the player's chunk edge, the widest view still has a full guard chunk.
         assertTrue((wideChunks / 2) * 16 >= 112.0 / MinimapZoom.EXTRA_WIDE_ZOOM + 16.0);
+    }
+
+    @Test
+    public void minimapTerrainStaysSharpAtNativeSizeAndAbove() {
+        assertTrue(MinimapZoom.blurTerrain(true, 100, 2, 1F));
+        assertFalse(MinimapZoom.blurTerrain(true, 112, 2, 1F));
+        assertFalse(MinimapZoom.blurTerrain(true, 100, 2, 2F));
+        assertFalse(MinimapZoom.blurTerrain(false, 100, 2, 1F));
     }
 }

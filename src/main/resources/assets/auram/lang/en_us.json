@@ -191,6 +191,7 @@
   "gui.auram.menu.books_server": "Opening carried books requires an updated AuramCore on the server.",
   "key.auram.books": "Open Books",
   "key.categories.auram": "Auram",
+  "key.auram.minimap_cursor": "Hold to click minimap destinations",
   "gui.auram.menu.social": "Social",
   "gui.auram.menu.opening_social": "Loading team…",
   "gui.auram.menu.social_timeout": "Team data didn’t arrive. Select Social to retry.",

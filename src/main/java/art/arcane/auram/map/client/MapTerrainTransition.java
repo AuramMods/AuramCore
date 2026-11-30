@@ -11,12 +11,10 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.HashSet;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 
 /** Retains the previous GPU terrain texture for the duration of one transition. */
 @Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT)
 public final class MapTerrainTransition {
-    private static final long DURATION = TimeUnit.MILLISECONDS.toNanos(180);
     private static final Set<MapTerrainTransition> ACTIVE = new HashSet<>();
     private int previous = -1;
     private long started;
@@ -31,12 +29,11 @@ public final class MapTerrainTransition {
     }
 
     public boolean active(long now) {
-        return fading && now - started < DURATION;
+        return fading && now - started < MapChunkFade.DURATION;
     }
 
     static float progress(long elapsed) {
-        float fraction = Math.max(0F, Math.min(1F, (float) elapsed / DURATION));
-        return fraction * fraction * (3F - 2F * fraction);
+        return MapChunkFade.progress(elapsed);
     }
 
     public void draw(float offsetX, float offsetZ, float scale, Runnable draw) {

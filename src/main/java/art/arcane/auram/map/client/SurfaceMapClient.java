@@ -4,6 +4,7 @@ import art.arcane.auram.map.DimensionMapPolicy;
 import art.arcane.auram.map.SurfaceMapNetwork;
 import art.arcane.auram.map.SurfaceMapView;
 import art.arcane.auram.map.SurfaceTile;
+import dev.ftb.mods.ftbchunks.client.map.MapDimension;
 import net.minecraft.client.gui.GuiGraphics;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
@@ -79,6 +80,18 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
         if (current != null && current.view != null && bounds.valid() && current.id.equals(bounds.dimension())) {
             current.overview.draw(graphics, bounds, level, pixelsPerBlock, originX, originZ, shade);
         }
+    }
+
+    public static void drawMinimapOverview(MapDimension dimension, int x, int z, int span, MapChunkFade detailed,
+                                           long now, Runnable draw) {
+        var current = INSTANCE.dimension;
+        if (current == null || !current.id.equals(dimension.dimension.location())) draw.run();
+        else current.overview.drawMinimap(dimension, x, z, span, detailed, now, draw);
+    }
+
+    public static void invalidateMinimapOverview() {
+        var current = INSTANCE.dimension;
+        if (current != null) current.overview.invalidateMinimap();
     }
 
     @Override

@@ -24,6 +24,11 @@ public final class MinimapZoom {
         return stockTarget;
     }
 
+    public static boolean blurTerrain(boolean configured, int size, double guiScale, float zoom) {
+        // The terrain covers 224 blocks at 1x zoom, independent of the backing texture's guard band.
+        return configured && size * guiScale * zoom < 224;
+    }
+
     public static int textureChunks(float displayedZoom, double targetZoom) {
         return displayedZoom < STOCK_WIDEST_ZOOM || targetZoom < STOCK_WIDEST_ZOOM
                 ? WIDE_TEXTURE_CHUNKS : STOCK_TEXTURE_CHUNKS;

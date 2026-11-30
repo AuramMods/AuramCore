@@ -2,9 +2,14 @@ package art.arcane.auram.map.client;
 
 import art.arcane.auram.map.SurfaceTile;
 import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.gui.GuiGraphics;
 
 public interface MapRegionSurfaceAccess {
-    MapTerrainTransition auram$terrainTransition();
+    boolean auram$drawChunkFade(GuiGraphics graphics, int x, int y, int width, int height, int shade);
+
+    boolean auram$coversChunks(int x, int z, int endX, int endZ, long now);
+
+    MapChunkFade.Coverage auram$rasterCoverage();
 
     int auram$fullscreenTexture(RegionMapSurfaceAccess map);
 

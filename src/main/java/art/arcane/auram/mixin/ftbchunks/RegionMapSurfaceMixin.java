@@ -174,13 +174,12 @@ abstract class RegionMapSurfaceMixin extends Panel implements RegionMapSurfaceAc
     private void auram$drawOverview(GuiGraphics graphics, Theme theme, int x, int y, int w, int h, CallbackInfo ci) {
         var minecraft = Minecraft.getInstance();
         if (minecraft.player == null || !FTBChunksWorldConfig.playerHasMapStage(minecraft.player)) return;
+        auram$hasDrawn = true;
         var view = auram$view();
-        if (view == null) return;
         int size = largeMap.getRegionTileSize();
         double pixelsPerBlock = size / 512D;
         var window = minecraft.getWindow();
         double screenPixelsPerBlock = pixelsPerBlock * auram$zoomScale() * window.getGuiScale();
-        if (screenPixelsPerBlock > 0.5D) return;
         int level = SurfaceOverview.level(screenPixelsPerBlock);
         GuiHelper.pushScissor(window, x, y, w, h);
         try {

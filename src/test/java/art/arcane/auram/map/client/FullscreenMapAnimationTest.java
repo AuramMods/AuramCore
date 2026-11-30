@@ -69,8 +69,9 @@ public class FullscreenMapAnimationTest {
     public void terrainCrossfadeHasStableEndpoints() {
         assertEquals(0F, MapTerrainTransition.progress(-1), 0);
         assertEquals(0F, MapTerrainTransition.progress(0), 0);
-        assertEquals(0.5F, MapTerrainTransition.progress(90_000_000), 0.00001);
-        assertEquals(1F, MapTerrainTransition.progress(180_000_000), 0);
-        assertEquals(1F, MapTerrainTransition.progress(300_000_000), 0);
+        assertEquals(0.969697F, MapTerrainTransition.progress(1_500_000_000), 0.00001);
+        assertTrue(MapTerrainTransition.progress(2_999_900_000L) < 1F);
+        assertEquals(1F, MapTerrainTransition.progress(3_000_000_000L), 0);
+        assertEquals(1F, MapTerrainTransition.progress(4_000_000_000L), 0);
     }
 }

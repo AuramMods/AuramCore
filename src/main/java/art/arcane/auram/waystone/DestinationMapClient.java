@@ -4,10 +4,12 @@ import art.arcane.auram.Auram;
 import dev.ftb.mods.ftbchunks.api.FTBChunksAPI;
 import dev.ftb.mods.ftbchunks.api.client.event.MapIconEvent;
 import dev.ftb.mods.ftbchunks.api.client.icon.MapIcon;
+import dev.ftb.mods.ftbchunks.api.client.icon.MapType;
 import dev.ftb.mods.ftbchunks.client.gui.LargeMapScreen;
 import dev.ftb.mods.ftblibrary.icon.Icon;
 import dev.ftb.mods.ftblibrary.util.TooltipList;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -82,6 +84,13 @@ public final class DestinationMapClient {
         private DestinationIcon(DestinationMapNetwork.Marker marker) {
             super(Vec3.atCenterOf(marker.destination().pos()), marker.warp() ? WARP : HOME);
             this.marker = marker;
+        }
+
+        @Override
+        public void draw(MapType type, GuiGraphics graphics, int x, int y, int width, int height,
+                         boolean onEdge, int alpha) {
+            super.draw(type, graphics, x, y, width, height, onEdge, alpha);
+            if (type == MapType.MINIMAP) MinimapDestinations.record(marker, graphics, x, y, width, height);
         }
 
         @Override

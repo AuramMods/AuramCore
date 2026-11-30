@@ -4,6 +4,7 @@ import art.arcane.auram.map.DimensionMapPolicy;
 import art.arcane.auram.client.CompassHeading;
 import art.arcane.auram.client.MinimapWidgetCache;
 import art.arcane.auram.weather.client.WeatherRadarTexture;
+import art.arcane.auram.waystone.MinimapDestinations;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -81,7 +82,10 @@ abstract class MinimapWidgetMixin {
                                     @Local(name = "size") int size, @Local(name = "alpha") int alpha,
                                     @Local(name = "rotationLocked") boolean rotationLocked) {
         if (rotationLocked) auram$heading.reset();
-        if (!MinimapWidgetCache.ready()) return;
+        if (!MinimapWidgetCache.ready()) {
+            MinimapDestinations.beginFrame();
+            return;
+        }
         var window = mc.getWindow();
         auram$widget.setLayout(new MinimapWidgetCache.Layout(x, y, size, window.getWidth(), window.getHeight(),
                 width, height, FTBChunksClientConfig.SQUARE_MINIMAP.get(), rotationLocked, alpha,
@@ -95,6 +99,8 @@ abstract class MinimapWidgetMixin {
             ci.cancel();
             return;
         }
+
+        MinimapDestinations.beginFrame();
 
         // Text can extend well beyond the map or move above it when it is at the bottom.
         var context = new MinimapContext(mc, mc.player, dim, XZ.of(currentPlayerChunkX, currentPlayerChunkZ),

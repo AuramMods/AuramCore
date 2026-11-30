@@ -1,5 +1,6 @@
 package art.arcane.auram.map.client;
 
+import art.arcane.auram.client.MinimapFeather;
 import art.arcane.auram.map.SurfaceMapNetwork;
 import art.arcane.auram.map.SurfaceMapView;
 import art.arcane.auram.map.SurfaceOverview;
@@ -9,8 +10,10 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.ftb.mods.ftbchunks.client.FTBChunksClient;
+import dev.ftb.mods.ftbchunks.client.map.MapDimension;
 import dev.ftb.mods.ftbchunks.client.map.MapManager;
 import dev.ftb.mods.ftblibrary.icon.Color4I;
+import dev.ftb.mods.ftblibrary.math.XZ;
 import dev.ftb.mods.ftblibrary.ui.GuiHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,6 +22,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
@@ -46,24 +50,43 @@ final class SurfaceOverviewClient implements AutoCloseable {
     private int level;
     private List<SurfaceOverview.Key> visible = List.of();
     private boolean closed;
+    private int minimapTexture = -1;
+    private int minimapX;
+    private int minimapZ;
+    private int minimapSpan;
+    private long rasterVersion;
+    private long minimapVersion = -1;
+    private long minimapUploaded;
+    private boolean minimapHasPixels;
 
     SurfaceOverviewClient(Path root) {
         cache = new SurfaceOverviewCache(root);
     }
 
-    void draw(GuiGraphics graphics, SurfaceMapView bounds, int detail, double pixelsPerBlock,
-              double originX, double originZ, int shade) {
+    private void prepare(SurfaceMapView bounds, int detail, MapDimension dimension, long now) {
         var minecraft = Minecraft.getInstance();
         var connection = minecraft.getConnection();
         boolean remote = connection != null && SurfaceMapNetwork.supportsOverview(connection.getConnection());
-        boolean newView = !bounds.equals(view) || level != detail;
-        if (newView) {
+        if (!bounds.equals(view) || level != detail) {
             view = bounds;
             level = detail;
-            visible = SurfaceOverview.keys(view, detail).stream().filter(SurfaceOverview.Key::valid).limit(MAX_RESIDENT).toList();
+            var keys = new LinkedHashSet<SurfaceOverview.Key>();
+            var parents = new ArrayList<SurfaceOverview.Key>();
+            // Keep every resident parent in range ahead of uncached requests. A large viewport at
+            // the new zoom can otherwise fill the cache with children and evict its own fallback.
+            for (int lod = detail + 1; lod <= SurfaceOverview.MAX_LEVEL; lod++) {
+                SurfaceOverview.keys(view, lod).stream().filter(SurfaceOverview.Key::valid).forEachOrdered(parents::add);
+            }
+            parents.stream().filter(entries::containsKey).forEachOrdered(keys::add);
+            var detailed = SurfaceOverview.keys(view, detail);
+            detailed.stream().filter(SurfaceOverview.Key::valid)
+                    .limit(MAX_RESIDENT - keys.size()).forEachOrdered(keys::add);
+            parents.stream().filter(key -> !keys.contains(key))
+                    .limit(MAX_RESIDENT - keys.size()).toList().forEach(keys::add);
+            visible = List.copyOf(keys);
         }
-
-        long now = System.nanoTime();
+        // Touch the working set before inserting misses so panning cannot stale-evict a drawn parent.
+        for (var key : visible) entries.get(key);
         var requests = new ArrayList<SurfaceMapNetwork.OverviewStamp>();
         int awaiting = 0;
         if (remote) {
@@ -72,31 +95,53 @@ final class SurfaceOverviewClient implements AutoCloseable {
                 if (entry != null && entry.requested && now - entry.requestDue < 0) awaiting++;
             }
         }
-        int uploads = 0;
-        var tint = Color4I.rgba(shade, shade, shade, 255);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        // The fullscreen region textures and icons draw over this overview.
         for (var key : visible) {
+            if (covers(dimension, key, now)) continue;
             var entry = entries.computeIfAbsent(key, ignored -> new Entry());
             if (!entry.inspected && !entry.localPending && localReads.get() < MAX_LOCAL_READS) {
-                queueLocal(minecraft, key, entry, !remote || entry.rebuild);
+                queueLocal(minecraft, key, entry, (!remote && key.level() == detail) || entry.rebuild);
             }
-            if (remote && entry.inspected && !entry.incoming && awaiting < SurfaceMapNetwork.MAX_OVERVIEW_REQUESTS
-                    && now - entry.requestDue >= 0) {
-                long revision = entry.revision;
-                requests.add(new SurfaceMapNetwork.OverviewStamp(key, revision));
+            if (remote && key.level() == detail && entry.inspected && !entry.incoming
+                    && awaiting < SurfaceMapNetwork.MAX_OVERVIEW_REQUESTS && now - entry.requestDue >= 0) {
+                requests.add(new SurfaceMapNetwork.OverviewStamp(key, entry.revision));
                 entry.requested = true;
                 entry.requestDue = now + RETRY;
                 awaiting++;
             }
-            if (entry.pendingPixels != null && !entry.transition.active(now) && uploads < UPLOADS_PER_FRAME) {
-                entry.transition.begin(entry.texture, now);
-                entry.texture = texture(entry.pendingPixels);
-                entry.pendingPixels = null;
-                uploads++;
-            }
-            if (entry.texture != -1) {
+        }
+        if (!requests.isEmpty()) SurfaceMapNetwork.fetchOverview(new SurfaceMapNetwork.OverviewFetch(bounds, requests));
+        while (entries.size() > MAX_RESIDENT) {
+            var oldest = entries.entrySet().iterator();
+            oldest.next().getValue().release();
+            oldest.remove();
+            rasterVersion++;
+        }
+    }
+
+    void draw(GuiGraphics graphics, SurfaceMapView bounds, int detail, double pixelsPerBlock,
+              double originX, double originZ, int shade) {
+        var dimension = MapDimension.getCurrent().orElse(null);
+        if (dimension == null || !dimension.dimension.location().equals(bounds.dimension())) return;
+        long now = System.nanoTime();
+        prepare(bounds, detail, dimension, now);
+        int uploads = 0;
+        var tint = Color4I.rgba(shade, shade, shade, 255);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        // Farther down the pyramid first. The detailed FTB regions are drawn over these quads.
+        for (int lod = SurfaceOverview.MAX_LEVEL; lod >= detail; lod--) {
+            for (var key : visible) {
+                if (key.level() != lod) continue;
+                var entry = entries.get(key);
+                if (entry == null || entry.pixels == null || covers(dimension, key, now)) continue;
+                if (entry.dirty && !entry.transition.active(now) && uploads < UPLOADS_PER_FRAME) {
+                    boolean fresh = entry.texture == -1;
+                    entry.transition.begin(entry.texture, fresh ? entry.start(now) : now);
+                    entry.texture = texture(entry.pixels);
+                    entry.dirty = false;
+                    uploads++;
+                }
+                if (entry.texture == -1) continue;
                 double unit = SurfaceOverview.SIZE * pixelsPerBlock;
                 int x = (int) Math.round(originX + key.minX() * unit);
                 int y = (int) Math.round(originZ + key.minZ() * unit);
@@ -108,11 +153,118 @@ final class SurfaceOverviewClient implements AutoCloseable {
                 }
             }
         }
-        if (!requests.isEmpty()) SurfaceMapNetwork.fetchOverview(new SurfaceMapNetwork.OverviewFetch(bounds, requests));
-        while (entries.size() > MAX_RESIDENT) {
-            var oldest = entries.entrySet().iterator();
-            oldest.next().getValue().release();
-            oldest.remove();
+    }
+
+    private static boolean covers(MapDimension dimension, SurfaceOverview.Key key, long now) {
+        int x = key.minX() * SurfaceTile.CHUNKS;
+        int z = key.minZ() * SurfaceTile.CHUNKS;
+        int endX = x + key.span() * SurfaceTile.CHUNKS;
+        int endZ = z + key.span() * SurfaceTile.CHUNKS;
+        synchronized (dimension.getManager().lock) {
+            var regions = dimension.getRegions();
+            for (int row = z; row < endZ; row = (Math.floorDiv(row, 32) + 1) * 32) {
+                int rz = Math.floorDiv(row, 32);
+                for (int column = x; column < endX; column = (Math.floorDiv(column, 32) + 1) * 32) {
+                    int rx = Math.floorDiv(column, 32);
+                    var region = regions.get(XZ.of(rx, rz));
+                    if (region == null || !((MapRegionSurfaceAccess) region).auram$coversChunks(column, row,
+                            Math.min(endX, (rx + 1) * 32), Math.min(endZ, (rz + 1) * 32), now)) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    void drawMinimap(MapDimension dimension, int x, int z, int span, MapChunkFade detailed, long now, Runnable draw) {
+        if (detailed.covers(x, z, x + span, z + span, now)) {
+            draw.run();
+            return;
+        }
+        var bounds = FtbChunksSurface.fullscreenView(dimension.dimension.location(), x * 16D, z * 16D, span * 16D, span * 16D);
+        prepare(bounds, 1, dimension, now);
+        if (minimapVersion != rasterVersion || x != minimapX || z != minimapZ || span != minimapSpan) {
+            rebuildMinimap(x, z, span, detailed, now);
+        }
+        if (!minimapHasPixels) {
+            draw.run();
+            return;
+        }
+        int previous = RenderSystem.getShaderTexture(4);
+        RenderSystem.setShaderTexture(4, minimapTexture);
+        MinimapFeather.setOverviewFadeTime(MapChunkFade.fraction(now - minimapUploaded));
+        try {
+            draw.run();
+        } finally {
+            RenderSystem.setShaderTexture(4, previous);
+        }
+    }
+
+    void invalidateMinimap() {
+        minimapVersion = -1;
+    }
+
+    private void rebuildMinimap(int minX, int minZ, int span, MapChunkFade detailed, long now) {
+        if (span != minimapSpan && minimapTexture != -1) {
+            TextureUtil.releaseTextureId(minimapTexture);
+            minimapTexture = -1;
+        }
+        minimapX = minX;
+        minimapZ = minZ;
+        minimapSpan = span;
+        minimapVersion = rasterVersion;
+        minimapUploaded = now;
+        minimapHasPixels = false;
+
+        // An overview texel covers at least two blocks. Compose at that resolution, using
+        // cached parents for holes, and encode each source tile's age alongside its RGB.
+        int size = span * 8;
+        var samples = new Entry[SurfaceOverview.MAX_LEVEL];
+        var age = new int[samples.length];
+        try (var image = new NativeImage(size, size, true)) {
+            for (int z = 0; z < span; z++) {
+                for (int x = 0; x < span; x++) {
+                    int chunkX = minX + x;
+                    int chunkZ = minZ + z;
+                    if (detailed.covers(chunkX, chunkZ, chunkX + 1, chunkZ + 1, now)) continue;
+                    boolean available = false;
+                    for (int index = 0; index < samples.length; index++) {
+                        int lod = index + 1;
+                        int chunks = SurfaceTile.CHUNKS << lod;
+                        var key = new SurfaceOverview.Key(view.dimension(), lod, Math.floorDiv(chunkX, chunks),
+                                Math.floorDiv(chunkZ, chunks));
+                        var entry = entries.get(key);
+                        samples[index] = entry;
+                        if (entry != null && entry.pixels != null) {
+                            age[index] = 1 + (int) (254 * MapChunkFade.fraction(now - entry.start(now)));
+                            available = true;
+                        }
+                    }
+                    if (!available) continue;
+                    for (int dz = 0; dz < 8; dz++) {
+                        for (int dx = 0; dx < 8; dx++) {
+                            int blockX = chunkX * 16 + dx * 2;
+                            int blockZ = chunkZ * 16 + dz * 2;
+                            for (int index = 0; index < samples.length; index++) {
+                                var entry = samples[index];
+                                if (entry == null || entry.pixels == null) continue;
+                                int sx = (blockX >> (index + 1)) & (SurfaceOverview.SIZE - 1);
+                                int sz = (blockZ >> (index + 1)) & (SurfaceOverview.SIZE - 1);
+                                int color = entry.pixels[sz * SurfaceOverview.SIZE + sx];
+                                if ((color >>> 24) != 0) {
+                                    image.setPixelRGBA(x * 8 + dx, z * 8 + dz, (color & 0xffffff) | age[index] << 24);
+                                    minimapHasPixels = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (minimapHasPixels) {
+                if (minimapTexture == -1) minimapTexture = FTBChunksClient.INSTANCE.generateTextureId(size, size);
+                RenderSystem.bindTextureForSetup(minimapTexture);
+                image.upload(0, 0, 0, false);
+            }
         }
     }
 
@@ -208,7 +360,9 @@ final class SurfaceOverviewClient implements AutoCloseable {
             int[] pixels = FtbOverviewRaster.render(level, manager, key, result);
             minecraft.execute(() -> {
                 if (closed || entries.get(key) != entry || entry.revision != result.revision()) return;
-                entry.pendingPixels = pixels;
+                entry.pixels = pixels;
+                entry.dirty = true;
+                rasterVersion++;
                 FtbChunksSurface.announceOverview(key, result);
             });
         });
@@ -230,13 +384,16 @@ final class SurfaceOverviewClient implements AutoCloseable {
     @Override
     public void close() {
         closed = true;
+        if (minimapTexture != -1) TextureUtil.releaseTextureId(minimapTexture);
         entries.values().forEach(Entry::release);
         entries.clear();
     }
 
     private static final class Entry {
         private long revision;
-        private int[] pendingPixels;
+        private int[] pixels;
+        private boolean dirty;
+        private long started;
         private final MapTerrainTransition transition = new MapTerrainTransition();
         private int texture = -1;
         private boolean inspected;
@@ -245,6 +402,11 @@ final class SurfaceOverviewClient implements AutoCloseable {
         private boolean requested;
         private boolean rebuild;
         private long requestDue;
+
+        long start(long now) {
+            if (started == 0) started = now;
+            return started;
+        }
 
         void release() {
             transition.clear();

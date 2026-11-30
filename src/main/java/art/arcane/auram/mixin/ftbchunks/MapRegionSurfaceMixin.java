@@ -2,18 +2,20 @@ package art.arcane.auram.mixin.ftbchunks;
 
 import art.arcane.auram.map.client.MapRegionSurfaceAccess;
 import art.arcane.auram.map.client.FtbChunksSurface;
-import art.arcane.auram.map.client.MapTerrainTransition;
+import art.arcane.auram.map.client.MapChunkFade;
+import art.arcane.auram.map.client.MapChunkFadeTexture;
+import art.arcane.auram.map.client.MapTileFadeRenderer;
 import art.arcane.auram.map.client.RegionMapSurfaceAccess;
 import art.arcane.auram.map.SurfaceTile;
 import art.arcane.auram.map.client.SurfaceMapClient;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.ftb.mods.ftbchunks.client.FTBChunksClient;
 import dev.ftb.mods.ftbchunks.client.map.MapRegion;
 import dev.ftb.mods.ftbchunks.client.map.MapRegionData;
+import net.minecraft.client.gui.GuiGraphics;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -38,29 +40,47 @@ abstract class MapRegionSurfaceMixin implements MapRegionSurfaceAccess {
     @Unique private volatile boolean auram$streamOnly;
     @Unique private SurfaceTile[] auram$installedColumns;
     @Unique private MapRegionData auram$columnData;
-    @Unique private final MapTerrainTransition auram$terrainTransition = new MapTerrainTransition();
+    @Unique private volatile MapChunkFade.Coverage auram$rasterCoverage;
+    @Unique private MapChunkFade auram$chunkFade;
+    @Unique private MapChunkFadeTexture auram$fadeTexture;
 
     @Override
-    public MapTerrainTransition auram$terrainTransition() {
-        return auram$terrainTransition;
+    public boolean auram$drawChunkFade(GuiGraphics graphics, int x, int y, int width, int height, int shade) {
+        return auram$fadeTexture != null
+                && MapTileFadeRenderer.drawChunks(auram$chunkFade, auram$fadeTexture, graphics, x, y, width, height, shade);
+    }
+
+    @Override
+    public boolean auram$coversChunks(int x, int z, int endX, int endZ, long now) {
+        return auram$chunkFade != null && !auram$rasterReady && auram$chunkFade.covers(x, z, endX, endZ, now);
+    }
+
+    @Override
+    public MapChunkFade.Coverage auram$rasterCoverage() {
+        return auram$rasterCoverage;
     }
 
     @Override
     public int auram$fullscreenTexture(RegionMapSurfaceAccess map) {
         MapRegion region = (MapRegion) (Object) this;
         long now = System.nanoTime();
-        if (auram$rasterReady && updateRenderedMapTexture && !renderingMapImage && renderedMapImage != null) {
-            if (!auram$terrainTransition.active(now) && map.auram$takeRegionWork()) {
+        if (auram$rasterReady && !renderingMapImage && renderedMapImage != null) {
+            if (map.auram$takeRegionWork()) {
                 synchronized (region.dimension.getManager().lock) {
-                    if (auram$rasterReady && updateRenderedMapTexture && !renderingMapImage && renderedMapImage != null) {
-                        int next = FTBChunksClient.INSTANCE.generateTextureId(512, 512);
-                        RenderSystem.bindTextureForSetup(next);
-                        renderedMapImage.upload(0, 0, 0, false);
-                        auram$terrainTransition.begin(mapImageLoaded ? renderedMapImageTextureId : -1, now);
-                        if (!mapImageLoaded && renderedMapImageTextureId != -1) {
-                            TextureUtil.releaseTextureId(renderedMapImageTextureId);
+                    if (auram$rasterReady && !renderingMapImage && renderedMapImage != null) {
+                        if (renderedMapImageTextureId == -1) {
+                            renderedMapImageTextureId = FTBChunksClient.INSTANCE.generateTextureId(512, 512);
                         }
-                        renderedMapImageTextureId = next;
+                        RenderSystem.bindTextureForSetup(renderedMapImageTextureId);
+                        renderedMapImage.upload(0, 0, 0, false);
+                        if (auram$rasterCoverage != null) {
+                            if (auram$chunkFade == null) {
+                                auram$chunkFade = new MapChunkFade();
+                                auram$fadeTexture = new MapChunkFadeTexture();
+                            }
+                            auram$chunkFade.update(region.pos.x() * 32, region.pos.z() * 32, 32, auram$rasterCoverage, now);
+                            auram$fadeTexture.update(auram$chunkFade, 32, now);
+                        }
                         mapImageLoaded = true;
                         updateRenderedMapTexture = false;
                         auram$rasterReady = false;
@@ -91,9 +111,11 @@ abstract class MapRegionSurfaceMixin implements MapRegionSurfaceAccess {
     @Override
     public void auram$publishRaster(NativeImage destination, NativeImage raster) {
         MapRegion region = (MapRegion) (Object) this;
+        var coverage = MapChunkFade.Coverage.scan(32, raster::getPixelRGBA);
         synchronized (region.dimension.getManager().lock) {
             if (destination == renderedMapImage) {
                 destination.copyFrom(raster);
+                auram$rasterCoverage = coverage;
             }
         }
     }
@@ -177,8 +199,14 @@ abstract class MapRegionSurfaceMixin implements MapRegionSurfaceAccess {
     @Inject(method = "releaseMapImage", at = @At("HEAD"))
     private void auram$releaseSurface(CallbackInfo ci) {
         auram$rasterReady = false;
-        if (RenderSystem.isOnRenderThread()) auram$terrainTransition.clear();
-        else RenderSystem.recordRenderCall(auram$terrainTransition::clear);
+        auram$rasterCoverage = null;
+        auram$chunkFade = null;
+        var fadeTexture = auram$fadeTexture;
+        auram$fadeTexture = null;
+        if (fadeTexture != null) {
+            if (RenderSystem.isOnRenderThread()) fadeTexture.clear();
+            else RenderSystem.recordRenderCall(fadeTexture::clear);
+        }
         MapRegion region = (MapRegion) (Object) this;
         synchronized (region.dimension.getManager().lock) {
             var previous = auram$surfaceTiles;

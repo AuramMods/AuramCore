@@ -3,6 +3,7 @@ package art.arcane.auram.mixin.ftbchunks;
 import art.arcane.auram.Auram;
 import art.arcane.auram.client.MinimapFeather;
 import art.arcane.auram.client.MinimapTerrainUpload;
+import art.arcane.auram.client.MinimapZoom;
 import art.arcane.auram.map.client.MapLighting;
 import art.arcane.auram.weather.client.WeatherRadarTexture;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -14,6 +15,7 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import dev.ftb.mods.ftbchunks.client.FTBChunksClient;
 import dev.ftb.mods.ftbchunks.client.FTBChunksClientConfig;
 import net.minecraft.resources.ResourceLocation;
+import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -44,7 +46,14 @@ abstract class MinimapOverlayMixin {
                                             @Local(name = "zws") float uvRadius,
                                             @Local(name = "playerX") double playerX,
                                             @Local(name = "playerZ") double playerZ,
-                                            @Local(name = "zoom0") float zoom) {
+                                            @Local(name = "zoom0") float zoom,
+                                            @Local(name = "minimapBlur") boolean blur,
+                                            @Local(name = "size") int size,
+                                            @Local(name = "guiScale") double guiScale) {
+        int filter = MinimapZoom.blurTerrain(blur, size, guiScale, zoom) ? GL11.GL_LINEAR : GL11.GL_NEAREST;
+        RenderSystem.bindTextureForSetup(RenderSystem.getShaderTexture(0));
+        RenderSystem.texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, filter);
+        RenderSystem.texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, filter);
         boolean circular = auram$useFeather();
         var radar = MinimapFeather.isLoaded() ? WeatherRadarTexture.snapshot() : null;
         if (MinimapFeather.isLoaded()) {
