@@ -286,6 +286,7 @@ dependencies {
     compileOnly(fg.deobf('curse.maven:ars-magica-legacy-350734:5581795') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:ars-nouveau:Hw2aD01e') { transitive = false })
     compileOnly(fg.deobf('curse.maven:geckolib-388172:7553267') { transitive = false })
+    compileOnly(fg.deobf('curse.maven:fbp-renewed-937011:7270667') { transitive = false })
     compileOnly fg.deobf("curse.maven:patchouli-${patchouli_version}")
     runtimeOnly fg.deobf("curse.maven:patchouli-${patchouli_version}")
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'

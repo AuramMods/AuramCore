@@ -808,6 +808,7 @@
     "chat.ChatHeadsMixin",
     "tweak.SuggestionScrollMixin",
     "tweak.CreativeContainerScrollMixin",
+    "fbp.BreakParticlesMixin",
     "inventoryparticles.ClickParticlesMixin",
     "inventoryparticles.CreativeSlotWrapperAccess",
     "soundphysics.UnknownSoundRateLogMixin",

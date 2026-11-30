@@ -363,6 +363,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.botania.EndoflameEffectsMixin" ->
                     "vazkii.botania.common.block.flower.generating.EndoflameBlockEntity";
             case "art.arcane.auram.mixin.botania.ManaPoolRendererMixin" -> "net.irisshaders.iris.api.v0.IrisApi";
+            case "art.arcane.auram.mixin.fbp.BreakParticlesMixin" -> "hantonik.fbp.mixin.MixinParticleEngine";
             case "art.arcane.auram.mixin.inventoryparticles.ClickParticlesMixin",
                     "art.arcane.auram.mixin.inventoryparticles.CreativeSlotWrapperAccess" ->
                     "net.lopymine.ip.mixin.ScreenHandlerMixin";
