@@ -76,7 +76,8 @@ public final class WeatherRadarTexture {
     }
 
     public static boolean canUse(WeatherRadarLayer layer) {
-        return layer == WeatherRadarLayer.FLUX ? ThaumicSightClient.canSeeFluxRadar()
+        return layer == WeatherRadarLayer.FLUX
+                ? ThaumicSightClient.canSeeFluxRadar() && InsightVisibility.overlayEnabled(OverlayPreference.FLUX_RADAR)
                 : InsightVisibility.permits(OverlayPreference.WEATHER_RADAR);
     }
 
