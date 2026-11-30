@@ -3,7 +3,7 @@ package art.arcane.auram.weather.client;
 import art.arcane.auram.Auram;
 import art.arcane.auram.AuramConfig;
 import art.arcane.auram.client.adapt.InsightVisibility;
-import art.arcane.auram.compat.adapt.InsightRanks;
+import art.arcane.auram.compat.adapt.OverlayPreference;
 import art.arcane.auram.compat.thaumcraft.ThaumicSightClient;
 import art.arcane.auram.weather.FluxVisual;
 import art.arcane.auram.weather.WeatherCellEncoding;
@@ -77,7 +77,7 @@ public final class WeatherRadarTexture {
 
     public static boolean canUse(WeatherRadarLayer layer) {
         return layer == WeatherRadarLayer.FLUX ? ThaumicSightClient.canSeeFluxRadar()
-                : InsightVisibility.permits(InsightRanks.WEATHER_RADAR);
+                : InsightVisibility.permits(OverlayPreference.WEATHER_RADAR);
     }
 
     public static WeatherRadarLayer visibleLayer() {

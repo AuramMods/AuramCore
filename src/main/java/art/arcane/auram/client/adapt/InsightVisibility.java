@@ -6,11 +6,14 @@ import art.arcane.adapt.client.view.CatalogIndex;
 import art.arcane.adapt.client.view.CatalogView;
 import art.arcane.adapt.client.view.PlayerView;
 import art.arcane.adapt.client.view.PreferenceOwner;
+import art.arcane.adapt.client.view.PreferenceView;
 import art.arcane.auram.compat.adapt.InsightRanks;
+import art.arcane.auram.compat.adapt.OverlayPreference;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.fml.ModList;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 public final class InsightVisibility {
@@ -21,6 +24,7 @@ public final class InsightVisibility {
     private static int lastRank;
     private static boolean lastFullDetails;
     private static Set<InsightKind> lastTargets = Set.of();
+    private static Set<OverlayPreference> lastDisabledOverlays = Set.of();
 
     private InsightVisibility() {}
 
@@ -37,6 +41,16 @@ public final class InsightVisibility {
         return creative || rank >= requiredRank;
     }
 
+    public static boolean permits(OverlayPreference overlay) {
+        return permits(overlay.requiredRank) && overlayEnabled(overlay);
+    }
+
+    public static boolean overlayEnabled(OverlayPreference overlay) {
+        if (!ModList.get().isLoaded("adapt")) return true;
+        rank();
+        return !lastDisabledOverlays.contains(overlay);
+    }
+
     public static int rank() {
         AdaptClient client = AdaptClient.instance();
         var state = client == null ? null : client.net().state();
@@ -48,6 +62,7 @@ public final class InsightVisibility {
             lastRank = rank(player, catalog);
             lastTargets = targets(player);
             lastFullDetails = fullDetails(player);
+            lastDisabledOverlays = disabledOverlays(player);
         }
         return lastRank;
     }
@@ -60,6 +75,31 @@ public final class InsightVisibility {
     public static boolean fullDetails() {
         rank();
         return lastFullDetails;
+    }
+
+    public static List<PreferenceView> visibleOverlayControls(String adaptationId, int rank,
+                                                              List<PreferenceView> preferences) {
+        var controls = OverlayPreference.values();
+        return preferences.stream().filter(preference -> {
+            for (var control : controls) {
+                if (control.matches(adaptationId, preference.id())) return rank >= control.requiredRank;
+            }
+            return true;
+        }).toList();
+    }
+
+    static Set<OverlayPreference> disabledOverlays(PlayerView player) {
+        if (player == null) return Set.of();
+        var disabled = EnumSet.noneOf(OverlayPreference.class);
+        var controls = OverlayPreference.values();
+        for (var preference : player.preferences()) {
+            var key = preference.key();
+            if (key.owner() != PreferenceOwner.ADAPTATION || !preference.value().equals("OFF")) continue;
+            for (var control : controls) {
+                if (control.matches(key.ownerId(), key.preferenceId())) disabled.add(control);
+            }
+        }
+        return disabled;
     }
 
     private static boolean fullDetails(PlayerView player) {

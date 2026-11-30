@@ -10,8 +10,10 @@ import art.arcane.adapt.client.view.PlayerView;
 import art.arcane.adapt.client.view.PreferenceKey;
 import art.arcane.adapt.client.view.PreferenceOwner;
 import art.arcane.adapt.client.view.PreferenceValue;
+import art.arcane.adapt.client.view.PreferenceView;
 import art.arcane.adapt.client.view.SkillView;
 import art.arcane.auram.compat.adapt.InsightRanks;
+import art.arcane.auram.compat.adapt.OverlayPreference;
 import org.junit.Test;
 
 import java.util.List;
@@ -47,12 +49,44 @@ public class InsightVisibilityTest {
     @Test
     public void jadeAndRadarUnlockAtDistinctRanksOrInCreative() {
         for (int rank = 0; rank <= 5; rank++) {
-            assertEquals(rank >= 2, InsightVisibility.permits(false, rank, InsightRanks.JADE));
+            assertEquals(rank >= 1, InsightVisibility.permits(false, rank, InsightRanks.JADE));
             assertEquals(rank >= 5, InsightVisibility.permits(false, rank, InsightRanks.WEATHER_RADAR));
         }
         assertTrue(InsightVisibility.permits(true, 0, InsightRanks.JADE));
         assertTrue(InsightVisibility.permits(true, 0, InsightRanks.DETAILS));
         assertTrue(InsightVisibility.permits(true, 0, InsightRanks.WEATHER_RADAR));
+    }
+
+    @Test
+    public void showsTheOverlaySwitchesAtTheirUnlockRanks() {
+        var enabled = new PreferenceView("enabled", "", "ON", List.of(), true);
+        var jade = new PreferenceView(OverlayPreference.JADE.id, "", "ON", List.of(), true);
+        var weather = new PreferenceView(OverlayPreference.WEATHER_RADAR.id, "", "ON", List.of(), true);
+        var flux = new PreferenceView(OverlayPreference.FLUX_RADAR.id, "", "ON", List.of(), true);
+        var insightControls = List.of(enabled, jade, weather);
+        assertEquals(List.of(enabled), InsightVisibility.visibleOverlayControls(InsightRanks.INSIGHT, 0, insightControls));
+        assertEquals(List.of(enabled, jade), InsightVisibility.visibleOverlayControls(InsightRanks.INSIGHT, 1, insightControls));
+        assertEquals(List.of(enabled, jade), InsightVisibility.visibleOverlayControls(InsightRanks.INSIGHT, 4, insightControls));
+        assertEquals(insightControls, InsightVisibility.visibleOverlayControls(InsightRanks.INSIGHT, 5, insightControls));
+
+        var fluxControls = List.of(enabled, flux);
+        String sense = OverlayPreference.FLUX_RADAR.adaptationId;
+        assertEquals(List.of(enabled), InsightVisibility.visibleOverlayControls(sense, 1, fluxControls));
+        assertEquals(fluxControls, InsightVisibility.visibleOverlayControls(sense, 2, fluxControls));
+        assertEquals(fluxControls, InsightVisibility.visibleOverlayControls("auram:other", 0, fluxControls));
+    }
+
+    @Test
+    public void onlyDisablesTheOverlayNamedByAnEffectiveAdaptationPreference() {
+        var jade = new PreferenceKey(PreferenceOwner.ADAPTATION, InsightRanks.INSIGHT, OverlayPreference.JADE.id);
+        var flux = new PreferenceKey(PreferenceOwner.ADAPTATION, OverlayPreference.FLUX_RADAR.adaptationId,
+                OverlayPreference.FLUX_RADAR.id);
+        var wrongOwner = new PreferenceKey(PreferenceOwner.SKILL, InsightRanks.INSIGHT, OverlayPreference.WEATHER_RADAR.id);
+        assertEquals(Set.of(), InsightVisibility.disabledOverlays(player(5)));
+        assertEquals(Set.of(OverlayPreference.JADE, OverlayPreference.FLUX_RADAR),
+                InsightVisibility.disabledOverlays(player(5, new PreferenceValue(jade, "OFF"),
+                        new PreferenceValue(flux, "OFF"), new PreferenceValue(wrongOwner, "OFF"))));
+        assertEquals(Set.of(), InsightVisibility.disabledOverlays(player(5, new PreferenceValue(jade, "ON"))));
     }
 
     @Test

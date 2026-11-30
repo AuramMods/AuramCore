@@ -6,12 +6,15 @@ import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.event.AdaptationLearnEvent;
+import art.arcane.adapt.api.preference.CommonPreferences;
+import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.MessageBundle;
 import art.arcane.adapt.mod.platform.entity.ModPlayerRef;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
+import art.arcane.auram.compat.adapt.OverlayPreference;
 import com.leclowndu93150.thaumaturge.api.warp.WarpHelper;
 import com.leclowndu93150.thaumaturge.api.warp.WarpType;
 import net.minecraft.nbt.CompoundTag;
@@ -24,6 +27,7 @@ import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.BlockEvent;
 
+import java.util.List;
 import java.util.Objects;
 
 public final class ThaumcraftAdaptations {
@@ -210,6 +214,8 @@ public final class ThaumcraftAdaptations {
     }
 
     private static final class Perk<T extends RankedConfig> extends SimpleAdaptation<T> {
+        private static final List<PlayerPreference<?>> SENSE_PREFERENCES =
+                List.of(CommonPreferences.ENABLED, OverlayPreference.FLUX_RADAR.define());
         private final Ability ability;
 
         private Perk(Ability ability, Class<T> config) {
@@ -217,6 +223,11 @@ public final class ThaumcraftAdaptations {
             this.ability = ability;
             registerConfiguration(config);
             setIcon(ability.fallbackIcon);
+        }
+
+        @Override
+        public List<PlayerPreference<?>> getPlayerPreferences() {
+            return ability == Ability.SENSE ? SENSE_PREFERENCES : super.getPlayerPreferences();
         }
 
         @Override
