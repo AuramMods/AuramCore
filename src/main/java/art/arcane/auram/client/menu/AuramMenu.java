@@ -108,12 +108,16 @@ public final class AuramMenu {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void opening(ScreenEvent.Opening event) {
+        var client = Minecraft.getInstance();
+        if (MenuIntegrations.loaded(Tab.MAP) && FtbMapMenu.restricted(event.getNewScreen(), client.player)) {
+            event.setCanceled(true);
+            return;
+        }
         if (openingNativeBook) {
             nativeBookScreen = event.getNewScreen();
             return;
         }
         if (event.getCurrentScreen() == nativeBookScreen && event.getNewScreen() != nativeBookScreen) nativeBookScreen = null;
-        var client = Minecraft.getInstance();
         if (MenuIntegrations.loaded(Tab.SOCIAL) && FtbSocialMenu.ignoreDelayedOpen(client, event.getNewScreen())) {
             event.setCanceled(true);
             return;
@@ -212,7 +216,7 @@ public final class AuramMenu {
             fadeStart = lastTab != null ? now : 0;
             lastTab = currentTab;
         }
-        backdrop.prepare(client, !ZeroDimension.contains(client.level) && available(client, Tab.MAP), centerX, centerZ,
+        backdrop.prepare(client, available(client, Tab.MAP), centerX, centerZ,
                 event.getScreen().width, event.getScreen().height, now);
         motion.captureOpening(client, event.getGuiGraphics(), now);
         if (currentTab == Tab.JOURNAL) {
@@ -614,6 +618,13 @@ public final class AuramMenu {
         BookLibraryClient.disconnect();
         nativeBookScreen = null;
         if (MenuIntegrations.loaded(Tab.SOCIAL)) FtbSocialMenu.disconnect();
+    }
+
+    @SubscribeEvent
+    public static void closeRestrictedMap(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !MenuIntegrations.loaded(Tab.MAP)) return;
+        var client = Minecraft.getInstance();
+        if (FtbMapMenu.restricted(client.screen, client.player)) client.setScreen(null);
     }
 
     @SubscribeEvent

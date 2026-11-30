@@ -1,7 +1,9 @@
 package art.arcane.auram.mixin.distanthorizons;
 
+import art.arcane.auram.map.DimensionMapPolicy;
 import art.arcane.auram.util.DistantGenerationPriority;
 import art.arcane.auram.util.ForegroundChunkDemand;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -21,6 +23,7 @@ public abstract class WorldGenerationPriorityMixin {
     @Shadow public abstract int getWaitingTaskCount();
     @Shadow public abstract int getInProgressTaskCount();
 
+    @Unique private ResourceLocation auram$dimension;
     @Unique private ForegroundChunkDemand auram$chunkDemand;
     @Unique private Method auram$readMode;
     @Unique private Object auram$modeEntry;
@@ -30,7 +33,9 @@ public abstract class WorldGenerationPriorityMixin {
         try {
             Object wrapper = dhLevel.getClass().getMethod("getServerLevelWrapper").invoke(dhLevel);
             Object level = wrapper.getClass().getMethod("getWrappedMcObject").invoke(wrapper);
-            if (!(level instanceof ServerLevel serverLevel) || !serverLevel.getServer().isDedicatedServer()) return;
+            if (!(level instanceof ServerLevel serverLevel)) return;
+            auram$dimension = serverLevel.dimension().location();
+            if (!serverLevel.getServer().isDedicatedServer()) return;
 
             Class<?> config = Class.forName("com.seibel.distanthorizons.core.config.Config$Common$WorldGenerator",
                     false, getClass().getClassLoader());
@@ -48,6 +53,10 @@ public abstract class WorldGenerationPriorityMixin {
 
     @Inject(method = "isGeneratorBusy", at = @At("RETURN"), cancellable = true)
     private void auram$prioritizePlayerChunks(CallbackInfoReturnable<Boolean> ci) {
+        if (DimensionMapPolicy.blocked(auram$dimension)) {
+            ci.setReturnValue(true);
+            return;
+        }
         if (auram$chunkDemand == null || getWaitingTaskCount() == 0) return;
         try {
             Object mode = auram$readMode.invoke(auram$modeEntry);

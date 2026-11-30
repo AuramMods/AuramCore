@@ -1,5 +1,6 @@
 package art.arcane.auram.map.client;
 
+import art.arcane.auram.map.DimensionMapPolicy;
 import art.arcane.auram.map.SurfaceMapNetwork;
 import art.arcane.auram.map.SurfaceMapView;
 import art.arcane.auram.map.SurfaceTile;
@@ -204,6 +205,13 @@ public final class SurfaceMapClient implements SurfaceMapNetwork.ClientReceiver 
             return;
         }
         var dimensionId = player.level().dimension().location();
+        if (DimensionMapPolicy.blocked(dimensionId)) {
+            if (dimension != null) {
+                clearImports();
+                closeDimension();
+            }
+            return;
+        }
         if (dimension == null || !dimension.id.equals(dimensionId)) {
             switchDimension(dimensionId);
         }

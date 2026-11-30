@@ -1,7 +1,9 @@
 package art.arcane.auram.client.menu;
 
+import art.arcane.auram.map.DimensionMapPolicy;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.ftb.mods.ftbchunks.FTBChunksWorldConfig;
+import dev.ftb.mods.ftbchunks.client.gui.ChunkScreen;
 import dev.ftb.mods.ftbchunks.client.gui.LargeMapScreen;
 import dev.ftb.mods.ftbchunks.client.map.MapDimension;
 import dev.ftb.mods.ftblibrary.math.XZ;
@@ -17,7 +19,15 @@ final class FtbMapMenu {
     private FtbMapMenu() {}
 
     static boolean available(LocalPlayer player) {
-        return FTBChunksWorldConfig.playerHasMapStage(player);
+        return player != null && !DimensionMapPolicy.blocked(player.level()) && FTBChunksWorldConfig.playerHasMapStage(player);
+    }
+
+    static boolean restricted(Screen screen, LocalPlayer player) {
+        if (!(screen instanceof ScreenWrapper wrapper) || player == null) return false;
+        if (wrapper.getGui() instanceof LargeMapScreen map) {
+            return DimensionMapPolicy.blocked(player.level()) || DimensionMapPolicy.blocked(map.currentDimension());
+        }
+        return wrapper.getGui() instanceof ChunkScreen && DimensionMapPolicy.blocked(player.level());
     }
 
     static boolean matches(Screen screen) {
@@ -29,8 +39,9 @@ final class FtbMapMenu {
     }
 
     static Snapshot snapshot(LocalPlayer player, double x, double z, int width, int height) {
+        if (!available(player)) return null;
         var map = MapDimension.getCurrent().orElse(null);
-        if (map == null || !map.dimension.equals(player.level().dimension()) || !available(player)) return null;
+        if (map == null || !map.dimension.equals(player.level().dimension())) return null;
 
         // Keep render workers from releasing a region image while we sample it. Only existing
         // regions are checked, and getRenderedMapImage queues any missing raster work.

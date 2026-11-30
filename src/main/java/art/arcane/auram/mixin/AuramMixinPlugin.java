@@ -234,6 +234,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("art.arcane.auram.mixin.journeymap.")) {
             return "journeymap.client.JourneymapClient";
         }
+        if (mixinClassName.equals("art.arcane.auram.mixin.ftbchunks.RestrictedClaimMixin")) {
+            return "dev.ftb.mods.ftbchunks.data.ChunkTeamDataImpl";
+        }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.ftbchunks.")) {
             return "dev.ftb.mods.ftbchunks.client.FTBChunksClient";
         }
@@ -294,8 +297,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.origin.ZeroAdaptTickMixin" -> "art.arcane.adapt.engine.world.AdaptPlayer";
             case "art.arcane.auram.mixin.origin.ZeroAdaptAbilityMixin" -> "art.arcane.adapt.engine.adaptation.AdaptationRuntimeGuards";
             case "art.arcane.auram.mixin.origin.ZeroAdaptXpMixin" -> "art.arcane.adapt.engine.xp.XP";
-            case "art.arcane.auram.mixin.origin.ZeroVoxyGenerationMixin" -> "me.cortex.voxy.server.ServerLodGenerator";
-            case "art.arcane.auram.mixin.origin.ZeroVoxyRenderMixin" -> "me.cortex.voxy.client.config.VoxyConfig";
             case "art.arcane.auram.mixin.jade.JadeOverlayMixin" -> "snownee.jade.overlay.OverlayRenderer";
             case "art.arcane.auram.mixin.insight.JadeEntityTooltipMixin" -> "snownee.jade.impl.EntityAccessorClientHandler";
             case "art.arcane.auram.mixin.insight.NeatHealthBarMixin" -> "vazkii.neat.HealthBarRenderer";

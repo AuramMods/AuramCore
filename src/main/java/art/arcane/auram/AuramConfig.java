@@ -1,8 +1,11 @@
 package art.arcane.auram;
 
+import art.arcane.auram.map.DimensionMapPolicy;
 import art.arcane.auram.weather.WeatherRadarLayer;
 import net.minecraftforge.common.ForgeConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
+
+import java.util.List;
 
 public class AuramConfig {
     public static final Common COMMON;
@@ -32,6 +35,7 @@ public class AuramConfig {
     }
 
     public static final class Server {
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> blockedMapDimensions;
         public final ForgeConfigSpec.BooleanValue surfaceMapEnabled;
         public final ForgeConfigSpec.IntValue nearbyTilesPerSecond;
         public final ForgeConfigSpec.DoubleValue backgroundTilesPerSecond;
@@ -41,6 +45,14 @@ public class AuramConfig {
         public final ForgeConfigSpec.IntValue weatherChasePercent;
 
         private Server(ForgeConfigSpec.Builder builder) {
+            builder.push("dimensionMaps");
+            blockedMapDimensions = builder
+                    .comment("Dimensions where maps, new FTB Chunks claims and distant terrain generation are disabled.",
+                            "Use namespace:path for one dimension or namespace:* for all its dimensions.",
+                            "An empty list disables the Auram dimension restrictions.")
+                    .defineListAllowEmpty("blockedDimensions", DimensionMapPolicy.DEFAULT_BLOCKED, DimensionMapPolicy::validRule);
+            builder.pop();
+
             builder.push("surfaceMap");
             surfaceMapEnabled = builder.comment("Build and serve shared surface map tiles.")
                     .define("enabled", true);

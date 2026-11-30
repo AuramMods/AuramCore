@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.ftbchunks;
 
+import art.arcane.auram.map.DimensionMapPolicy;
 import art.arcane.auram.client.CompassHeading;
 import art.arcane.auram.client.MinimapWidgetCache;
 import art.arcane.auram.weather.client.WeatherRadarTexture;
@@ -49,12 +50,12 @@ abstract class MinimapWidgetMixin {
     @WrapMethod(method = "renderHud")
     private void auram$renderHud(GuiGraphics graphics, float tickDelta, Operation<Void> render) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (art.arcane.auram.origin.ZeroDimension.contains(level)) return;
         if (level != auram$level.get()) {
             auram$level = new WeakReference<>(level);
             auram$widget.invalidate();
             auram$heading.reset();
         }
+        if (DimensionMapPolicy.blocked(level)) return;
         try {
             render.call(graphics, tickDelta);
         } finally {

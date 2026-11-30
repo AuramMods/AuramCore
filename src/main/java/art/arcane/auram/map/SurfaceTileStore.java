@@ -60,6 +60,7 @@ final class SurfaceTileStore implements AutoCloseable {
         if (stopping) {
             return false;
         }
+        if (DimensionMapPolicy.blocked(level)) return true;
         ChunkPos pos = chunk.getPos();
         SurfaceTile.Key key = SurfaceTile.Key.atChunk(level.dimension().location(), pos.x, pos.z);
         int slot = SurfaceTile.slot(pos.x, pos.z);
@@ -95,6 +96,7 @@ final class SurfaceTileStore implements AutoCloseable {
     }
 
     boolean backfill(SurfaceTile.Key key, int slot, SurfaceColumns columns) {
+        if (DimensionMapPolicy.blocked(key.dimension())) return true;
         if (stopping || !snapshotSlots.tryAcquire()) return false;
         snapshots.add(new Work(key, slot, null, columns, false));
         LockSupport.unpark(worker);
@@ -124,6 +126,7 @@ final class SurfaceTileStore implements AutoCloseable {
     }
 
     private void apply(Work work) {
+        if (DimensionMapPolicy.blocked(work.key.dimension())) return;
         SurfaceTile tile = dirty.get(work.key);
         if (tile == null) {
             tile = recent.get(work.key);
