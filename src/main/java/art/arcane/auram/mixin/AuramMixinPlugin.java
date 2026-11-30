@@ -272,7 +272,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
             case "art.arcane.auram.mixin.questadapt.AdaptPowerCapacityMixin" ->
                     "dev.ftb.mods.ftbquests.quest.TeamData";
-            case "art.arcane.auram.mixin.questadapt.QuestRewardClaimMixin", "art.arcane.auram.mixin.questadapt.QuestRewardOwnershipMixin" ->
+            case "art.arcane.auram.mixin.questadapt.QuestRewardClaimMixin", "art.arcane.auram.mixin.questadapt.QuestRewardOwnershipMixin",
+                 "art.arcane.auram.mixin.questadapt.DimensionChapterVisibilityMixin" ->
                     "art.arcane.adapt.api.AdaptApi";
             case "art.arcane.auram.mixin.felling.PlayerTreeCutMixin", "art.arcane.auram.mixin.felling.TreeRemovalMixin" ->
                     "art.arcane.adapt.content.skill.SkillAxes";

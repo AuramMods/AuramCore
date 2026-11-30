@@ -372,6 +372,7 @@
     "felling.AdaptBlockSnapshotMixin",
     "felling.AdaptAxesCuttingToolMixin",
     "questadapt.AdaptPowerCapacityMixin",
+    "skillassign.DimensionExhaustionMixin",
     "questadapt.QuestRewardClaimMixin",
     "questadapt.QuestRewardOwnershipMixin",
     "skillassign.AdaptSkillAccessMixin",
@@ -748,6 +749,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "questadapt.DimensionChapterVisibilityMixin",
     "origin.ZeroLocalPlayerMixin",
     "origin.ZeroClientConnectionMixin",
     "arcane.FlightTimerOverlayMixin",

@@ -8,6 +8,7 @@ import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.text.MessageBundle;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.auram.compat.ars.ArsProgress;
+import art.arcane.auram.compat.dimensions.DimensionAdaptations;
 import art.arcane.auram.compat.enderio.EnderProgress;
 import art.arcane.auram.compat.arcanearchives.ArchiveProgress;
 import art.arcane.auram.compat.imperium.AlterationProgress;
@@ -79,6 +80,7 @@ public final class AuramAdapt {
                                 + "weather radar on the map and minimap.")
                         .build());
                 AuramSkills.registerContent(registrar);
+                DimensionAdaptations.register(registrar);
                 GameplaySkillXp.register(registrar);
                 if (questsLoaded) AdaptQuestProgress.register(registrar);
                 if (thaumaturgeLoaded) ThaumcraftProgress.register(registrar);

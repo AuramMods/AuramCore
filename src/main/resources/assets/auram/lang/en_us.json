@@ -255,6 +255,8 @@
   "auram.botania.pool.exact": "%s / %s mana",
   "auram.quest.adapt.invalid_reward": "This Adapt reward has an invalid skill or amount. Contact a pack admin.",
   "auram.quest.adapt.unassigned": "Discover the reward’s Adapt skill before claiming it.",
+  "auram.quest.dimension.arrival": "Arrive in the realm to unlock %s",
+  "auram.quest.dimension.milestone": "Complete the fieldwork described below",
   "auram.quest.reward.adapt_skill_xp": "+%s Skill XP (%s)",
   "auram.hud.knowledge_gain": "+%s Knowledge",
   "auram.quest.reward.adapt_knowledge": "+%s Knowledge (%s)",

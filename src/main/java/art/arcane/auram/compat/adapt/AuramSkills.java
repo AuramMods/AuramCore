@@ -42,13 +42,24 @@ public final class AuramSkills {
     /** Declares an Auram skill before Adapt starts and returns the ID used by quest files. */
     public static synchronized ResourceLocation register(String path, String name, String description,
                                                         ResourceLocation itemIcon, int rgb) {
+        return register(path, name, description, itemIcon, rgb, false);
+    }
+
+    /** Declares a line that requires explicit assignment even when XP is awarded. */
+    public static synchronized ResourceLocation registerDiscoveryOnly(String path, String name, String description,
+                                                                     ResourceLocation itemIcon, int rgb) {
+        return register(path, name, description, itemIcon, rgb, true);
+    }
+
+    private static ResourceLocation register(String path, String name, String description,
+                                             ResourceLocation itemIcon, int rgb, boolean discoveryOnly) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath("auram", path);
         ContentIds.requireSingleSegment(Id.parse(id.toString()), "Auram skill");
         Objects.requireNonNull(name, "name");
         if (name.isBlank()) throw new IllegalArgumentException("Give " + id + " a display name");
         if (rgb < 0 || rgb > 0xffffff) throw new IllegalArgumentException("Expected a 24-bit RGB color");
         var definition = new Definition(id, name, Objects.requireNonNull(description, "description"),
-                Objects.requireNonNull(itemIcon, "itemIcon"), rgb);
+                Objects.requireNonNull(itemIcon, "itemIcon"), rgb, discoveryOnly);
         Definition current = LINES.get(id.toString());
         if (definition.equals(current)) return id;
         if (current != null) throw new IllegalArgumentException("Conflicting declaration for " + id);
@@ -142,7 +153,8 @@ public final class AuramSkills {
 
     /** Allows Adapt to check native permissions for a gameplay award before the line has been assigned. */
     public static boolean checkXpPermission(PlayerRef player, Id skill, BooleanSupplier check) {
-        if (!isManaged(skill.toString())) return check.getAsBoolean();
+        Definition definition = LINES.get(skill.toString());
+        if (definition == null || definition.discoveryOnly()) return check.getAsBoolean();
         XpPermission previous = XP_PERMISSION.get();
         XP_PERMISSION.set(new XpPermission(player, skill));
         try {
@@ -160,13 +172,19 @@ public final class AuramSkills {
 
     /** Assigns the line at the point Adapt is about to credit eligible XP. */
     public static boolean unlockForXp(PlayerRef player, Id skill) {
-        return player == null || skill == null || !isManaged(skill.toString())
-                || changeAssignment(AuramAdapt.profile(player), skill.toString(), true) != Change.PLAYER_NOT_READY;
+        if (player == null || skill == null) return true;
+        String key = skill.toString();
+        Definition definition = LINES.get(key);
+        if (definition == null) return true;
+        PlayerProfile profile = AuramAdapt.profile(player);
+        if (definition.discoveryOnly()) return assigned(profile, key);
+        return changeAssignment(profile, key, true) != Change.PLAYER_NOT_READY;
     }
 
     private record XpPermission(PlayerRef player, Id skill) {}
 
-    private record Definition(ResourceLocation id, String name, String description, ResourceLocation icon, int rgb) {}
+    private record Definition(ResourceLocation id, String name, String description, ResourceLocation icon, int rgb,
+                              boolean discoveryOnly) {}
 
     private static final class ManagedSkill extends SimpleSkill<SkillConfig> {
         private ManagedSkill(Id id, Definition definition) {
