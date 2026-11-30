@@ -1,6 +1,7 @@
 package art.arcane.auram;
 
 import art.arcane.auram.books.BookNetwork;
+import art.arcane.auram.books.BookLibraryNetwork;
 import art.arcane.auram.commands.AuramCommands;
 import art.arcane.auram.compat.adapt.AdaptKnowledgeNetwork;
 import art.arcane.auram.compat.adapt.InsightFocusNetwork;
@@ -212,6 +213,7 @@ public class Auram {
         FieldNetwork.register();
         WeatherNetwork.register();
         BookNetwork.register();
+        BookLibraryNetwork.register();
         AdaptKnowledgeNetwork.register();
         InsightFocusNetwork.register();
         MinecraftForge.EVENT_BUS.register(new AuramCommands());

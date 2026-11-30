@@ -2,6 +2,7 @@ package art.arcane.auram.client.menu;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.books.BookNetwork;
+import art.arcane.auram.books.BookLibraryNetwork;
 import art.arcane.auram.client.adapt.AdaptBookViewport;
 import art.arcane.auram.mixin.menu.PauseScreenAccess;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -564,6 +565,7 @@ public final class AuramMenu {
         public static void register(RegisterKeyMappingsEvent event) {
             event.register(BOOKS_KEY);
             BookNetwork.setReceiver(CarriedBookOpening::receive);
+            BookLibraryNetwork.setReceivers(BookLibraryClient::preview, BookLibraryClient::opened, BookLibraryClient::held);
             if (MenuIntegrations.loaded(Tab.SOCIAL)) event.register(SOCIAL_KEY);
         }
     }
@@ -597,8 +599,21 @@ public final class AuramMenu {
     @SubscribeEvent
     public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         CarriedBookOpening.disconnect();
+        BookLibraryClient.disconnect();
         nativeBookScreen = null;
         if (MenuIntegrations.loaded(Tab.SOCIAL)) FtbSocialMenu.disconnect();
+    }
+
+    @SubscribeEvent
+    public static void bookLibraryTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) BookLibraryClient.tick();
+    }
+
+    @SubscribeEvent
+    public static void stopRenderingBooks(net.minecraftforge.event.entity.EntityLeaveLevelEvent event) {
+        if (event.getLevel().isClientSide() && event.getEntity() instanceof net.minecraft.world.entity.player.Player player) {
+            BookLibraryClient.forget(player);
+        }
     }
 
     @SubscribeEvent

@@ -138,7 +138,7 @@ public final class BookNetwork {
         return useNative(player, hand).getObject();
     }
 
-    private static InteractionResultHolder<ItemStack> useNative(Player player, BookHand hand) {
+    static InteractionResultHolder<ItemStack> useNative(Player player, BookHand hand) {
         ItemStack before = hand.stack();
         boolean wasUsing = player.isUsingItem();
         try {

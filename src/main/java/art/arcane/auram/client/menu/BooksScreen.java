@@ -1,5 +1,6 @@
 package art.arcane.auram.client.menu;
 
+import art.arcane.auram.books.BookLibraryNetwork;
 import art.arcane.auram.books.CarriedBooks;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -47,7 +48,7 @@ final class BooksScreen extends Screen {
 
     private final BookPreferences preferences;
     private final BooksReopenShortcut reopen = new BooksReopenShortcut();
-    private Map<String, CarriedBooks.Entry> carried = Map.of();
+    private Map<String, ItemStack> books = Map.of();
     private List<BookTile> tiles = List.of();
     private EditBox search;
     private Press press;
@@ -56,6 +57,7 @@ final class BooksScreen extends Screen {
     private double targetScroll;
     private long lastFrame;
     private int refreshTicks;
+    private boolean libraryChanged;
     private int openingKey;
     private int openingScancode;
     private int openingCharacter;
@@ -82,6 +84,7 @@ final class BooksScreen extends Screen {
         });
         addRenderableWidget(search);
         setInitialFocus(search);
+        if (minecraft.player != null && BookLibraryClient.available(minecraft.player)) BookLibraryNetwork.requestList();
         refresh();
     }
 
@@ -93,10 +96,15 @@ final class BooksScreen extends Screen {
     @Override
     public void tick() {
         search.tick();
-        if (++refreshTicks >= 10) {
+        if (libraryChanged || ++refreshTicks >= 10) {
+            libraryChanged = false;
             refreshTicks = 0;
             refresh();
         }
+    }
+
+    void libraryChanged() {
+        libraryChanged = true;
     }
 
     void openedByKey(int key, int scanCode) {
@@ -110,7 +118,7 @@ final class BooksScreen extends Screen {
     boolean handleReopenKey() {
         if (reopen.held()) return true;
         String last = preferences.lastOpened();
-        var book = last == null ? null : carried.get(last);
+        var book = last == null ? null : entry(last);
         if (book == null || !reopen.inWindow(System.nanoTime()) || !search.getValue().isBlank()) {
             setFocused(search);
             return false;
@@ -153,7 +161,13 @@ final class BooksScreen extends Screen {
 
     private void refresh() {
         if (minecraft.player == null) return;
-        carried = CarriedBooks.list(minecraft.player);
+        if (BookLibraryClient.available(minecraft.player)) {
+            books = BookLibraryClient.books();
+        } else {
+            var current = new HashMap<String, ItemStack>();
+            CarriedBooks.list(minecraft.player).forEach((key, book) -> current.put(key, book.stack()));
+            books = current;
+        }
         filter();
     }
 
@@ -167,7 +181,8 @@ final class BooksScreen extends Screen {
         Component shortcut = AuramMenu.booksKeyLabel();
         int tileLabelWidth = tileWidth() - TILE_TEXT_INSET - TILE_END_PADDING;
         int ellipsisWidth = font.width(ELLIPSIS);
-        for (var entry : carried.values()) {
+        for (var book : books.entrySet()) {
+            var entry = new Entry(book.getKey(), book.getValue());
             String name = entry.stack().getHoverName().getString();
             String searchable = (name + " " + ForgeRegistries.ITEMS.getKey(entry.stack().getItem())).toLowerCase(Locale.ROOT);
             boolean matches = true;
@@ -217,7 +232,7 @@ final class BooksScreen extends Screen {
             }
             graphics.disableScissor();
             if (tiles.isEmpty()) {
-                String message = carried.isEmpty() ? "books_empty" : "books_no_results";
+                String message = books.isEmpty() ? "books_empty" : "books_no_results";
                 graphics.drawCenteredString(font, Component.translatable("gui.auram.menu." + message),
                         GRID_LEFT + gridWidth() / 2, (GRID_TOP + viewportBottom) / 2, SUBTLE_TEXT);
             }
@@ -354,9 +369,9 @@ final class BooksScreen extends Screen {
         return localY % stride < dockSlotHeight() ? localY / stride : -1;
     }
 
-    private CarriedBooks.Entry dockBook(int slot) {
+    private Entry dockBook(int slot) {
         String key = preferences.pinned(slot);
-        return key == null ? null : carried.get(key);
+        return key == null ? null : entry(key);
     }
 
     private BookTile tileAt(double x, double y) {
@@ -372,7 +387,7 @@ final class BooksScreen extends Screen {
         return index < tiles.size() ? tiles.get(index) : null;
     }
 
-    private CarriedBooks.Entry bookAt(double x, double y) {
+    private Entry bookAt(double x, double y) {
         int dock = dockIndex(x, y);
         if (dock >= 0) return dockBook(dock);
         var tile = tileAt(x, y);
@@ -409,7 +424,7 @@ final class BooksScreen extends Screen {
         press = null;
         int slot = dockIndex(x, y);
         if (dragging) {
-            if (slot >= 0 && carried.containsKey(entry.key())) preferences.pin(slot, entry.key());
+            if (slot >= 0 && books.containsKey(entry.key())) preferences.pin(slot, entry.key());
         } else {
             var released = bookAt(x, y);
             if (released != null && released.key().equals(entry.key())) open(entry);
@@ -425,14 +440,26 @@ final class BooksScreen extends Screen {
         return true;
     }
 
-    private void open(CarriedBooks.Entry book) {
-        CarriedBookOpening.open(minecraft, book, preferences);
+    private Entry entry(String key) {
+        ItemStack stack = books.get(key);
+        return stack == null ? null : new Entry(key, stack);
+    }
+
+    private void open(Entry book) {
+        if (minecraft.player == null) return;
+        if (BookLibraryClient.available(minecraft.player)) {
+            BookLibraryClient.open(minecraft, book.key(), book.stack(), preferences);
+        } else {
+            var carried = CarriedBooks.list(minecraft.player).get(book.key());
+            if (carried != null) CarriedBookOpening.open(minecraft, carried, preferences);
+        }
     }
 
     private static boolean contains(double x, double y, int left, int top, int w, int h) {
         return x >= left && x < left + w && y >= top && y < top + h;
     }
 
-    private record BookTile(CarriedBooks.Entry entry, String name, FormattedCharSequence label, Component shortcut) {}
-    private record Press(CarriedBooks.Entry entry, double x, double y) {}
+    private record Entry(String key, ItemStack stack) {}
+    private record BookTile(Entry entry, String name, FormattedCharSequence label, Component shortcut) {}
+    private record Press(Entry entry, double x, double y) {}
 }

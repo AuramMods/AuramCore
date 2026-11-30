@@ -741,6 +741,7 @@
     "arcane.FlightTimerOverlayMixin",
     "minecraft.ClientKeepAliveMixin",
     "books.CarriedBookEditMixin",
+    "books.ReaderHeldItemMixin",
     "mekanism.EnergyCubeShadowMixin",
     "mekanism.WindGeneratorScreenWeatherMixin",
     "thaumaturge.AdaptGogglesAccessMixin",

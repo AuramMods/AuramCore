@@ -121,9 +121,25 @@ public final class CarriedBooks {
         }
     }
 
-    private static void addBook(Map<String, Entry> books, Address address, ItemStack stack) {
-        ItemStack display = stack.copyWithCount(1);
+    static boolean canCapture(ItemStack stack) {
+        return isBook(stack) || contents(stack) != null;
+    }
+
+    static Map<String, Entry> fromStack(ItemStack stack) {
+        Map<String, Entry> books = new LinkedHashMap<>();
+        add(books, new Address("", 0, ""), stack);
+        return books;
+    }
+
+    static ItemStack snapshot(ItemStack stack) {
+        ItemStack display = new ItemStack(stack.getItem());
+        if (stack.hasTag()) display.setTag(stack.getTag().copy());
         stripTomeDisplay(display);
+        return display;
+    }
+
+    private static void addBook(Map<String, Entry> books, Address address, ItemStack stack) {
+        ItemStack display = snapshot(stack);
         String key = key(stack);
         books.putIfAbsent(key, new Entry(address, key, display));
     }
@@ -140,7 +156,7 @@ public final class CarriedBooks {
 
     private static boolean isBook(ItemStack stack) {
         if (stack.isEmpty() || isTome(stack)) return false;
-        if (stack.is(GUIDE_BOOKS)) return true;
+        if (stack.is(GUIDE_BOOKS) || JournalGuides.match(stack) != null) return true;
         var id = ForgeRegistries.ITEMS.getKey(stack.getItem());
         if (id == null || id.getNamespace().equals("minecraft")) {
             return stack.is(Items.WRITABLE_BOOK) || stack.is(Items.WRITTEN_BOOK);
@@ -152,9 +168,16 @@ public final class CarriedBooks {
                 || path.endsWith("_codex") || path.endsWith("_lexicon") || path.endsWith("_notebook");
     }
 
+    static boolean isTaggedGuide(ItemStack stack) {
+        return stack.is(GUIDE_BOOKS);
+    }
+
     public static String key(ItemStack stack) {
-        StringBuilder identity = new StringBuilder(String.valueOf(ForgeRegistries.ITEMS.getKey(stack.getItem())));
-        CompoundTag tag = stack.getTag();
+        return key(ForgeRegistries.ITEMS.getKey(stack.getItem()), stack.getTag());
+    }
+
+    static String key(ResourceLocation item, CompoundTag tag) {
+        StringBuilder identity = new StringBuilder(String.valueOf(item));
         if (tag != null) {
             for (String field : IDENTITY_FIELDS) {
                 if (tag.contains(field)) identity.append('\n').append(field).append('=').append(tag.get(field));
