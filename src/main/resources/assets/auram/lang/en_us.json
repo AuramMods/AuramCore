@@ -1,4 +1,7 @@
 {
+  "auram.quest.witchery.discovery": "Read a Witchery guide or begin the workshop described below",
+  "auram.quest.witchery.gear": "Craft or carry %s",
+  "auram.quest.witchery.milestone": "Complete the Witchery work described below",
   "auram.quest.theurgy.discovery": "Hold The Hermetica or begin Theurgy fieldwork",
   "auram.quest.theurgy.gear": "Obtain or craft %s",
   "auram.quest.theurgy.ore": "Mine Sal Ammoniac Ore with a suitable tool. See below.",

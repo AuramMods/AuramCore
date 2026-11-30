@@ -131,6 +131,13 @@ repositories {
         metadataSources { artifact() }
         content { includeModule 'auram.releases', 'qcraft' }
     }
+    ivy {
+        name = 'Witchery Forge releases'
+        url = 'https://github.com/AuramMods/Witchery/releases/download'
+        patternLayout { artifact 'v[revision]/witchery-[revision]-forge-1.20.1.[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'witchery' }
+    }
     maven {
         url = "https://maven.ftb.dev/releases"
         content { includeGroup "dev.ftb.mods" }
@@ -237,6 +244,7 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:aquaculture:wNiFoROs') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:natures-aura:8UiPp0gC') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:theurgy:6qwRc7bV') { transitive = false })
+    compileOnly(fg.deobf('auram.releases:witchery:1.0.0') { transitive = false })
     compileOnly(fg.deobf('auram.releases:psychedelicraft:1.20.1-port.5') { transitive = false })
     // Roots Classic 1.4.2 and the FLib build installed in Auram.
     compileOnly(fg.deobf('curse.maven:extreme-reactors-250277:7344727') { transitive = false })
