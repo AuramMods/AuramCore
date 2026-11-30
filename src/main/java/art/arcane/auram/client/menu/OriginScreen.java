@@ -116,7 +116,6 @@ final class OriginScreen extends Screen {
         int logoSize = Mth.clamp(h / 6, 26, 54);
         int logoY = Math.max(7, h / 10);
         int logoX = (w - logoSize) / 2;
-        glow(graphics, logoX - 26, logoY - 26, logoSize + 52, logoSize + 52, 0x9c60d8, 0.28F);
         OriginDialog.blit(graphics, LOGO, logoX, logoY, logoSize, logoSize,
                 0, 0, 256, 256, 256, 256, 0xffffff, 1);
         graphics.drawCenteredString(client.font, SUBTITLE, w / 2, logoY + logoSize + 9, 0xffdfcce9);
