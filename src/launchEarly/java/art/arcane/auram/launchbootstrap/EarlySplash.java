@@ -21,6 +21,7 @@ import static org.lwjgl.opengl.GL32C.*;
 final class EarlySplash {
     private static final float[] TRACK = { 0.314F, 0.314F, 0.314F, 1F };
     private static final float[] WHITE = { 1F, 1F, 1F, 1F };
+    private static final String CONNECTOR_WINDOW = "org.sinytra.connector.service.ConnectorLoaderService$1";
 
     private final Field provider;
     private final Field scheduler;
@@ -28,7 +29,7 @@ final class EarlySplash {
     private final Field tick;
     private final Field lock;
     private final Field window;
-    private volatile Object attached;
+    private volatile EarlyFramebuffer attached;
     private volatile boolean pending;
     private volatile boolean unavailable;
 
@@ -46,12 +47,12 @@ final class EarlySplash {
     void install() {
         if (unavailable || pending) return;
         try {
-            Object display = provider.get(null);
-            if (!(display instanceof DisplayWindow) || attached == display) return;
+            DisplayWindow display = resolveDisplay();
+            if (display == null || (attached != null && attached == frame.get(display))) return;
             var executor = (ScheduledExecutorService) scheduler.get(display);
             if (executor == null || executor.isShutdown()) return;
             pending = true;
-            executor.execute(() -> attach((DisplayWindow) display));
+            executor.execute(() -> attach(display));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             stop(e);
         }
@@ -59,16 +60,16 @@ final class EarlySplash {
 
     private void attach(DisplayWindow display) {
         try {
-            if (!LaunchProgress.earlySplashActive() || provider.get(null) != display) return;
+            if (!LaunchProgress.earlySplashActive() || resolveDisplay() != display) return;
             var renderLock = (Semaphore) lock.get(display);
             if (!renderLock.tryAcquire()) return;
             try {
                 var renderTick = (ScheduledFuture<?>) tick.get(display);
                 var original = (EarlyFramebuffer) frame.get(display);
                 long handle = window.getLong(display);
-                if (renderTick == null || renderTick.isDone() || original == null || handle == 0L) return;
-                replaceFramebuffer(display, original, handle);
-                attached = display;
+                if (renderTick == null || renderTick.isDone() || original == null || original == attached
+                        || handle == 0L) return;
+                attached = replaceFramebuffer(display, original, handle);
             } finally {
                 renderLock.release();
             }
@@ -79,7 +80,18 @@ final class EarlySplash {
         }
     }
 
-    private void replaceFramebuffer(DisplayWindow display, EarlyFramebuffer original, long handle)
+    private DisplayWindow resolveDisplay() throws ReflectiveOperationException {
+        Object candidate = provider.get(null);
+        // Connector delegates the early frames to the same Forge display after replacing its provider.
+        if (candidate != null && CONNECTOR_WINDOW.equals(candidate.getClass().getName())) {
+            Field delegate = candidate.getClass().getDeclaredField("val$original");
+            delegate.setAccessible(true);
+            candidate = delegate.get(candidate);
+        }
+        return candidate instanceof DisplayWindow display ? display : null;
+    }
+
+    private EarlyFramebuffer replaceFramebuffer(DisplayWindow display, EarlyFramebuffer original, long handle)
             throws ReflectiveOperationException {
         long previousContext = GLFW.glfwGetCurrentContext();
         GLFW.glfwMakeContextCurrent(handle);
@@ -89,9 +101,10 @@ final class EarlySplash {
             int activeTexture = glGetInteger(GL_ACTIVE_TEXTURE);
             glActiveTexture(GL_TEXTURE0);
             int texture = glGetInteger(GL_TEXTURE_BINDING_2D);
+            EarlyFramebuffer replacement;
             try {
                 Constructor<? extends EarlyFramebuffer> constructor = EarlySplashFramebuffer.constructor();
-                var replacement = constructor.newInstance(display.context(), (IntBinaryOperator) EarlySplash::draw);
+                replacement = constructor.newInstance(display.context(), (IntBinaryOperator) EarlySplash::draw);
                 frame.set(display, replacement);
             } finally {
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
@@ -100,6 +113,7 @@ final class EarlySplash {
                 glActiveTexture(activeTexture);
             }
             original.close();
+            return replacement;
         } finally {
             GLFW.glfwMakeContextCurrent(previousContext);
         }

@@ -99,6 +99,7 @@ public final class LaunchProgress {
         double target;
         double eased;
         long nextRead;
+        long nextReport;
         boolean saved;
 
         Session(Path logs, Runnable attachSplash) {
@@ -141,7 +142,6 @@ public final class LaunchProgress {
             if (!saved && (end > 0 || nextRead == 0 || now - nextRead >= 0)) {
                 nextRead = now + TimeUnit.SECONDS.toNanos(1);
                 sample(end);
-                if (end == 0) reportProgress();
             }
             if (end > 0 && !saved) {
                 saved = true;
@@ -164,6 +164,10 @@ public final class LaunchProgress {
             eased = chase(eased, target);
             displayed = saved && eased >= 0.999 ? 1.0F : (float) eased;
             if (attachSplash != null) System.setProperty(DISPLAYED, Float.toString(displayed));
+            if (end == 0 && (nextReport == 0 || now - nextReport >= 0)) {
+                nextReport = now + TimeUnit.SECONDS.toNanos(5);
+                reportProgress();
+            }
             if (displayed == 1.0F) worker.shutdown();
         }
 
