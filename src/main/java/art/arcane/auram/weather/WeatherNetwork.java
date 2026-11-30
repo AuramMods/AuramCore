@@ -17,6 +17,8 @@ import java.util.function.Consumer;
 public final class WeatherNetwork {
     public static final ResourceKey<Level> ATUM =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("atum", "atum"));
+    public static final ResourceKey<Level> TWILIGHT =
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("twilightforest", "twilight_forest"));
     public static final int TILE_SIZE = 16;
     public static final int TILE_CELLS = TILE_SIZE * TILE_SIZE;
     private static final String VERSION = "1";
@@ -27,13 +29,21 @@ public final class WeatherNetwork {
             .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(VERSION))
             .simpleChannel();
 
-    public record Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension, boolean localFlux) {
+    public static boolean isPrecipitationDimension(ResourceKey<Level> dimension) {
+        return dimension.equals(Level.OVERWORLD) || dimension.equals(TWILIGHT);
+    }
+
+    public record Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension,
+                         boolean localFlux, boolean twilightWeather) {
         public Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension) {
-            this(id, x, z, radius, interval, dimension, true);
+            this(id, x, z, radius, interval, dimension, true, dimension.equals(TWILIGHT));
         }
 
         public boolean atum() { return dimension.equals(ATUM); }
-        public boolean fluxOnly() { return !atum() && !dimension.equals(Level.OVERWORLD); }
+        public boolean precipitation() {
+            return dimension.equals(Level.OVERWORLD) || (twilightWeather && dimension.equals(TWILIGHT));
+        }
+        public boolean fluxOnly() { return !atum() && !precipitation(); }
     }
     public record Tile(long window, int x, int z, int[] cells, byte[] flux, byte[] radiation) {}
     private static final byte[] EMPTY_FIELD = new byte[TILE_CELLS];
@@ -53,12 +63,14 @@ public final class WeatherNetwork {
                     buf.writeInt(window.z);
                     buf.writeShort(window.radius);
                     buf.writeShort(window.interval);
-                    if (window.atum() || window.fluxOnly() || window.localFlux()) buf.writeBoolean(window.atum());
-                    // An explicit dimension keeps the original prefix readable before the optional capability byte.
-                    if (window.fluxOnly() || (window.localFlux() && !window.atum())) {
+                    boolean extraDimension = !window.dimension().equals(Level.OVERWORLD);
+                    if (extraDimension || window.localFlux()) buf.writeBoolean(window.atum());
+                    // Keep the legacy dimension and flux prefix before Twilight's weather capability.
+                    if (!window.atum() && (extraDimension || window.localFlux())) {
                         buf.writeResourceLocation(window.dimension().location());
                     }
-                    if (window.localFlux()) buf.writeBoolean(true);
+                    if (window.localFlux() || window.twilightWeather()) buf.writeBoolean(window.localFlux());
+                    if (window.twilightWeather()) buf.writeBoolean(true);
                 })
                 .decoder(buf -> {
                     long id = buf.readLong();
@@ -70,7 +82,8 @@ public final class WeatherNetwork {
                     var dimension = atum ? ATUM : buf.isReadable()
                             ? ResourceKey.create(Registries.DIMENSION, buf.readResourceLocation()) : Level.OVERWORLD;
                     boolean localFlux = buf.isReadable() && buf.readBoolean();
-                    return new Window(id, x, z, radius, interval, dimension, localFlux);
+                    boolean twilightWeather = dimension.equals(TWILIGHT) && buf.isReadable() && buf.readBoolean();
+                    return new Window(id, x, z, radius, interval, dimension, localFlux, twilightWeather);
                 })
                 .consumerMainThread((window, context) -> windowConsumer.accept(window))
                 .add();

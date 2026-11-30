@@ -17,7 +17,6 @@ import dev.ftb.mods.ftblibrary.util.TooltipList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.level.Level;
 
 public final class WeatherRadar extends Widget {
     private final LargeMapScreen map;
@@ -78,7 +77,7 @@ public final class WeatherRadar extends Widget {
             public boolean shouldDraw() {
                 var dimension = map.currentDimension();
                 boolean atum = dimension.equals(WeatherNetwork.ATUM);
-                return (candidate == WeatherRadarLayer.FLUX || atum || dimension.equals(Level.OVERWORLD))
+                return (candidate == WeatherRadarLayer.FLUX || atum || WeatherNetwork.isPrecipitationDimension(dimension))
                         && candidate.available(atum) && WeatherRadarTexture.canUse(candidate);
             }
 

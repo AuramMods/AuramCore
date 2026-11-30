@@ -777,6 +777,7 @@
     "thaumaturge.EldritchObeliskRendererMixin",
     "weather.WeatherDebugMixin",
     "weather.ClientWeatherRendererMixin",
+    "weather.TwilightWeatherRendererMixin",
     "weather.IrisLocalWeatherUniformsMixin",
     "weather.AtumStormFogMixin",
     "apotheosis.BossSpawnBeamMixin",

@@ -2,6 +2,7 @@ package art.arcane.auram.weather.client;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.weather.FluxVisual;
+import art.arcane.auram.weather.OverworldWeather;
 import art.arcane.auram.weather.WeatherCellEncoding;
 import art.arcane.auram.weather.WeatherNetwork;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -57,6 +58,10 @@ public final class WeatherClient {
     }
 
     public static boolean hasWeather() {
+        return hasField() && window.precipitation();
+    }
+
+    static boolean hasOverworldWeather() {
         return hasField() && window.dimension().equals(Level.OVERWORLD);
     }
 
@@ -104,6 +109,11 @@ public final class WeatherClient {
 
     public static float shaderPrecipitation(double x, double z) {
         return clear ? 0 : Math.max(0, precipitation(x, z));
+    }
+
+    public static float vanillaPrecipitation(double blockX, double blockZ) {
+        float amount = precipitation(blockX, blockZ);
+        return amount < 0 || OverworldWeather.countsAsVanillaPrecipitation(amount) ? amount : 0;
     }
 
     public static float precipitation(double blockX, double blockZ) {

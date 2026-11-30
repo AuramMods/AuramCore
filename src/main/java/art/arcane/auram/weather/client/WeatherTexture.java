@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.gl.uniform.UniformHolder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -63,7 +64,7 @@ public final class WeatherTexture {
     private static boolean hasField;
     private static float time;
     private static float fluxTime;
-    private static boolean markRain;
+    private static boolean auramBliss;
 
     private WeatherTexture() {}
 
@@ -73,7 +74,7 @@ public final class WeatherTexture {
         uniforms.uniform1b(PER_FRAME, "auramRadiationActive", () -> !RADIATION_TILES.isEmpty());
         uniforms.uniform1b(PER_FRAME, "auramFluxLocalField",
                 () -> WeatherClient.window != null && WeatherClient.window.localFlux());
-        uniforms.uniform1b(PER_FRAME, "auramFluxOverworld", WeatherClient::hasWeather);
+        uniforms.uniform1b(PER_FRAME, "auramFluxOverworld", WeatherClient::hasOverworldWeather);
         uniforms.uniform1f(PER_FRAME, "auramFluxTime", () -> fluxTime);
         uniforms.uniform1b(PER_FRAME, "auramWeatherHasField", () -> hasField);
         uniforms.uniform1b(PER_FRAME, "auramWeatherDry", PRECIPITATING_TILES::isEmpty);
@@ -92,12 +93,16 @@ public final class WeatherTexture {
     }
 
     public static boolean marksVanillaRain() {
-        return markRain && !RADIATION_TILES.isEmpty();
+        return auramBliss && !RADIATION_TILES.isEmpty();
+    }
+
+    public static boolean rendersProceduralPrecipitation() {
+        return auramBliss && WeatherClient.hasWeather() && IrisApi.getInstance().isShaderPackInUse();
     }
 
     public static void prepareFrame() {
         String pack = Iris.getCurrentPackName();
-        markRain = "AuramBliss".equalsIgnoreCase(pack) || "AuramBliss.zip".equalsIgnoreCase(pack);
+        auramBliss = "AuramBliss".equalsIgnoreCase(pack) || "AuramBliss.zip".equalsIgnoreCase(pack);
         boolean hasDimensionField = WeatherClient.hasField();
         hasField = hasDimensionField && !WeatherClient.window.fluxOnly();
         active = hasField && !WeatherClient.clear;

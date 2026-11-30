@@ -135,6 +135,34 @@ public class WeatherSimulationTest {
         }
     }
 
+    @Test(timeout = 10000)
+    public void upgradingAFluxDimensionToFullWeatherRetainsFluxAndProducesPrecipitation() throws Exception {
+        var directory = world.getRoot().toPath();
+        var players = List.of(new WeatherSweep.Center(0, 0));
+        var storm = new WeatherAnomaly(0, 0, 1, 1000, 1, -1, 0.5f, 0);
+        var input = new WeatherSimulation.Input(players, 13000, 1, 5, 250, 1,
+                true, List.of(storm), WeatherSpeed.NORMAL);
+        try (var passive = new WeatherSimulation(directory, 3, null, WeatherSimulation.Mode.FLUX_ONLY)) {
+            passive.captureFlux(0, 0, 0.5f);
+            passive.input(input);
+            awaitFlux(passive, WeatherSweep.key(0, 0), 0.5f);
+            assertNull(passive.cell(0, 0));
+        }
+
+        long warm = WeatherClimate.pack(64, 0.9f, 0.7f, true, false, false);
+        long cold = WeatherClimate.pack(64, 0.9f, 0.0f, true, false, false);
+        try (var fullWeather = new WeatherSimulation(directory, 3, null)) {
+            fullWeather.capture(0, 0, new WeatherClimate(warm, warm, warm, warm));
+            fullWeather.capture(1, 0, new WeatherClimate(cold, cold, cold, cold));
+            fullWeather.input(input);
+            var rain = awaitCell(fullWeather, 0, 0);
+            var snow = awaitCell(fullWeather, 1, 0);
+            assertTrue(rain.precipitation() > 0.25f && !rain.snow());
+            assertTrue(snow.precipitation() > 0.25f && snow.snow());
+            awaitFlux(fullWeather, WeatherSweep.key(0, 0), 0.5f);
+        }
+    }
+
     private static void awaitFlux(WeatherSimulation simulation, long source, float expected) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
         while (Math.abs(simulation.fluxSnapshot().get(source) - expected) > 1e-6f && System.nanoTime() < deadline) {

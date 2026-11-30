@@ -207,6 +207,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.equals("art.arcane.auram.mixin.derenderpatcher.ShaderCompatAccess")) {
             return "com.derenderpatcher.compat.ShaderCompat";
         }
+        if (mixinClassName.equals("art.arcane.auram.mixin.weather.TwilightWeatherRendererMixin")) {
+            return "twilightforest.client.renderer.TFWeatherRenderer";
+        }
         if (mixinClassName.equals("art.arcane.auram.mixin.weather.AtumStormFogMixin")) {
             return "com.teammetallurgy.atum.client.ClientEvents";
         }
