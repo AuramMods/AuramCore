@@ -87,7 +87,8 @@ public class LaunchProgressTest {
 
     @Test
     public void loadingAttemptsShareTheLogButKeepIndependentSignatures() throws Exception {
-        var logs = temp.newFolder().toPath();
+        var game = temp.newFolder().toPath();
+        var logs = Files.createDirectory(game.resolve("logs"));
         var latest = logs.resolve("latest.log");
         long start = Instant.parse("2026-11-30T00:00:00Z").toEpochMilli();
         long connected = LaunchLog.hash("auram-load-checkpoint", "CONNECTED");
@@ -98,7 +99,7 @@ public class LaunchProgressTest {
                 + line("30Nov2026 00:00:03.000", "main", "Joined another server") + "\n");
         var log = new LaunchLog(latest, ZoneOffset.UTC, start - 10_000L);
 
-        var join = new ProgressSampler(log, logs, ProgressSampler.Workload.SERVER_JOIN, start);
+        var join = new ProgressSampler(log, game, ProgressSampler.Workload.SERVER_JOIN, start);
         join.checkpoint("CONNECTED", start + 2_000);
         assertTrue(join.update(1_000_000_000L, () -> 0, false));
         assertEquals(0.04F, join.displayed(), 1e-6F);
@@ -110,7 +111,7 @@ public class LaunchProgressTest {
                 + line("30Nov2026 00:00:14.000", "main", "Loading a new local world") + "\n"
                 + line("30Nov2026 00:00:19.000", "main", "After world creation") + "\n",
                 java.nio.file.StandardOpenOption.APPEND);
-        var success = new ProgressSampler(log, logs, ProgressSampler.Workload.SERVER_JOIN, start + 4_000);
+        var success = new ProgressSampler(log, game, ProgressSampler.Workload.SERVER_JOIN, start + 4_000);
         success.checkpoint("CONNECTED", start + 5_000);
         assertFalse(success.update(2_100_000_000L, () -> start + 10_000, false));
         var learnedJoin = LaunchSignature.read(joinPath);
@@ -118,7 +119,7 @@ public class LaunchProgressTest {
         assertEquals(Map.of(connected, 2_500L,
                 LaunchLog.hash("example/", "Server let the player in"), 2_667L), learnedJoin.anchors());
 
-        var create = new ProgressSampler(log, logs, ProgressSampler.Workload.WORLD_CREATE, worldStart);
+        var create = new ProgressSampler(log, game, ProgressSampler.Workload.WORLD_CREATE, worldStart);
         create.checkpoint("GENERATING_TERRAIN", worldStart + 3_000);
         assertFalse(create.update(3_000_000_000L, () -> worldStart + 6_000, false));
 
@@ -130,6 +131,35 @@ public class LaunchProgressTest {
         assertFalse(Files.exists(logs.resolve(ProgressSampler.Workload.WORLD_LOAD.fileName)));
         assertFalse(Files.exists(logs.resolve(ProgressSampler.Workload.SERVER_STARTUP.fileName)));
         assertFalse(Files.exists(logs.resolve(ProgressSampler.Workload.CLIENT_STARTUP.fileName)));
+    }
+
+    @Test
+    public void packSeedsAreReadOnlyAndLearnedTimingsWinAfterUpdates() throws Exception {
+        var game = temp.newFolder().toPath();
+        var logs = Files.createDirectory(game.resolve("logs"));
+        var seeds = Files.createDirectories(game.resolve("config/auram/loading-progress"));
+        var workload = ProgressSampler.Workload.WORLD_LOAD;
+        var seed = seeds.resolve(workload.fileName);
+        var learned = logs.resolve(workload.fileName);
+        long checkpoint = LaunchLog.hash("auram-load-checkpoint", "GENERATING_TERRAIN");
+
+        var initial = new LaunchSignature(10_000, Map.of(checkpoint, 4_000L));
+        initial.write(seed);
+        Files.writeString(learned, "invalid local snapshot");
+        var log = new LaunchLog(logs.resolve("latest.log"), ZoneOffset.UTC, 0);
+        var first = new ProgressSampler(log, game, workload, 1_000);
+        first.checkpoint("GENERATING_TERRAIN", 3_000);
+        assertTrue(first.update(1_000_000_000L, () -> 0, false));
+        assertEquals(0.04F, first.displayed(), 1e-6F);
+        assertFalse(first.update(2_000_000_000L, () -> 7_000, false));
+        assertEquals(initial, LaunchSignature.read(seed));
+        assertEquals(new LaunchSignature(8_000, Map.of(checkpoint, 3_000L)), LaunchSignature.read(learned));
+
+        new LaunchSignature(10_000, Map.of(checkpoint, 9_000L)).write(seed);
+        var next = new ProgressSampler(log, game, workload, 10_000);
+        next.checkpoint("GENERATING_TERRAIN", 11_000);
+        assertTrue(next.update(3_000_000_000L, () -> 0, false));
+        assertEquals(0.0375F, next.displayed(), 1e-6F);
     }
 
     @Test

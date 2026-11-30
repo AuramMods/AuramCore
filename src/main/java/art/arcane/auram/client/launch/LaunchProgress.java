@@ -40,7 +40,7 @@ public final class LaunchProgress {
         Path logs = gameDirectory.resolve("logs");
         long processStart = ProcessHandle.current().info().startInstant().orElse(Instant.EPOCH).toEpochMilli();
         var launch = new ProgressSampler(new LaunchLog(logs.resolve("latest.log"), ZoneId.systemDefault(),
-                processStart), logs, workload, 0);
+                processStart), gameDirectory, workload, 0);
         session = launch;
         if (early) System.setProperty(EARLY, "true");
         var worker = Executors.newSingleThreadScheduledExecutor(task -> {

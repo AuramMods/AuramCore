@@ -75,9 +75,11 @@ public final class ClientLoadingProgress {
         if (continuing && current != null && current.workload == workload) return current;
         if (current != null) end(current, -1);
         long startedAt = System.currentTimeMillis();
-        Path logs = Minecraft.getInstance().gameDirectory.toPath().resolve("logs");
-        if (log == null) log = new LaunchLog(logs.resolve("latest.log"), ZoneId.systemDefault(), startedAt);
-        Attempt attempt = new Attempt(workload, new ProgressSampler(log, logs, workload, startedAt));
+        Path gameDirectory = Minecraft.getInstance().gameDirectory.toPath();
+        if (log == null) {
+            log = new LaunchLog(gameDirectory.resolve("logs/latest.log"), ZoneId.systemDefault(), startedAt);
+        }
+        Attempt attempt = new Attempt(workload, new ProgressSampler(log, gameDirectory, workload, startedAt));
         current = attempt;
         boolean idle = PENDING.isEmpty();
         PENDING.addLast(attempt);

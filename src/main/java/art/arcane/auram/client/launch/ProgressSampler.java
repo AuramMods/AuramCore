@@ -36,6 +36,7 @@ final class ProgressSampler {
 
     private final LaunchLog log;
     private final Path signaturePath;
+    private final Path seedPath;
     private final Workload workload;
     private final long startedAt;
     private final LaunchSignature.Capture capture;
@@ -49,11 +50,12 @@ final class ProgressSampler {
     private long nextReport;
     private boolean saved;
 
-    ProgressSampler(LaunchLog log, Path logs, Workload workload, long startedAt) {
+    ProgressSampler(LaunchLog log, Path gameDirectory, Workload workload, long startedAt) {
         this.log = log;
         this.workload = workload;
         this.startedAt = startedAt;
-        signaturePath = logs.resolve(workload.fileName);
+        signaturePath = gameDirectory.resolve("logs").resolve(workload.fileName);
+        seedPath = gameDirectory.resolve("config/auram/loading-progress").resolve(workload.fileName);
         capture = new LaunchSignature.Capture(startedAt == 0 ? Long.MIN_VALUE : startedAt);
     }
 
@@ -70,14 +72,8 @@ final class ProgressSampler {
         long end = endsAt.getAsLong();
         if (end < 0) return false;
         if (previous == null) {
-            previous = LaunchSignature.EMPTY;
-            try {
-                previous = LaunchSignature.read(signaturePath);
-            } catch (NoSuchFileException ignored) {
-                // The first successful run provides the baseline.
-            } catch (IOException e) {
-                LOGGER.debug("Could not read the {} signature", workload.label, e);
-            }
+            previous = readSignature(signaturePath);
+            if (previous.anchors().isEmpty()) previous = readSignature(seedPath);
         }
 
         if (!saved && (end > 0 || nextRead == 0 || now - nextRead >= 0)) {
@@ -110,6 +106,17 @@ final class ProgressSampler {
                     workload.label, target * 100, displayed * 100));
         }
         return displayed < 1.0F;
+    }
+
+    private LaunchSignature readSignature(Path path) {
+        try {
+            return LaunchSignature.read(path);
+        } catch (NoSuchFileException ignored) {
+            return LaunchSignature.EMPTY;
+        } catch (IOException e) {
+            LOGGER.debug("Could not read the {} signature at {}", workload.label, path, e);
+            return LaunchSignature.EMPTY;
+        }
     }
 
     private void sample(LongSupplier endsAt) {
