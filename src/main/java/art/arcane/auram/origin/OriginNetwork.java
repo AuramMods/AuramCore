@@ -89,7 +89,7 @@ public final class OriginNetwork {
     }
 
     static void sync(ServerPlayer player, Status status) {
-        if (!available(player.connection.connection)) return;
+        if (!OriginStart.isLocalOwner(player) && !available(player.connection.connection)) return;
         var selected = OriginApi.currentOrigin(player).orElse(null);
         List<Card> choices = selected == null && ZeroDimension.contains(player.level())
                 ? OriginApi.definitions().stream().limit(512)

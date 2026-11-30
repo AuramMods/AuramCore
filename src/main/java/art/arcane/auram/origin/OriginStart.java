@@ -8,6 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
@@ -20,6 +21,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityTravelToDimensionEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -43,6 +45,7 @@ public final class OriginStart {
     private static final String WAITING = "Waiting";
     private static final TicketType<UUID> SPAWN_TICKET =
             TicketType.create("auram_origin_spawn", Comparator.<UUID>naturalOrder());
+    private static final Set<MinecraftServer> NEW_LOCAL_WORLDS = Collections.newSetFromMap(new WeakHashMap<>());
     private static final Map<ServerPlayer, Hold> HOLDS = new WeakHashMap<>();
     private static final Map<ServerPlayer, Departure> DEPARTURES = new WeakHashMap<>();
     private static final Set<ServerPlayer> LEAVING = Collections.newSetFromMap(new WeakHashMap<>());
@@ -52,22 +55,39 @@ public final class OriginStart {
 
     private OriginStart() {}
 
-    public static void markFirstJoin(ServerPlayer player) {
+    @SubscribeEvent
+    public static void recordNewLocalWorld(ServerAboutToStartEvent event) {
+        MinecraftServer server = event.getServer();
+        var worldData = server.getWorldData();
+        if (!server.isDedicatedServer() && !worldData.overworldData().isInitialized()
+                && worldData.getLoadedPlayerTag() == null) {
+            NEW_LOCAL_WORLDS.add(server);
+        }
+    }
+
+    public static void prepareLogin(ServerPlayer player, CompoundTag saved) {
+        boolean newLocalOwner = isLocalOwner(player) && NEW_LOCAL_WORLDS.remove(player.server);
+        if ((!newLocalOwner && saved != null && !saved.isEmpty()) || OriginApi.currentOrigin(player).isPresent()) return;
         CompoundTag profile = OriginApi.profile(player);
         profile.putBoolean(WAITING, true);
         OriginApi.save(player, profile);
     }
 
+    static boolean isLocalOwner(ServerPlayer player) {
+        return !player.server.isDedicatedServer() && player.server.isSingleplayerOwner(player.getGameProfile());
+    }
+
     public static ResourceKey<Level> loginDestination(ServerPlayer player, Connection connection, ResourceKey<Level> saved) {
         if (OriginApi.currentOrigin(player).isEmpty() && OriginApi.profile(player).getBoolean(WAITING)
-                && OriginNetwork.available(connection) && player.server.getLevel(ZeroDimension.key()) != null) {
+                && (isLocalOwner(player) || OriginNetwork.available(connection))
+                && player.server.getLevel(ZeroDimension.key()) != null) {
             return ZeroDimension.key();
         }
         return saved;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    static void login(PlayerEvent.PlayerLoggedInEvent event) {
+    public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (ZeroDimension.contains(player.level())) {
             if (OriginApi.currentOrigin(player).isPresent()) recover(player);
@@ -81,17 +101,17 @@ public final class OriginStart {
     }
 
     @SubscribeEvent
-    static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) clear(player);
     }
 
     @SubscribeEvent
-    static void respawn(PlayerEvent.PlayerRespawnEvent event) {
+    public static void respawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) OriginNetwork.sync(player);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+    public static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (ZeroDimension.key().equals(event.getTo()) && OriginApi.currentOrigin(player).isEmpty()) keepInZero(player);
         if (ZeroDimension.key().equals(event.getFrom())) clear(player);
@@ -99,7 +119,7 @@ public final class OriginStart {
     }
 
     @SubscribeEvent
-    static void travel(EntityTravelToDimensionEvent event) {
+    public static void travel(EntityTravelToDimensionEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (!permitTravel(player, event.getDimension())) event.setCanceled(true);
     }
@@ -130,7 +150,7 @@ public final class OriginStart {
     }
 
     @SubscribeEvent
-    static void tick(TickEvent.PlayerTickEvent event) {
+    public static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
                 || !ZeroDimension.contains(player.level())) return;
         if (OriginApi.currentOrigin(player).isPresent()) {

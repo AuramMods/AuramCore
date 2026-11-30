@@ -24,7 +24,7 @@ abstract class ZeroFirstJoinMixin {
             target = "Lnet/minecraft/server/players/PlayerList;load(Lnet/minecraft/server/level/ServerPlayer;)Lnet/minecraft/nbt/CompoundTag;"))
     private CompoundTag auram$rememberFirstJoin(PlayerList list, ServerPlayer player, Operation<CompoundTag> load) {
         CompoundTag saved = load.call(list, player);
-        if (saved == null) OriginStart.markFirstJoin(player);
+        OriginStart.prepareLogin(player, saved);
         return saved;
     }
 
