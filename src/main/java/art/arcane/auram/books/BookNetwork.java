@@ -81,7 +81,7 @@ public final class BookNetwork {
     }
 
     public static boolean open(Connection connection, long token, CarriedBooks.Entry book) {
-        if (!CHANNEL.isRemotePresent(connection)) return false;
+        if (!connection.isMemoryConnection() && !CHANNEL.isRemotePresent(connection)) return false;
         CHANNEL.sendToServer(new Open(token, book.address(), book.key()));
         return true;
     }
