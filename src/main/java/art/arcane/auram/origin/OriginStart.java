@@ -238,7 +238,6 @@ public final class OriginStart {
         }
 
         BlockPos spawn = departure.spawn();
-        GameType mode = returnMode(player, OriginApi.profile(player).getCompound(RETURN));
         LEAVING.add(player);
         try {
             player.teleportTo(departure.level(), spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5,
@@ -257,7 +256,7 @@ public final class OriginStart {
         profile.remove(WAITING);
         OriginApi.save(player, profile);
         OriginApi.select(player, origin.id());
-        player.setGameMode(mode);
+        player.setGameMode(GameType.SURVIVAL);
         rememberReturnPoint(player);
         var health = player.getAttribute(Attributes.MAX_HEALTH);
         if (health != null) {

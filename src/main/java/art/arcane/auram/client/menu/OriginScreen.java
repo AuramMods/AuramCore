@@ -3,7 +3,6 @@ package art.arcane.auram.client.menu;
 import art.arcane.auram.Auram;
 import art.arcane.auram.origin.OriginNetwork;
 import art.arcane.auram.origin.OriginStart;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -12,7 +11,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
 final class OriginScreen extends Screen {
@@ -22,11 +24,20 @@ final class OriginScreen extends Screen {
     private static final long HOLD_NANOS = TimeUnit.MILLISECONDS.toNanos(OriginStart.HOLD_MILLIS);
     private static final long OPEN_NANOS = TimeUnit.MILLISECONDS.toNanos(280);
     private static final long CLOSE_NANOS = TimeUnit.MILLISECONDS.toNanos(180);
+    private static final long COLOR_NANOS = TimeUnit.MILLISECONDS.toNanos(300);
+    private static final long PHOTO_NANOS = TimeUnit.MILLISECONDS.toNanos(240);
+    private static final long RELEASE_NANOS = TimeUnit.SECONDS.toNanos(1);
+    private static final int DEFAULT_ACCENT = 0x3f827a;
+    private static final int CARD_RADIUS = 10;
     private static final int CARD_WIDTH = 114;
     private static final int CARD_HEIGHT = 70;
     private static final int CARD_GAP = 12;
 
     private final MenuGlass glass = new MenuGlass();
+    private final Map<ResourceLocation, CardPreview> previews = new HashMap<>();
+    private int accentFrom = DEFAULT_ACCENT;
+    private int accentTarget = DEFAULT_ACCENT;
+    private long accentChangedAt;
     private OriginDialog dialog;
     private boolean hasArtwork;
     private long dialogChangedAt;
@@ -34,6 +45,8 @@ final class OriginScreen extends Screen {
     private float closingFrom;
     private boolean holding;
     private long holdStarted;
+    private long releasedAt;
+    private float releasedProgress;
     private boolean submitted;
     private boolean retry;
     private int rowOffset;
@@ -65,6 +78,10 @@ final class OriginScreen extends Screen {
         closingDialog = false;
         submitted = false;
         retry = false;
+        releasedProgress = 0;
+        previews.clear();
+        accentFrom = DEFAULT_ACCENT;
+        accentTarget = DEFAULT_ACCENT;
         glass.close();
     }
 
@@ -78,6 +95,10 @@ final class OriginScreen extends Screen {
                 submitted = true;
             }
             case TRY_AGAIN -> {
+                if (submitted) {
+                    releasedProgress = 1;
+                    releasedAt = System.nanoTime();
+                }
                 holding = false;
                 holdStarted = 0;
                 submitted = false;
@@ -94,58 +115,141 @@ final class OriginScreen extends Screen {
         if (holding && !submitted) {
             if (!minecraft.isWindowActive() || GLFW.glfwGetMouseButton(
                     minecraft.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT) != GLFW.GLFW_PRESS
-                    || !dialogLayout(now).start().contains(mouseX, mouseY)) {
+                    || !dialogLayout(now).isStartAt(mouseX, mouseY)) {
                 cancelHold();
             } else if (holdProgress(now) >= 1 && send(OriginNetwork.Action.CONFIRM, dialog.card())) {
                 holding = false;
                 submitted = true;
             }
         }
-        drawOriginScene(graphics, width, height, mouseX, mouseY);
-        if (dialog != null) {
+        var hovered = dialog == null ? cardAt(mouseX, mouseY) : null;
+        updatePreviews(hovered, now);
+        int target = dialog != null ? dialog.card().color() : hovered != null ? hovered.color() : DEFAULT_ACCENT;
+        int accent = accent(now, target & 0xffffff);
+        glass.drawWhole(minecraft, graphics, width, height);
+        graphics.fillGradient(0, 0, width, height,
+                0x84000000 | OriginDialog.tint(accent, 0.38F),
+                0xd0000000 | OriginDialog.tint(accent, 0.13F));
+        if (dialog == null) {
+            drawPicker(graphics, hovered, now, accent);
+        } else {
             dialog.render(graphics, font, dialogLayout(now), hasArtwork, dialogReveal(now),
-                    submitted ? 1 : holdProgress(now), submitted, retry,
+                    submitted ? 1 : displayProgress(now), submitted, retry, accent,
                     closingDialog ? Integer.MIN_VALUE : mouseX, closingDialog ? Integer.MIN_VALUE : mouseY);
         }
     }
 
-    private void drawOriginScene(GuiGraphics graphics, int w, int h, int mouseX, int mouseY) {
-        Minecraft client = Minecraft.getInstance();
-        glass.drawWhole(client, graphics, w, h);
-        graphics.fillGradient(0, 0, w, h, 0x700b041a, 0xd2050613);
-        int logoSize = Mth.clamp(h / 6, 26, 54);
-        int logoY = Math.max(7, h / 10);
-        int logoX = (w - logoSize) / 2;
-        OriginDialog.blit(graphics, LOGO, logoX, logoY, logoSize, logoSize,
-                0, 0, 256, 256, 256, 256, 0xffffff, 1);
-        graphics.drawCenteredString(client.font, SUBTITLE, w / 2, logoY + logoSize + 9, 0xffdfcce9);
+    private int accent(long now, int target) {
+        int current = OriginShapes.blend(accentFrom, accentTarget, eased(now - accentChangedAt, COLOR_NANOS));
+        if (target != accentTarget) {
+            accentFrom = current;
+            accentTarget = target;
+            accentChangedAt = now;
+        }
+        return current;
+    }
 
-        int cardTop = cardTop(h);
+    private void drawPicker(GuiGraphics graphics, OriginNetwork.Card hovered, long now, int accent) {
+        int logoSize = Mth.clamp(height / 6, 26, 54);
+        int logoY = Math.max(7, height / 10);
+        int logoX = (width - logoSize) / 2;
+        int text = 0xff000000 | OriginShapes.blend(accent, 0xffffff, 0.70F);
+        OriginDialog.blit(graphics, LOGO, logoX, logoY, logoSize, logoSize,
+                0, 0, 256, 256, 256, 256, OriginShapes.blend(accent, 0xffffff, 0.14F), 1);
+        graphics.drawCenteredString(font, SUBTITLE, width / 2, logoY + logoSize + 9, text);
+
+        int top = cardTop(height);
         List<OriginNetwork.Card> cards = cards();
         if (cards.isEmpty()) {
-            graphics.drawCenteredString(client.font, Component.translatable("gui.auram.origin.loading"),
-                    w / 2, cardTop + 12, 0xffdfcce9);
+            graphics.drawCenteredString(font, Component.translatable("gui.auram.origin.loading"),
+                    width / 2, top + 12, text);
         }
-        graphics.enableScissor(0, cardTop - 15, w, Math.max(cardTop - 15, h - 12));
-        for (int index = rowOffset * columns(w); index < cards.size(); index++) {
+        graphics.enableScissor(0, top - 15, width, Math.max(top - 15, height - 12));
+        for (int index = rowOffset * columns(width); index < cards.size(); index++) {
             OriginNetwork.Card card = cards.get(index);
-            var bounds = cardBounds(w, h, cards.size(), index);
-            if (bounds.y() >= h - 12) break;
-            boolean active = dialog == null && bounds.contains(mouseX, mouseY);
+            var bounds = cardBounds(width, height, cards.size(), index);
+            if (bounds.y() >= height - 12) break;
+            boolean active = card == hovered;
             if (active) {
-                glow(graphics, bounds.x() - 46, bounds.y() - 31, CARD_WIDTH + 92, CARD_HEIGHT + 62,
-                        card.color(), 0.43F);
+                glow(graphics, bounds.x() - 34, bounds.y() - 28, CARD_WIDTH + 68, CARD_HEIGHT + 56,
+                        accent, 0.43F);
             }
-            int edge = (active ? 0xdd : 0x66) << 24 | card.color() & 0xffffff;
-            graphics.fillGradient(bounds.x() + 1, bounds.y() + 1, bounds.right() - 1, bounds.bottom() - 1,
-                    active ? 0xff284052 : 0xf41c2534, 0xfb0d1020);
-            graphics.renderOutline(bounds.x(), bounds.y(), CARD_WIDTH, CARD_HEIGHT, edge);
-            OriginDialog.blit(graphics, card.icon(), bounds.x() + (CARD_WIDTH - 32) / 2, bounds.y() + 9, 32, 32,
-                    0, 0, 32, 32, 32, 32, 0xffffff, 1);
-            graphics.drawCenteredString(client.font, Component.translatable(card.nameKey()),
-                    bounds.x() + CARD_WIDTH / 2, bounds.y() + 49, 0xfff3f3f6);
+            OriginShapes.gradient(graphics, bounds, CARD_RADIUS,
+                    0xff000000 | OriginDialog.tint(accent, active ? 0.33F : 0.25F),
+                    0xff000000 | OriginDialog.tint(accent, 0.12F));
+            var preview = previews.get(card.id());
+            float opacity = preview == null ? 0 : preview.opacity(now);
+            if (opacity > 0) preview.draw(graphics, bounds, now, accent, opacity);
+            OriginShapes.outline(graphics, bounds, CARD_RADIUS, (active ? 0xee : 0x8a) << 24 | accent);
+            if (opacity < 1) {
+                OriginDialog.blit(graphics, card.icon(), bounds.x() + (CARD_WIDTH - 32) / 2, bounds.y() + 9, 32, 32,
+                        0, 0, 32, 32, 32, 32, 0xffffff, 1 - opacity);
+            }
+            graphics.drawCenteredString(font, Component.translatable(card.nameKey()),
+                    bounds.x() + CARD_WIDTH / 2, bounds.y() + 49, text);
         }
         graphics.disableScissor();
+    }
+
+    private void updatePreviews(OriginNetwork.Card hovered, long now) {
+        if (hovered != null) {
+            previews.computeIfAbsent(hovered.id(), id -> {
+                var artwork = OriginDialog.artworkFor(hovered);
+                return new CardPreview(minecraft.getResourceManager().getResource(artwork).isPresent() ? artwork : null);
+            });
+        }
+        previews.forEach((id, preview) -> preview.hover(hovered != null && id.equals(hovered.id()), now));
+    }
+
+    private static float eased(long elapsed, long duration) {
+        float t = Mth.clamp((float) elapsed / duration, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    private static final class CardPreview {
+        private final ResourceLocation artwork;
+        private boolean hovered;
+        private float from;
+        private long changedAt;
+        private long panStartedAt;
+        private double phaseX;
+        private double phaseY;
+
+        CardPreview(ResourceLocation artwork) {
+            this.artwork = artwork;
+        }
+
+        void hover(boolean active, long now) {
+            if (active == hovered || artwork == null) return;
+            from = opacity(now);
+            if (active && from == 0) {
+                var random = ThreadLocalRandom.current();
+                phaseX = random.nextDouble(2 * Math.PI);
+                phaseY = random.nextDouble(2 * Math.PI);
+                panStartedAt = now;
+            }
+            hovered = active;
+            changedAt = now;
+        }
+
+        float opacity(long now) {
+            return Mth.lerp(eased(now - changedAt, PHOTO_NANOS), from, hovered ? 1 : 0);
+        }
+
+        void draw(GuiGraphics graphics, OriginDialog.Bounds bounds, long now, int accent, float opacity) {
+            float aspect = (float) bounds.width() / bounds.height();
+            float cropWidth = 0.46F * Math.min(OriginDialog.ART_WIDTH, OriginDialog.ART_HEIGHT * aspect);
+            float spanU = cropWidth / OriginDialog.ART_WIDTH;
+            float spanV = cropWidth / aspect / OriginDialog.ART_HEIGHT;
+            double seconds = (now - panStartedAt) / 1_000_000_000.0;
+            float x = (float) (0.5 + 0.34 * Math.sin(phaseX + seconds * 0.24));
+            float y = (float) (0.5 + 0.30 * Math.sin(phaseY + seconds * 0.19));
+            OriginShapes.artwork(graphics, artwork, bounds, CARD_RADIUS,
+                    (1 - spanU) * x, (1 - spanV) * y, spanU, spanV, opacity, 1.75F * cropWidth / bounds.width());
+            OriginShapes.gradient(graphics, bounds, CARD_RADIUS,
+                    OriginDialog.fade(0x36000000 | OriginDialog.tint(accent, 0.22F), opacity),
+                    OriginDialog.fade(0xdc000000 | OriginDialog.tint(accent, 0.11F), opacity));
+        }
     }
 
     static void glow(GuiGraphics graphics, int x, int y, int w, int h, int rgb, float strength) {
@@ -160,8 +264,8 @@ final class OriginScreen extends Screen {
         if (dialog != null) {
             if (closingDialog || submitted) return true;
             var layout = dialogLayout(now);
-            if (layout.close().contains(x, y)) closeDialog();
-            else if (layout.start().contains(x, y) && !holding && send(OriginNetwork.Action.BEGIN, dialog.card())) {
+            if (layout.isCloseAt(x, y)) closeDialog();
+            else if (layout.isStartAt(x, y) && !holding && send(OriginNetwork.Action.BEGIN, dialog.card())) {
                 retry = false;
                 holding = true;
                 holdStarted = 0;
@@ -173,6 +277,7 @@ final class OriginScreen extends Screen {
         var card = cardAt(x, y);
         if (card == null) return false;
         dialog = new OriginDialog(card);
+        releasedProgress = 0;
         hasArtwork = minecraft.getResourceManager().getResource(dialog.artwork()).isPresent();
         closingDialog = false;
         dialogChangedAt = now;
@@ -189,7 +294,7 @@ final class OriginScreen extends Screen {
     @Override
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT || !holding) return false;
-        if (!dialogLayout(System.nanoTime()).start().contains(x, y)) cancelHold();
+        if (!dialogLayout(System.nanoTime()).isStartAt(x, y)) cancelHold();
         return true;
     }
 
@@ -238,13 +343,24 @@ final class OriginScreen extends Screen {
     }
 
     private void cancelHold() {
-        if (holding && dialog != null) send(OriginNetwork.Action.CANCEL, dialog.card());
+        if (holding && dialog != null) {
+            long now = System.nanoTime();
+            releasedProgress = displayProgress(now);
+            releasedAt = now;
+            send(OriginNetwork.Action.CANCEL, dialog.card());
+        }
         holding = false;
         holdStarted = 0;
     }
 
     private float holdProgress(long now) {
         return holdStarted == 0 ? 0 : Mth.clamp((float) (now - holdStarted) / HOLD_NANOS, 0, 1);
+    }
+
+    private float displayProgress(long now) {
+        float t = Mth.clamp((float) (now - releasedAt) / RELEASE_NANOS, 0, 1);
+        float decay = (float) ((Math.pow(2, -8 * t) - 1.0 / 256) / (1 - 1.0 / 256));
+        return Math.max(holdProgress(now), releasedProgress * decay);
     }
 
     private boolean send(OriginNetwork.Action action, OriginNetwork.Card card) {
@@ -261,7 +377,7 @@ final class OriginScreen extends Screen {
         List<OriginNetwork.Card> cards = cards();
         if (y < cardTop(height) || y >= height - 12) return null;
         for (int i = rowOffset * columns(width); i < cards.size(); i++) {
-            if (cardBounds(width, height, cards.size(), i).contains(x, y)) return cards.get(i);
+            if (cardBounds(width, height, cards.size(), i).contains(x, y, CARD_RADIUS)) return cards.get(i);
         }
         return null;
     }

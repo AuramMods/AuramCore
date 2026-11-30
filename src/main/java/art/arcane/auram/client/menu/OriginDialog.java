@@ -17,8 +17,11 @@ final class OriginDialog {
     private static final Component HOLD = Component.translatable("gui.auram.origin.hold_to_start");
     private static final Component PREPARING = Component.translatable("gui.auram.origin.preparing");
     private static final Component RETRY = Component.translatable("gui.auram.origin.try_again");
-    private static final int ART_WIDTH = 1536;
-    private static final int ART_HEIGHT = 1024;
+    private static final int PANEL_RADIUS = 12;
+    private static final int CLOSE_RADIUS = 6;
+    private static final int START_RADIUS = 8;
+    static final int ART_WIDTH = 1536;
+    static final int ART_HEIGHT = 1024;
 
     private final OriginNetwork.Card card;
     private final Component title;
@@ -29,7 +32,7 @@ final class OriginDialog {
         this.card = card;
         title = Component.translatable(card.nameKey());
         descriptionKey = card.nameKey() + ".description";
-        artwork = card.id().withPath(path -> "textures/gui/origins/" + path + "_art.png");
+        artwork = artworkFor(card);
     }
 
     OriginNetwork.Card card() {
@@ -38,6 +41,10 @@ final class OriginDialog {
 
     ResourceLocation artwork() {
         return artwork;
+    }
+
+    static ResourceLocation artworkFor(OriginNetwork.Card card) {
+        return card.id().withPath(path -> "textures/gui/origins/" + path + "_art.png");
     }
 
     static Layout layout(int width, int height, float reveal) {
@@ -54,47 +61,46 @@ final class OriginDialog {
     }
 
     void render(GuiGraphics graphics, Font font, Layout layout, boolean hasArtwork, float reveal, float progress,
-                boolean preparing, boolean retry, int mouseX, int mouseY) {
+                boolean preparing, boolean retry, int accent, int mouseX, int mouseY) {
         if (reveal < 0.02F) return;
         Bounds panel = layout.panel();
         Bounds close = layout.close();
         Bounds start = layout.start();
         int inset = layout.inset();
-        int accent = card.color() & 0xffffff;
-        graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), fade(0xb2050711, reveal));
-        graphics.fill(panel.x() - 4, panel.y() + 4, panel.right() + 4, panel.bottom() + 8, fade(0xb4000000, reveal));
-        graphics.fillGradient(panel.x(), panel.y(), panel.right(), panel.bottom(),
+        int primaryText = OriginShapes.blend(accent, 0xffffff, 0.86F);
+        int secondaryText = OriginShapes.blend(accent, 0xffffff, 0.67F);
+        graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), fade(0x98000000 | tint(accent, 0.12F), reveal));
+        var shadow = new Bounds(panel.x() - 4, panel.y() + 4, panel.width() + 8, panel.height() + 4);
+        int shadowColor = fade(0xb4000000, reveal);
+        OriginShapes.gradient(graphics, shadow, PANEL_RADIUS + 2, shadowColor, shadowColor);
+        OriginShapes.gradient(graphics, panel, PANEL_RADIUS,
                 fade(0xf2000000 | tint(accent, 0.28F), reveal), fade(0xff090f1c, reveal));
-
-        graphics.enableScissor(panel.x(), panel.y(), panel.right(), panel.bottom());
         if (hasArtwork) {
-            drawArtwork(graphics, panel, accent, reveal);
+            drawArtwork(graphics, panel, accent, reveal, progress);
         } else {
+            graphics.enableScissor(panel.x() + PANEL_RADIUS, panel.y(), panel.right() - PANEL_RADIUS, panel.bottom());
             int emblem = Math.min(panel.height() * 3 / 5, panel.width() / 3);
             int centerX = panel.x() + panel.width() * 5 / 8;
             int centerY = panel.y() + panel.height() * 2 / 5;
             OriginScreen.glow(graphics, centerX - emblem, centerY - emblem, emblem * 2, emblem * 2, accent, 0.50F * reveal);
             blit(graphics, card.icon(), centerX - emblem / 2, centerY - emblem / 2, emblem, emblem,
                     0, 0, 32, 32, 32, 32, 0xffffff, 0.90F * reveal);
+            graphics.disableScissor();
         }
-        graphics.fillGradient(panel.x(), panel.y() + panel.height() / 3, panel.right(), panel.bottom(),
-                fade(0x00060911, reveal), fade(0xf8060911, reveal));
-        graphics.fillGradient(panel.x(), panel.bottom() - Math.min(panel.height(), 78), panel.right(), panel.bottom(),
-                fade(0x10060911, reveal), fade(0xe4060911, reveal));
-        graphics.disableScissor();
-        graphics.renderOutline(panel.x(), panel.y(), panel.width(), panel.height(), fade(0x98000000 | accent, reveal));
-        graphics.fill(panel.x() + 1, panel.y() + 1, panel.right() - 1, panel.y() + 2, fade(0x46000000 | accent, reveal));
+        int shade = tint(accent, 0.10F);
+        OriginShapes.gradient(graphics, panel.bottomSection(panel.height() * 2 / 3), PANEL_RADIUS,
+                fade(shade, reveal), fade(0xf8000000 | shade, reveal));
+        OriginShapes.gradient(graphics, panel.bottomSection(78), PANEL_RADIUS,
+                fade(0x10000000 | shade, reveal), fade(0xe4000000 | shade, reveal));
+        OriginShapes.outline(graphics, panel, PANEL_RADIUS, fade(0xa8000000 | accent, reveal));
 
         if (!preparing) {
-            boolean hover = close.contains(mouseX, mouseY);
-            graphics.fill(close.x(), close.y(), close.right(), close.bottom(), fade(hover ? 0xee243844 : 0xb50a101a, reveal));
-            graphics.renderOutline(close.x(), close.y(), close.width(), close.height(), fade((hover ? 0xc8 : 0x57) << 24 | accent, reveal));
-            int crossX = close.x() + close.width() / 2;
-            int crossY = close.y() + close.height() / 2;
-            for (int offset = -3; offset <= 3; offset++) {
-                graphics.fill(crossX + offset, crossY + offset, crossX + offset + 1, crossY + offset + 1, fade(0xfff3f7fc, reveal));
-                graphics.fill(crossX + offset, crossY - offset, crossX + offset + 1, crossY - offset + 1, fade(0xfff3f7fc, reveal));
-            }
+            boolean hover = layout.isCloseAt(mouseX, mouseY);
+            int x = close.x() + close.width() / 2;
+            int y = close.y() + close.height() / 2;
+            if (hover) OriginScreen.glow(graphics, x - 13, y - 13, 26, 26, accent, 0.65F * reveal);
+            drawCross(graphics, x + 1, y + 1, fade(0xb8000000, reveal));
+            drawCross(graphics, x, y, fade(0xff000000 | (hover ? 0xffffff : primaryText), reveal));
         }
 
         int textX = panel.x() + inset;
@@ -108,33 +114,40 @@ final class OriginDialog {
         pose.translate(textX, descriptionY - 19, 0);
         float titleScale = Math.min(1.56F, (float) textWidth / Math.max(1, font.width(title)));
         pose.scale(titleScale, titleScale, 1);
-        graphics.drawString(font, title, 0, 0, fade(0xfff7fafc, reveal));
+        graphics.drawString(font, title, 0, 0, fade(0xff000000 | primaryText, reveal));
         pose.popPose();
         for (int i = 0; i < lines; i++) {
-            graphics.drawString(font, description.get(i), textX, descriptionY + i * 11, fade(0xffd1dce7, reveal));
+            graphics.drawString(font, description.get(i), textX, descriptionY + i * 11, fade(0xff000000 | secondaryText, reveal));
         }
 
-        boolean hover = !preparing && start.contains(mouseX, mouseY);
+        boolean hover = !preparing && layout.isStartAt(mouseX, mouseY);
         float glow = progress > 0 ? 0.3F + progress * 0.65F : hover ? 0.35F : 0;
         if (glow > 0) {
+            graphics.enableScissor(panel.x() + PANEL_RADIUS, panel.y(), panel.right() - PANEL_RADIUS, panel.bottom());
             OriginScreen.glow(graphics, start.x() - 24, start.y() - 22, start.width() + 48, start.height() + 44,
                     accent, glow * reveal);
+            graphics.disableScissor();
         }
-        graphics.fillGradient(start.x(), start.y(), start.right(), start.bottom(),
-                fade(0xff000000 | tint(accent, hover ? 0.39F : 0.27F), reveal), fade(0xff121c26, reveal));
-        if (progress > 0) {
-            int end = start.x() + 1 + Math.round((start.width() - 2) * progress);
-            graphics.fillGradient(start.x() + 1, start.y() + 1, end, start.bottom() - 1,
-                    fade(0xff000000 | tint(accent, 0.66F), reveal), fade(0xff000000 | tint(accent, 0.40F), reveal));
-            graphics.fill(start.x() + 1, start.bottom() - 3, end, start.bottom() - 1, fade(0xff000000 | accent, reveal));
+        OriginShapes.gradient(graphics, start, START_RADIUS,
+                fade(0xff000000 | tint(accent, hover ? 0.39F : 0.27F), reveal),
+                fade(0xff000000 | tint(accent, 0.16F), reveal));
+        if (progress > 0 && start.width() > 2) {
+            var inside = start.inset(1);
+            int end = inside.x() + Math.round(inside.width() * progress);
+            if (end > inside.x()) {
+                graphics.enableScissor(inside.x(), inside.y(), end, inside.bottom());
+                OriginShapes.gradient(graphics, inside, START_RADIUS - 1,
+                        fade(0xff000000 | tint(accent, 0.58F), reveal), fade(0xff000000 | tint(accent, 0.38F), reveal));
+                graphics.disableScissor();
+            }
         }
-        graphics.renderOutline(start.x(), start.y(), start.width(), start.height(),
-                fade((hover || progress > 0 ? 0xff : 0xab) << 24 | accent, reveal));
+        OriginShapes.outline(graphics, start, START_RADIUS,
+                fade((hover || progress > 0 ? 0xff : 0xac) << 24 | accent, reveal));
         int center = start.x() + start.width() / 2;
         graphics.drawCenteredString(font, preparing ? PREPARING : START, center,
-                start.y() + (preparing ? 11 : 5), fade(0xffffffff, reveal));
+                start.y() + (preparing ? 11 : 5), fade(0xff000000 | primaryText, reveal));
         if (!preparing) {
-            graphics.drawCenteredString(font, HOLD, center, start.y() + 16, fade(0xffd6e3ed, reveal));
+            graphics.drawCenteredString(font, HOLD, center, start.y() + 16, fade(0xff000000 | secondaryText, reveal));
         }
         if (retry) {
             graphics.drawString(font, RETRY, panel.right() - inset - font.width(RETRY), start.y() - 13,
@@ -142,15 +155,26 @@ final class OriginDialog {
         }
     }
 
-    private void drawArtwork(GuiGraphics graphics, Bounds panel, int accent, float reveal) {
+    private static void drawCross(GuiGraphics graphics, int x, int y, int color) {
+        for (int offset = -3; offset <= 3; offset++) {
+            graphics.fill(x + offset, y + offset, x + offset + 1, y + offset + 1, color);
+            graphics.fill(x + offset, y - offset, x + offset + 1, y - offset + 1, color);
+        }
+    }
+
+    private void drawArtwork(GuiGraphics graphics, Bounds panel, int accent, float reveal, float progress) {
+        float ramp = holdRamp(progress);
         float scale = Math.max((float) panel.width() / ART_WIDTH, (float) panel.height() / ART_HEIGHT);
-        scale *= 1.02F + 0.10F * (1 - reveal);
-        int sourceWidth = Math.min(ART_WIDTH, Math.round(panel.width() / scale));
-        int sourceHeight = Math.min(ART_HEIGHT, Math.round(panel.height() / scale));
-        blit(graphics, artwork, panel.x(), panel.y(), panel.width(), panel.height(),
-                (ART_WIDTH - sourceWidth) * 0.5F, (ART_HEIGHT - sourceHeight) * 0.38F,
-                sourceWidth, sourceHeight, ART_WIDTH, ART_HEIGHT, 0xffffff, reveal);
-        graphics.fill(panel.x(), panel.y(), panel.right(), panel.bottom(), fade(0x24000000 | tint(accent, 0.46F), reveal));
+        scale *= (1.02F + 0.10F * (1 - reveal)) * (1 + 0.65F * ramp);
+        float u = Math.min(1, panel.width() / scale / ART_WIDTH);
+        float v = Math.min(1, panel.height() / scale / ART_HEIGHT);
+        OriginShapes.artwork(graphics, artwork, panel, PANEL_RADIUS, (1 - u) * 0.5F, (1 - v) * 0.38F, u, v, reveal, 16 * ramp / scale);
+        int tint = fade(0x24000000 | tint(accent, 0.46F), reveal);
+        OriginShapes.gradient(graphics, panel, PANEL_RADIUS, tint, tint);
+    }
+
+    static float holdRamp(float progress) {
+        return (float) ((Math.pow(2, 6 * Mth.clamp(progress, 0, 1)) - 1) / 63);
     }
 
     static void blit(GuiGraphics graphics, ResourceLocation texture, int x, int y, int w, int h,
@@ -167,11 +191,11 @@ final class OriginDialog {
         RenderSystem.disableBlend();
     }
 
-    private static int fade(int argb, float opacity) {
+    static int fade(int argb, float opacity) {
         return Math.round((argb >>> 24) * opacity) << 24 | argb & 0xffffff;
     }
 
-    private static int tint(int rgb, float scale) {
+    static int tint(int rgb, float scale) {
         return Mth.color((rgb >>> 16 & 255) * scale / 255F, (rgb >>> 8 & 255) * scale / 255F, (rgb & 255) * scale / 255F);
     }
 
@@ -179,10 +203,30 @@ final class OriginDialog {
         int right() { return x + width; }
         int bottom() { return y + height; }
 
+        Bounds inset(int amount) {
+            return new Bounds(x + amount, y + amount, width - 2 * amount, height - 2 * amount);
+        }
+
+        Bounds bottomSection(int height) {
+            int size = Math.min(height, this.height);
+            return new Bounds(x, bottom() - size, width, size);
+        }
+
         boolean contains(double px, double py) {
-            return px >= x && px < right() && py >= y && py < bottom();
+            return contains(px, py, 0);
+        }
+
+        boolean contains(double px, double py, int radius) {
+            if (px < x || px >= right() || py < y || py >= bottom()) return false;
+            double r = Math.min(radius, Math.min(width, height) * 0.5);
+            double dx = px - Mth.clamp(px, x + r, right() - r);
+            double dy = py - Mth.clamp(py, y + r, bottom() - r);
+            return dx * dx + dy * dy <= r * r;
         }
     }
 
-    record Layout(Bounds panel, Bounds close, Bounds start, int inset) {}
+    record Layout(Bounds panel, Bounds close, Bounds start, int inset) {
+        boolean isCloseAt(double x, double y) { return close.contains(x, y, CLOSE_RADIUS); }
+        boolean isStartAt(double x, double y) { return start.contains(x, y, START_RADIUS); }
+    }
 }
