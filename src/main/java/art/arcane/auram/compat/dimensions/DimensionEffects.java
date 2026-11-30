@@ -119,9 +119,14 @@ public final class DimensionEffects {
         var food = player.getFoodData();
         if (food.getSaturationLevel() <= 0F) return false;
         food.setSaturation(Math.max(0F, food.getSaturationLevel() - cost));
-        player.clearFire();
+        clearFire(player);
         FIRE_RECOVERY.put(player, player.tickCount + 10);
         return true;
+    }
+
+    private static void clearFire(ServerPlayer player) {
+        player.clearFire();
+        player.setSharedFlagOnFire(false);
     }
 
     private static void damaged(LivingDamageEvent event) {
@@ -207,7 +212,7 @@ public final class DimensionEffects {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player) || !player.isAlive()) return;
         if (player.getRemainingFireTicks() > 0) {
             if (FIRE_RECOVERY.getOrDefault(player, 0) > player.tickCount && benefit(player, CINDER_STOMACH) > 0) {
-                player.clearFire();
+                clearFire(player);
             } else if (!player.isInLava()) absorbFire(player, 1F);
         }
         if (player.tickCount % 10 != 0) return;
