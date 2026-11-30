@@ -263,8 +263,7 @@ public final class OriginStart {
     }
 
     private static GameType returnMode(ServerPlayer player, CompoundTag point) {
-        var type = point.contains("Mode") ? GameType.byId(point.getInt("Mode")) : player.server.getDefaultGameType();
-        return type == GameType.SPECTATOR ? player.server.getDefaultGameType() : type;
+        return point.contains("Mode") ? GameType.byId(point.getInt("Mode")) : player.server.getDefaultGameType();
     }
 
     private static void clear(ServerPlayer player) {

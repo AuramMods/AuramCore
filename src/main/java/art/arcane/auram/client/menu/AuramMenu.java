@@ -554,6 +554,7 @@ public final class AuramMenu {
     }
 
     private static void openTab(Minecraft client, Tab selected, Tab target) {
+        if (!available(client, target)) return;
         if (selected == target && (target != Tab.SOCIAL || !FtbSocialMenu.canRetry(client.screen))) return;
         client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
         switch (target) {

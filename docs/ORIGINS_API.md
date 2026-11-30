@@ -1,0 +1,27 @@
+# Origins API
+
+`auram:zero` gives a player an origin on their first join to a world. A player who leaves during selection resumes it on their next join. Existing player saves keep their current progression. The origin selection is saved separately from the current origin definition, so changing a definition does not change anyone’s selection.
+
+Register an `OriginDefinition` from common mod setup before players connect. Use a stable resource ID and a translatable label. The icon should be a 32 × 32 GUI texture. The RGB color controls the card border and glow.
+
+```java
+var data = new CompoundTag();
+data.putString("quest_theme", "kitchen_sink");
+OriginApi.define(new OriginDefinition(
+        new ResourceLocation("example", "workshop"),
+        "gui.example.origin.workshop",
+        new ResourceLocation("example", "textures/gui/origins/workshop.png"),
+        0x82d4bc,
+        List.of(new ItemStack(Items.BREAD, 4)),
+        Map.of(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET)),
+        List.of(new ItemStack(guideItem)),
+        20.0,
+        data));
+```
+
+Starter items go into the player’s inventory. Equipment goes into the specified slots. Starter books enter the same persistent Books library as other readable guides and use the same supported book formats. Starting max health sets the base health attribute once, at selection. `extraData()` supplies origin-wide configuration, while `playerData()` is stored per player. Both return copies.
+
+- `OriginApi.currentOrigin(player)` returns the saved ID, if the player has selected one.
+- `OriginApi.currentDefinition(player)` returns the current definition for that ID, if it is registered.
+- `OriginApi.updatePlayerData(serverPlayer, tag -> tag.putBoolean("example:quest_started", true))` stores quest-specific data on the server thread.
+- Subscribe to `OriginSelectedEvent` on the Forge event bus to act once after the player reaches the Overworld and receives the starting kit. Its `player()` and `origin()` methods expose the player and the applied definition.
