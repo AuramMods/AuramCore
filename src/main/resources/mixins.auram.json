@@ -245,6 +245,8 @@
     "createaddition.AlternatorBalanceMixin",
     "createnewage.GeneratorCoilOutputMixin",
     "adapt.DiscoveryInsightMixin",
+    "adapt.AdaptXpProgressMixin",
+    "adapt.AdaptXpTickerProgressMixin",
     "skillassign.AdaptRealPlayerBindingMixin",
     "astral.CrystalWearMixin",
     "astral.GatewayArrivalMixin",
