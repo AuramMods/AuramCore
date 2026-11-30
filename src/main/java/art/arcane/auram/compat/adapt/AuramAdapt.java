@@ -68,9 +68,9 @@ public final class AuramAdapt {
             @Override
             public void register(ContentRegistrar registrar) {
                 registrar.messages(MessageBundle.builder()
-                        .message("insight.description", "Rank I reveals creature health and overhead health bars. "
+                        .message("insight.description", "Rank I reveals health bars above visible creatures. "
                                 + "Rank II adds armor and unlocks Jade. Rank III reveals the rest of the creature's details. "
-                                + "Higher ranks extend detection range. Rank V marks nearby creatures and unlocks "
+                                + "Higher ranks extend inspection range. Rank V unlocks "
                                 + "weather radar on the map and minimap.")
                         .build());
                 AuramSkills.registerContent(registrar);

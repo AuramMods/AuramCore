@@ -22,15 +22,15 @@ abstract class JadeEntityTooltipMixin {
             at = @At(value = "INVOKE", target = "Lsnownee/jade/api/IEntityComponentProvider;appendTooltip(Lsnownee/jade/api/ITooltip;Lsnownee/jade/api/EntityAccessor;Lsnownee/jade/api/config/IPluginConfig;)V"))
     private void auram$revealCreatureDetails(IEntityComponentProvider provider, ITooltip tooltip,
                                             EntityAccessor accessor, IPluginConfig config, Operation<Void> append) {
+        var id = provider.getUid();
+        if (Identifiers.MC_ENTITY_HEALTH.equals(id) || Identifiers.MC_HORSE_STATS.equals(id)) return;
         if (!(accessor.getEntity() instanceof LivingEntity) || InsightVisibility.permits(InsightRanks.DETAILS)) {
             append.call(provider, tooltip, accessor, config);
             return;
         }
         int rank = InsightVisibility.rank();
-        var id = provider.getUid();
         if (Identifiers.CORE_OBJECT_NAME.equals(id) || Identifiers.CORE_MOD_NAME.equals(id)
                 || Identifiers.CORE_REGISTRY_NAME.equals(id)
-                || rank >= InsightRanks.HEALTH && Identifiers.MC_ENTITY_HEALTH.equals(id)
                 || rank >= InsightRanks.ARMOR && Identifiers.MC_ENTITY_ARMOR.equals(id)) {
             append.call(provider, tooltip, accessor, config);
         }

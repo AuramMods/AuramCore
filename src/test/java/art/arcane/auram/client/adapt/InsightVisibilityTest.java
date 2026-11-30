@@ -1,5 +1,6 @@
 package art.arcane.auram.client.adapt;
 
+import art.arcane.adapt.api.insight.InsightKind;
 import art.arcane.adapt.client.view.AdaptationView;
 import art.arcane.adapt.client.view.CatalogView;
 import art.arcane.adapt.client.view.IconRef;
@@ -15,6 +16,7 @@ import org.junit.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -51,6 +53,18 @@ public class InsightVisibilityTest {
         assertTrue(InsightVisibility.permits(true, 0, InsightRanks.JADE));
         assertTrue(InsightVisibility.permits(true, 0, InsightRanks.DETAILS));
         assertTrue(InsightVisibility.permits(true, 0, InsightRanks.WEATHER_RADAR));
+    }
+
+    @Test
+    public void compactBarsRespectOnlyInsightsOwnTargetPreferences() {
+        var hidePlayers = new PreferenceValue(
+                new PreferenceKey(PreferenceOwner.ADAPTATION, InsightRanks.INSIGHT, "players"), "OFF");
+        var otherHostileSetting = new PreferenceValue(
+                new PreferenceKey(PreferenceOwner.ADAPTATION, "adapt:other", "hostile"), "OFF");
+        assertEquals(Set.of(InsightKind.PASSIVE, InsightKind.HOSTILE),
+                InsightVisibility.targets(player(1, hidePlayers, otherHostileSetting)));
+        assertEquals(Set.of(InsightKind.values()), InsightVisibility.targets(player(1)));
+        assertEquals(Set.of(), InsightVisibility.targets(null));
     }
 
     private static PreferenceValue off(PreferenceOwner owner, String id) {

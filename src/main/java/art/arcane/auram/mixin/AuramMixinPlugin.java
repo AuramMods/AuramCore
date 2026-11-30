@@ -47,7 +47,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             var provider = MixinService.getService().getBytecodeProvider();
             if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")
                     || mixinClassName.startsWith("art.arcane.auram.mixin.astral.")
-                    || mixinClassName.startsWith("art.arcane.auram.mixin.insight.")
+                    || mixinClassName.equals("art.arcane.auram.mixin.insight.JadeEntityTooltipMixin")
                     || isElvenMixin(mixinClassName)
                     || mixinClassName.startsWith("art.arcane.auram.mixin.bloodmagic.")
                     || mixinClassName.startsWith("art.arcane.auram.mixin.embers.")
@@ -264,6 +264,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "me.adda.enhanced_falling_trees.event.EventHandler";
             case "art.arcane.auram.mixin.adapt.DiscoveryInsightMixin" ->
                     "art.arcane.adapt.content.adaptation.discovery.DiscoveryInsight";
+            case "art.arcane.auram.mixin.adapt.InsightLensMixin" -> "art.arcane.adapt.content.adaptation.discovery.InsightLens";
             case "art.arcane.auram.mixin.adapt.InsightHudMixin" -> "art.arcane.adapt.client.insight.InsightHud";
             case "art.arcane.auram.mixin.adapt.AdaptConfigHotloadMixin" -> "art.arcane.adapt.util.config.ConfigHotload";
             case "art.arcane.auram.mixin.adapt.AdaptHotloadWritesMixin" ->

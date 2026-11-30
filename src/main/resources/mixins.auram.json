@@ -245,6 +245,7 @@
     "createaddition.AlternatorBalanceMixin",
     "createnewage.GeneratorCoilOutputMixin",
     "adapt.DiscoveryInsightMixin",
+    "adapt.InsightLensMixin",
     "adapt.AdaptConfigHotloadMixin",
     "adapt.AdaptHotloadWritesMixin",
     "adapt.AdaptLanguageHotloadMixin",

@@ -1,5 +1,6 @@
 package art.arcane.auram.client.adapt;
 
+import art.arcane.adapt.api.insight.InsightKind;
 import art.arcane.adapt.client.AdaptClient;
 import art.arcane.adapt.client.view.CatalogIndex;
 import art.arcane.adapt.client.view.CatalogView;
@@ -9,12 +10,16 @@ import art.arcane.auram.compat.adapt.InsightRanks;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.fml.ModList;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 public final class InsightVisibility {
     private static final String DISCOVERY = "adapt:discovery";
 
     private static PlayerView lastPlayer;
     private static CatalogView lastCatalog;
     private static int lastRank;
+    private static Set<InsightKind> lastTargets = Set.of();
 
     private InsightVisibility() {}
 
@@ -40,8 +45,30 @@ public final class InsightVisibility {
             lastPlayer = player;
             lastCatalog = catalog;
             lastRank = rank(player, catalog);
+            lastTargets = targets(player);
         }
         return lastRank;
+    }
+
+    public static Set<InsightKind> targets() {
+        rank();
+        return lastTargets;
+    }
+
+    static Set<InsightKind> targets(PlayerView player) {
+        if (player == null) return Set.of();
+        var targets = EnumSet.allOf(InsightKind.class);
+        for (var preference : player.preferences()) {
+            var key = preference.key();
+            if (key.owner() != PreferenceOwner.ADAPTATION || !key.ownerId().equals(InsightRanks.INSIGHT)
+                    || !preference.value().equals("OFF")) continue;
+            switch (key.preferenceId()) {
+                case "players" -> targets.remove(InsightKind.PLAYER);
+                case "hostile" -> targets.remove(InsightKind.HOSTILE);
+                case "passive" -> targets.remove(InsightKind.PASSIVE);
+            }
+        }
+        return Set.copyOf(targets);
     }
 
     static int rank(PlayerView player, CatalogView catalog) {
