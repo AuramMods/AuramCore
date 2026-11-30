@@ -146,8 +146,11 @@ final class HexereiBookScreen extends Screen {
         public void drawPage(BookPage page, BookOfShadowsAltarTile tile, PoseStack pose, MultiBufferSource buffers,
                              int light, int overlay, PageOn side, boolean isItem, ItemDisplayContext context,
                              int pageNumber) throws CommandSyntaxException {
-            if (side == PageOn.LEFT_PAGE || side == PageOn.RIGHT_PAGE) {
-                super.drawPage(page, tile, pose, buffers, light, overlay, side, isItem, context, pageNumber);
+            // Draw the active content on the outward faces of the flat preview.
+            if (side == PageOn.LEFT_PAGE) {
+                super.drawPage(page, tile, pose, buffers, light, overlay, PageOn.RIGHT_PAGE_UNDER, isItem, context, pageNumber);
+            } else if (side == PageOn.RIGHT_PAGE) {
+                super.drawPage(page, tile, pose, buffers, light, overlay, PageOn.LEFT_PAGE_UNDER, isItem, context, pageNumber);
             }
         }
 
