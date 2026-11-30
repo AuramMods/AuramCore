@@ -2,6 +2,7 @@ package art.arcane.auram.mixin.minecraft;
 
 import art.arcane.auram.util.PreliminarySurfaceCache;
 import art.arcane.auram.util.PreliminarySurfaceCacheAccess;
+import art.arcane.auram.util.PreliminarySurfaceCacheBound;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.DensityFunctions;
 import net.minecraft.world.level.levelgen.NoiseChunk;
@@ -19,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.lang.invoke.MethodHandles;
 
 @Mixin(NoiseChunk.class)
-public abstract class PreliminarySurfaceCacheMixin {
+public abstract class PreliminarySurfaceCacheMixin implements PreliminarySurfaceCacheBound {
     @Unique private static final MethodHandles.Lookup AURAM_LOOKUP = MethodHandles.lookup();
     @Unique private PreliminarySurfaceCache auram$surfaceCache;
 
@@ -32,6 +33,11 @@ public abstract class PreliminarySurfaceCacheMixin {
             auram$surfaceCache = ((PreliminarySurfaceCacheAccess) (Object) random)
                     .auram$preliminarySurfaceCache(settings, AURAM_LOOKUP);
         }
+    }
+
+    @Override
+    public boolean auram$hasExactPreliminaryCache() {
+        return auram$surfaceCache != null;
     }
 
     @Inject(method = "computePreliminarySurfaceLevel", at = @At("HEAD"), cancellable = true)

@@ -372,6 +372,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "net.lopymine.ip.mixin.ScreenHandlerMixin";
             case "art.arcane.auram.mixin.terrablender.BiomeFillMixin" -> "terrablender.worldgen.noise.Area";
             case "art.arcane.auram.mixin.relics.FluidCollisionMixin" -> "it.hurts.sskirillss.relics.mixin.EntityMixin";
+            case "art.arcane.auram.mixin.tectonic.FluidPickerMixin" ->
+                    "dev.worldgen.tectonic.mixin.NoiseBasedChunkGeneratorMixin";
             case "art.arcane.auram.mixin.bettercaves.AquiferPositionMixin" ->
                     "com.yungnickyoung.minecraft.bettercaves.mixin.aquiferfix.AquiferMixin";
             case "art.arcane.auram.mixin.immersiveweathering.LeafPileSpeedMixin" ->

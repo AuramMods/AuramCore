@@ -94,11 +94,28 @@ def section_biomes(section):
             for index in range(64)]
 
 
+def effective_lighting(sections, levels, skylight):
+    """Expand the default block light and Minecraft's inherited sky-light rows."""
+    inherited_sky = bytes([255]) * 128
+    no_block_light = bytes(2048)
+    for y in sorted(levels, reverse=True):
+        section = sections.get(y, {})
+        block = section.get('BlockLight', no_block_light)
+        sky = section.get('SkyLight')
+        if skylight:
+            if sky is None:
+                sky = inherited_sky * 16
+            else:
+                inherited_sky = sky[:128]
+        yield block, sky
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('first', type=Path, help='First world directory (only its region subdirectory is needed)')
     parser.add_argument('second', type=Path)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--skylight', action='store_true', help='Compare inherited skylight in a sky-lit dimension')
     parser.add_argument('--positions', type=Path, help='Worldgen benchmark CSV with chunk_x and chunk_z columns')
     args = parser.parse_args()
     if args.positions:
@@ -110,11 +127,19 @@ def main():
     differences, examples, differing_chunks = Counter(), [], 0
     compared = 0
     differing_biomes, differing_starts, differing_fluid_ticks = [], [], []
+    differing_heightmaps, differing_lighting = [], []
     for x, z in positions:
         chunks = [read_chunk(world, x, z) for world in (args.first, args.second)]
         sections = [{section['Y']: section for section in chunk['sections']} for chunk in chunks]
         if chunks[0].get('structures', {}).get('starts') != chunks[1].get('structures', {}).get('starts'):
             differing_starts.append((x, z))
+        if chunks[0].get('Heightmaps') != chunks[1].get('Heightmaps'):
+            differing_heightmaps.append((x, z))
+        levels = sections[0].keys() | sections[1].keys()
+        if chunks[0].get('isLightOn') != chunks[1].get('isLightOn') or any(
+                left != right for left, right in zip(*(effective_lighting(side, levels, args.skylight)
+                                                      for side in sections))):
+            differing_lighting.append((x, z))
         if chunks[0].get('fluid_ticks') != chunks[1].get('fluid_ticks'):
             differing_fluid_ticks.append((x, z))
         chunk_differences = 0
@@ -149,7 +174,9 @@ def main():
         'compared_chunks': len(positions), 'chunks_with_biome_differences': differing_biomes,
         'chunks_with_structure_start_differences': differing_starts,
         'chunks_with_fluid_tick_differences': differing_fluid_ticks,
-        'scope': 'Matched saved chunks with canonical block and biome palettes and complete structure starts.',
+        'chunks_with_heightmap_differences': differing_heightmaps,
+        'chunks_with_lighting_differences': differing_lighting,
+        'scope': 'Canonical blocks and biomes, saved structure starts, fluid ticks, heightmaps and light data.',
     }
     args.output.write_text(json.dumps(result, indent=2)+'\n')
     print(json.dumps({key: value for key, value in result.items()

@@ -157,3 +157,11 @@ Relative to the stock controls, the combined arms reduced cold noise CPU from 40
 Relative to the immediate controls, features CPU fell from 11.98 and 6.33 seconds to 5.86 and 5.38. Multiple unrelated stages also changed between runs, so the direct scatter fixture supplies the isolated Dreamtinker measurement.
 
 The two immediate controls differed in 39,006 saved block states with identical biome palettes. The combined comparisons against those controls differed in 40,328 and 45,811 states and 25 biome palettes each. Comparisons against the original stock controls differed in 21,788 and 46,697 states and in zero and 25 biome palettes. All comparisons matched structure starts and fluid ticks across 48 chunks. The exact scoped fixtures cover aquifer heights and saved terrain before decoration, Bronze Dungeon pieces and RNG, TerraBlender biome sampling, and Dreamtinker ore writes and RNG.
+
+## Tectonic dry-sky aquifer
+
+The proof uses the Tectonic 3.0.17 fluid picker, the exact preliminary density samples around a chunk and the active Better Caves 2.0.7 liquid altitude. It preserves the original aquifer's fluid-update answer on demand. Use `-Dauram.worldgen.drySkyProbe=true` for counts and `-Dauram.worldgen.verifyDrySky=true` to compare every skipped result and flag to the original. Keep those flags off for timing.
+
+At the pack's Y=1024 ceiling, seed 123456789 and 48 cold chunks per run, the two low-terrain comparisons used 16.12 and 14.06 seconds of noise CPU on the controls, and 10.19 and 6.48 seconds on the candidates. End-to-end throughput ranged from 1.03 to 3.28 chunks per second on the controls and from 0.83 to 5.47 on the candidates. In the mountains, noise CPU was 14.40 and 14.87 seconds on the controls and 15.89 and 12.19 on the candidates. Both mountain candidate runs had slower request-to-FULL timing.
+
+The original aquifer agreed on 14,481,840 skipped states and fluid-update flags in a headless Forge replay. The pre-decoration saved comparison matched all 13,369,344 block states, biomes, fluid ticks, structure starts, heightmaps and effective light values over 48 chunks. Use the saved-chunk comparator's `--skylight` option for the Overworld so an implicit full-brightness layer and its explicit representation compare equally. Repeat completed-chunk controls had placement differences, including stone and decorations.
