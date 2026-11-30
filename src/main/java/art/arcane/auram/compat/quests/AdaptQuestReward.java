@@ -149,7 +149,7 @@ public abstract class AdaptQuestReward extends Reward implements PersonalQuestRe
 
         rewards.record(id, kind == Kind.POWER ? amount : 0);
         profile.requestSave();
-        if (notify && kind != Kind.XP) player.sendSystemMessage(getAltTitle());
+        if (notify && kind == Kind.POWER) player.sendSystemMessage(getAltTitle());
     }
 
     @Override

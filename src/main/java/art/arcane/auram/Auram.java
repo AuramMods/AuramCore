@@ -2,6 +2,7 @@ package art.arcane.auram;
 
 import art.arcane.auram.books.BookNetwork;
 import art.arcane.auram.commands.AuramCommands;
+import art.arcane.auram.compat.adapt.AdaptKnowledgeNetwork;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.quests.AdaptQuestTypes;
 import art.arcane.auram.compat.astral.AstralMilestoneTask;
@@ -202,6 +203,7 @@ public class Auram {
         FieldNetwork.register();
         WeatherNetwork.register();
         BookNetwork.register();
+        AdaptKnowledgeNetwork.register();
         MinecraftForge.EVENT_BUS.register(new AuramCommands());
     } 
 

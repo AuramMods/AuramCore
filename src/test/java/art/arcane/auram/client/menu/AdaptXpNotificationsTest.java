@@ -5,7 +5,11 @@ import art.arcane.adapt.client.hud.HudModel;
 import art.arcane.adapt.client.protocol.ServerFrame;
 import art.arcane.adapt.client.protocol.ToastKind;
 import art.arcane.adapt.client.view.IconRef;
+import art.arcane.auram.compat.adapt.AdaptKnowledgeNetwork.Gain;
 import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -32,7 +36,7 @@ public class AdaptXpNotificationsTest {
         assertTrue(model.xpLines().isEmpty());
         assertEquals(0, model.toasts().queuedCount());
         assertTrue(held.pending());
-        held.replay(model, resume);
+        held.replay(model, resume, gain -> { throw new AssertionError(gain); });
 
         var line = model.xpLines().get(0);
         assertEquals(8, line.amount(), 0);
@@ -58,21 +62,51 @@ public class AdaptXpNotificationsTest {
 
         long resume = clock.advance(60_000);
         model.expire(resume);
-        held.replay(model, resume);
+        held.replay(model, resume, gain -> { throw new AssertionError(gain); });
         assertEquals("auram:elven", model.xpLines().get(0).skillId());
-        held.replay(model, clock.advance(100));
+        held.replay(model, clock.advance(100), gain -> { throw new AssertionError(gain); });
         assertEquals(1, model.xpLines().size());
         assertTrue(held.pending());
 
-        held.replay(model, clock.advance(1500));
+        held.replay(model, clock.advance(1500), gain -> { throw new AssertionError(gain); });
         assertEquals("auram:thaumaturge", model.xpLines().get(0).skillId());
         assertFalse(held.pending());
 
         held.holdXp(first);
         held.reset();
-        held.replay(model, clock.advance(60_000));
+        held.replay(model, clock.advance(60_000), gain -> { throw new AssertionError(gain); });
         assertEquals(2, model.xpLines().size());
         assertFalse(held.pending());
+    }
+
+    @Test
+    public void knowledgeMergesWithDeferredXpAndKeepsKnowledgeOnlyGainsIndependent() {
+        var clock = new TestClock();
+        var model = new HudModel(clock);
+        var held = new AdaptXpNotifications();
+        var gains = new ArrayList<Gain>();
+        var xp = new ServerFrame.XpEarned("auram:elven", 5, 35, 2, 0.25);
+        model.xp(xp);
+        held.holdKnowledge(new Gain("auram:elven", 2, 1, 0.9));
+        held.holdXp(xp);
+        held.holdKnowledge(new Gain("auram:elven", 3, 2, 0.25));
+        held.holdKnowledge(new Gain("auram:thaumaturge", 4, 0, 0));
+
+        long now = clock.advance(60_000);
+        model.expire(now);
+        held.replay(model, now, gains::add);
+        assertEquals(List.of(new Gain("auram:elven", 5, 2, 0.25)), gains);
+        assertEquals(5, model.xpLines().get(0).amount(), 0);
+
+        held.replay(model, clock.advance(750), gains::add);
+        assertEquals(new Gain("auram:thaumaturge", 4, 0, 0), gains.get(1));
+        assertEquals(1, model.xpLines().size());
+        assertFalse(held.pending());
+
+        held.holdKnowledge(gains.get(1));
+        held.reset();
+        held.replay(model, clock.advance(750), gains::add);
+        assertEquals(2, gains.size());
     }
 
     private static final class TestClock implements HudClock {

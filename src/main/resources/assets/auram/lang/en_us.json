@@ -222,6 +222,7 @@
   "auram.quest.adapt.invalid_reward": "This Adapt reward has an invalid skill or amount. Contact a pack admin.",
   "auram.quest.adapt.unassigned": "Discover the reward’s Adapt skill before claiming it.",
   "auram.quest.reward.adapt_skill_xp": "+%s Skill XP (%s)",
+  "auram.hud.knowledge_gain": "+%s Knowledge",
   "auram.quest.reward.adapt_knowledge": "+%s Knowledge (%s)",
   "auram.quest.reward.adapt_power": "+%s Ability Power",
   "enchantment.auram.chisel": "Ore Chisel",
