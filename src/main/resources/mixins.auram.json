@@ -742,6 +742,7 @@
     "minecraft.ClientKeepAliveMixin",
     "books.CarriedBookEditMixin",
     "books.ReaderHeldItemMixin",
+    "witchery.ArchivedGuideScreenMixin",
     "mekanism.EnergyCubeShadowMixin",
     "mekanism.WindGeneratorScreenWeatherMixin",
     "thaumaturge.AdaptGogglesAccessMixin",

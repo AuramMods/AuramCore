@@ -82,6 +82,12 @@ public final class BookLibraryClient {
         client.setScreen(null);
     }
 
+    public static ItemStack waitingNativeBook() {
+        var client = Minecraft.getInstance();
+        return reader != null && reader.screen == null && client.screen == null && reader.player == client.player
+                && System.nanoTime() < reader.expires ? reader.book : ItemStack.EMPTY;
+    }
+
     static void opened(BookLibraryNetwork.Opened message) {
         var client = Minecraft.getInstance();
         var pending = request;
@@ -99,7 +105,7 @@ public final class BookLibraryClient {
         AuramMenu.openNativeBook(() -> {
             if (book.is(Items.WRITTEN_BOOK) || book.is(Items.WRITABLE_BOOK)) {
                 client.setScreen(new BookViewScreen(BookViewScreen.BookAccess.fromItem(book)));
-            } else {
+            } else if (!ModList.get().isLoaded("witchery") || !WitcheryBooks.openVampireGuide(book)) {
                 BookHand.with(pending.player(), book, hand -> {
                     if (ForgeHooks.onItemRightClick(pending.player(), InteractionHand.MAIN_HAND) == null
                             && (!ModList.get().isLoaded("hexerei") || !HexereiBookScreen.open(client, hand.stack()))) {
@@ -109,7 +115,7 @@ public final class BookLibraryClient {
                 });
             }
         });
-        reader = new Reader(pending, client.screen);
+        reader = new Reader(pending, book, client.screen);
         if (reader.screen != null) reader.activate();
     }
 
@@ -157,20 +163,30 @@ public final class BookLibraryClient {
         heldLevel = null;
     }
 
+    private static final class WitcheryBooks {
+        static boolean openVampireGuide(ItemStack book) {
+            if (!(book.getItem() instanceof art.arcane.witchery.item.VampireBookItem)) return false;
+            art.arcane.witchery.client.VampireBookScreen.open(book, -1);
+            return true;
+        }
+    }
+
     private record Request(long token, LocalPlayer player, String key, BookPreferences preferences, long deadline) {}
 
     private static final class Reader {
         private final long token;
         private final LocalPlayer player;
+        private final ItemStack book;
         private final Request request;
         private final long expires = System.nanoTime() + 1_000_000_000L;
         private Screen screen;
         private int ticks;
 
-        private Reader(Request request, Screen screen) {
+        private Reader(Request request, ItemStack book, Screen screen) {
             this.request = request;
             this.token = request.token();
             this.player = request.player();
+            this.book = book;
             this.screen = screen;
         }
 

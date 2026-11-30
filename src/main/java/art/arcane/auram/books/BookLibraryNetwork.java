@@ -166,12 +166,12 @@ public final class BookLibraryNetwork {
     private static void open(ServerPlayer player, Open request) {
         if (player == null || player instanceof FakePlayer) return;
         var session = session(player);
-        int tick = player.server.getTickCount();
-        if (tick - session.lastOpen < 4) {
+        long now = System.nanoTime();
+        if (now - session.lastOpenNanos < 125_000_000L) {
             send(player, new Opened(request.token(), ItemStack.EMPTY));
             return;
         }
-        session.lastOpen = tick;
+        session.lastOpenNanos = now;
         stopReading(player, session);
         ItemStack stack = BookLibrary.get(player).read(player, request.key());
         if (stack.isEmpty() || !player.isAlive() || player.isSpectator() || player.isUsingItem()
@@ -306,7 +306,7 @@ public final class BookLibraryNetwork {
 
     private static final class Session {
         private int revision = -1;
-        private int lastOpen = -4;
+        private long lastOpenNanos = System.nanoTime() - 125_000_000L;
         private boolean subscribed;
         private Map<String, ItemStack> previews = Map.of();
         private long token;
