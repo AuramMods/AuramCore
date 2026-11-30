@@ -774,6 +774,7 @@
     "mekanism.WindGeneratorScreenWeatherMixin",
     "thaumaturge.AdaptGogglesAccessMixin",
     "thaumaturge.FluxRiftRendererMixin",
+    "thaumaturge.EldritchObeliskRendererMixin",
     "weather.WeatherDebugMixin",
     "weather.ClientWeatherRendererMixin",
     "weather.IrisLocalWeatherUniformsMixin",

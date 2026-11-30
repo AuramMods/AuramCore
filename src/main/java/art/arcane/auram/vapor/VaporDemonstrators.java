@@ -28,12 +28,14 @@ public final class VaporDemonstrators {
     private static final ResourceLocation LAVA_CAULDRON = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "lava_cauldron");
     private static final ResourceLocation NITOR = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "thaumaturge/nitor");
     private static final ResourceLocation FLUX_GOO = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "thaumaturge/flux_goo");
+    private static final ResourceLocation FLUX_GAS = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "thaumaturge/flux_gas");
     private static final float FURNACE_RATE = 0.14f;
     private static final BlockEmitter FIRE_EMITTER = new BlockEmitter(FIRE, 0.32f, false);
     private static final BlockEmitter CAMPFIRE_EMITTER = new BlockEmitter(FIRE, 0.65f, false);
     private static final BlockEmitter LAVA_CAULDRON_EMITTER = new BlockEmitter(LAVA_CAULDRON, 0.07f, true);
     private static final BlockEmitter NITOR_EMITTER = new BlockEmitter(NITOR, 0.05f, false);
     private static final BlockEmitter FLUX_GOO_EMITTER = new BlockEmitter(FLUX_GOO, 0.10f, false);
+    private static final BlockEmitter FLUX_GAS_EMITTER = new BlockEmitter(FLUX_GAS, 0.10f, false);
     private static final float TNT_BLAST_RADIUS = 4.0f;
     private static final int TNT_VAPOR_RADIUS = 7;
 
@@ -52,7 +54,7 @@ public final class VaporDemonstrators {
     }
 
     public static boolean isFluxVapor(VaporNetwork.Emitter emitter) {
-        return emitter.id().equals(FLUX_GOO);
+        return emitter.id().equals(FLUX_GOO) || emitter.id().equals(FLUX_GAS);
     }
 
     public static void furnace(ServerLevel level, BlockPos position, BlockState state, boolean cooking) {
@@ -85,7 +87,7 @@ public final class VaporDemonstrators {
     static boolean clientOwned(ServerLevel level, Key key) {
         ResourceLocation provider = key.provider();
         return provider.equals(FIRE) || provider.equals(LAVA_CAULDRON) || provider.equals(NITOR) || provider.equals(FLUX_GOO)
-                || provider.equals(BotaniaVapor.ENDOFLAME) || TinkersVapor.clientOwned(provider)
+                || provider.equals(FLUX_GAS) || provider.equals(BotaniaVapor.ENDOFLAME) || TinkersVapor.clientOwned(provider)
                 || provider.equals(EnderIoVapor.MACHINE) && level.hasChunkAt(key.anchor())
                 && EnderIoVapor.hasVisibleActivity(level.getBlockState(key.anchor()));
     }
@@ -130,6 +132,7 @@ public final class VaporDemonstrators {
         ResourceLocation block = state.getBlock().builtInRegistryHolder().key().location();
         if (block.getNamespace().equals("thaumaturge")) {
             if (block.getPath().startsWith("nitor_")) return NITOR_EMITTER;
+            if (block.getPath().equals("flux_gas")) return FLUX_GAS_EMITTER;
         }
         return null;
     }
@@ -178,6 +181,7 @@ public final class VaporDemonstrators {
             VaporSources.stopInChunk(level, LAVA_CAULDRON, pos);
             VaporSources.stopInChunk(level, NITOR, pos);
             VaporSources.stopInChunk(level, FLUX_GOO, pos);
+            VaporSources.stopInChunk(level, FLUX_GAS, pos);
             VaporSources.stopInChunk(level, FURNACE, pos);
         }
     }

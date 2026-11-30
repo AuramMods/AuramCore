@@ -14,12 +14,17 @@ public final class FluxRiftMesh {
 
     public static void write(PoseStack pose, MultiBufferSource buffers, ResourceLocation texture,
                              OwnShaderGeometry geometry) {
+        write(pose, buffers, texture, geometry, 0xFFFFFFFF);
+    }
+
+    public static void write(PoseStack pose, MultiBufferSource buffers, ResourceLocation texture,
+                             OwnShaderGeometry geometry, int color) {
         var buffer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture, false));
         geometry.write(pose.last(), new VertexConsumerWrapper(buffer) {
             @Override
             public void endVertex() {
-                // The original portal writer supplies positions only. Bliss derives the tube normal per fragment.
-                parent.color(255, 255, 255, 255).uv(0f, 0f).overlayCoords(OverlayTexture.NO_OVERLAY)
+                // The original writer supplies positions only. Bliss derives the face normal per fragment.
+                parent.color(color).uv(0f, 0f).overlayCoords(OverlayTexture.NO_OVERLAY)
                         .uv2(LightTexture.FULL_BRIGHT).normal(0f, 1f, 0f).endVertex();
             }
         });
