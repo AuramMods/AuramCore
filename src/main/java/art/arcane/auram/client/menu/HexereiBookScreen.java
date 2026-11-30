@@ -111,15 +111,16 @@ final class HexereiBookScreen extends Screen {
         graphics.drawCenteredString(font, title, width / 2, 13, 0xFFFFFF);
         graphics.flush();
         var pose = graphics.pose();
-        float scale = Math.min((width - 32) / 1.22F, (height - 94) / 0.82F);
+        float scale = Math.min((width - 48) / 1.22F, (height - 120) / 0.82F);
         Lighting.setupFor3DItems();
         pose.pushPose();
         pose.translate(width * 0.5, height * 0.5 + 9, 260);
         pose.scale(scale, scale, scale);
         // The native item renderer lays the open book along Minecraft's world axes.
+        pose.mulPose(Axis.YP.rotationDegrees(180));
         pose.mulPose(Axis.ZP.rotationDegrees(90));
         pose.mulPose(Axis.XP.rotationDegrees(-90));
-        pose.translate(-0.76, -1.125, -0.5);
+        pose.translate(-0.48, -1.125, -0.5);
         renderer.renderByItem(book, ItemDisplayContext.NONE, pose, graphics.bufferSource(),
                 LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         graphics.flush();
