@@ -3,10 +3,8 @@ package art.arcane.auram.mixin.adapt;
 import net.minecraft.world.food.FoodData;
 import org.junit.Test;
 
-import java.lang.reflect.Modifier;
-
+import static art.arcane.auram.compat.adapt.AdaptFoodSaturation.restoreNutrition;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 public class AdaptFoodSaturationTest {
     @Test
@@ -42,14 +40,4 @@ public class AdaptFoodSaturationTest {
         assertEquals(Integer.MIN_VALUE, restoreNutrition(20, 8, Integer.MIN_VALUE));
     }
 
-    private static int restoreNutrition(int hunger, int nutrition, int adjusted) {
-        try {
-            var method = AdaptFoodSaturationMixin.class.getDeclaredMethod("auram$restoreNutrition", int.class, int.class, int.class);
-            assertTrue("Mixin helpers must be private", Modifier.isPrivate(method.getModifiers()));
-            method.setAccessible(true);
-            return (int) method.invoke(null, hunger, nutrition, adjusted);
-        } catch (ReflectiveOperationException exception) {
-            throw new AssertionError(exception);
-        }
-    }
 }
