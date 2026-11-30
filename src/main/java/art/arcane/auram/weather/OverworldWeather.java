@@ -6,6 +6,7 @@ import art.arcane.auram.compat.nuclear.NuclearcraftWeather;
 import art.arcane.auram.compat.thaumcraft.ThaumcraftFlux;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,6 +25,7 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -40,7 +42,7 @@ public final class OverworldWeather {
     private static final int FLUX_REFRESH_TICKS = 5;
     private static volatile Session active;
     private static volatile Session activeAtum;
-    private static final Map<ServerLevel, Session> PASSIVE_SESSIONS = new ConcurrentHashMap<>();
+    private static final Map<ServerLevel, Session> DIMENSION_SESSIONS = new ConcurrentHashMap<>();
 
     private record Session(ServerLevel level, WeatherSimulation simulation, WeatherStreaming streaming,
                            List<OwnedAnomaly> anomalies, WeatherSpeed speed) {}
@@ -57,32 +59,39 @@ public final class OverworldWeather {
     public static void onLevelLoad(LevelEvent.Load event) {
         if (!(event.getLevel() instanceof ServerLevel level) || TentDimensions.isTent(level)) return;
         var root = level.getServer().getWorldPath(LevelResource.ROOT);
-        if (level.dimension().equals(WeatherNetwork.ATUM)) {
+        var dimension = level.dimension();
+        boolean precipitation = WeatherNetwork.isPrecipitationDimension(dimension);
+        if (dimension.equals(WeatherNetwork.ATUM)) {
             var path = root.resolve("auram-weather").resolve("atum");
             activeAtum = new Session(level, new WeatherSimulation(path, level.getSeed() ^ 0x3b21a943ec270f72L,
                     null, WeatherSimulation.Mode.ATUM),
                     new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
-        } else if (level.dimension() == Level.OVERWORLD) {
+        } else if (dimension.equals(Level.OVERWORLD)) {
             var path = root.resolve("auram-weather").resolve("overworld");
-            Map<ResourceLocation, WeatherClimate.BiomeSurface> climate = new HashMap<>();
-            if (ModList.get().isLoaded("voxy")) {
-                for (var biome : level.registryAccess().registryOrThrow(Registries.BIOME).holders().toList()) {
-                    climate.put(biome.key().location(), WeatherClimate.BiomeSurface.from(biome));
-                }
-            }
-            VoxyWeatherBaseline voxy = climate.isEmpty() ? null : VoxyWeatherBaseline.discover(
-                    root.resolve("voxy-server").resolve("lod.sqlite"), level.getMinBuildHeight(),
-                    level.getMaxBuildHeight(), Map.copyOf(climate));
-            active = new Session(level, new WeatherSimulation(path, level.getSeed() ^ 0x1d5aedbbcf12af1dL, voxy),
-                    new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
-        } else if (ModList.get().isLoaded("thaumaturge") || ModList.get().isLoaded("nuclearcraft")) {
-            PASSIVE_SESSIONS.computeIfAbsent(level, ignored -> {
-                var path = DimensionType.getStorageFolder(level.dimension(), root.resolve("auram-weather").resolve("flux"));
-                long seed = level.getSeed() ^ (long) level.dimension().location().hashCode();
-                return new Session(level, new WeatherSimulation(path, seed, null, WeatherSimulation.Mode.FLUX_ONLY),
-                        new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
+            active = new Session(level, new WeatherSimulation(path, level.getSeed() ^ 0x1d5aedbbcf12af1dL,
+                    voxyClimate(level, root)), new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
+        } else if (precipitation || ModList.get().isLoaded("thaumaturge") || ModList.get().isLoaded("nuclearcraft")) {
+            DIMENSION_SESSIONS.computeIfAbsent(level, ignored -> {
+                // Reuse the existing per-dimension flux store so saved aura readings survive the upgrade.
+                var path = DimensionType.getStorageFolder(dimension, root.resolve("auram-weather").resolve("flux"));
+                long seed = level.getSeed() ^ (long) dimension.location().hashCode();
+                var simulation = precipitation
+                        ? new WeatherSimulation(path, seed, voxyClimate(level, root))
+                        : new WeatherSimulation(path, seed, null, WeatherSimulation.Mode.FLUX_ONLY);
+                return new Session(level, simulation, new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
             });
         }
+    }
+
+    private static VoxyWeatherBaseline voxyClimate(ServerLevel level, Path root) {
+        if (!ModList.get().isLoaded("voxy")) return null;
+        Map<ResourceLocation, WeatherClimate.BiomeSurface> climate = new HashMap<>();
+        for (var biome : level.registryAccess().registryOrThrow(Registries.BIOME).holders().toList()) {
+            climate.put(biome.key().location(), WeatherClimate.BiomeSurface.from(biome));
+        }
+        if (climate.isEmpty()) return null;
+        var storage = DimensionType.getStorageFolder(level.dimension(), root).resolve("voxy-server").resolve("lod.sqlite");
+        return VoxyWeatherBaseline.discover(storage, level.getMinBuildHeight(), level.getMaxBuildHeight(), Map.copyOf(climate));
     }
 
     @SubscribeEvent
@@ -92,7 +101,7 @@ public final class OverworldWeather {
         if (config == null) return;
         tick(active, event.getServer(), config);
         tick(activeAtum, event.getServer(), config);
-        for (var session : PASSIVE_SESSIONS.values()) tick(session, event.getServer(), config);
+        for (var session : DIMENSION_SESSIONS.values()) tick(session, event.getServer(), config);
     }
 
     private static void tick(Session session, MinecraftServer server, WeatherSettings config) {
@@ -141,19 +150,19 @@ public final class OverworldWeather {
     private static void captureAtmosphere(ChunkEvent event, boolean loaded) {
         if (!(event.getLevel() instanceof ServerLevel level)
                 || !(event.getChunk() instanceof LevelChunk chunk)) return;
-        Session session = atmosphericSessionFor(level);
+        Session session = sessionFor(level);
         if (session == null || session.level != level) return;
         if (ModList.get().isLoaded("thaumaturge")) captureFlux(session, chunk);
         if (ModList.get().isLoaded("nuclearcraft")) NuclearcraftWeather.capture(level, chunk.getPos(), loaded);
     }
 
     public static void captureRadiation(ServerLevel level, ChunkPos pos, double rate, boolean loaded) {
-        Session session = atmosphericSessionFor(level);
+        Session session = sessionFor(level);
         if (session != null && session.level == level) session.simulation.captureRadiation(pos.x, pos.z, rate, loaded);
     }
 
     public static double transportedRadiation(ServerLevel level, BlockPos pos) {
-        Session session = atmosphericSessionFor(level);
+        Session session = sessionFor(level);
         if (!sessionEnabled(session, level)) return 0;
         return session.simulation.radiationSnapshot().rate(WeatherSweep.key(pos.getX() >> 4, pos.getZ() >> 4));
     }
@@ -183,7 +192,7 @@ public final class OverworldWeather {
     }
 
     public static void capture(ServerLevel level, ChunkAccess chunk) {
-        Session session = active;
+        Session session = precipitationSession(level);
         if (session != null && session.level == level) {
             var pos = chunk.getPos();
             session.simulation.capture(pos.x, pos.z, WeatherClimate.capture(chunk));
@@ -191,30 +200,20 @@ public final class OverworldWeather {
     }
 
     public static boolean enabled(Level level) {
-        Session session = active;
-        if (session == null || session.level != level) {
-            return false;
-        }
-        var settings = WeatherSettings.forServer(session.level.getServer());
-        return settings != null && settings.enabled();
+        return level instanceof ServerLevel server && sessionEnabled(precipitationSession(server), server);
     }
 
     /** Local multiplier relative to peak stock production, or UNAVAILABLE outside the weather field. */
     public static float windPower(Level level, BlockPos position) {
-        Session session = sessionFor(level);
-        if (session == null || session.level != level) {
-            return WindPower.UNAVAILABLE;
-        }
-        var settings = WeatherSettings.forServer(session.level.getServer());
-        if (settings == null || !settings.enabled()) {
-            return WindPower.UNAVAILABLE;
-        }
+        if (!(level instanceof ServerLevel server)) return WindPower.UNAVAILABLE;
+        Session session = simulatedSession(server);
+        if (!sessionEnabled(session, server)) return WindPower.UNAVAILABLE;
         return session.simulation.windPower(position.getX() >> 4, position.getZ() >> 4,
                 level.getGameTime(), session.speed);
     }
 
     static WeatherSimulation.Cell cell(ServerLevel level, int x, int z) {
-        Session session = active;
+        Session session = precipitationSession(level);
         return session != null && session.level == level ? session.simulation.cell(x, z) : null;
     }
 
@@ -242,13 +241,19 @@ public final class OverworldWeather {
                 && sample.windX() * sample.windX() + sample.windZ() * sample.windZ() >= 0.16f;
     }
 
-    private static Session sessionFor(Level level) {
-        return level.dimension().equals(WeatherNetwork.ATUM) ? activeAtum : active;
+    private static Session sessionFor(ServerLevel level) {
+        var dimension = level.dimension();
+        if (dimension.equals(WeatherNetwork.ATUM)) return activeAtum;
+        if (dimension.equals(Level.OVERWORLD)) return active;
+        return DIMENSION_SESSIONS.get(level);
     }
 
-    private static Session atmosphericSessionFor(ServerLevel level) {
-        return level.dimension().equals(Level.OVERWORLD) || level.dimension().equals(WeatherNetwork.ATUM)
-                ? sessionFor(level) : PASSIVE_SESSIONS.get(level);
+    private static Session precipitationSession(ServerLevel level) {
+        return WeatherNetwork.isPrecipitationDimension(level.dimension()) ? sessionFor(level) : null;
+    }
+
+    private static Session simulatedSession(ServerLevel level) {
+        return level.dimension().equals(WeatherNetwork.ATUM) ? activeAtum : precipitationSession(level);
     }
 
     private static boolean sessionEnabled(Session session, ServerLevel level) {
@@ -258,17 +263,18 @@ public final class OverworldWeather {
     }
 
     static boolean setSpeed(ServerLevel level, float multiplier, int seconds) {
-        Session session = sessionFor(level);
+        Session session = simulatedSession(level);
         if (!sessionEnabled(session, level)) return false;
         var speed = session.speed.change(multiplier, seconds, System.nanoTime());
         var updated = new Session(session.level, session.simulation, session.streaming, session.anomalies, speed);
         if (session == activeAtum) activeAtum = updated;
-        else active = updated;
+        else if (session == active) active = updated;
+        else DIMENSION_SESSIONS.replace(level, session, updated);
         return true;
     }
 
     static boolean addAnomaly(ServerPlayer player, WeatherAnomaly anomaly) {
-        Session session = sessionFor(player.serverLevel());
+        Session session = simulatedSession(player.serverLevel());
         if (!sessionEnabled(session, player.serverLevel()) || session.anomalies.size() >= 128) {
             return false;
         }
@@ -276,7 +282,7 @@ public final class OverworldWeather {
     }
 
     static int clearAnomalies(ServerPlayer player) {
-        Session session = sessionFor(player.serverLevel());
+        Session session = simulatedSession(player.serverLevel());
         if (session == null || session.level != player.serverLevel()) {
             return 0;
         }
@@ -308,19 +314,20 @@ public final class OverworldWeather {
         return session.simulation.writeField("field/" + field, chunkX, chunkZ, value, resting);
     }
 
-    public static String debugLine(MinecraftServer server, boolean atum) {
-        Session session = atum ? activeAtum : active;
-        if (server == null || session == null || session.level.getServer() != server) {
-            return null;
-        }
+    public static String debugLine(MinecraftServer server, ResourceKey<Level> dimension) {
+        var level = server == null ? null : server.getLevel(dimension);
+        Session session = level == null ? null : simulatedSession(level);
+        if (session == null || session.level != level) return null;
         var stats = session.simulation.stats();
-        return stats == null ? null : (atum ? "Atum " : "") + stats.debugLine();
+        String prefix = dimension.equals(WeatherNetwork.ATUM) ? "Atum "
+                : dimension.equals(WeatherNetwork.TWILIGHT) ? "Twilight " : "";
+        return stats == null ? null : prefix + stats.debugLine();
     }
 
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel level) {
-            Session session = PASSIVE_SESSIONS.remove(level);
+            Session session = DIMENSION_SESSIONS.remove(level);
             if (session != null) session.simulation.close();
         }
     }
@@ -338,8 +345,10 @@ public final class OverworldWeather {
             activeAtum = null;
             session.simulation.close();
         }
-        PASSIVE_SESSIONS.forEach((level, passive) -> {
-            if (level.getServer() == event.getServer() && PASSIVE_SESSIONS.remove(level, passive)) passive.simulation.close();
+        DIMENSION_SESSIONS.forEach((level, dimension) -> {
+            if (level.getServer() == event.getServer() && DIMENSION_SESSIONS.remove(level, dimension)) {
+                dimension.simulation.close();
+            }
         });
     }
 }

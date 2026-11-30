@@ -64,7 +64,7 @@ public class AuramConfig {
 
             builder.push("weather");
             weatherEnabled = builder.define("enabled", true);
-            weatherRadius = builder.comment("Radius in chunks around each Overworld or Atum player.")
+            weatherRadius = builder.comment("Radius in chunks around each player in the Overworld, Twilight Forest, or Atum.")
                     .defineInRange("radius", 64, 5, 256);
             weatherIntervalMillis = builder.comment("Weather pass deadline and interval, in milliseconds.")
                     .defineInRange("intervalMillis", 1000, 250, 10000);

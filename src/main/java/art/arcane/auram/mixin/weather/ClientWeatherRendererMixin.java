@@ -1,7 +1,6 @@
 package art.arcane.auram.mixin.weather;
 
 import art.arcane.auram.compat.nomadictents.TentDimensions;
-import art.arcane.auram.weather.OverworldWeather;
 import art.arcane.auram.weather.client.WeatherClient;
 import art.arcane.auram.weather.client.WeatherTexture;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -52,10 +51,7 @@ abstract class ClientWeatherRendererMixin {
 
     private static float auram$samplePrecipitation(ClientLevel level, float partialTick, Operation<Float> vanilla,
                                                    double x, double z) {
-        float local = WeatherClient.precipitation(x, z);
-        if (local < 0) {
-            return vanilla.call(level, partialTick);
-        }
-        return OverworldWeather.countsAsVanillaPrecipitation(local) ? local : 0.0f;
+        float local = WeatherClient.vanillaPrecipitation(x, z);
+        return local < 0 ? vanilla.call(level, partialTick) : local;
     }
 }
