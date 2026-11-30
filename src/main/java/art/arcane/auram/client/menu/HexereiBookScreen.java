@@ -1,16 +1,21 @@
 package art.arcane.auram.client.menu;
 
 import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.logging.LogUtils;
 import com.mojang.math.Axis;
 import net.joefoxe.hexerei.data.books.BookEntries;
 import net.joefoxe.hexerei.data.books.BookManager;
 import net.joefoxe.hexerei.data.books.HexereiBookItem;
 import net.joefoxe.hexerei.item.custom.HexereiBookItemRenderer;
+import net.joefoxe.hexerei.tileentity.BookOfShadowsAltarTile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -22,7 +27,7 @@ import org.lwjgl.glfw.GLFW;
 final class HexereiBookScreen extends Screen {
     private final ItemStack book;
     private final BookEntries entries;
-    private final HexereiBookItemRenderer renderer;
+    private final ReaderRenderer renderer;
     private int chapter;
     private int page;
     private Button previous;
@@ -40,7 +45,7 @@ final class HexereiBookScreen extends Screen {
         super(stack.getHoverName());
         this.entries = entries;
         book = stack.copy();
-        renderer = new HexereiBookItemRenderer();
+        renderer = new ReaderRenderer();
         var tag = book.getOrCreateTag();
         chapter = Mth.clamp(tag.getInt("chapter"), 0, entries.chapterList.size() - 1);
         page = Mth.clamp(tag.getInt("page"), 0, lastPage(chapter));
@@ -121,11 +126,45 @@ final class HexereiBookScreen extends Screen {
         pose.mulPose(Axis.ZP.rotationDegrees(90));
         pose.mulPose(Axis.XP.rotationDegrees(-90));
         pose.translate(-0.48, -1.125, -0.5);
-        renderer.renderByItem(book, ItemDisplayContext.NONE, pose, graphics.bufferSource(),
-                LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-        graphics.flush();
+        renderer.renderBook(book, pose, graphics.bufferSource());
         pose.popPose();
         super.render(graphics, mouseX, mouseY, delta);
+    }
+
+    private static final class ReaderRenderer extends HexereiBookItemRenderer {
+        private BookOfShadowsAltarTile openBook;
+        private boolean loggedError;
+
+        @Override
+        public void drawPages(BookOfShadowsAltarTile tile, PoseStack pose, MultiBufferSource buffers,
+                              int light, int overlay, boolean isItem, ItemDisplayContext context, float partialTick) {
+            openBook = tile;
+        }
+
+        void renderBook(ItemStack book, PoseStack pose, MultiBufferSource.BufferSource buffers) {
+            openBook = null;
+            renderByItem(book, ItemDisplayContext.NONE, pose, buffers,
+                    LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            buffers.endBatch();
+            if (openBook == null) return;
+
+            // Ink and illustrations sit above the book model in the orthographic view.
+            pose.pushPose();
+            pose.translate(0, 0.3, 0);
+            try {
+                super.drawPages(openBook, pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                        true, ItemDisplayContext.NONE, 0);
+            } catch (CommandSyntaxException error) {
+                if (!loggedError) {
+                    LogUtils.getLogger().warn("Could not draw the Hexerei guide page", error);
+                    loggedError = true;
+                }
+            } finally {
+                buffers.endBatch();
+                pose.popPose();
+                openBook = null;
+            }
+        }
     }
 
     @Override
