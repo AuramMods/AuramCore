@@ -7,6 +7,7 @@ import com.mojang.logging.LogUtils;
 import com.mojang.math.Axis;
 import net.joefoxe.hexerei.data.books.BookEntries;
 import net.joefoxe.hexerei.data.books.BookManager;
+import net.joefoxe.hexerei.data.books.BookPage;
 import net.joefoxe.hexerei.data.books.HexereiBookItem;
 import net.joefoxe.hexerei.item.custom.HexereiBookItemRenderer;
 import net.joefoxe.hexerei.tileentity.BookOfShadowsAltarTile;
@@ -139,6 +140,15 @@ final class HexereiBookScreen extends Screen {
         public void drawPages(BookOfShadowsAltarTile tile, PoseStack pose, MultiBufferSource buffers,
                               int light, int overlay, boolean isItem, ItemDisplayContext context, float partialTick) {
             openBook = tile;
+        }
+
+        @Override
+        public void drawPage(BookPage page, BookOfShadowsAltarTile tile, PoseStack pose, MultiBufferSource buffers,
+                             int light, int overlay, PageOn side, boolean isItem, ItemDisplayContext context,
+                             int pageNumber) throws CommandSyntaxException {
+            if (side == PageOn.LEFT_PAGE || side == PageOn.RIGHT_PAGE) {
+                super.drawPage(page, tile, pose, buffers, light, overlay, side, isItem, context, pageNumber);
+            }
         }
 
         void renderBook(ItemStack book, PoseStack pose, MultiBufferSource.BufferSource buffers) {
