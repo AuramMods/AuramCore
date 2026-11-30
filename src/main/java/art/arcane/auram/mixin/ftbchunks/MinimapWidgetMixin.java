@@ -49,6 +49,7 @@ abstract class MinimapWidgetMixin {
     @WrapMethod(method = "renderHud")
     private void auram$renderHud(GuiGraphics graphics, float tickDelta, Operation<Void> render) {
         ClientLevel level = Minecraft.getInstance().level;
+        if (art.arcane.auram.origin.ZeroDimension.contains(level)) return;
         if (level != auram$level.get()) {
             auram$level = new WeakReference<>(level);
             auram$widget.invalidate();

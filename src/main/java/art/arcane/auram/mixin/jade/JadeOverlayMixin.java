@@ -15,6 +15,7 @@ abstract class JadeOverlayMixin {
     @Inject(method = {"shouldShow()Z", "shouldShowImmediately(Lsnownee/jade/overlay/TooltipRenderer;)Z"},
             at = @At("HEAD"), cancellable = true, require = 2)
     private static void auram$requireJadeInsight(CallbackInfoReturnable<Boolean> callback) {
-        if (!InsightVisibility.permits(InsightRanks.JADE)) callback.setReturnValue(false);
+        if (art.arcane.auram.origin.ZeroDimension.contains(net.minecraft.client.Minecraft.getInstance().level)
+                || !InsightVisibility.permits(InsightRanks.JADE)) callback.setReturnValue(false);
     }
 }

@@ -291,6 +291,11 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.adapt.AdaptXpProgressMixin",
                     "art.arcane.auram.mixin.skillassign.AdaptSkillUnlockXpMixin" -> "art.arcane.adapt.engine.world.PlayerSkillLine";
             case "art.arcane.auram.mixin.adapt.AdaptXpTickerProgressMixin" -> "art.arcane.adapt.engine.notification.Notifier";
+            case "art.arcane.auram.mixin.origin.ZeroAdaptTickMixin" -> "art.arcane.adapt.engine.world.AdaptPlayer";
+            case "art.arcane.auram.mixin.origin.ZeroAdaptAbilityMixin" -> "art.arcane.adapt.engine.ability.internal.AbilityUsePolicyGateway";
+            case "art.arcane.auram.mixin.origin.ZeroAdaptXpMixin" -> "art.arcane.adapt.engine.xp.XP";
+            case "art.arcane.auram.mixin.origin.ZeroVoxyGenerationMixin" -> "me.cortex.voxy.server.ServerLodGenerator";
+            case "art.arcane.auram.mixin.origin.ZeroVoxyRenderMixin" -> "me.cortex.voxy.client.config.VoxyConfig";
             case "art.arcane.auram.mixin.jade.JadeOverlayMixin" -> "snownee.jade.overlay.OverlayRenderer";
             case "art.arcane.auram.mixin.insight.JadeEntityTooltipMixin" -> "snownee.jade.impl.EntityAccessorClientHandler";
             case "art.arcane.auram.mixin.insight.NeatHealthBarMixin" -> "vazkii.neat.HealthBarRenderer";

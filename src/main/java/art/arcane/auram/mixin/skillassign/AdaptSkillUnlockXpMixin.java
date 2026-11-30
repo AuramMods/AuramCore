@@ -5,6 +5,7 @@ import art.arcane.adapt.engine.player.ProgressEvents;
 import art.arcane.adapt.engine.world.PlayerSkillLine;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.auram.compat.adapt.AuramSkills;
+import art.arcane.auram.compat.adapt.ZeroAdapt;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,6 +18,7 @@ abstract class AdaptSkillUnlockXpMixin {
                     + "Ljava/lang/String;DLjava/lang/String;Lart/arcane/adapt/api/xp/XpAward$Kind;)D"))
     private double auram$unlockBeforeCreditingXp(PlayerRef player, String line, double amount, String source,
                                                 XpAward.Kind kind, Operation<Double> awardEvent) {
+        if (ZeroAdapt.suspended(player)) return 0D;
         double credited = awardEvent.call(player, line, amount, source, kind);
         if (Double.isFinite(credited) && credited > 0D && !AuramSkills.unlockForXp(player, ProgressEvents.lineSkill(line))) {
             return 0D;

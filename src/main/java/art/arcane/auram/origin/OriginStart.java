@@ -1,0 +1,276 @@
+package art.arcane.auram.origin;
+
+import art.arcane.auram.Auram;
+import art.arcane.auram.books.BookLibraryNetwork;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityTravelToDimensionEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.concurrent.TimeUnit;
+
+@Mod.EventBusSubscriber(modid = Auram.MODID)
+public final class OriginStart {
+    public static final int HOLD_MILLIS = 1500;
+    private static final int SPAWN_RADIUS = 1;
+    private static final int SPAWN_TIMEOUT_TICKS = 1200;
+    private static final long HOLD_NANOS = TimeUnit.MILLISECONDS.toNanos(HOLD_MILLIS);
+    private static final long HOLD_EXPIRY_NANOS = TimeUnit.SECONDS.toNanos(30);
+    private static final String RETURN = "Return";
+    private static final String WAITING = "Waiting";
+    private static final TicketType<UUID> SPAWN_TICKET =
+            TicketType.create("auram_origin_spawn", Comparator.<UUID>naturalOrder());
+    private static final Map<ServerPlayer, Hold> HOLDS = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Departure> DEPARTURES = new WeakHashMap<>();
+    private static final Set<ServerPlayer> LEAVING = Collections.newSetFromMap(new WeakHashMap<>());
+
+    private record Hold(ResourceLocation id, long startedAt) {}
+    private record Departure(OriginDefinition origin, ServerLevel level, BlockPos spawn, ChunkPos chunk, int deadline) {}
+
+    private OriginStart() {}
+
+    public static void markFirstJoin(ServerPlayer player) {
+        CompoundTag profile = OriginApi.profile(player);
+        profile.putBoolean(WAITING, true);
+        OriginApi.save(player, profile);
+    }
+
+    public static ResourceKey<Level> loginDestination(ServerPlayer player, Connection connection, ResourceKey<Level> saved) {
+        if (OriginApi.currentOrigin(player).isEmpty() && OriginApi.profile(player).getBoolean(WAITING)
+                && OriginNetwork.available(connection) && player.server.getLevel(ZeroDimension.KEY) != null) {
+            return ZeroDimension.KEY;
+        }
+        return saved;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    static void login(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (ZeroDimension.contains(player.level())) {
+            if (OriginApi.currentOrigin(player).isPresent()) recover(player);
+            else keepInZero(player);
+        } else if (loginDestination(player, player.connection.connection, player.level().dimension()).equals(ZeroDimension.KEY)) {
+            ServerLevel zero = player.server.getLevel(ZeroDimension.KEY);
+            if (zero != null) player.teleportTo(zero, ZeroDimension.START.x, ZeroDimension.START.y,
+                    ZeroDimension.START.z, player.getYRot(), player.getXRot());
+        }
+        OriginNetwork.sync(player);
+    }
+
+    @SubscribeEvent
+    static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) clear(player);
+    }
+
+    @SubscribeEvent
+    static void respawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) OriginNetwork.sync(player);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (ZeroDimension.KEY.equals(event.getTo()) && OriginApi.currentOrigin(player).isEmpty()) keepInZero(player);
+        if (ZeroDimension.KEY.equals(event.getFrom())) clear(player);
+        OriginNetwork.sync(player);
+    }
+
+    @SubscribeEvent
+    static void travel(EntityTravelToDimensionEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (!permitTravel(player, event.getDimension())) event.setCanceled(true);
+    }
+
+    public static boolean permitTravel(ServerPlayer player, ResourceKey<Level> destination) {
+        if (ZeroDimension.KEY.equals(destination)) {
+            if (OriginApi.currentOrigin(player).isPresent()) return false;
+            rememberReturnPoint(player);
+            return true;
+        }
+        return !ZeroDimension.contains(player.level()) || OriginApi.currentOrigin(player).isPresent()
+                || LEAVING.contains(player);
+    }
+
+    public static void rememberReturnPoint(ServerPlayer player) {
+        if (ZeroDimension.contains(player.level())) return;
+        CompoundTag point = new CompoundTag();
+        point.putString("Level", player.level().dimension().location().toString());
+        point.putDouble("X", player.getX());
+        point.putDouble("Y", player.getY());
+        point.putDouble("Z", player.getZ());
+        point.putFloat("Yaw", player.getYRot());
+        point.putFloat("Pitch", player.getXRot());
+        point.putInt("Mode", player.gameMode.getGameModeForPlayer().getId());
+        CompoundTag profile = OriginApi.profile(player);
+        profile.put(RETURN, point);
+        OriginApi.save(player, profile);
+    }
+
+    @SubscribeEvent
+    static void tick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
+                || !ZeroDimension.contains(player.level())) return;
+        if (OriginApi.currentOrigin(player).isPresent()) {
+            recover(player);
+            return;
+        }
+        keepInZero(player);
+        Departure departure = DEPARTURES.get(player);
+        if (departure != null) finishWhenReady(player, departure);
+    }
+
+    private static void keepInZero(ServerPlayer player) {
+        if (!player.isSpectator()) player.setGameMode(GameType.SPECTATOR);
+        if (player.getCamera() != player) player.setCamera(player);
+        if (!player.position().equals(ZeroDimension.START)) {
+            player.connection.teleport(ZeroDimension.START.x, ZeroDimension.START.y, ZeroDimension.START.z,
+                    player.getYRot(), player.getXRot());
+        }
+        player.setDeltaMovement(Vec3.ZERO);
+    }
+
+    static OriginNetwork.Status status(ServerPlayer player) {
+        return DEPARTURES.containsKey(player) ? OriginNetwork.Status.PREPARING : OriginNetwork.Status.READY;
+    }
+
+    static void choose(ServerPlayer player, OriginNetwork.Action action, ResourceLocation id) {
+        if (!ZeroDimension.contains(player.level()) || OriginApi.currentOrigin(player).isPresent()
+                || DEPARTURES.containsKey(player)) return;
+        switch (action) {
+            case BEGIN -> {
+                if (OriginApi.definition(id).isPresent()) {
+                    HOLDS.put(player, new Hold(id, System.nanoTime()));
+                    OriginNetwork.sync(player, OriginNetwork.Status.HOLDING);
+                }
+            }
+            case CANCEL -> {
+                Hold hold = HOLDS.get(player);
+                if (hold != null && hold.id().equals(id)) HOLDS.remove(player);
+            }
+            case CONFIRM -> confirm(player, id);
+        }
+    }
+
+    private static void confirm(ServerPlayer player, ResourceLocation id) {
+        Hold hold = HOLDS.remove(player);
+        long elapsed = hold == null ? -1 : System.nanoTime() - hold.startedAt();
+        OriginDefinition origin = OriginApi.definition(id).orElse(null);
+        if (hold == null || !hold.id().equals(id) || origin == null
+                || elapsed < HOLD_NANOS || elapsed > HOLD_EXPIRY_NANOS) {
+            OriginNetwork.sync(player, OriginNetwork.Status.TRY_AGAIN);
+            return;
+        }
+        ServerLevel level = player.server.overworld();
+        BlockPos spawn = level.getSharedSpawnPos();
+        ChunkPos chunk = new ChunkPos(spawn);
+        var departure = new Departure(origin, level, spawn, chunk, player.server.getTickCount() + SPAWN_TIMEOUT_TICKS);
+        level.getChunkSource().addRegionTicket(SPAWN_TICKET, chunk, SPAWN_RADIUS, player.getUUID());
+        DEPARTURES.put(player, departure);
+        OriginNetwork.sync(player, OriginNetwork.Status.PREPARING);
+    }
+
+    private static void finishWhenReady(ServerPlayer player, Departure departure) {
+        if (player.server.getTickCount() - departure.deadline() >= 0) {
+            clear(player);
+            OriginNetwork.sync(player, OriginNetwork.Status.TRY_AGAIN);
+            return;
+        }
+        var chunks = departure.level().getChunkSource();
+        for (int dx = -SPAWN_RADIUS; dx <= SPAWN_RADIUS; dx++) {
+            for (int dz = -SPAWN_RADIUS; dz <= SPAWN_RADIUS; dz++) {
+                if (chunks.getChunkNow(departure.chunk().x + dx, departure.chunk().z + dz) == null) return;
+            }
+        }
+
+        BlockPos spawn = departure.spawn();
+        GameType mode = returnMode(player, OriginApi.profile(player).getCompound(RETURN));
+        LEAVING.add(player);
+        try {
+            player.teleportTo(departure.level(), spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5,
+                    departure.level().getSharedSpawnAngle(), 0);
+        } finally {
+            LEAVING.remove(player);
+            clear(player);
+        }
+        if (player.level() != departure.level()) {
+            OriginNetwork.sync(player, OriginNetwork.Status.TRY_AGAIN);
+            return;
+        }
+
+        OriginDefinition origin = departure.origin();
+        CompoundTag profile = OriginApi.profile(player);
+        profile.remove(WAITING);
+        OriginApi.save(player, profile);
+        OriginApi.select(player, origin.id());
+        player.setGameMode(mode);
+        rememberReturnPoint(player);
+        var health = player.getAttribute(Attributes.MAX_HEALTH);
+        if (health != null) {
+            health.setBaseValue(origin.startingMaxHealth());
+            player.setHealth(player.getMaxHealth());
+        }
+        origin.equipment().forEach((slot, stack) -> {
+            give(player, player.getItemBySlot(slot));
+            player.setItemSlot(slot, stack);
+        });
+        origin.items().forEach(stack -> give(player, stack));
+        origin.books().forEach(stack -> BookLibraryNetwork.captureInventoryBook(player, stack));
+        OriginNetwork.sync(player);
+        MinecraftForge.EVENT_BUS.post(new OriginSelectedEvent(player, origin));
+    }
+
+    private static void give(ServerPlayer player, net.minecraft.world.item.ItemStack stack) {
+        if (!stack.isEmpty()) player.getInventory().placeItemBackInInventory(stack.copy());
+    }
+
+    private static void recover(ServerPlayer player) {
+        CompoundTag point = OriginApi.profile(player).getCompound(RETURN);
+        ResourceLocation levelId = ResourceLocation.tryParse(point.getString("Level"));
+        ServerLevel level = levelId == null ? null : player.server.getLevel(ResourceKey.create(Registries.DIMENSION, levelId));
+        if (level == null || ZeroDimension.contains(level)) {
+            level = player.server.overworld();
+            BlockPos spawn = level.getSharedSpawnPos();
+            player.teleportTo(level, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5,
+                    level.getSharedSpawnAngle(), 0);
+        } else {
+            player.teleportTo(level, point.getDouble("X"), point.getDouble("Y"), point.getDouble("Z"),
+                    point.getFloat("Yaw"), point.getFloat("Pitch"));
+        }
+        if (!ZeroDimension.contains(player.level())) player.setGameMode(returnMode(player, point));
+    }
+
+    private static GameType returnMode(ServerPlayer player, CompoundTag point) {
+        var type = point.contains("Mode") ? GameType.byId(point.getInt("Mode")) : player.server.getDefaultGameType();
+        return type == GameType.SPECTATOR ? player.server.getDefaultGameType() : type;
+    }
+
+    private static void clear(ServerPlayer player) {
+        HOLDS.remove(player);
+        Departure departure = DEPARTURES.remove(player);
+        if (departure != null) departure.level().getChunkSource().removeRegionTicket(
+                SPAWN_TICKET, departure.chunk(), SPAWN_RADIUS, player.getUUID());
+    }
+}

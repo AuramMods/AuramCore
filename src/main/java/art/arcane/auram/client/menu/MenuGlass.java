@@ -41,6 +41,15 @@ public final class MenuGlass {
         drawFrame(graphics, strip.texture(), width, barHeight, 1, 1.0F - (float) barPixels / sourceHeight, 1, 1);
     }
 
+    void drawWhole(Minecraft client, GuiGraphics graphics, int width, int height) {
+        var main = client.getMainRenderTarget();
+        if (shader == null || main.viewWidth <= 0 || main.viewHeight <= 0) return;
+        graphics.flush();
+        strip.capture(client, main.viewWidth, 0, main.viewHeight,
+                Math.max(1, main.viewWidth / 8), Math.max(1, main.viewHeight / 8));
+        drawFrame(graphics, strip.texture(), width, height, 1, 0, 0.45F, 1);
+    }
+
     void drawRail(Minecraft client, GuiGraphics graphics, int width, int height, int top, int railWidth, int expandedWidth) {
         var main = client.getMainRenderTarget();
         int sourceTop = Math.round((float) main.viewHeight * top / height);

@@ -277,5 +277,11 @@
   "auram.creationist.commissioned": "Machine commissioned for Creationist work",
   "auram.industrialist.commissioned": "Machine commissioned for Industrialist work",
   "auram.quest.apotheology.discovery": "Hold the Chronicle of Shadows or begin Apotheosis work",
-  "auram.quest.apotheology.milestone": "Complete the Chronicle work described below"
+  "auram.quest.apotheology.milestone": "Complete the Chronicle work described below",
+  "gui.auram.origin.new_beginning": "New Beginning",
+  "gui.auram.origin.kitchen_sink": "Kitchen Sink",
+  "gui.auram.origin.hold": "Hold to choose",
+  "gui.auram.origin.preparing": "Preparing the overworld…",
+  "gui.auram.origin.try_again": "Couldn’t prepare your start. Hold an origin to try again.",
+  "gui.auram.origin.look": "Right-drag to look around"
 }

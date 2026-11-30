@@ -1,6 +1,7 @@
 package art.arcane.auram.client.menu;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.origin.ZeroDimension;
 import art.arcane.auram.books.BookNetwork;
 import art.arcane.auram.books.BookLibraryNetwork;
 import art.arcane.auram.client.adapt.AdaptBookViewport;
@@ -105,7 +106,7 @@ public final class AuramMenu {
         return null;
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void opening(ScreenEvent.Opening event) {
         if (openingNativeBook) {
             nativeBookScreen = event.getNewScreen();
@@ -116,6 +117,13 @@ public final class AuramMenu {
         if (MenuIntegrations.loaded(Tab.SOCIAL) && FtbSocialMenu.ignoreDelayedOpen(client, event.getNewScreen())) {
             event.setCanceled(true);
             return;
+        }
+        if (ZeroDimension.contains(client.level)) {
+            Tab requested = tab(event.getNewScreen());
+            if (requested != null && requested != Tab.SYSTEM) {
+                event.setCanceled(true);
+                return;
+            }
         }
         if (event.getNewScreen() != null && event.getNewScreen().getClass() == AdvancementsScreen.class
                 && client.player != null && client.level != null) {
@@ -177,6 +185,7 @@ public final class AuramMenu {
     }
 
     private static boolean available(Minecraft client, Tab tab) {
+        if (ZeroDimension.contains(client.level)) return tab == Tab.SYSTEM;
         if (!MenuIntegrations.loaded(tab)) return false;
         return switch (tab) {
             case MAP -> FtbMapMenu.available(client.player);
@@ -203,7 +212,7 @@ public final class AuramMenu {
             fadeStart = lastTab != null ? now : 0;
             lastTab = currentTab;
         }
-        backdrop.prepare(client, available(client, Tab.MAP), centerX, centerZ,
+        backdrop.prepare(client, !ZeroDimension.contains(client.level) && available(client, Tab.MAP), centerX, centerZ,
                 event.getScreen().width, event.getScreen().height, now);
         motion.captureOpening(client, event.getGuiGraphics(), now);
         if (currentTab == Tab.JOURNAL) {
@@ -227,7 +236,9 @@ public final class AuramMenu {
     public static void background(ScreenEvent.BackgroundRendered event) {
         if (!active(event.getScreen())) return;
         var currentTab = tab(event.getScreen());
-        if (currentTab == Tab.SYSTEM || currentTab == Tab.SKILLS || currentTab == Tab.BOOKS) {
+        if (currentTab == Tab.SYSTEM && ZeroDimension.contains(Minecraft.getInstance().level)) {
+            OriginClient.drawUnderMenu(event.getGuiGraphics(), event.getScreen().width, event.getScreen().height);
+        } else if (currentTab == Tab.SYSTEM || currentTab == Tab.SKILLS || currentTab == Tab.BOOKS) {
             backdrop.render(event.getGuiGraphics(), event.getScreen().width, event.getScreen().height, 1.0F);
             if (currentTab == Tab.BOOKS) MenuBackdrop.shadeCanvas(event.getGuiGraphics(), event.getScreen().width);
         }
