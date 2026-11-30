@@ -2,6 +2,8 @@ package art.arcane.auram.mixin.tweak;
 
 import art.arcane.auram.client.launch.LaunchProgress;
 import net.minecraft.client.Minecraft;
+import net.minecraft.server.packs.repository.PackRepository;
+import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import net.minecraftforge.client.loading.ClientModLoader;
 import net.minecraftforge.fml.LoadingFailedException;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,7 +18,8 @@ abstract class ForgeLaunchFinishedMixin {
     @Shadow private static LoadingFailedException error;
 
     @Inject(method = "begin", at = @At("HEAD"))
-    private static void auram$ensureLaunchCollection(Minecraft client, CallbackInfo ci) {
+    private static void auram$ensureLaunchCollection(Minecraft client, PackRepository packs,
+                                                     ReloadableResourceManager resources, CallbackInfo ci) {
         LaunchProgress.start(client.gameDirectory.toPath());
     }
 
