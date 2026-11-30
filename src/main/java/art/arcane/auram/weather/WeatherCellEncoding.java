@@ -8,12 +8,16 @@ public final class WeatherCellEncoding {
     private WeatherCellEncoding() {}
 
     static int encode(WeatherSimulation.Cell cell) {
+        return cell == null ? 0 : encode(cell, Math.max(cell.precipitation(), cell.haboob()));
+    }
+
+    static int encode(WeatherSimulation.Cell cell, float weatherStrength) {
         if (cell == null) {
             return 0;
         }
         var sample = cell.sample();
         return VALID | (cell.snow() ? SNOW : 0)
-                | (packedUnit(Math.max(cell.precipitation(), cell.haboob())) << 24)
+                | (packedUnit(weatherStrength) << 24)
                 | (packedUnit(sample.humidity()) << 18)
                 | (packedUnit(sample.pressure()) << 12)
                 | (packedWind(sample.windZ()) << 6)

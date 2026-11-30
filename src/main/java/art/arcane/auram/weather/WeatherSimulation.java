@@ -2,6 +2,7 @@ package art.arcane.auram.weather;
 
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.slf4j.Logger;
 
@@ -138,6 +139,11 @@ final class WeatherSimulation implements AutoCloseable {
 
     Cell cell(int chunkX, int chunkZ) {
         return visible.get(WeatherSweep.key(chunkX, chunkZ));
+    }
+
+    // A published map is never modified by the weather worker.
+    Long2ObjectMap<Cell> snapshot() {
+        return visible;
     }
 
     float windPower(int chunkX, int chunkZ, long gameTime, WeatherSpeed speed) {

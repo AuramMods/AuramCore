@@ -18,6 +18,7 @@ final class WeatherStreaming {
     private static final int MAX_TILES_EXAMINED = 8;
     private static final int MAX_TILES_SENT = 3;
     private final java.util.Map<UUID, View> views = new java.util.HashMap<>();
+    private final HaboobFront haboobFront = new HaboobFront();
 
     private static final class View {
         private WeatherNetwork.Window window;
@@ -78,12 +79,14 @@ final class WeatherStreaming {
         views.clear();
     }
 
-    private static void sendTiles(ServerPlayer player, WeatherSimulation simulation, View view) {
+    private void sendTiles(ServerPlayer player, WeatherSimulation simulation, View view) {
         int sent = 0;
         int count = Math.min(MAX_TILES_EXAMINED, view.tiles.length);
         var flux = simulation.fluxSnapshot();
+        var snapshot = simulation.snapshot();
         boolean hasFlux = !flux.isEmpty();
         boolean fluxOnly = view.window.fluxOnly();
+        boolean atum = view.window.atum();
         if (fluxOnly && !hasFlux && view.delivered.isEmpty()) return;
         int[] cells = new int[WeatherNetwork.TILE_CELLS];
         for (int examined = 0; examined < count && sent < MAX_TILES_SENT; examined++) {
@@ -91,19 +94,23 @@ final class WeatherStreaming {
             view.cursor = (view.cursor + 1) % view.tiles.length;
             int tileX = WeatherSweep.x(key);
             int tileZ = WeatherSweep.z(key);
+            int minX = tileX * SIZE;
+            int minZ = tileZ * SIZE;
+            if (atum) haboobFront.prepare(snapshot, minX, minZ);
             boolean any = false;
             byte[] fluxCells = null;
             for (int z = 0; z < SIZE; z++) {
                 for (int x = 0; x < SIZE; x++) {
-                    int chunkX = tileX * SIZE + x;
-                    int chunkZ = tileZ * SIZE + z;
+                    long chunk = WeatherSweep.key(minX + x, minZ + z);
                     if (!fluxOnly) {
-                        int value = WeatherCellEncoding.encode(simulation.cell(chunkX, chunkZ));
+                        var cell = snapshot.get(chunk);
+                        int value = atum && cell != null ? WeatherCellEncoding.encode(cell, haboobFront.strength(x, z))
+                                : WeatherCellEncoding.encode(cell);
                         cells[z * SIZE + x] = value;
                         any |= value != 0;
                     }
                     if (hasFlux) {
-                        int intensity = Math.round(255f * flux.get(WeatherSweep.key(chunkX, chunkZ)));
+                        int intensity = Math.round(255f * flux.get(chunk));
                         if (intensity > 0) {
                             if (fluxCells == null) fluxCells = new byte[WeatherNetwork.TILE_CELLS];
                             fluxCells[z * SIZE + x] = (byte) intensity;
