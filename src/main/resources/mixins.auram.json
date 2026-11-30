@@ -258,6 +258,7 @@
     "createaddition.AlternatorBalanceMixin",
     "createnewage.GeneratorCoilOutputMixin",
     "adapt.DiscoveryInsightMixin",
+    "adapt.AdaptFoodSaturationMixin",
     "adapt.AdaptConfigHotloadMixin",
     "adapt.AdaptHotloadWritesMixin",
     "adapt.AdaptLanguageHotloadMixin",
