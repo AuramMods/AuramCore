@@ -124,7 +124,8 @@ final class BookLibrary extends SavedData {
     }
 
     private static ItemStack read(CompoundTag books, String key) {
-        var stack = ItemStack.of(books.getCompound(key).getCompound("book"));
+        // ItemStack.of retains the supplied item tag. Readers and previews get independent copies.
+        var stack = ItemStack.of(books.getCompound(key).getCompound("book").copy());
         return readable(stack) ? stack : ItemStack.EMPTY;
     }
 
