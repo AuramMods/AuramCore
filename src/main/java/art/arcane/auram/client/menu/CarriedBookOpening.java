@@ -9,6 +9,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraftforge.common.ForgeHooks;
+import net.minecraftforge.fml.ModList;
 
 final class CarriedBookOpening {
     private static long nextToken;
@@ -57,7 +58,9 @@ final class CarriedBookOpening {
             if (stack.isEmpty()) return;
             AuramMenu.openNativeBook(() -> BookHand.with(request.player(), stack, hand -> {
                 if (ForgeHooks.onItemRightClick(request.player(), InteractionHand.MAIN_HAND) == null) {
-                    BookNetwork.use(request.player(), hand);
+                    if (!ModList.get().isLoaded("hexerei") || !HexereiBookScreen.open(client, hand.stack())) {
+                        BookNetwork.use(request.player(), hand);
+                    }
                 }
                 return null;
             }));
