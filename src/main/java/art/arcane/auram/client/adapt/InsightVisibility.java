@@ -19,6 +19,7 @@ public final class InsightVisibility {
     private static PlayerView lastPlayer;
     private static CatalogView lastCatalog;
     private static int lastRank;
+    private static boolean lastFullDetails;
     private static Set<InsightKind> lastTargets = Set.of();
 
     private InsightVisibility() {}
@@ -46,6 +47,7 @@ public final class InsightVisibility {
             lastCatalog = catalog;
             lastRank = rank(player, catalog);
             lastTargets = targets(player);
+            lastFullDetails = fullDetails(player);
         }
         return lastRank;
     }
@@ -53,6 +55,19 @@ public final class InsightVisibility {
     public static Set<InsightKind> targets() {
         rank();
         return lastTargets;
+    }
+
+    public static boolean fullDetails() {
+        rank();
+        return lastFullDetails;
+    }
+
+    private static boolean fullDetails(PlayerView player) {
+        return player != null && player.preferences().stream().noneMatch(preference -> {
+            var key = preference.key();
+            return key.owner() == PreferenceOwner.ADAPTATION && key.ownerId().equals(InsightRanks.INSIGHT)
+                    && key.preferenceId().equals("full-details") && preference.value().equals("OFF");
+        });
     }
 
     static Set<InsightKind> targets(PlayerView player) {
