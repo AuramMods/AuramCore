@@ -1,4 +1,7 @@
 {
+  "auram.quest.adventuring.discovery": "Open the Terramity Guidebook or begin an expedition",
+  "auram.quest.adventuring.gear": "Obtain or craft %s",
+  "auram.quest.adventuring.milestone": "Complete the Terramity fieldwork described below",
   "auram.quest.extremism.discovery": "Hold The Extreme Book or begin Extreme Reactors work",
   "auram.quest.extremism.milestone": "Complete the workshop operation described below",
   "auram.quest.extremism.gear": "Acquire %s",
