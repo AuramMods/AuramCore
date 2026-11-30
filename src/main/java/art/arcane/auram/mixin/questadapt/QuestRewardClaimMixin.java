@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.questadapt;
 
+import art.arcane.auram.compat.dimensions.DimensionProgress;
 import art.arcane.auram.compat.quests.AdaptQuestAutoClaim;
 import art.arcane.auram.compat.quests.AdaptQuestReward;
 import art.arcane.auram.compat.quests.PersonalQuestReward;
@@ -17,6 +18,12 @@ public abstract class QuestRewardClaimMixin {
             + "Ldev/ftb/mods/ftbquests/quest/reward/Reward;ZJ)V", at = @At("HEAD"), cancellable = true, require = 1)
     private void auram$keepUnavailableAdaptRewardUnclaimed(ServerPlayer player, Reward reward, boolean notify,
                                                             long time, CallbackInfo callback) {
+        var chapter = reward.getQuest() == null ? null : reward.getQuestChapter();
+        if (chapter != null && !DimensionProgress.permitsChapterReward(player, chapter.getFilename())) {
+            if (reward instanceof AdaptQuestReward adaptReward) AdaptQuestAutoClaim.defer(player, adaptReward);
+            callback.cancel();
+            return;
+        }
         if (!(reward instanceof PersonalQuestReward personal)) return;
         TeamData team = (TeamData) (Object) this;
         if (team.isRewardClaimed(player.getUUID(), reward) || personal.canClaim(player, notify)) return;

@@ -5,6 +5,7 @@ import art.arcane.adapt.api.xp.XpAward;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
+import art.arcane.auram.compat.dimensions.DimensionProgress;
 import dev.ftb.mods.ftblibrary.config.ConfigGroup;
 import dev.ftb.mods.ftblibrary.icon.Icon;
 import dev.ftb.mods.ftblibrary.icon.ItemIcon;
@@ -125,7 +126,7 @@ public abstract class AdaptQuestReward extends Reward implements PersonalQuestRe
         if (amount <= 0 || (kind() != Kind.POWER && target == null)) {
             return unavailable(player, notify, "auram.quest.adapt.invalid_reward");
         }
-        if (kind() == Kind.KNOWLEDGE && !AuramSkills.permits(profile, target)) {
+        if (kind() != Kind.POWER && !canReceiveSkillReward(player, profile, target)) {
             return unavailable(player, notify, "auram.quest.adapt.unassigned");
         }
         return true;
@@ -141,7 +142,7 @@ public abstract class AdaptQuestReward extends Reward implements PersonalQuestRe
         Kind kind = kind();
         if (kind != Kind.POWER) {
             Id target = skillId(profile);
-            if (target == null || (kind == Kind.KNOWLEDGE && !AuramSkills.permits(profile, target))) return;
+            if (target == null || !canReceiveSkillReward(player, profile, target)) return;
             var line = profile.skill(target);
             if (kind == Kind.XP) line.award(XpAward.of(amount).from("quest:" + Long.toUnsignedString(id, 16)));
             else line.addKnowledge(amount);
@@ -150,6 +151,11 @@ public abstract class AdaptQuestReward extends Reward implements PersonalQuestRe
         rewards.record(id, kind == Kind.POWER ? amount : 0);
         profile.requestSave();
         if (notify && kind == Kind.POWER) player.sendSystemMessage(getAltTitle());
+    }
+
+    private boolean canReceiveSkillReward(ServerPlayer player, PlayerProfile profile, Id target) {
+        return DimensionProgress.permitsSkillReward(player, target)
+                && (kind() == Kind.XP || AuramSkills.permits(profile, target));
     }
 
     @Override

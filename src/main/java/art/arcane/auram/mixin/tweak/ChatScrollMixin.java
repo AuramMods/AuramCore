@@ -3,6 +3,7 @@ package art.arcane.auram.mixin.tweak;
 import art.arcane.auram.client.chat.CompactChatLine;
 import art.arcane.auram.client.chat.CompactChatMessage;
 import art.arcane.auram.client.scroll.SmoothScrolling;
+import art.arcane.auram.origin.ZeroDimension;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -10,6 +11,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.GuiMessage;
 import net.minecraft.client.GuiMessageTag;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.ChatComponent;
@@ -30,6 +32,7 @@ import java.util.List;
 
 @Mixin(ChatComponent.class)
 public abstract class ChatScrollMixin {
+    @Shadow @Final private Minecraft minecraft;
     @Shadow private int chatScrollbarPos;
     @Shadow @Final private List<GuiMessage.Line> trimmedMessages;
     @Shadow public abstract int getLinesPerPage();
@@ -47,6 +50,7 @@ public abstract class ChatScrollMixin {
 
     @WrapMethod(method = "render")
     private void auram$animateChat(GuiGraphics graphics, int tick, int mouseX, int mouseY, Operation<Void> render) {
+        if (ZeroDimension.contains(minecraft.level)) return;
         var settings = SmoothScrolling.settings();
         if (settings.chat() == 0 && settings.chatOpening() == 0 || trimmedMessages.isEmpty()) {
             auram$visibleHistory = chatScrollbarPos;
