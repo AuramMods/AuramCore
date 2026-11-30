@@ -3,6 +3,7 @@ package art.arcane.auram;
 import art.arcane.auram.books.BookNetwork;
 import art.arcane.auram.books.BookLibraryNetwork;
 import art.arcane.auram.origin.OriginNetwork;
+import art.arcane.auram.origin.OriginResetNetwork;
 import art.arcane.auram.commands.AuramCommands;
 import art.arcane.auram.compat.adapt.AdaptKnowledgeNetwork;
 import art.arcane.auram.compat.adapt.InsightFocusNetwork;
@@ -219,6 +220,7 @@ public class Auram {
         BookNetwork.register();
         BookLibraryNetwork.register();
         OriginNetwork.register();
+        OriginResetNetwork.register();
         DimensionJournalNetwork.register();
         AdaptKnowledgeNetwork.register();
         InsightFocusNetwork.register();

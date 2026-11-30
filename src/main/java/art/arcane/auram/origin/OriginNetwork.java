@@ -90,12 +90,13 @@ public final class OriginNetwork {
 
     static void sync(ServerPlayer player, Status status) {
         if (!OriginStart.isLocalOwner(player) && !available(player.connection.connection)) return;
+        boolean resetting = OriginReset.pending(player);
         var selected = OriginApi.currentOrigin(player).orElse(null);
-        List<Card> choices = selected == null && ZeroDimension.contains(player.level())
+        List<Card> choices = !resetting && selected == null && ZeroDimension.contains(player.level())
                 ? OriginApi.definitions().stream().limit(512)
                     .map(origin -> new Card(origin.id(), origin.nameKey(), origin.icon(), origin.color())).toList()
                 : List.of();
-        CHANNEL.sendTo(new State(selected, choices, status),
+        CHANNEL.sendTo(new State(selected, choices, resetting ? Status.PREPARING : status),
                 player.connection.connection, NetworkDirection.PLAY_TO_CLIENT);
     }
 

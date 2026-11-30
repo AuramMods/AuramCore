@@ -1,11 +1,13 @@
 package art.arcane.auram.books;
 
+import art.arcane.auram.origin.OriginReset;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -18,6 +20,7 @@ import java.util.UUID;
 
 /** World-owned records keyed by player UUID. No record participates in inventory or equipment. */
 final class BookLibrary extends SavedData {
+    private static final String SAVE_ID = "auram_book_library";
     private static final int MAX_BOOK_BYTES = 512 * 1024;
     private static final ResourceLocation PERITIA = new ResourceLocation("bloodmagic", "experiencebook");
     private static final ResourceLocation PATCHOULI_BOOK = new ResourceLocation("patchouli", "guide_book");
@@ -37,7 +40,7 @@ final class BookLibrary extends SavedData {
 
     static BookLibrary get(ServerPlayer player) {
         return player.server.overworld().getDataStorage()
-                .computeIfAbsent(tag -> new BookLibrary(tag.getCompound("players")), BookLibrary::new, "auram_book_library");
+                .computeIfAbsent(tag -> new BookLibrary(tag.getCompound("players")), BookLibrary::new, SAVE_ID);
     }
 
     @Override
@@ -47,7 +50,7 @@ final class BookLibrary extends SavedData {
     }
 
     void refresh(ServerPlayer player) {
-        if (player instanceof FakePlayer) return;
+        if (player instanceof FakePlayer || OriginReset.pending(player)) return;
         var books = books(player);
         boolean changed = capture(books, CarriedBooks.list(player));
         var missing = new ArrayList<JournalGuides.Guide>();
@@ -61,7 +64,7 @@ final class BookLibrary extends SavedData {
     }
 
     void capture(ServerPlayer player, ItemStack stack) {
-        if (player instanceof FakePlayer) return;
+        if (player instanceof FakePlayer || OriginReset.pending(player)) return;
         var books = books(player);
         if (capture(books, CarriedBooks.fromStack(stack))) changed(player, books);
     }
@@ -98,6 +101,13 @@ final class BookLibrary extends SavedData {
         players.put(player.getStringUUID(), books);
         revisions.merge(player.getUUID(), 1, Integer::sum);
         setDirty();
+    }
+
+    void reset(ServerPlayer player) {
+        players.remove(player.getStringUUID());
+        revisions.merge(player.getUUID(), 1, Integer::sum);
+        setDirty();
+        save(player.server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(SAVE_ID + ".dat").toFile());
     }
 
     int revision(ServerPlayer player) {

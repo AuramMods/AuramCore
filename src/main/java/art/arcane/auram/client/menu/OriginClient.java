@@ -43,6 +43,8 @@ public final class OriginClient {
         if (client.player != null) OriginNetwork.applySelection(client.player, received);
         state = received;
         if (panel != null) panel.stateChanged(received);
+        if (client.screen instanceof OriginScreen && received.status() == OriginNetwork.Status.PREPARING
+                && received.choices().isEmpty()) client.setScreen(null);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -69,7 +71,9 @@ public final class OriginClient {
             world = client.level;
             panel = new OriginScreen();
         }
-        if (client.screen == null && (state == null || state.selected() == null)) client.setScreen(panel);
+        if (client.screen == null && state != null && state.selected() == null && !state.choices().isEmpty()) {
+            client.setScreen(panel);
+        }
     }
 
     static void drawUnderMenu(GuiGraphics graphics, int width, int height) {

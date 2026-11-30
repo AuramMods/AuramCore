@@ -1,5 +1,6 @@
 package art.arcane.auram.commands;
 
+import art.arcane.auram.origin.OriginReset;
 import art.arcane.auram.quests.QuestWorkspace;
 import art.arcane.auram.recipes.RecipeAlterTask;
 import art.arcane.auram.recipes.RecipeWorkspace;
@@ -22,6 +23,7 @@ public class AuramCommands {
     @SubscribeEvent
     public void onCommandsRegister(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
+        OriginReset.register(dispatcher);
         dispatcher.register(Commands.literal("auram")
                 .then(Commands.literal("chaos")
                         .requires(source -> source.hasPermission(2))

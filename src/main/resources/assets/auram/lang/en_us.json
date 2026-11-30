@@ -288,5 +288,17 @@
   "gui.auram.origin.start": "Start",
   "gui.auram.origin.hold_to_start": "Hold to confirm",
   "gui.auram.origin.preparing": "Preparing spawn…",
-  "gui.auram.origin.try_again": "Couldn’t prepare spawn. Try again."
+  "gui.auram.origin.try_again": "Couldn’t prepare spawn. Try again.",
+  "gui.auram.origin.reset.title": "Reset your progress?",
+  "gui.auram.origin.reset.details": "%s requested a reset. This clears your items, skills, quests, books, and supported mod progress. You’ll return to Zero and leave any shared quest party.",
+  "gui.auram.origin.reset.hold": "Hold to reset",
+  "gui.auram.origin.reset.failed": "Reset interrupted",
+  "gui.auram.origin.reset.failed_detail": "The reset could not finish. Contact a server operator or reconnect to resume a reset that already started.",
+  "command.auram.origin.reset.alive": "Select a living, connected player.",
+  "command.auram.origin.reset.client": "That player needs an Auram client that supports this command.",
+  "command.auram.origin.reset.no_zero": "The Zero dimension is unavailable.",
+  "command.auram.origin.reset.busy": "A reset is already in progress for that player.",
+  "command.auram.origin.reset.requested": "Sent a reset confirmation to %s.",
+  "command.auram.origin.reset.finished": "Reset the progress of %s.",
+  "command.auram.origin.reset.failed": "The reset could not finish. See the server log."
 }

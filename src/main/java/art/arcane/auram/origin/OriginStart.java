@@ -78,7 +78,7 @@ public final class OriginStart {
     }
 
     public static ResourceKey<Level> loginDestination(ServerPlayer player, Connection connection, ResourceKey<Level> saved) {
-        if (OriginApi.currentOrigin(player).isEmpty() && OriginApi.profile(player).getBoolean(WAITING)
+        if ((OriginReset.pending(player) || OriginApi.currentOrigin(player).isEmpty() && OriginApi.profile(player).getBoolean(WAITING))
                 && (isLocalOwner(player) || OriginNetwork.available(connection))
                 && player.server.getLevel(ZeroDimension.key()) != null) {
             return ZeroDimension.key();
@@ -89,6 +89,10 @@ public final class OriginStart {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (OriginReset.pending(player)) {
+            OriginReset.resume(player);
+            return;
+        }
         if (ZeroDimension.contains(player.level())) {
             if (OriginApi.currentOrigin(player).isPresent()) recover(player);
             else keepInZero(player);
@@ -112,7 +116,7 @@ public final class OriginStart {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || OriginReset.pending(player)) return;
         if (ZeroDimension.key().equals(event.getTo()) && OriginApi.currentOrigin(player).isEmpty()) keepInZero(player);
         if (ZeroDimension.key().equals(event.getFrom())) clear(player);
         OriginNetwork.sync(player);
@@ -125,6 +129,7 @@ public final class OriginStart {
     }
 
     public static boolean permitTravel(ServerPlayer player, ResourceKey<Level> destination) {
+        if (OriginReset.pending(player)) return ZeroDimension.key().equals(destination);
         if (ZeroDimension.key().equals(destination)) {
             if (OriginApi.currentOrigin(player).isPresent()) return false;
             rememberReturnPoint(player);
@@ -135,7 +140,7 @@ public final class OriginStart {
     }
 
     public static void rememberReturnPoint(ServerPlayer player) {
-        if (ZeroDimension.contains(player.level())) return;
+        if (ZeroDimension.contains(player.level()) || OriginReset.pending(player)) return;
         CompoundTag point = new CompoundTag();
         point.putString("Level", player.level().dimension().location().toString());
         point.putDouble("X", player.getX());
@@ -153,6 +158,10 @@ public final class OriginStart {
     public static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
                 || !ZeroDimension.contains(player.level())) return;
+        if (OriginReset.pending(player)) {
+            keepInZero(player);
+            return;
+        }
         if (OriginApi.currentOrigin(player).isPresent()) {
             recover(player);
             return;
@@ -177,8 +186,8 @@ public final class OriginStart {
     }
 
     static void choose(ServerPlayer player, OriginNetwork.Action action, ResourceLocation id) {
-        if (!ZeroDimension.contains(player.level()) || OriginApi.currentOrigin(player).isPresent()
-                || DEPARTURES.containsKey(player)) return;
+        if (!ZeroDimension.contains(player.level()) || OriginReset.pending(player)
+                || OriginApi.currentOrigin(player).isPresent() || DEPARTURES.containsKey(player)) return;
         switch (action) {
             case BEGIN -> {
                 if (OriginApi.definition(id).isPresent()) {
@@ -284,6 +293,16 @@ public final class OriginStart {
 
     private static GameType returnMode(ServerPlayer player, CompoundTag point) {
         return point.contains("Mode") ? GameType.byId(point.getInt("Mode")) : player.server.getDefaultGameType();
+    }
+
+    static void freezeForReset(ServerPlayer player) {
+        clear(player);
+        keepInZero(player);
+    }
+
+    static void finishReset(ServerPlayer player) {
+        OriginReset.setPending(player, false);
+        prepareLogin(player, null);
     }
 
     private static void clear(ServerPlayer player) {

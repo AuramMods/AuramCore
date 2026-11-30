@@ -265,6 +265,14 @@ public final class BookLibraryNetwork {
         }
     }
 
+    public static void reset(ServerPlayer player) {
+        var library = BookLibrary.get(player);
+        library.reset(player);
+        var session = SESSIONS.get(player);
+        stopReading(player, session);
+        if (session != null && session.subscribed) sync(player, session, library);
+    }
+
     public static void captureInventoryBook(Player holder, ItemStack stack) {
         if (holder instanceof ServerPlayer player && !(player instanceof FakePlayer)
                 && player.server.isSameThread() && CarriedBooks.canCapture(stack)) {
