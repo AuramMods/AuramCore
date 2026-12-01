@@ -40,6 +40,11 @@ public final class OriginNetwork {
         public State(ResourceLocation selected, List<Card> choices, Status status, Card revealed) {
             this(selected, choices, status, revealed, 0, 0);
         }
+
+        public boolean resetting() {
+            // Reset snapshots hide all choices. Spawn preparation retains them.
+            return status == Status.PREPARING && choices.isEmpty();
+        }
     }
 
     private OriginNetwork() {}

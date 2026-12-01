@@ -45,8 +45,7 @@ public final class OriginClient {
     }
 
     private static boolean shouldShowPicker() {
-        return state == null || state.selected() == null
-                && (state.status() != OriginNetwork.Status.PREPARING || !state.choices().isEmpty());
+        return state == null || state.selected() == null && !state.resetting();
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
