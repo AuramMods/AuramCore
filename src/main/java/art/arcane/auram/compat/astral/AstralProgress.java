@@ -75,6 +75,14 @@ public final class AstralProgress {
         return research(player).getTierReached().isThisLaterOrEqual(tier);
     }
 
+    public static boolean hasReachedResonance(ServerPlayer player) {
+        return hasTier(player, ResearchTier.RESONANCE);
+    }
+
+    public static boolean hasAttuned(ServerPlayer player) {
+        return research(player).wasOnceAttuned();
+    }
+
     static boolean advancement(ServerPlayer player, ResourceLocation id) {
         var advancement = player.server.getAdvancements().getAdvancement(id);
         return advancement != null && player.getAdvancements().getOrStartProgress(advancement).isDone();

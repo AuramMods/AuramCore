@@ -1,5 +1,7 @@
 package art.arcane.auram.origin;
 
+import art.arcane.auram.compat.ars.ArsProgress;
+import art.arcane.auram.compat.astral.AstralProgress;
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
 import art.arcane.auram.compat.botania.BotaniaProgress;
 import art.arcane.auram.compat.create.progression.CreationistProgress;
@@ -46,7 +48,8 @@ public final class OriginQuests {
         ARCANE("origin_arcane", OriginApi.ARCANE, "arcane_origin", 0x7AD2010000000611L, Items.AMETHYST_SHARD),
         HELLSCAPE("origin_hellscape", OriginApi.HELL, "hell_origin", 0x7AD2020000000611L, Items.MAGMA_CREAM),
         DUNE("origin_dune", OriginApi.DUNE, "dune_origin", 0x7AD2030000000911L, Items.CHISELED_SANDSTONE),
-        UMBRAL("origin_umbral", OriginApi.UMBRAL, "umbral_origin", 0x7AD2040000000811L, Items.CRYING_OBSIDIAN);
+        UMBRAL("origin_umbral", OriginApi.UMBRAL, "umbral_origin", 0x7AD2040000000811L, Items.CRYING_OBSIDIAN),
+        CLOUD("origin_cloud", OriginApi.CLOUD, "cloud_origin", 0x7AD2050000000B11L, Items.FEATHER);
 
         final String filename;
         final ResourceLocation origin;
@@ -178,6 +181,26 @@ public final class OriginQuests {
         return DimensionProgress.completed(player, id("dimensions/umbral/" + proof));
     }
 
+    private static boolean arsSpell(ServerPlayer player) {
+        return ModList.get().isLoaded("arsmagicalegacy") && ArsProgress.hasMadeAndCastSpell(player);
+    }
+
+    private static boolean arsWorkshop(ServerPlayer player) {
+        return ModList.get().isLoaded("arsmagicalegacy") && ArsProgress.hasAdvancedEtheriumWorkshop(player);
+    }
+
+    private static boolean astralResonance(ServerPlayer player) {
+        return ModList.get().isLoaded("astralsorcery") && AstralProgress.hasReachedResonance(player);
+    }
+
+    private static boolean astralAttunement(ServerPlayer player) {
+        return astralResonance(player) && AstralProgress.hasAttuned(player);
+    }
+
+    private static boolean aether(ServerPlayer player, String proof) {
+        return DimensionProgress.completed(player, id("dimensions/heavenly/" + proof));
+    }
+
     private static boolean qualified(ServerPlayer player, Chapter chapter) {
         return belongsTo(player, chapter) && switch (chapter) {
             case ARCANE -> (botania(player) || thaumcraft(player)) && forest(player);
@@ -185,6 +208,8 @@ public final class OriginQuests {
             case DUNE -> workshop(player) && pharaoh(player);
             case UMBRAL -> storage(player) && enderWorkshop(player) && midnight(player, "caverns")
                     && midnight(player, "hunter");
+            case CLOUD -> arsWorkshop(player) && astralAttunement(player) && aether(player, "gravitite")
+                    && aether(player, "slider") && aether(player, "valkyrie_queen") && aether(player, "sun_spirit");
         };
     }
 
@@ -272,6 +297,15 @@ public final class OriginQuests {
                             || enderWorkshop(player);
                     case "workshop" -> enderWorkshop(player);
                     case "caverns", "hunter" -> midnight(player, milestone);
+                    default -> false;
+                };
+                case CLOUD -> switch (milestone) {
+                    case "zanite", "gravitite", "slider", "valkyrie_queen", "sun_spirit" ->
+                            aether(player, milestone);
+                    case "ars_spell" -> arsSpell(player);
+                    case "ars_workshop" -> arsWorkshop(player);
+                    case "resonance" -> astralResonance(player);
+                    case "attunement" -> astralAttunement(player);
                     default -> false;
                 };
             };

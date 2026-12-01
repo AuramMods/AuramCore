@@ -276,6 +276,14 @@ public final class ArsProgress {
         }
     }
 
+    public static boolean hasMadeAndCastSpell(ServerPlayer player) {
+        return has(player, "altar") && evidence(player, "cast");
+    }
+
+    public static boolean hasAdvancedEtheriumWorkshop(ServerPlayer player) {
+        return hasMadeAndCastSpell(player) && has(player, "advanced_altar") && has(player, "etherium_link");
+    }
+
     static boolean discovered(ServerPlayer player) {
         return has(player, "discovery");
     }
