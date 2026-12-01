@@ -759,6 +759,8 @@
     "minecraft.IOWorkerPendingReadMixin",
     "minecraft.RegionFileStorageWriteMixin",
     "minecraft.RegionFileChunkBufferMixin",
+    "books.LegacyPatchouliBookMixin",
+    "tweak.ArsLegacyOptionalProbeMixin",
     "nyctophobia.MushroomHeightMixin",
     "twigs.ObeliskSearchMixin",
     "ftbquests.LootCrateSoundMixin"
@@ -770,6 +772,17 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "minecraft.StartupAssetRepairMixin",
+    "clientmodel.ParallelAtlasMipmapsMixin",
+    "clientmodel.LeafPileAssetMixin",
+    "clientmodel.DeferTitleShaderPipelineMixin",
+    "clientmodel.LegacySignMaterialsMixin",
+    "clientmodel.DynamicSurroundingsSoundAssetsMixin",
+    "clientmodel.AnimalBucketModelPathsMixin",
+    "clientmodel.RefinedStorageCoverModelsMixin",
+    "clientmodel.MidnightSignSpriteMixin",
+    "clientmodel.AnimatedRecordPaletteMixin",
+    "clientmodel.ForgeOverlayTextureMixin",
     "impact.PlayerHurtCameraMixin",
     "impact.HeldItemRefreshMixin",
     "questadapt.DimensionChapterVisibilityMixin",

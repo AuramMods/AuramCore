@@ -220,6 +220,12 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String optionalTarget(String mixinClassName) {
+        if (mixinClassName.endsWith(".LegacyPatchouliBookMixin")) {
+            return "vazkii.patchouli.common.book.BookRegistry";
+        }
+        if (mixinClassName.endsWith(".DeferTitleShaderPipelineMixin")) {
+            return "net.irisshaders.iris.Iris";
+        }
         if (isWickedMixin(mixinClassName)) return "moriyashiine.bewitchment.common.Bewitchment";
         if (isDraconicMixin(mixinClassName)) return "com.brandon3055.draconicevolution.DraconicEvolution";
         if (isButcherMixin(mixinClassName)) return "net.mcreator.butchery.ButcheryMod";
