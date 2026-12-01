@@ -346,6 +346,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "dev.ftb.mods.ftbquests.quest.Chapter";
             case "art.arcane.auram.mixin.felling.PlayerTreeCutMixin", "art.arcane.auram.mixin.felling.TreeRemovalMixin" ->
                     "art.arcane.adapt.content.skill.SkillAxes";
+            case "art.arcane.auram.mixin.felling.BrimwoodTreeMixin" ->
+                    "me.adda.enhanced_falling_trees.trees.DefaultTree";
             case "art.arcane.auram.mixin.felling.AdaptBlockSnapshotMixin", "art.arcane.auram.mixin.felling.AdaptAxesCuttingToolMixin" ->
                     "me.adda.enhanced_falling_trees.event.EventHandler";
             case "art.arcane.auram.mixin.adapt.DiscoveryInsightMixin" ->

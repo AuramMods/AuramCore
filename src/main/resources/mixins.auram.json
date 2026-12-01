@@ -393,6 +393,7 @@
     "almostunified.CraftingDuplicateGroupsMixin",
     "verdant.WoodRecipeGenerationMixin",
     "veinst.VeinstToolMixin",
+    "felling.BrimwoodTreeMixin",
     "felling.PlayerTreeCutMixin",
     "felling.TreeRemovalMixin",
     "felling.AdaptBlockSnapshotMixin",
