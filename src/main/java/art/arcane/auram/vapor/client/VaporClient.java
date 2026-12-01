@@ -286,7 +286,7 @@ public final class VaporClient {
         private Position firstSection;
         private Position lastSection;
         private VoxelOccupancy input;
-        private VaporVolume.Erosion erosion = VaporVolume.Erosion.CLEAR;
+        private VaporErosionSnapshot erosion;
         private VaporAtmosphere atmosphere;
         private VaporWeatherWind.Roof weatherRoof;
         private int nextRoofSample;
@@ -415,24 +415,10 @@ public final class VaporClient {
                     : configured.sample(dimension, level.getDayTime(), level.getRainLevel(1.0f));
             if (!refreshWeather && atmosphere == configured && Objects.equals(weather, local)) return;
 
-            if (local == null || local.clear()) {
-                erosion = VaporVolume.Erosion.CLEAR;
-            } else {
-                BlockPos.MutableBlockPos sample = new BlockPos.MutableBlockPos();
-                erosion = VaporVolume.Erosion.sample((x, y, z) -> {
-                    int worldX = origin.x() + x;
-                    int worldY = origin.y() + y;
-                    int worldZ = origin.z() + z;
-                    boolean precipitation = false;
-                    if (local.rain() > 0.0f && sections.containsKey(new Position(worldX, worldY, worldZ).section())) {
-                        // Weather outside applies beneath roofs and underground as well.
-                        int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING, worldX, worldZ);
-                        sample.set(worldX, Math.max(worldY, surface), worldZ);
-                        precipitation = level.getBiome(sample).value().hasPrecipitation();
-                    }
-                    return configured.lingering(local, worldX, worldY, worldZ, precipitation);
-                });
-            }
+            BlockPos.MutableBlockPos sample = new BlockPos.MutableBlockPos();
+            erosion = VaporErosionSnapshot.capture(configured, local, origin, sections::containsKey,
+                    (x, z) -> level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z),
+                    (x, y, z) -> level.getBiome(sample.set(x, y, z)).value().hasPrecipitation());
             atmosphere = configured;
             weather = local;
             refreshWeather = false;

@@ -41,17 +41,19 @@ final class VaporVolume {
 
         static Erosion sample(Lingering lingering) {
             float[] retention = new float[SIDE_SAMPLES * SIDE_SAMPLES * SIDE_SAMPLES];
-            int halfCell = 1 << (SHIFT - 1);
             for (int z = 0; z < SIDE_SAMPLES; z++) {
                 for (int y = 0; y < SIDE_SAMPLES; y++) {
                     for (int x = 0; x < SIDE_SAMPLES; x++) {
-                        float value = lingering.at(Math.min(SIDE - 1, (x << SHIFT) + halfCell),
-                                Math.min(SIDE - 1, (y << SHIFT) + halfCell), Math.min(SIDE - 1, (z << SHIFT) + halfCell));
+                        float value = lingering.at(sampleOffset(x), sampleOffset(y), sampleOffset(z));
                         retention[index(x, y, z)] = retentionFor(value);
                     }
                 }
             }
             return new Erosion(retention);
+        }
+
+        static int sampleOffset(int index) {
+            return Math.min(SIDE - 1, (index << SHIFT) + (1 << (SHIFT - 1)));
         }
 
         static float retentionFor(float lingering) {

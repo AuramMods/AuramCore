@@ -31,6 +31,8 @@ final class VaporWorker implements AutoCloseable {
     private VoxelOccupancy windOccupancy;
     private final FieldTicker ticker = new FieldTicker("Auram Vapor", this::run);
     private VoxelOccupancy input;
+    private VaporErosionSnapshot requestedErosion;
+    private VaporErosionSnapshot preparedErosion;
     private VaporVolume.Erosion erosion = VaporVolume.Erosion.CLEAR;
     private VaporWeatherWind weatherWind = VaporWeatherWind.CALM;
     private boolean paused;
@@ -43,12 +45,12 @@ final class VaporWorker implements AutoCloseable {
         ticker.start();
     }
 
-    synchronized void submit(VoxelOccupancy occupancy, VaporVolume.Erosion erosion, VaporWeatherWind weatherWind,
+    synchronized void submit(VoxelOccupancy occupancy, VaporErosionSnapshot erosion, VaporWeatherWind weatherWind,
                              List<VaporVolume.Source> continuous, boolean paused, List<VaporVolume.Source> additions,
                              List<WindField.Source> windEmitters, List<WindField.Source> gusts) {
         if (closed) return;
         this.input = occupancy;
-        this.erosion = erosion;
+        this.requestedErosion = erosion;
         this.weatherWind = weatherWind;
         this.paused = paused;
         sources.submit(continuous, additions);
@@ -90,7 +92,7 @@ final class VaporWorker implements AutoCloseable {
 
     private void tick() {
         VoxelOccupancy occupancy;
-        VaporVolume.Erosion atmosphere;
+        VaporErosionSnapshot requested;
         VaporWeatherWind outdoorWind;
         List<VaporVolume.Source> pending;
         List<VaporVolume.Source> continuous;
@@ -102,7 +104,7 @@ final class VaporWorker implements AutoCloseable {
             gpu = compute;
             if (gpu && computeInputs.size() >= 2) return;
             occupancy = input;
-            atmosphere = erosion;
+            requested = this.requestedErosion;
             outdoorWind = weatherWind;
             pending = sources.takePulses();
             continuous = sources.continuous();
@@ -113,7 +115,7 @@ final class VaporWorker implements AutoCloseable {
             if (!computeStarted && pending.isEmpty() && continuous.isEmpty()
                     && gusts.isEmpty() && windEmitters.isEmpty()) return;
             computeStarted = true;
-            prepareCompute(occupancy, atmosphere, outdoorWind, pending, continuous, gusts, windEmitters);
+            prepareCompute(occupancy, this.prepareErosion(requested), outdoorWind, pending, continuous, gusts, windEmitters);
             return;
         }
         if (volume == null && pending.isEmpty() && continuous.isEmpty()
@@ -130,12 +132,25 @@ final class VaporWorker implements AutoCloseable {
             }
         }
         if (probe != null) probe.positionOutlet(occupancy.origin());
-        VaporVolume.Snapshot snapshot = volume.step(occupancy, atmosphere, pending, continuous, wind, outdoorWind, probe);
+        VaporVolume.Snapshot snapshot = volume.step(occupancy, this.prepareErosion(requested), pending, continuous, wind, outdoorWind, probe);
         if (probe != null && probe.measure(start)) probe.log(wind);
         synchronized (this) {
             if (!closed) {
                 frames = frames.advance(snapshot);
             }
+        }
+    }
+
+    private VaporVolume.Erosion prepareErosion(VaporErosionSnapshot requested) {
+        if (requested == this.preparedErosion) return this.erosion;
+        var prepared = requested == null ? VaporVolume.Erosion.CLEAR : requested.resolve();
+        synchronized (this) {
+            // Keep the last prepared field if the camera or weather changed while this one was calculated.
+            if (!this.closed && this.requestedErosion == requested) {
+                this.preparedErosion = requested;
+                this.erosion = prepared;
+            }
+            return this.erosion;
         }
     }
 
