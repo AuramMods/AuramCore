@@ -15,10 +15,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ScaffoldingBlock;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
+import net.minecraft.world.level.levelgen.structure.templatesystem.JigsawReplacementProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.List;
@@ -27,12 +28,21 @@ public final class DuneAirship {
     private static final org.slf4j.Logger LOGGER = LogUtils.getLogger();
     static final ResourceKey<Level> ATUM =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("atum", "atum"));
-    private static final ResourceLocation TEMPLATE = ResourceLocation.fromNamespaceAndPath("integrated_villages",
-            "airship_village/ship/airship_village_farmhouse");
-    private static final BlockPos DECK = new BlockPos(3, 10, 17);
-    private static final BlockIgnoreProcessor DECORATION = new BlockIgnoreProcessor(List.of(
+    private static final String MOD = "integrated_villages";
+    private static final String VILLAGE = "airship_village/";
+    private static final ResourceLocation CARGO = ResourceLocation.fromNamespaceAndPath(MOD, VILLAGE + "ship/airship_village_cargo");
+    private static final ResourceLocation VILLAGER = ResourceLocation.fromNamespaceAndPath(MOD, VILLAGE + "mobs/airship_village_villager");
+    private static final ResourceLocation GUARD = ResourceLocation.fromNamespaceAndPath(MOD, VILLAGE + "mobs/airship_village_villager_guard");
+    private static final ResourceLocation PROCESSORS = ResourceLocation.fromNamespaceAndPath(MOD, "airship_village_processor");
+    private static final BlockPos CARGO_LANDING = new BlockPos(19, 22, 34);
+    private static final BlockPos FARMHOUSE_DECK = new BlockPos(3, 10, 17);
+    private static final BlockIgnoreProcessor SHIP_MARKERS = new BlockIgnoreProcessor(List.of(
             Blocks.AIR, Blocks.CAVE_AIR, Blocks.VOID_AIR,
-            Blocks.STRUCTURE_BLOCK, Blocks.STRUCTURE_VOID, Blocks.JIGSAW, Blocks.CHEST, Blocks.BARREL));
+            Blocks.STRUCTURE_BLOCK, Blocks.STRUCTURE_VOID));
+    private static final BlockIgnoreProcessor CREW_MARKERS = new BlockIgnoreProcessor(List.of(
+            Blocks.AIR, Blocks.CAVE_AIR, Blocks.VOID_AIR,
+            Blocks.STRUCTURE_BLOCK, Blocks.STRUCTURE_VOID, Blocks.JIGSAW));
+    static final int CHUNK_RADIUS = 2;
     static final float DECK_HEADING = 90;
 
     private DuneAirship() {}
@@ -43,28 +53,42 @@ public final class DuneAirship {
 
     static boolean available(MinecraftServer server) {
         var level = level(server);
-        return level != null && (Dock.get(level).deck != null || level.getStructureManager().get(TEMPLATE).isPresent());
+        return level != null && (Dock.get(level).cargo != null || level.getStructureManager().get(CARGO).isPresent());
     }
 
     static BlockPos stagingPosition(ServerLevel level) {
         var dock = Dock.get(level);
-        return dock.deck != null ? dock.deck : new ChunkPos(level.getSharedSpawnPos()).getMiddleBlockPosition(0);
+        if (dock.cargo != null) return dock.cargo.offset(CARGO_LANDING);
+        if (dock.farmhouse != null) {
+            // Give the larger hull its own footprint in worlds that already have the farmhouse.
+            for (var direction : Direction.Plane.HORIZONTAL) {
+                var center = dock.farmhouse.relative(direction, 80);
+                var chunkCenter = new ChunkPos(center).getMiddleBlockPosition(0);
+                if (level.getWorldBorder().isWithinBounds(chunkCenter.offset(-20, 0, -34))
+                        && level.getWorldBorder().isWithinBounds(chunkCenter.offset(20, 0, 34))) return chunkCenter;
+            }
+        }
+        return new ChunkPos(level.getSharedSpawnPos()).getMiddleBlockPosition(0);
     }
 
-    /** The caller holds tickets for the staging chunk and its eight neighbors. */
+    /** The caller holds tickets for the entire cargo ship footprint. */
     static BlockPos prepare(ServerLevel level, ChunkPos staging) {
         var dock = Dock.get(level);
-        if (dock.deck != null) return cabinSpawn(level, dock.deck);
+        if (dock.cargo != null) return cargoSpawn(level, dock.cargo);
 
-        var template = level.getStructureManager().get(TEMPLATE).orElse(null);
+        var template = level.getStructureManager().get(CARGO).orElse(null);
         if (template == null) return null;
         var size = template.getSize();
         int x = staging.getMiddleBlockX() - size.getX() / 2;
         int z = staging.getMiddleBlockZ() - size.getZ() / 2;
-        var min = new ChunkPos(new BlockPos(x, 0, z));
-        var max = new ChunkPos(new BlockPos(x + size.getX() - 1, 0, z + size.getZ() - 1));
-        if (min.x < staging.x - 1 || max.x > staging.x + 1 || min.z < staging.z - 1 || max.z > staging.z + 1) {
-            LOGGER.warn("Dune airship template {} exceeds the loaded staging area", TEMPLATE);
+        var minCorner = new BlockPos(x, 0, z);
+        var maxCorner = minCorner.offset(size.getX() - 1, 0, size.getZ() - 1);
+        var min = new ChunkPos(minCorner);
+        var max = new ChunkPos(maxCorner);
+        if (min.x < staging.x - CHUNK_RADIUS || max.x > staging.x + CHUNK_RADIUS
+                || min.z < staging.z - CHUNK_RADIUS || max.z > staging.z + CHUNK_RADIUS
+                || !level.getWorldBorder().isWithinBounds(minCorner) || !level.getWorldBorder().isWithinBounds(maxCorner)) {
+            LOGGER.warn("Dune airship {} cannot fit in the staging area at {}", CARGO, staging);
             return null;
         }
 
@@ -81,40 +105,65 @@ public final class DuneAirship {
         }
 
         var start = new BlockPos(x, y, z);
-        var deck = start.offset(DECK);
-        var landing = deck.west(2);
-        int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, landing.getX(), landing.getZ());
-        var settings = new StructurePlaceSettings().setIgnoreEntities(true).addProcessor(DECORATION);
+        var settings = new StructurePlaceSettings().setKeepLiquids(false)
+                .addProcessor(SHIP_MARKERS).addProcessor(JigsawReplacementProcessor.INSTANCE);
+        var processors = level.registryAccess().registryOrThrow(Registries.PROCESSOR_LIST).get(PROCESSORS);
+        if (processors != null) processors.list().forEach(settings::addProcessor);
         if (!template.placeInWorld(level, start, start, settings, level.getRandom(), Block.UPDATE_CLIENTS)) return null;
-        addScaffolding(level, landing, ground);
-        dock.deck = deck;
+        placeCrew(level, template, start);
+        dock.cargo = start;
         dock.setDirty();
-        var cabin = cabinSpawn(level, deck);
-        if (cabin == null) LOGGER.warn("Dune airship {} has no safe cabin near {}", TEMPLATE, deck);
-        return cabin;
+        var spawn = cargoSpawn(level, start);
+        if (spawn == null) LOGGER.warn("Dune airship {} has no safe deck near {}", CARGO, start.offset(CARGO_LANDING));
+        return spawn;
     }
 
-    private static void addScaffolding(ServerLevel level, BlockPos landing, int ground) {
-        var section = landing.atY(ground);
-        if (!level.getBlockState(section.below()).isFaceSturdy(level, section.below(), Direction.UP)) return;
-        var scaffold = Blocks.SCAFFOLDING.defaultBlockState().setValue(ScaffoldingBlock.DISTANCE, 0);
-        for (int y = ground; y < landing.getY(); y++) {
-            var cell = landing.atY(y);
-            if (!level.isEmptyBlock(cell)) break;
-            level.setBlock(cell, scaffold, Block.UPDATE_ALL);
+    private static void placeCrew(ServerLevel level, StructureTemplate ship, BlockPos start) {
+        var settings = new StructurePlaceSettings().addProcessor(CREW_MARKERS);
+        var templates = level.getStructureManager();
+        var villager = templates.get(VILLAGER).orElse(null);
+        var guard = templates.get(GUARD).orElse(null);
+        for (var marker : ship.filterBlocks(start, settings, Blocks.JIGSAW)) {
+            if (marker.nbt() == null) continue;
+            var crew = switch (marker.nbt().getString("pool")) {
+                case MOD + ":" + VILLAGE + "villager" -> villager;
+                case MOD + ":" + VILLAGE + "villager_guard" -> guard;
+                default -> null;
+            };
+            if (crew != null) {
+                // The crew templates' entities stand one block above their connector.
+                var connector = marker.pos().below();
+                crew.placeInWorld(level, connector, connector, settings, level.getRandom(), Block.UPDATE_CLIENTS);
+            }
         }
     }
 
     static BlockPos home(ServerLevel level) {
-        var deck = Dock.get(level).deck;
-        if (deck == null) return OriginHome.surfaceLanding(level, level.getSharedSpawnPos());
-        var cabin = cabinSpawn(level, deck);
-        return cabin != null ? cabin : OriginHome.surfaceLanding(level, deck.west(16));
+        var dock = Dock.get(level);
+        if (dock.cargo != null) {
+            var deck = cargoSpawn(level, dock.cargo);
+            return deck != null ? deck : OriginHome.surfaceLanding(level, dock.cargo.offset(-18, 0, 34));
+        }
+        if (dock.farmhouse == null) return OriginHome.surfaceLanding(level, level.getSharedSpawnPos());
+        var cabin = cabinSpawn(level, dock.farmhouse);
+        return cabin != null ? cabin : OriginHome.surfaceLanding(level, dock.farmhouse.west(16));
+    }
+
+    static BlockPos cargoSpawn(BlockGetter level, BlockPos start) {
+        // The birch fore-aft walkway is within the hull and clear on both sides.
+        for (var pos : BlockPos.withinManhattan(start.offset(CARGO_LANDING), 5, 1, 8)) {
+            if (!OriginHome.safeGround(level, pos)) continue;
+            int exits = 0;
+            for (var direction : Direction.Plane.HORIZONTAL) {
+                if (OriginHome.safeGround(level, pos.relative(direction))) exits++;
+            }
+            if (exits >= 2) return pos.immutable();
+        }
+        return null;
     }
 
     static BlockPos cabinSpawn(BlockGetter level, BlockPos deck) {
-        // The stored deck is also the placement anchor for ships built before cabin spawns.
-        var start = deck.subtract(DECK);
+        var start = deck.subtract(FARMHOUSE_DECK);
         var min = start.offset(2, 6, 6);
         var max = start.offset(10, 9, 27);
         for (var bed : BlockPos.betweenClosed(min, max)) {
@@ -150,19 +199,22 @@ public final class DuneAirship {
     }
 
     private static final class Dock extends SavedData {
-        private BlockPos deck;
+        private BlockPos farmhouse;
+        private BlockPos cargo;
 
         static Dock get(ServerLevel level) {
             return level.getDataStorage().computeIfAbsent(tag -> {
                 var dock = new Dock();
-                if (tag.contains("deck")) dock.deck = BlockPos.of(tag.getLong("deck"));
+                if (tag.contains("deck")) dock.farmhouse = BlockPos.of(tag.getLong("deck"));
+                if (tag.contains("cargo")) dock.cargo = BlockPos.of(tag.getLong("cargo"));
                 return dock;
             }, Dock::new, "auram_dune_airship");
         }
 
         @Override
         public CompoundTag save(CompoundTag tag) {
-            if (deck != null) tag.putLong("deck", deck.asLong());
+            if (farmhouse != null) tag.putLong("deck", farmhouse.asLong());
+            if (cargo != null) tag.putLong("cargo", cargo.asLong());
             return tag;
         }
     }

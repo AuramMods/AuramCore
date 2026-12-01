@@ -51,10 +51,10 @@ public final class OriginApi {
                 List.of(), Map.of(), List.of(), 20, new CompoundTag()));
         define(new OriginDefinition(UMBRAL, "gui.auram.origin.umbral",
                 ResourceLocation.fromNamespaceAndPath("minecraft", "textures/block/crying_obsidian.png"), 0x9368d4,
-                List.of(), Map.of(), List.of(), 20, new CompoundTag()));
+                List.of(new ItemStack(Items.GLOWSTONE_DUST, 36)), Map.of(), List.of(), 20, new CompoundTag()));
         define(new OriginDefinition(CLOUD, "gui.auram.origin.cloud",
                 ResourceLocation.fromNamespaceAndPath("minecraft", "textures/item/feather.png"), 0xe1bc68,
-                List.of(), Map.of(), List.of(), 20, new CompoundTag()));
+                List.of(new ItemStack(Items.STONE_AXE)), Map.of(), List.of(), 20, new CompoundTag()));
         define(new OriginDefinition(ARISTOCRAT, "gui.auram.origin.aristocrat",
                 ResourceLocation.fromNamespaceAndPath("minecraft", "textures/item/golden_helmet.png"), 0xc9905c,
                 List.of(new ItemStack(Items.DARK_OAK_PLANKS, 8)), Map.of(), List.of(), 20, new CompoundTag()));

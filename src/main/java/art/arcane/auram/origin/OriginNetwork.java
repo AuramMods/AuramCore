@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class OriginNetwork {
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
     private static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(Auram.MODID, "origins"))
             .networkProtocolVersion(() -> VERSION)
@@ -32,9 +32,13 @@ public final class OriginNetwork {
 
     private record Choose(Action action, ResourceLocation id) {}
     public record Card(ResourceLocation id, String nameKey, ResourceLocation icon, int color) {}
-    public record State(ResourceLocation selected, List<Card> choices, Status status, Card revealed) {
+    public record State(ResourceLocation selected, List<Card> choices, Status status, Card revealed, int prepared, int total) {
         public State(ResourceLocation selected, List<Card> choices, Status status) {
             this(selected, choices, status, null);
+        }
+
+        public State(ResourceLocation selected, List<Card> choices, Status status, Card revealed) {
+            this(selected, choices, status, revealed, 0, 0);
         }
     }
 
@@ -65,6 +69,8 @@ public final class OriginNetwork {
                     out.writeVarInt(message.choices().size());
                     for (Card card : message.choices()) writeCard(out, card);
                     out.writeEnum(message.status());
+                    out.writeVarInt(message.prepared());
+                    out.writeVarInt(message.total());
                     if (message.revealed() != null) writeCard(out, message.revealed());
                 })
                 .decoder(in -> {
@@ -74,7 +80,9 @@ public final class OriginNetwork {
                     List<Card> options = new ArrayList<>(size);
                     for (int i = 0; i < size; i++) options.add(readCard(in));
                     var status = in.readEnum(Status.class);
-                    return new State(selected, List.copyOf(options), status, in.isReadable() ? readCard(in) : null);
+                    int prepared = in.readVarInt();
+                    int total = in.readVarInt();
+                    return new State(selected, List.copyOf(options), status, in.isReadable() ? readCard(in) : null, prepared, total);
                 })
                 .consumerMainThread((message, context) -> context.get().getNetworkManager()
                         .channel().attr(CLIENT_STATE).set(message)).add();
@@ -136,6 +144,10 @@ public final class OriginNetwork {
         var selected = OriginApi.currentOrigin(player).orElse(null);
         if (resetting || selected != null || !ZeroDimension.contains(player.level())) {
             return new State(selected, List.of(), resetting ? Status.PREPARING : status);
+        }
+        var preparation = OriginPreparation.current(player.server);
+        if (preparation != null && preparation.running()) {
+            return new State(null, List.of(), Status.READY, null, preparation.preparedCount(), preparation.total());
         }
         var choices = new ArrayList<Card>();
         for (var origin : OriginStart.choices(player.server)) choices.add(card(origin));
