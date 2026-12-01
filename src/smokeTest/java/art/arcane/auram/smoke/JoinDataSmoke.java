@@ -12,6 +12,7 @@ import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.client.event.RecipesUpdatedEvent;
 import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -51,6 +52,11 @@ public final class JoinDataSmoke {
         WorldLoadCapture.mark("join_tag_fixture_" + present);
     }
 
+    @SubscribeEvent
+    public static void movement(MovementInputUpdateEvent event) {
+        if (ENABLED) WorldLoadClientCapture.sampleFirstMovement(event);
+    }
+
     static boolean hasReloadedFixture() {
         return sawReloadedRecipe && sawReloadedTag;
     }
@@ -75,7 +81,9 @@ public final class JoinDataSmoke {
         String previous = filter.getFilterText();
         try {
             filter.setFilterText("#attack");
-            WorldLoadCapture.mark("jei_tooltip_search_matches_" + filter.getFilteredItemStacks().size());
+            int matches = filter.getFilteredItemStacks().size();
+            if (matches == 0) throw new IllegalStateException("JEI tooltip search returned no attack tooltips");
+            WorldLoadCapture.mark("jei_tooltip_search_matches_" + matches);
         } finally {
             filter.setFilterText(previous);
         }

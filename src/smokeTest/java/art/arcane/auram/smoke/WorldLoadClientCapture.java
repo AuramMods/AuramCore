@@ -6,6 +6,7 @@ import net.minecraft.client.NarratorStatus;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.fml.ModList;
 import org.lwjgl.glfw.GLFW;
 
@@ -19,6 +20,7 @@ public final class WorldLoadClientCapture {
     private static boolean searchChecked;
     private static InventoryScreen sampleInventory;
     private static boolean earlyInventoryChecked;
+    private static boolean movementSampled;
 
     private WorldLoadClientCapture() {}
 
@@ -32,6 +34,7 @@ public final class WorldLoadClientCapture {
         searchChecked = false;
         sampleInventory = null;
         earlyInventoryChecked = false;
+        movementSampled = false;
         WorldLoadCapture.mark("client_join_begin_" + join);
     }
 
@@ -40,6 +43,18 @@ public final class WorldLoadClientCapture {
             jeiStarted = true;
             WorldLoadCapture.mark("jei_started_" + join);
         }
+    }
+
+    static void sampleFirstMovement(MovementInputUpdateEvent event) {
+        if (joinAt == 0 || movementSampled) return;
+        var client = Minecraft.getInstance();
+        if (client.player != event.getEntity() || client.level == null || client.screen != null
+                || client.getOverlay() != null || !client.level.isInWorldBounds(client.player.blockPosition())) return;
+        var chunk = client.player.chunkPosition();
+        if (!client.level.getChunkSource().hasChunk(chunk.x, chunk.z)) return;
+        event.getInput().leftImpulse = 0.25F;
+        movementSampled = true;
+        WorldLoadCapture.mark("first_movement_input_" + join);
     }
 
     static void expectJeiRebuild() {
