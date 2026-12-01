@@ -38,6 +38,7 @@ public final class OriginPreparation extends SavedData {
     @SubscribeEvent
     public static void started(ServerStartedEvent event) {
         var server = event.getServer();
+        if (!server.isDedicatedServer()) return;
         var preparation = server.overworld().getDataStorage().computeIfAbsent(
                 OriginPreparation::load, OriginPreparation::new, "auram_origin_preparation");
         var choices = OriginStart.availableChoices(server).stream().map(OriginDefinition::id).toList();
