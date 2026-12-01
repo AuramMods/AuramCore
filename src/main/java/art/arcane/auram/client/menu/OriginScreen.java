@@ -109,6 +109,7 @@ final class OriginScreen extends Screen {
                 if (holding && !submitted && holdStarted == 0) holdStarted = System.nanoTime();
             }
             case PREPARING -> {
+                if (state.resetting()) return;
                 holding = false;
                 submitted = true;
                 if (state.revealed() != null) reveal(state);
