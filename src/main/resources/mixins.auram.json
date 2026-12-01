@@ -779,6 +779,7 @@
     "clientmodel.AnimalBucketModelPathsMixin",
     "clientmodel.RefinedStorageCoverModelsMixin",
     "clientmodel.MidnightSignSpriteMixin",
+    "clientmodel.ForgeOverlayTextureMixin",
     "impact.PlayerHurtCameraMixin",
     "impact.HeldItemRefreshMixin",
     "questadapt.DimensionChapterVisibilityMixin",
