@@ -214,7 +214,7 @@ public final class WorldStartupClientSmoke {
             start = System.nanoTime();
             phase = 2;
             WorldLoadClientCapture.begin();
-            client.createWorldOpenFlows().loadLevel(title, SAVE);
+            client.createWorldOpenFlows().loadLevel(title, System.getProperty("auram.smoke.secondWorld", SAVE));
         } catch (Throwable error) {
             fail(client, error);
         }

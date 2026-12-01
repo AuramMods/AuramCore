@@ -1,0 +1,111 @@
+package art.arcane.auram.join;
+
+import art.arcane.auram.Auram;
+import com.mojang.logging.LogUtils;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.RegistryLayer;
+import net.minecraft.tags.TagNetworkSerialization;
+import net.minecraftforge.event.OnDatapackSyncEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLPaths;
+import org.slf4j.Logger;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.zip.GZIPOutputStream;
+
+@Mod.EventBusSubscriber(modid = Auram.MODID)
+public final class JoinSnapshots {
+    static final Logger LOGGER = LogUtils.getLogger();
+    static final boolean ENABLED = !Boolean.getBoolean("auram.join.disableSnapshot");
+    private static final String FILE_NAME = "auram-join-snapshot.v2.gz";
+    private static volatile ServerData serverData;
+    private static volatile SharedJoinSnapshot.ClientSnapshot clientSnapshot;
+
+    private JoinSnapshots() {}
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void started(ServerStartedEvent event) {
+        prepare(event.getServer());
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void reload(OnDatapackSyncEvent event) {
+        if (event.getPlayer() == null) prepare(event.getPlayerList().getServer());
+    }
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        ServerData current = serverData;
+        if (current != null && current.server() == event.getServer()) serverData = null;
+    }
+
+    static SharedJoinSnapshot.ServerSnapshot server(MinecraftServer server) {
+        ServerData current = serverData;
+        return current != null && current.server() == server ? current.snapshot() : null;
+    }
+
+    public static void loadClientSnapshot() {
+        if (!ENABLED) return;
+        Path file = FMLPaths.GAMEDIR.get().resolve("config").resolve("auram").resolve(FILE_NAME);
+        if (!Files.isRegularFile(file)) return;
+        try {
+            long start = System.nanoTime();
+            var snapshot = SharedJoinSnapshot.open(file);
+            clientSnapshot = snapshot;
+            LOGGER.info("Prepared Auram join snapshot {} ({} recipes) in {} ms",
+                    SharedJoinSnapshot.display(snapshot.digest()), snapshot.recipeCount(), elapsedMs(start));
+        } catch (IOException | RuntimeException e) {
+            LOGGER.info("Auram join snapshot unavailable: {}", e.toString());
+        }
+    }
+
+    static SharedJoinSnapshot.ClientSnapshot client() {
+        return clientSnapshot;
+    }
+
+    private static void prepare(MinecraftServer server) {
+        String export = System.getProperty("auram.join.exportSnapshot");
+        if (!ENABLED || (!server.isDedicatedServer() && export == null)) return;
+        serverData = null;
+        try {
+            long start = System.nanoTime();
+            var tags = TagNetworkSerialization.serializeTagsToNetwork(server.registries());
+            var snapshot = SharedJoinSnapshot.capture(server.getRecipeManager().getRecipes(),
+                    server.registries().getLayer(RegistryLayer.STATIC), tags);
+            serverData = new ServerData(server, snapshot);
+            LOGGER.info("Auram server join snapshot {} ({} recipes, {} tag registries, {} bytes) in {} ms",
+                    SharedJoinSnapshot.display(snapshot.digest()), snapshot.recipes().indices().size(),
+                    SharedJoinSnapshot.STATIC_TAG_REGISTRIES.size(), snapshot.data().length, elapsedMs(start));
+            if (export != null) write(Path.of(export).toAbsolutePath(), snapshot.data());
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Could not prepare or export the Auram join snapshot", e);
+        }
+    }
+
+    private static void write(Path path, byte[] data) throws IOException {
+        Files.createDirectories(path.getParent());
+        Path partial = Files.createTempFile(path.getParent(), path.getFileName().toString(), ".tmp");
+        try {
+            try (var output = new GZIPOutputStream(Files.newOutputStream(partial))) {
+                output.write(data);
+            }
+            Files.move(partial, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            LOGGER.info("Exported Auram join snapshot to {}", path);
+        } finally {
+            Files.deleteIfExists(partial);
+        }
+    }
+
+    private static long elapsedMs(long start) {
+        return (System.nanoTime() - start) / 1_000_000;
+    }
+
+    private record ServerData(MinecraftServer server, SharedJoinSnapshot.ServerSnapshot snapshot) {}
+}

@@ -51,6 +51,7 @@
     "WorldEditStateMapProbeMixin",
     "JoinPacketEncodeProbeMixin",
     "JoinPacketDecodeProbeMixin",
+    "ForgeSplitPacketDecodeProbeMixin",
     "FtbQuestSyncProbeMixin",
     "ProjectEMapProbeMixin"
   ],
@@ -64,6 +65,7 @@
     "SurfaceMapReceptionProbeMixin",
     "DhClientKeepAliveMixin",
     "DhJeiIndexingMixin",
+    "JeiRuntimeReadyMixin",
     "TomeCopyProbeMixin",
     "DraconicCoreRenderProbeMixin",
     "DraconicReactorRenderProbeMixin",
