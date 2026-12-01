@@ -7,6 +7,13 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "auram.refmap.json",
   "mixins": [
+    "impact.PlayerDamageMotionMixin",
+    "impact.PlayerLaunchAttackMixin",
+    "impact.PlayerExplosionMotionMixin",
+    "impact.PlayerArrowMotionMixin",
+    "impact.PlayerDragonMotionMixin",
+    "impact.PlayerRavagerMotionMixin",
+    "impact.PlayerSonicBoomMotionMixin",
     "origin.ZeroFirstJoinMixin",
     "origin.InitialDimensionSafeSpawnMixin",
     "origin.ResetPlayerListAccess",
@@ -758,6 +765,8 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "impact.PlayerHurtCameraMixin",
+    "impact.HeldItemRefreshMixin",
     "questadapt.DimensionChapterVisibilityMixin",
     "origin.ZeroLocalPlayerMixin",
     "origin.ZeroMinecraftMixin",
