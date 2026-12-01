@@ -3,6 +3,7 @@ package art.arcane.auram;
 import art.arcane.auram.books.BookNetwork;
 import art.arcane.auram.books.BookLibraryNetwork;
 import art.arcane.auram.origin.AristocratManorLoot;
+import art.arcane.auram.origin.ArcaneOriginQuests;
 import art.arcane.auram.origin.OriginNetwork;
 import art.arcane.auram.origin.OriginResetNetwork;
 import art.arcane.auram.commands.AuramCommands;
@@ -384,6 +385,7 @@ public class Auram {
                 if (questsLoaded) {
                     AdaptQuestTypes.register();
                     DimensionMilestoneTask.register();
+                    ArcaneOriginQuests.register();
                 }
             });
         }

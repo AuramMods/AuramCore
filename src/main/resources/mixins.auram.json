@@ -702,6 +702,7 @@
     "ftbessentials.RtpCommandMixin",
     "ftbessentials.RtpTeleporterMixin",
     "ftbessentials.RtpBiomeWaitMixin",
+    "ftbessentials.OriginTeleportMixin",
     "ftbessentials.HomeManagerAccess",
     "ftbessentials.SavedTeleportManagerAccess",
     "ftbessentials.SavedTeleportManagerSyncMixin",

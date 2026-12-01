@@ -171,6 +171,10 @@ public final class BotaniaProgress {
         return data(player).getBoolean(key);
     }
 
+    public static boolean hasCraftedRune(ServerPlayer player) {
+        return flag(player, "rune_craft");
+    }
+
     static void mark(ServerPlayer player, String key) {
         if (flag(player, key)) return;
         var data = data(player);

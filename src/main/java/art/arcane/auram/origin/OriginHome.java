@@ -70,10 +70,14 @@ public final class OriginHome {
         return dimension == null ? null : server.getLevel(dimension);
     }
 
-    static boolean lockedOut(ServerPlayer player, ResourceKey<Level> target) {
-        if (!ORIGIN_WORLDS.contains(target)) return false;
-        var home = dimension(OriginApi.currentOrigin(player).orElse(null));
-        return home != null && !home.equals(target) && !OriginApi.isOriginTravelUnlocked(player);
+    public static boolean lockedOut(ServerPlayer player, ResourceKey<Level> target) {
+        var origin = OriginApi.currentOrigin(player).orElse(null);
+        var home = dimension(origin);
+        if (home == null || home.equals(target) || OriginApi.isOriginTravelUnlocked(player)) return false;
+        if (OriginApi.ARCANE.equals(origin)) {
+            return !ZeroDimension.key().equals(target) && !"nomadictents".equals(target.location().getNamespace());
+        }
+        return ORIGIN_WORLDS.contains(target);
     }
 
     static boolean returnToOrigin(ServerPlayer player) {

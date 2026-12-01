@@ -1,6 +1,9 @@
 package art.arcane.auram.mixin.questadapt;
 
 import art.arcane.auram.compat.dimensions.DimensionJournalNetwork;
+import art.arcane.auram.origin.ArcaneOriginQuests;
+import art.arcane.auram.origin.OriginApi;
+import art.arcane.auram.origin.OriginNetwork;
 import dev.ftb.mods.ftbquests.quest.Chapter;
 import dev.ftb.mods.ftbquests.quest.TeamData;
 import net.minecraft.client.Minecraft;
@@ -15,8 +18,12 @@ abstract class DimensionChapterVisibilityMixin {
     private void auram$hideChaptersBeforeArrival(TeamData team, CallbackInfoReturnable<Boolean> result) {
         if (team.getFile().isServerSide()) return;
         var listener = Minecraft.getInstance().getConnection();
-        if (!DimensionJournalNetwork.canSee(listener == null ? null : listener.getConnection(),
-                ((Chapter) (Object) this).getFilename())) {
+        var connection = listener == null ? null : listener.getConnection();
+        var filename = ((Chapter) (Object) this).getFilename();
+        if (ArcaneOriginQuests.CHAPTER.equals(filename)) {
+            var state = connection == null ? null : OriginNetwork.clientState(connection);
+            if (state == null || !OriginApi.ARCANE.equals(state.selected())) result.setReturnValue(false);
+        } else if (!DimensionJournalNetwork.canSee(connection, filename)) {
             result.setReturnValue(false);
         }
     }

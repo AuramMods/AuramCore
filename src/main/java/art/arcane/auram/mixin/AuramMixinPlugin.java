@@ -331,9 +331,12 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
             case "art.arcane.auram.mixin.questadapt.AdaptPowerCapacityMixin" ->
                     "dev.ftb.mods.ftbquests.quest.TeamData";
-            case "art.arcane.auram.mixin.questadapt.QuestRewardClaimMixin", "art.arcane.auram.mixin.questadapt.QuestRewardOwnershipMixin",
-                 "art.arcane.auram.mixin.questadapt.DimensionChapterVisibilityMixin" ->
-                    "art.arcane.adapt.api.AdaptApi";
+            case "art.arcane.auram.mixin.questadapt.QuestRewardClaimMixin" ->
+                    "dev.ftb.mods.ftbquests.quest.TeamData";
+            case "art.arcane.auram.mixin.questadapt.QuestRewardOwnershipMixin" ->
+                    "dev.ftb.mods.ftbquests.quest.reward.Reward";
+            case "art.arcane.auram.mixin.questadapt.DimensionChapterVisibilityMixin" ->
+                    "dev.ftb.mods.ftbquests.quest.Chapter";
             case "art.arcane.auram.mixin.felling.PlayerTreeCutMixin", "art.arcane.auram.mixin.felling.TreeRemovalMixin" ->
                     "art.arcane.adapt.content.skill.SkillAxes";
             case "art.arcane.auram.mixin.felling.AdaptBlockSnapshotMixin", "art.arcane.auram.mixin.felling.AdaptAxesCuttingToolMixin" ->
@@ -452,6 +455,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.voxy.LandingChunkDeliveryMixin" ->
                     "me.cortex.voxy.server.ServerLodService";
             case "art.arcane.auram.mixin.ftbessentials.RtpBiomeWaitMixin" -> "dev.ftb.mods.ftbessentials.command.TeleportCommands";
+            case "art.arcane.auram.mixin.ftbessentials.OriginTeleportMixin" -> "dev.ftb.mods.ftbessentials.util.TeleportPos";
             case "art.arcane.auram.mixin.lithostitched.StructureStartTerrainMixin" ->
                     "dev.worldgen.lithostitched.worldgen.structure.AlternateJigsawGenerator";
             case "art.arcane.auram.mixin.veinst.VeinstToolMixin" ->

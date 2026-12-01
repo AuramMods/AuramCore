@@ -102,7 +102,8 @@ public final class OriginApi {
     }
 
     public static boolean isOriginTravelUnlocked(ServerPlayer player) {
-        return profile(player).getBoolean(TRAVEL_UNLOCKED);
+        var profile = profile(player);
+        return profile.getBoolean(TRAVEL_UNLOCKED) || KITCHEN_SINK.toString().equals(profile.getString(ID));
     }
 
     public static void setOriginTravelUnlocked(ServerPlayer player, boolean unlocked) {

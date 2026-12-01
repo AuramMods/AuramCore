@@ -64,7 +64,7 @@ public final class ThaumcraftProgress {
         enroll(player);
     }
 
-    static boolean hasInfused(ServerPlayer player) {
+    public static boolean hasInfused(ServerPlayer player) {
         return player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getBoolean(INFUSED);
     }
 
