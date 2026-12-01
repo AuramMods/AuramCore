@@ -41,6 +41,9 @@ public final class OriginQuests {
     private static final ResourceLocation TROPHIES = id("origin/arcane/trophies");
     private static final List<String> BOSSES = List.of("hydra", "ur_ghast", "snow_queen");
     private static RewardType travelType;
+    private static RewardType hybridType;
+    private static final long ARISTOCRAT_BASE = 0x7AD2060000000000L;
+    private static final long HYBRID_REWARD = ARISTOCRAT_BASE + 0x0911;
 
     private OriginQuests() {}
 
@@ -49,7 +52,8 @@ public final class OriginQuests {
         HELLSCAPE("origin_hellscape", OriginApi.HELL, "hell_origin", 0x7AD2020000000611L, Items.MAGMA_CREAM),
         DUNE("origin_dune", OriginApi.DUNE, "dune_origin", 0x7AD2030000000911L, Items.CHISELED_SANDSTONE),
         UMBRAL("origin_umbral", OriginApi.UMBRAL, "umbral_origin", 0x7AD2040000000811L, Items.CRYING_OBSIDIAN),
-        CLOUD("origin_cloud", OriginApi.CLOUD, "cloud_origin", 0x7AD2050000000B11L, Items.FEATHER);
+        CLOUD("origin_cloud", OriginApi.CLOUD, "cloud_origin", 0x7AD2050000000B11L, Items.FEATHER),
+        ARISTOCRAT("origin_aristocrat", OriginApi.ARISTOCRAT, "aristocrat_origin", ARISTOCRAT_BASE + 0x0A11, Items.GOLD_INGOT);
 
         final String filename;
         final ResourceLocation origin;
@@ -79,7 +83,11 @@ public final class OriginQuests {
         }
         travelType = RewardTypes.register(id("origin_travel"), TravelReward::new,
                 () -> ItemIcon.getItemIcon(Items.COMPASS));
+        hybridType = RewardTypes.register(id("aristocrat_hybrid"), HybridReward::new,
+                () -> ItemIcon.getItemIcon(Items.IRON_SHOVEL));
         MinecraftForge.EVENT_BUS.addListener(OriginQuests::onPlayerTick);
+        MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,
+                AristocratProgress::onManorContainer);
     }
 
     private static ResourceLocation id(String path) {
@@ -98,9 +106,13 @@ public final class OriginQuests {
         return chapter == null ? null : chapter.origin;
     }
 
-    public static boolean permitsChapterReward(ServerPlayer player, String filename) {
+    public static boolean permitsChapterReward(ServerPlayer player, String filename, Reward reward) {
         var chapter = chapterFor(filename);
-        return chapter == null || belongsTo(player, chapter);
+        if (chapter == null) return true;
+        if (!belongsTo(player, chapter)) return false;
+        if (chapter != Chapter.ARISTOCRAT || reward instanceof PersonalQuestReward) return true;
+        return reward.getQuest().getTasks().stream().allMatch(task ->
+                !(task instanceof MilestoneTask milestone) || AristocratProgress.qualifies(player, milestone.milestone));
     }
 
     private static boolean belongsTo(ServerPlayer player, Chapter chapter) {
@@ -210,6 +222,7 @@ public final class OriginQuests {
                     && midnight(player, "hunter");
             case CLOUD -> arsWorkshop(player) && astralAttunement(player) && aether(player, "gravitite")
                     && aether(player, "slider") && aether(player, "valkyrie_queen") && aether(player, "sun_spirit");
+            case ARISTOCRAT -> AristocratProgress.qualifies(player, "release");
         };
     }
 
@@ -219,14 +232,20 @@ public final class OriginQuests {
         var file = ServerQuestFile.INSTANCE;
         if (file == null) return;
         for (var chapter : Chapter.values()) {
-            if (!belongsTo(player, chapter) || !(file.getReward(chapter.rewardId) instanceof TravelReward reward)) continue;
-            var team = TeamData.get(player);
-            // A teammate can finish the shared quest before this player earns their own evidence.
-            if (team != null && team.isCompleted(reward.getQuest())
-                    && team.getClaimType(player.getUUID(), reward) == RewardClaimType.CAN_CLAIM
-                    && reward.canClaim(player, false)) team.claimReward(player, reward, false);
+            if (!belongsTo(player, chapter)) continue;
+            if (chapter == Chapter.ARISTOCRAT && !AristocratProgress.hybrid(player)
+                    && file.getReward(HYBRID_REWARD) instanceof HybridReward hybrid) claimWhenReady(player, hybrid, hybrid);
+            if (file.getReward(chapter.rewardId) instanceof TravelReward reward) claimWhenReady(player, reward, reward);
             return;
         }
+    }
+
+    private static void claimWhenReady(ServerPlayer player, Reward reward, PersonalQuestReward claim) {
+        var team = TeamData.get(player);
+        // A teammate can finish the shared quest before this player earns their own evidence.
+        if (team != null && team.isCompleted(reward.getQuest())
+                && team.getClaimType(player.getUUID(), reward) == RewardClaimType.CAN_CLAIM
+                && claim.canClaim(player, false)) team.claimReward(player, reward, false);
     }
 
     private static final class MilestoneTask extends AbstractBooleanTask {
@@ -256,6 +275,47 @@ public final class OriginQuests {
         @Override
         public boolean checkOnLogin() {
             return true;
+        }
+
+        @Override
+        public long getMaxProgress() {
+            if (chapter != Chapter.ARISTOCRAT) return 1;
+            return switch (milestone) {
+                case "first_edits" -> AristocratProgress.POWER_WORK;
+                case "hybrid" -> AristocratProgress.HYBRID_WORK;
+                case "release" -> AristocratProgress.SURVIVAL_WORK;
+                default -> 1;
+            };
+        }
+
+        @Override
+        public String formatMaxProgress() {
+            return Long.toString(getMaxProgress());
+        }
+
+        @Override
+        public String formatProgress(TeamData data, long progress) {
+            return getMaxProgress() == 1 ? super.formatProgress(data, progress) : Long.toString(progress);
+        }
+
+        @Override
+        public void submitTask(TeamData data, ServerPlayer player, net.minecraft.world.item.ItemStack stack) {
+            long max = getMaxProgress();
+            if (max == 1) {
+                super.submitTask(data, player, stack);
+                return;
+            }
+            if (!checkTaskSequence(data)) return;
+            if (!chapter.filename.equals(getQuestChapter().getFilename()) || !belongsTo(player, chapter)
+                    || !data.canStartTasks(getQuest())) return;
+            boolean complete = canSubmit(data, player);
+            long progress = complete ? max : switch (milestone) {
+                case "first_edits", "hybrid" -> AristocratProgress.rohTotal(player);
+                case "release" -> Math.max(AristocratProgress.placements(player), AristocratProgress.removals(player));
+                default -> 0;
+            };
+            progress = Math.min(progress, complete ? max : max - 1);
+            if (progress > data.getProgress(this)) data.setProgress(this, progress);
         }
 
         @Override
@@ -308,6 +368,7 @@ public final class OriginQuests {
                     case "attunement" -> astralAttunement(player);
                     default -> false;
                 };
+                case ARISTOCRAT -> AristocratProgress.qualifies(player, milestone);
             };
         }
 
@@ -333,6 +394,36 @@ public final class OriginQuests {
         public void readNetData(FriendlyByteBuf buffer) {
             super.readNetData(buffer);
             milestone = buffer.readUtf();
+        }
+    }
+
+    private static final class HybridReward extends Reward implements PersonalQuestReward {
+        private HybridReward(long id, Quest quest) {
+            super(id, quest);
+        }
+
+        @Override
+        public RewardType getType() {
+            return hybridType;
+        }
+
+        @Override
+        public Component getAltTitle() {
+            return Chapter.ARISTOCRAT.text("hybrid_reward");
+        }
+
+        @Override
+        public boolean canClaim(ServerPlayer player, boolean notify) {
+            return Chapter.ARISTOCRAT.filename.equals(getQuestChapter().getFilename())
+                    && belongsTo(player, Chapter.ARISTOCRAT) && AristocratProgress.qualifies(player, "hybrid");
+        }
+
+        @Override
+        public void claim(ServerPlayer player, boolean notify) {
+            if (!OriginApi.isOriginTravelUnlocked(player) && !AristocratProgress.hybrid(player) && canClaim(player, notify)) {
+                AristocratProgress.grantHybrid(player);
+                player.displayClientMessage(Chapter.ARISTOCRAT.text("hybrid_granted"), true);
+            }
         }
     }
 
@@ -365,6 +456,7 @@ public final class OriginQuests {
         public void claim(ServerPlayer player, boolean notify) {
             if (!OriginApi.isOriginTravelUnlocked(player) && canClaim(player, notify)) {
                 OriginApi.setOriginTravelUnlocked(player, true);
+                if (getQuestChapter().getFilename().equals(Chapter.ARISTOCRAT.filename)) OriginNetwork.sync(player);
                 player.displayClientMessage(chapterFor(getQuestChapter().getFilename()).text("unlocked"), true);
             }
         }

@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class OriginNetwork {
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
     private static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(Auram.MODID, "origins"))
             .networkProtocolVersion(() -> VERSION)
@@ -32,13 +32,13 @@ public final class OriginNetwork {
 
     private record Choose(Action action, ResourceLocation id) {}
     public record Card(ResourceLocation id, String nameKey, ResourceLocation icon, int color) {}
-    public record State(ResourceLocation selected, List<Card> choices, Status status, Card revealed, int prepared, int total) {
+    public record State(ResourceLocation selected, List<Card> choices, Status status, Card revealed, int prepared, int total, boolean strictTools) {
         public State(ResourceLocation selected, List<Card> choices, Status status) {
             this(selected, choices, status, null);
         }
 
         public State(ResourceLocation selected, List<Card> choices, Status status, Card revealed) {
-            this(selected, choices, status, revealed, 0, 0);
+            this(selected, choices, status, revealed, 0, 0, false);
         }
 
         public boolean resetting() {
@@ -76,6 +76,7 @@ public final class OriginNetwork {
                     out.writeEnum(message.status());
                     out.writeVarInt(message.prepared());
                     out.writeVarInt(message.total());
+                    out.writeBoolean(message.strictTools());
                     if (message.revealed() != null) writeCard(out, message.revealed());
                 })
                 .decoder(in -> {
@@ -87,7 +88,9 @@ public final class OriginNetwork {
                     var status = in.readEnum(Status.class);
                     int prepared = in.readVarInt();
                     int total = in.readVarInt();
-                    return new State(selected, List.copyOf(options), status, in.isReadable() ? readCard(in) : null, prepared, total);
+                    boolean strictTools = in.readBoolean();
+                    return new State(selected, List.copyOf(options), status, in.isReadable() ? readCard(in) : null,
+                            prepared, total, strictTools);
                 })
                 .consumerMainThread((message, context) -> context.get().getNetworkManager()
                         .channel().attr(CLIENT_STATE).set(message)).add();
@@ -106,6 +109,12 @@ public final class OriginNetwork {
 
     public static State clientState(Connection connection) {
         return connection.channel().attr(CLIENT_STATE).get();
+    }
+
+    public static boolean aristocratToolHints() {
+        var listener = net.minecraft.client.Minecraft.getInstance().getConnection();
+        var state = listener == null ? null : clientState(listener.getConnection());
+        return state != null && state.strictTools();
     }
 
     public static void requestState(Connection connection) {
@@ -148,11 +157,12 @@ public final class OriginNetwork {
         boolean resetting = OriginReset.pending(player);
         var selected = OriginApi.currentOrigin(player).orElse(null);
         if (resetting || selected != null || !ZeroDimension.contains(player.level())) {
-            return new State(selected, List.of(), resetting ? Status.PREPARING : status);
+            return new State(selected, List.of(), resetting ? Status.PREPARING : status, null, 0, 0,
+                    !resetting && AristocratProgress.hybrid(player));
         }
         var preparation = OriginPreparation.current(player.server);
         if (preparation != null && preparation.running()) {
-            return new State(null, List.of(), Status.READY, null, preparation.preparedCount(), preparation.total());
+            return new State(null, List.of(), Status.READY, null, preparation.preparedCount(), preparation.total(), false);
         }
         var choices = new ArrayList<Card>();
         for (var origin : OriginStart.choices(player.server)) choices.add(card(origin));

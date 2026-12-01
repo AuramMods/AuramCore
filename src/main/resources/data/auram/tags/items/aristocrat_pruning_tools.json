@@ -1,0 +1,10 @@
+{
+  "values": [
+    {"id":"tconstruct:mattock","required":false},
+    {"id":"tconstruct:kama","required":false},
+    {"id":"tconstruct:scythe","required":false},
+    {"id":"#forge:tools/sickles","required":false},
+    {"id":"#forge:tools/scythes","required":false},
+    {"id":"#forge:tools/mattocks","required":false}
+  ]
+}

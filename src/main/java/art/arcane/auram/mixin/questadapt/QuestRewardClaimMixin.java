@@ -21,7 +21,7 @@ public abstract class QuestRewardClaimMixin {
                                                             long time, CallbackInfo callback) {
         var chapter = reward.getQuest() == null ? null : reward.getQuestChapter();
         if (chapter != null && (!DimensionProgress.permitsChapterReward(player, chapter.getFilename())
-                || !OriginQuests.permitsChapterReward(player, chapter.getFilename()))) {
+                || !OriginQuests.permitsChapterReward(player, chapter.getFilename(), reward))) {
             if (reward instanceof AdaptQuestReward adaptReward) AdaptQuestAutoClaim.defer(player, adaptReward);
             callback.cancel();
             return;

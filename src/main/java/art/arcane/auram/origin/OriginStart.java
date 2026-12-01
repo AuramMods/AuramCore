@@ -129,7 +129,7 @@ public final class OriginStart {
                     ZeroDimension.START.z, ZeroDimension.START_YAW, ZeroDimension.START_PITCH);
         }
         if (OriginHome.lockedOut(player, player.level().dimension())) OriginHome.returnToOrigin(player);
-        enforceAdventure(player);
+        enforceOriginGameMode(player);
         OriginNetwork.sync(player);
     }
 
@@ -145,7 +145,7 @@ public final class OriginStart {
         else {
             var home = event.isEndConquered() ? null : OriginHome.deathFallbackLevel(player);
             if (home != null && player.level() != home) OriginHome.returnToOrigin(player);
-            enforceAdventure(player);
+            enforceOriginGameMode(player);
             OriginNetwork.sync(player);
         }
     }
@@ -210,7 +210,7 @@ public final class OriginStart {
                     return;
                 }
             }
-            if (player.tickCount % 20 == 0) enforceAdventure(player);
+            if (player.tickCount % 20 == 0) enforceOriginGameMode(player);
             CloudFall.tick(player);
             return;
         }
@@ -227,14 +227,9 @@ public final class OriginStart {
         if (departure != null) finishWhenReady(player, departure);
     }
 
-    public static boolean adventureLocked(ServerPlayer player) {
-        return !ZeroDimension.contains(player.level()) && OriginApi.currentOrigin(player).filter(OriginApi.ARISTOCRAT::equals).isPresent();
-    }
-
-    private static void enforceAdventure(ServerPlayer player) {
-        if (adventureLocked(player) && player.gameMode.getGameModeForPlayer() != GameType.ADVENTURE) {
-            player.setGameMode(GameType.ADVENTURE);
-        }
+    private static void enforceOriginGameMode(ServerPlayer player) {
+        var required = AristocratProgress.requiredMode(player);
+        if (required != null && player.gameMode.getGameModeForPlayer() != required) player.setGameMode(required);
     }
 
     private static void keepInZero(ServerPlayer player) {
@@ -564,7 +559,8 @@ public final class OriginStart {
     }
 
     private static GameType returnMode(ServerPlayer player, CompoundTag point) {
-        if (adventureLocked(player)) return GameType.ADVENTURE;
+        var required = AristocratProgress.requiredMode(player);
+        if (required != null) return required;
         return point.contains("Mode") ? GameType.byId(point.getInt("Mode")) : player.server.getDefaultGameType();
     }
 
