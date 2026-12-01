@@ -754,6 +754,10 @@
     "ftbserver.ForceLoadedChunksMixin",
     "chunkactivity.ChunkActivityInfoMixin",
     "chunkactivity.ChunkActivityTrackerMixin",
+    "chunkactivity.ChunkActivitySaveLogMixin",
+    "minecraft.IOWorkerPendingReadMixin",
+    "minecraft.RegionFileStorageWriteMixin",
+    "minecraft.RegionFileChunkBufferMixin",
     "nyctophobia.MushroomHeightMixin",
     "twigs.ObeliskSearchMixin",
     "ftbquests.LootCrateSoundMixin"
