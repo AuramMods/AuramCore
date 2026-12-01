@@ -774,6 +774,7 @@
   "client": [
     "minecraft.StartupAssetRepairMixin",
     "clientmodel.LeafPileAssetMixin",
+    "clientmodel.DeferTitleShaderPipelineMixin",
     "clientmodel.LegacySignMaterialsMixin",
     "clientmodel.DynamicSurroundingsSoundAssetsMixin",
     "clientmodel.AnimalBucketModelPathsMixin",
