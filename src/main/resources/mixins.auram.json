@@ -773,6 +773,7 @@
   ],
   "client": [
     "minecraft.StartupAssetRepairMixin",
+    "clientmodel.ParallelAtlasMipmapsMixin",
     "clientmodel.LeafPileAssetMixin",
     "clientmodel.DeferTitleShaderPipelineMixin",
     "clientmodel.LegacySignMaterialsMixin",
