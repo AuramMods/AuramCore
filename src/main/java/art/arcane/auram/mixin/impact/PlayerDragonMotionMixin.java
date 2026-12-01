@@ -7,7 +7,8 @@ import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin(EnderDragon.class)
+// Ender Trigon replaces knockBack at the default priority and still calls Entity.push.
+@Mixin(value = EnderDragon.class, priority = 1100)
 abstract class PlayerDragonMotionMixin {
     @WrapWithCondition(method = "knockBack", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/Entity;push(DDD)V"))
