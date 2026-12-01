@@ -2,7 +2,9 @@ package art.arcane.auram.origin;
 
 import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
 import art.arcane.auram.compat.botania.BotaniaProgress;
+import art.arcane.auram.compat.create.progression.CreationistProgress;
 import art.arcane.auram.compat.dimensions.DimensionProgress;
+import art.arcane.auram.compat.engineer.EngineerProgress;
 import art.arcane.auram.compat.quests.PersonalQuestReward;
 import art.arcane.auram.compat.terramity.AdventuringProgress;
 import art.arcane.auram.compat.thaumcraft.ThaumcraftProgress;
@@ -40,7 +42,8 @@ public final class OriginQuests {
 
     private enum Chapter {
         ARCANE("origin_arcane", OriginApi.ARCANE, "arcane_origin", 0x7AD2010000000611L, Items.AMETHYST_SHARD),
-        HELLSCAPE("origin_hellscape", OriginApi.HELL, "hell_origin", 0x7AD2020000000611L, Items.MAGMA_CREAM);
+        HELLSCAPE("origin_hellscape", OriginApi.HELL, "hell_origin", 0x7AD2020000000611L, Items.MAGMA_CREAM),
+        DUNE("origin_dune", OriginApi.DUNE, "dune_origin", 0x7AD2030000000911L, Items.CHISELED_SANDSTONE);
 
         final String filename;
         final ResourceLocation origin;
@@ -131,10 +134,31 @@ public final class OriginQuests {
         return ModList.get().isLoaded("terramity") && AdventuringProgress.has(player, "boss/gundalf");
     }
 
+    private static boolean createWork(ServerPlayer player, String work) {
+        return ModList.get().isLoaded("create") && CreationistProgress.has(player, "work/" + work);
+    }
+
+    private static boolean engineerWork(ServerPlayer player, String work) {
+        return ModList.get().isLoaded("immersiveengineering") && EngineerProgress.has(player, "work/" + work);
+    }
+
+    private static boolean engineering(ServerPlayer player) {
+        return engineerWork(player, "blast_furnace") && engineerWork(player, "metal_press");
+    }
+
+    private static boolean workshop(ServerPlayer player) {
+        return createWork(player, "precision") || engineering(player);
+    }
+
+    private static boolean pharaoh(ServerPlayer player) {
+        return DimensionProgress.completed(player, id("dimensions/arid/pharaoh"));
+    }
+
     private static boolean qualified(ServerPlayer player, Chapter chapter) {
         return belongsTo(player, chapter) && switch (chapter) {
             case ARCANE -> (botania(player) || thaumcraft(player)) && forest(player);
             case HELLSCAPE -> bloodMagic(player) && gundalf(player);
+            case DUNE -> workshop(player) && pharaoh(player);
         };
     }
 
@@ -203,6 +227,16 @@ public final class OriginQuests {
                     case "fabric" -> gundalf(player) || ModList.get().isLoaded("terramity")
                             && AdventuringProgress.qualifies(player, "gear/terramity:occult_fabric");
                     case "gundalf" -> gundalf(player);
+                    default -> false;
+                };
+                case DUNE -> switch (milestone) {
+                    case "mix" -> createWork(player, "mix") || createWork(player, "precision");
+                    case "precision" -> createWork(player, "precision");
+                    case "coke" -> engineerWork(player, "coke_oven") || engineering(player);
+                    case "engineering" -> engineering(player);
+                    case "workshop" -> workshop(player);
+                    case "pyramid" -> pharaoh(player) || DimensionProgress.completed(player, id("dimensions/arid/pyramid"));
+                    case "pharaoh" -> pharaoh(player);
                     default -> false;
                 };
             };
