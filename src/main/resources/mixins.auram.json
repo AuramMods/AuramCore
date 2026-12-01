@@ -908,6 +908,8 @@
     "jei.DeferredJeiRecipeBatchesMixin",
     "jei.DeferredCreateJeiCategoriesMixin",
     "jei.DeferredJeiIngredientFilterMixin",
+    "jei.JeiIngredientRemovalMixin",
+    "jei.JeiIngredientOverlayRefreshMixin",
     "jei.DeferredJeiGuiEventsMixin",
     "jei.JeiStaticIngredientNameMixin",
     "jei.RecipeLoadingProgressMixin",
