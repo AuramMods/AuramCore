@@ -13,6 +13,7 @@ import org.lwjgl.glfw.GLFW;
 
 public final class WorldLoadClientCapture {
     private static final WorldLoadCapture.TickSeries FRAMES = new WorldLoadCapture.TickSeries();
+    private static final boolean HOLD_INVENTORY_FOR_JEI = Boolean.getBoolean("auram.smoke.holdInventoryDuringJei");
     private static int join;
     private static long joinAt;
     private static long playableAt;
@@ -44,6 +45,15 @@ public final class WorldLoadClientCapture {
             jeiStarted = true;
             WorldLoadCapture.mark("jei_started_" + join);
         }
+    }
+
+    public static void openInventoryForJeiRuntime() {
+        if (!HOLD_INVENTORY_FOR_JEI || playableAt == 0 || joinAt == 0 || jeiStarted) return;
+        var client = Minecraft.getInstance();
+        if (client.player == null || client.screen != null) return;
+        client.setScreen(new InventoryScreen(client.player));
+        sampleInventory = client.screen;
+        WorldLoadCapture.mark("inventory_open_for_jei_runtime_" + join);
     }
 
     static void sampleFirstMovement(MovementInputUpdateEvent event) {
@@ -92,11 +102,11 @@ public final class WorldLoadClientCapture {
         }
         if (previousFrame != 0) FRAMES.add(now - playableAt, now - previousFrame);
         previousFrame = now;
-        if (sampleInventory != null) {
+        if (sampleInventory != null && (jeiStarted || !HOLD_INVENTORY_FOR_JEI)) {
             if (client.screen == sampleInventory) client.setScreen(null);
             sampleInventory = null;
         }
-        if (Boolean.getBoolean("auram.smoke.earlyInventory") && !earlyInventoryChecked) {
+        if (!HOLD_INVENTORY_FOR_JEI && Boolean.getBoolean("auram.smoke.earlyInventory") && !earlyInventoryChecked) {
             earlyInventoryChecked = true;
             WorldLoadCapture.mark("first_inventory_open_begin_" + join);
             client.setScreen(new InventoryScreen(client.player));
@@ -123,6 +133,12 @@ public final class WorldLoadClientCapture {
             filter.setFilterText("furnace");
             int matches = filter.getFilteredItemStacks().size();
             if (matches == 0) throw new IllegalStateException("JEI did not find furnace ingredients");
+            if (HOLD_INVENTORY_FOR_JEI) {
+                filter.setFilterText("@tconstruct");
+                int tinkers = filter.getFilteredItemStacks().size();
+                if (tinkers == 0) throw new IllegalStateException("JEI did not find Tinkers' Construct ingredients");
+                WorldLoadCapture.mark("jei_tinkers_filter_matches_" + tinkers);
+            }
             JoinDataSmoke.verifyJei(runtime);
             searchChecked = true;
             WorldLoadCapture.mark("first_jei_search_end_" + join + "_matches_" + matches);
