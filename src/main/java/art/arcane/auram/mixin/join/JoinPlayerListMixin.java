@@ -1,6 +1,7 @@
 package art.arcane.auram.mixin.join;
 
 import art.arcane.auram.join.JoinSnapshotNetwork;
+import art.arcane.auram.join.RecipeReloadNetwork;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
@@ -23,6 +24,14 @@ abstract class JoinPlayerListMixin {
             "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;send(Lnet/minecraft/network/protocol/Packet;)V"))
     private Packet<?> auram$reuseSharedJoinData(Packet<?> packet, @Local(argsOnly = true) Connection connection) {
         return JoinSnapshotNetwork.shrink(server, connection, packet);
+    }
+
+    // Forge reloads tags first. Signal the same play connection before either update to
+    // keep JEI from reading caches that mod recipe serializers are still populating.
+    @Inject(method = "reloadResources", at = @At("HEAD"))
+    private void auram$beginRecipeReload(CallbackInfo ci) {
+        PlayerList list = (PlayerList) (Object) this;
+        for (ServerPlayer player : list.getPlayers()) RecipeReloadNetwork.begin(player.connection.connection);
     }
 
     @Inject(method = "placeNewPlayer", at = @At("RETURN"))

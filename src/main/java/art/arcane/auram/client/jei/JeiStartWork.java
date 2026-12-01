@@ -1,6 +1,7 @@
 package art.arcane.auram.client.jei;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.join.RecipeReloadNetwork;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
@@ -83,7 +84,8 @@ public final class JeiStartWork {
             cancel();
             return;
         }
-        if (client.level == null || client.player == null || client.getOverlay() != null
+        if (RecipeReloadNetwork.isReloading(job.connection.getConnection())
+                || client.level == null || client.player == null || client.getOverlay() != null
                 || client.screen instanceof ReceivingLevelScreen) return;
         if (!job.started) {
             ChunkPos chunk = client.player.chunkPosition();
