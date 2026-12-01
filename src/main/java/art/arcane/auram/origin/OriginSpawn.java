@@ -13,13 +13,15 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.Iterator;
 
 enum OriginSpawn {
     HOLT(Level.NETHER, ResourceLocation.fromNamespaceAndPath("regions_unexplored", "infernal_holt")),
-    TWILIGHT(ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("twilightforest", "twilight_forest")), null),
+    TWILIGHT(ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("twilightforest", "twilight_forest")),
+            ResourceLocation.fromNamespaceAndPath("twilightforest", "mushroom_forest")),
     VIGILANT_FOREST(ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("midnight", "the_midnight")),
             ResourceLocation.fromNamespaceAndPath("midnight", "towering_vigilant_forest")),
     AETHER(ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("aether", "the_aether")), null);
@@ -122,13 +124,16 @@ enum OriginSpawn {
 
     BlockPos landing(ServerLevel level, BlockPos candidate) {
         if (this == HOLT) return netherLanding(level, candidate, true);
-        return surfaceLanding(level, new ChunkPos(candidate).getMiddleBlockPosition(candidate.getY()), biome == null ? 16 : 8);
+        return surfaceLanding(level, new ChunkPos(candidate).getMiddleBlockPosition(candidate.getY()),
+                this == VIGILANT_FOREST ? 8 : 16, true);
     }
 
     BlockPos respawnNearby(ServerLevel level, BlockPos center) {
         if (this != HOLT) {
-            if (level.getWorldBorder().isWithinBounds(center) && surfaceGround(level, center)) return center;
-            return surfaceLanding(level, center, 16);
+            boolean requireBiome = this == VIGILANT_FOREST;
+            if (level.getWorldBorder().isWithinBounds(center) && surfaceGround(level, center)
+                    && (!requireBiome || matchesBiome(level, center))) return center;
+            return surfaceLanding(level, center, 16, requireBiome);
         }
         for (var pos : BlockPos.withinManhattan(center, 6, 3, 6)) {
             if (pos.getY() >= minY(level) && pos.getY() <= maxY(level) && level.getWorldBorder().isWithinBounds(pos)
@@ -137,19 +142,28 @@ enum OriginSpawn {
         return netherLanding(level, center.atY(NETHER_PREFERRED_Y), false);
     }
 
-    private BlockPos surfaceLanding(ServerLevel level, BlockPos center, int radius) {
+    private BlockPos surfaceLanding(ServerLevel level, BlockPos center, int radius, boolean requireBiome) {
+        BlockPos fallback = null;
         for (var column : BlockPos.spiralAround(center, radius, Direction.EAST, Direction.SOUTH)) {
             if (!level.getWorldBorder().isWithinBounds(column)) continue;
             var position = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
-            if (surfaceGround(level, position)) return position;
+            if (!surfaceGround(level, position) || (requireBiome && !matchesBiome(level, position))) continue;
+            if (this != TWILIGHT || level.getBlockState(position.below()).is(Blocks.GRASS_BLOCK)) return position;
+            if (fallback == null) fallback = position;
         }
-        return null;
+        return fallback;
+    }
+
+    private boolean matchesBiome(ServerLevel level, BlockPos position) {
+        return biome == null || level.getBiome(position).is(biome);
     }
 
     boolean surfaceGround(ServerLevel level, BlockPos position) {
         if (position.getY() < minY(level) || level.isOutsideBuildHeight(position.above())
-                || !OriginHome.safeGround(level, position) || (biome != null && !level.getBiome(position).is(biome))) return false;
+                || !OriginHome.safeGround(level, position)) return false;
         var floor = level.getBlockState(position.below());
+        if (this == TWILIGHT && (floor.is(Blocks.RED_MUSHROOM_BLOCK) || floor.is(Blocks.BROWN_MUSHROOM_BLOCK)
+                || floor.is(Blocks.MUSHROOM_STEM))) return false;
         return !floor.is(BlockTags.LOGS) && !floor.is(BlockTags.LEAVES) && roomToWalk(level, position);
     }
 

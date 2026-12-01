@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
@@ -26,6 +27,7 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
@@ -42,6 +44,7 @@ import java.util.concurrent.TimeUnit;
 @Mod.EventBusSubscriber(modid = Auram.MODID)
 public final class OriginStart {
     public static final int HOLD_MILLIS = 1500;
+    private static final ResourceLocation LIFE_MENDING = ResourceLocation.fromNamespaceAndPath("apotheosis", "life_mending");
     private static final int SPAWN_RADIUS = 1;
     private static final int SPAWN_TIMEOUT_TICKS = 1200;
     private static final int TERRAIN_SEARCH_TIMEOUT_TICKS = 2400;
@@ -420,11 +423,20 @@ public final class OriginStart {
             giveDuneSupplies(player);
             OriginProgression.dune(player);
         }
-        if (OriginApi.HELL.equals(origin.id())) OriginProgression.hell(player);
-        if (arcane) OriginProgression.arcane(player);
+        if (OriginApi.HELL.equals(origin.id())) {
+            giveHellSupplies(player);
+            OriginProgression.hell(player);
+        }
+        if (arcane) {
+            giveArcaneSupplies(player);
+            OriginProgression.arcane(player);
+        }
         if (OriginApi.UMBRAL.equals(origin.id())) OriginProgression.umbral(player);
         if (OriginApi.CLOUD.equals(origin.id())) OriginProgression.cloud(player);
-        if (aristocrat) OriginProgression.aristocrat(player);
+        if (aristocrat) {
+            OriginProgression.aristocrat(player);
+            giveAristocratSupplies(player);
+        }
         OriginNetwork.sync(player);
         MinecraftForge.EVENT_BUS.post(new OriginSelectedEvent(player, origin));
     }
@@ -432,15 +444,49 @@ public final class OriginStart {
     private static void giveDuneSupplies(ServerPlayer player) {
         var random = player.getRandom();
         give(player, new ItemStack(Items.SLIME_BALL, random.nextIntBetweenInclusive(8, 16)));
-        giveCreateSupply(player, "super_glue", random.nextIntBetweenInclusive(4, 8));
-        giveCreateSupply(player, "andesite_alloy", random.nextIntBetweenInclusive(16, 64));
+        giveSupply(player, "create:super_glue", random.nextIntBetweenInclusive(4, 8));
+        giveSupply(player, "create:andesite_alloy", random.nextIntBetweenInclusive(16, 64));
     }
 
-    private static void giveCreateSupply(ServerPlayer player, String id, int count) {
-        var item = ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("create", id));
-        if (item == null || item == Items.AIR) return;
-        var stack = new ItemStack(item, count);
+    private static void giveHellSupplies(ServerPlayer player) {
+        var paxel = supply("mekanismtools:iron_paxel", 1);
+        applyLifeMending(paxel, 2);
+        give(player, paxel);
+        giveSupply(player, "waystones:blackstone_waystone", 1);
+        giveSupply(player, "bloodmagic:altar", 1);
+        giveSupply(player, "bloodmagic:weakbloodorb", 1);
+        giveSupply(player, "bloodmagic:sacrificialdagger", 1);
+    }
+
+    private static void giveArcaneSupplies(ServerPlayer player) {
+        var axe = new ItemStack(Items.GOLDEN_AXE);
+        axe.enchant(Enchantments.UNBREAKING, 3);
+        applyLifeMending(axe, 3);
+        give(player, axe);
+    }
+
+    private static void applyLifeMending(ItemStack stack, int level) {
+        if (stack.isEmpty()) return;
+        var enchantment = ForgeRegistries.ENCHANTMENTS.getValue(LIFE_MENDING);
+        if (enchantment != null) stack.enchant(enchantment, level);
+    }
+
+    private static void giveAristocratSupplies(ServerPlayer player) {
+        giveSupply(player, "crafting_on_a_stick:crafting_table", 1);
+        var core = supply("imperium:portable_roh_core", 1);
+        if (!core.isEmpty() && (!ModList.get().isLoaded("curios") || !OriginCurios.equip(player, core))) {
+            give(player, core);
+        }
+    }
+
+    private static void giveSupply(ServerPlayer player, String id, int count) {
+        var stack = supply(id, count);
         while (!stack.isEmpty()) give(player, stack.split(stack.getMaxStackSize()));
+    }
+
+    private static ItemStack supply(String id, int count) {
+        var item = ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(id));
+        return item == null || item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item, count);
     }
 
     private static void give(ServerPlayer player, ItemStack stack) {
