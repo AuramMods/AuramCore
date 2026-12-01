@@ -51,6 +51,7 @@
     "WorldEditStateMapProbeMixin",
     "JoinPacketEncodeProbeMixin",
     "JoinPacketDecodeProbeMixin",
+    "ForgeSplitPacketDecodeProbeMixin",
     "FtbQuestSyncProbeMixin",
     "ProjectEMapProbeMixin"
   ],
