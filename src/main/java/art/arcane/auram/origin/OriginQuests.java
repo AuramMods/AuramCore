@@ -1,0 +1,269 @@
+package art.arcane.auram.origin;
+
+import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
+import art.arcane.auram.compat.botania.BotaniaProgress;
+import art.arcane.auram.compat.dimensions.DimensionProgress;
+import art.arcane.auram.compat.quests.PersonalQuestReward;
+import art.arcane.auram.compat.terramity.AdventuringProgress;
+import art.arcane.auram.compat.thaumcraft.ThaumcraftProgress;
+import dev.ftb.mods.ftblibrary.icon.ItemIcon;
+import dev.ftb.mods.ftbquests.quest.Quest;
+import dev.ftb.mods.ftbquests.quest.ServerQuestFile;
+import dev.ftb.mods.ftbquests.quest.TeamData;
+import dev.ftb.mods.ftbquests.quest.reward.Reward;
+import dev.ftb.mods.ftbquests.quest.reward.RewardClaimType;
+import dev.ftb.mods.ftbquests.quest.reward.RewardType;
+import dev.ftb.mods.ftbquests.quest.reward.RewardTypes;
+import dev.ftb.mods.ftbquests.quest.task.AbstractBooleanTask;
+import dev.ftb.mods.ftbquests.quest.task.TaskType;
+import dev.ftb.mods.ftbquests.quest.task.TaskTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.fml.ModList;
+
+import java.util.List;
+
+public final class OriginQuests {
+    private static final ResourceLocation TROPHIES = id("origin/arcane/trophies");
+    private static final List<String> BOSSES = List.of("hydra", "ur_ghast", "snow_queen");
+    private static RewardType travelType;
+
+    private OriginQuests() {}
+
+    private enum Chapter {
+        ARCANE("origin_arcane", OriginApi.ARCANE, "arcane_origin", 0x7AD2010000000611L, Items.AMETHYST_SHARD),
+        HELLSCAPE("origin_hellscape", OriginApi.HELL, "hell_origin", 0x7AD2020000000611L, Items.MAGMA_CREAM);
+
+        final String filename;
+        final ResourceLocation origin;
+        final String translation;
+        final long rewardId;
+        final Item icon;
+        TaskType milestoneType;
+
+        Chapter(String filename, ResourceLocation origin, String translation, long rewardId, Item icon) {
+            this.filename = filename;
+            this.origin = origin;
+            this.translation = translation;
+            this.rewardId = rewardId;
+            this.icon = icon;
+        }
+
+        Component text(String key) {
+            return Component.translatable("auram.quest." + translation + "." + key);
+        }
+    }
+
+    public static void register() {
+        for (var chapter : Chapter.values()) {
+            chapter.milestoneType = TaskTypes.register(id(chapter.translation + "_milestone"),
+                    (taskId, quest) -> new MilestoneTask(taskId, quest, chapter),
+                    () -> ItemIcon.getItemIcon(chapter.icon));
+        }
+        travelType = RewardTypes.register(id("origin_travel"), TravelReward::new,
+                () -> ItemIcon.getItemIcon(Items.COMPASS));
+        MinecraftForge.EVENT_BUS.addListener(OriginQuests::onPlayerTick);
+    }
+
+    private static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath("auram", path);
+    }
+
+    private static Chapter chapterFor(String filename) {
+        for (var chapter : Chapter.values()) {
+            if (chapter.filename.equals(filename)) return chapter;
+        }
+        return null;
+    }
+
+    public static ResourceLocation originForChapter(String filename) {
+        var chapter = chapterFor(filename);
+        return chapter == null ? null : chapter.origin;
+    }
+
+    public static boolean permitsChapterReward(ServerPlayer player, String filename) {
+        var chapter = chapterFor(filename);
+        return chapter == null || belongsTo(player, chapter);
+    }
+
+    private static boolean belongsTo(ServerPlayer player, Chapter chapter) {
+        return !(player instanceof FakePlayer) && !OriginReset.pending(player)
+                && OriginApi.currentOrigin(player).filter(chapter.origin::equals).isPresent();
+    }
+
+    private static boolean botania(ServerPlayer player) {
+        return ModList.get().isLoaded("botania") && BotaniaProgress.hasCraftedRune(player);
+    }
+
+    private static boolean thaumcraft(ServerPlayer player) {
+        return ModList.get().isLoaded("thaumaturge") && ThaumcraftProgress.hasInfused(player);
+    }
+
+    private static boolean forest(ServerPlayer player) {
+        var advancement = player.server.getAdvancements().getAdvancement(TROPHIES);
+        var trophies = advancement == null ? null : player.getAdvancements().getOrStartProgress(advancement);
+        int proven = 0;
+        for (var boss : BOSSES) {
+            var collected = trophies == null ? null : trophies.getCriterion(boss);
+            if ((collected != null && collected.isDone())
+                    || DimensionProgress.completed(player, id("dimensions/nightowl/" + boss))) proven++;
+        }
+        return proven >= 2;
+    }
+
+    private static boolean altarTier(ServerPlayer player, int tier) {
+        return ModList.get().isLoaded("bloodmagic") && BloodMagicProgress.hasUsedAltarTier(player, tier);
+    }
+
+    private static boolean bloodMagic(ServerPlayer player) {
+        return altarTier(player, 3) && BloodMagicProgress.hasMadeImbuedSlate(player);
+    }
+
+    private static boolean gundalf(ServerPlayer player) {
+        return ModList.get().isLoaded("terramity") && AdventuringProgress.has(player, "boss/gundalf");
+    }
+
+    private static boolean qualified(ServerPlayer player, Chapter chapter) {
+        return belongsTo(player, chapter) && switch (chapter) {
+            case ARCANE -> (botania(player) || thaumcraft(player)) && forest(player);
+            case HELLSCAPE -> bloodMagic(player) && gundalf(player);
+        };
+    }
+
+    private static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
+                || player.tickCount % 40 != 0 || !player.isAlive() || OriginApi.isOriginTravelUnlocked(player)) return;
+        var file = ServerQuestFile.INSTANCE;
+        if (file == null) return;
+        for (var chapter : Chapter.values()) {
+            if (!belongsTo(player, chapter) || !(file.getReward(chapter.rewardId) instanceof TravelReward reward)) continue;
+            var team = TeamData.get(player);
+            // A teammate can finish the shared quest before this player earns their own evidence.
+            if (team != null && team.isCompleted(reward.getQuest())
+                    && team.getClaimType(player.getUUID(), reward) == RewardClaimType.CAN_CLAIM
+                    && reward.canClaim(player, false)) team.claimReward(player, reward, false);
+            return;
+        }
+    }
+
+    private static final class MilestoneTask extends AbstractBooleanTask {
+        private final Chapter chapter;
+        private String milestone = "arrive";
+
+        private MilestoneTask(long id, Quest quest, Chapter chapter) {
+            super(id, quest);
+            this.chapter = chapter;
+        }
+
+        @Override
+        public TaskType getType() {
+            return chapter.milestoneType;
+        }
+
+        @Override
+        public Component getAltTitle() {
+            return chapter.text(milestone);
+        }
+
+        @Override
+        public int autoSubmitOnPlayerTick() {
+            return 40;
+        }
+
+        @Override
+        public boolean checkOnLogin() {
+            return true;
+        }
+
+        @Override
+        public boolean canSubmit(TeamData data, ServerPlayer player) {
+            if (!chapter.filename.equals(getQuestChapter().getFilename()) || !belongsTo(player, chapter)
+                    || !data.canStartTasks(getQuest())) return false;
+            if (milestone.equals("arrive")) return true;
+            if (milestone.equals("release")) return qualified(player, chapter);
+            return switch (chapter) {
+                case ARCANE -> switch (milestone) {
+                    case "botania" -> botania(player);
+                    case "thaumcraft" -> thaumcraft(player);
+                    case "magic" -> botania(player) || thaumcraft(player);
+                    case "forest" -> forest(player);
+                    default -> false;
+                };
+                case HELLSCAPE -> switch (milestone) {
+                    case "altar_2" -> altarTier(player, 2);
+                    case "blood_magic" -> bloodMagic(player);
+                    case "fabric" -> gundalf(player) || ModList.get().isLoaded("terramity")
+                            && AdventuringProgress.qualifies(player, "gear/terramity:occult_fabric");
+                    case "gundalf" -> gundalf(player);
+                    default -> false;
+                };
+            };
+        }
+
+        @Override
+        public void writeData(CompoundTag tag) {
+            super.writeData(tag);
+            tag.putString("milestone", milestone);
+        }
+
+        @Override
+        public void readData(CompoundTag tag) {
+            super.readData(tag);
+            milestone = tag.getString("milestone");
+        }
+
+        @Override
+        public void writeNetData(FriendlyByteBuf buffer) {
+            super.writeNetData(buffer);
+            buffer.writeUtf(milestone);
+        }
+
+        @Override
+        public void readNetData(FriendlyByteBuf buffer) {
+            super.readNetData(buffer);
+            milestone = buffer.readUtf();
+        }
+    }
+
+    private static final class TravelReward extends Reward implements PersonalQuestReward {
+        private TravelReward(long id, Quest quest) {
+            super(id, quest);
+        }
+
+        @Override
+        public RewardType getType() {
+            return travelType;
+        }
+
+        @Override
+        public Component getAltTitle() {
+            return Component.translatable("auram.quest.origin_travel");
+        }
+
+        @Override
+        public boolean canClaim(ServerPlayer player, boolean notify) {
+            var chapter = chapterFor(getQuestChapter().getFilename());
+            boolean allowed = chapter != null && qualified(player, chapter);
+            if (!allowed && notify && chapter != null) {
+                player.displayClientMessage(chapter.text("personal_progress"), true);
+            }
+            return allowed;
+        }
+
+        @Override
+        public void claim(ServerPlayer player, boolean notify) {
+            if (!OriginApi.isOriginTravelUnlocked(player) && canClaim(player, notify)) {
+                OriginApi.setOriginTravelUnlocked(player, true);
+                player.displayClientMessage(chapterFor(getQuestChapter().getFilename()).text("unlocked"), true);
+            }
+        }
+    }
+}

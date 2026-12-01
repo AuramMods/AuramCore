@@ -170,6 +170,14 @@ public final class BloodMagicProgress {
         }
     }
 
+    public static boolean hasUsedAltarTier(ServerPlayer player, int tier) {
+        return has(player, "altar_tier/" + tier);
+    }
+
+    public static boolean hasMadeImbuedSlate(ServerPlayer player) {
+        return has(player, "item/infusedslate");
+    }
+
     public static void touchedAltar(Player actor, TileAltar altar) {
         if (!(actor instanceof ServerPlayer player) || !GameplaySkillXp.eligible(player)) return;
         discover(player);

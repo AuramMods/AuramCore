@@ -74,7 +74,7 @@ public final class OriginHome {
         var origin = OriginApi.currentOrigin(player).orElse(null);
         var home = dimension(origin);
         if (home == null || home.equals(target) || OriginApi.isOriginTravelUnlocked(player)) return false;
-        if (OriginApi.ARCANE.equals(origin)) {
+        if (OriginApi.ARCANE.equals(origin) || OriginApi.HELL.equals(origin)) {
             return !ZeroDimension.key().equals(target) && !"nomadictents".equals(target.location().getNamespace());
         }
         return ORIGIN_WORLDS.contains(target);

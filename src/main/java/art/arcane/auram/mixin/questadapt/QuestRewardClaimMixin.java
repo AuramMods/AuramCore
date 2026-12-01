@@ -4,6 +4,7 @@ import art.arcane.auram.compat.dimensions.DimensionProgress;
 import art.arcane.auram.compat.quests.AdaptQuestAutoClaim;
 import art.arcane.auram.compat.quests.AdaptQuestReward;
 import art.arcane.auram.compat.quests.PersonalQuestReward;
+import art.arcane.auram.origin.OriginQuests;
 import dev.ftb.mods.ftbquests.quest.TeamData;
 import dev.ftb.mods.ftbquests.quest.reward.Reward;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,7 +20,8 @@ public abstract class QuestRewardClaimMixin {
     private void auram$keepUnavailableAdaptRewardUnclaimed(ServerPlayer player, Reward reward, boolean notify,
                                                             long time, CallbackInfo callback) {
         var chapter = reward.getQuest() == null ? null : reward.getQuestChapter();
-        if (chapter != null && !DimensionProgress.permitsChapterReward(player, chapter.getFilename())) {
+        if (chapter != null && (!DimensionProgress.permitsChapterReward(player, chapter.getFilename())
+                || !OriginQuests.permitsChapterReward(player, chapter.getFilename()))) {
             if (reward instanceof AdaptQuestReward adaptReward) AdaptQuestAutoClaim.defer(player, adaptReward);
             callback.cancel();
             return;
