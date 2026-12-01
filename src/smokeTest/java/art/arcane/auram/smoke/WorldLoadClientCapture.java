@@ -3,6 +3,7 @@ package art.arcane.auram.smoke;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.NarratorStatus;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.ChunkPos;
@@ -18,7 +19,7 @@ public final class WorldLoadClientCapture {
     private static long previousFrame;
     private static boolean jeiStarted;
     private static boolean searchChecked;
-    private static InventoryScreen sampleInventory;
+    private static Screen sampleInventory;
     private static boolean earlyInventoryChecked;
     private static boolean movementSampled;
 
@@ -98,8 +99,9 @@ public final class WorldLoadClientCapture {
         if (Boolean.getBoolean("auram.smoke.earlyInventory") && !earlyInventoryChecked) {
             earlyInventoryChecked = true;
             WorldLoadCapture.mark("first_inventory_open_begin_" + join);
-            sampleInventory = new InventoryScreen(client.player);
-            client.setScreen(sampleInventory);
+            client.setScreen(new InventoryScreen(client.player));
+            // A mod can substitute its own inventory screen as the screen opens.
+            sampleInventory = client.screen;
             WorldLoadCapture.mark("first_inventory_open_end_" + join);
         }
         if (!searchChecked && jeiStarted) verifySearch();
