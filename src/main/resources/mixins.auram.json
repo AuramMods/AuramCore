@@ -150,6 +150,7 @@
     "networking.ImportBusWorkMixin",
     "networking.InscriberWorkMixin",
     "networking.SpatialPortMixin",
+    "networking.StorageMenuAccess",
     "networking.StorageTransferMixin",
     "networking.WirelessHostMixin",
     "wicken.BookAltarMixin",

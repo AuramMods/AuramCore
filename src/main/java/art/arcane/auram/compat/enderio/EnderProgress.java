@@ -290,7 +290,7 @@ public final class EnderProgress {
         GameplaySkillXp.first(player, SKILL, activity, flag, xp);
     }
 
-    static boolean has(ServerPlayer player, String flag) {
+    public static boolean has(ServerPlayer player, String flag) {
         return player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(DATA).getBoolean(flag);
     }
 

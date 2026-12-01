@@ -1,9 +1,14 @@
 package art.arcane.auram.compat.networking;
 
 import appeng.api.networking.IGridNode;
+import appeng.api.networking.energy.IEnergySource;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
+import appeng.api.stacks.AEKeyType;
+import appeng.api.storage.cells.IBasicCellItem;
+import appeng.blockentity.storage.DriveBlockEntity;
+import appeng.menu.me.items.CraftingTermMenu;
 import appeng.core.stats.AeStats;
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
@@ -11,6 +16,8 @@ import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
+import art.arcane.auram.mixin.networking.StorageMenuAccess;
+import art.arcane.auram.origin.OriginApi;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -31,6 +38,7 @@ public final class NetworkingProgress {
     public static final ResourceLocation SKILL = ResourceLocation.fromNamespaceAndPath("auram", "networking");
     public static final ResourceLocation ICON = id("guide");
     private static final String HISTORY = "auram.networking";
+    private static final ResourceLocation MIDNIGHT = id("midnight:the_midnight");
     private static final Set<String> STARTERS = Set.of("charger", "inscriber", "energy_acceptor",
             "cable_energy_acceptor", "chest", "drive", "terminal", "crafting_terminal", "vibration_chamber");
     private static final Set<String> ADDONS = Set.of("ae2things", "megacells", "ae2wtlib", "appmek", "appflux",
@@ -87,6 +95,26 @@ public final class NetworkingProgress {
     public static void storage(Player actor, AEKey key, String direction) {
         var medium = key instanceof AEItemKey ? "item" : key instanceof AEFluidKey ? "fluid" : "other";
         work(actor, "storage/" + medium + "/" + direction, 9, "storage", 1, 20);
+    }
+
+    public static void umbralStorage(ServerPlayer player, IEnergySource power, String direction) {
+        if (!GameplaySkillXp.eligible(player) || !MIDNIGHT.equals(player.level().dimension().location())
+                || OriginApi.currentOrigin(player).filter(OriginApi.UMBRAL::equals).isEmpty()
+                || !(player.containerMenu instanceof CraftingTermMenu menu)) return;
+        var node = menu.getNetworkNode();
+        if (node == null || !node.isActive() || node.getLevel() != player.level()
+                || ((StorageMenuAccess) menu).auram$getPowerSource() != power) return;
+        if (has(player, "umbral/storage/" + direction)) return;
+        for (var drive : node.getGrid().getActiveMachines(DriveBlockEntity.class)) {
+            for (int slot = 0; slot < drive.getCellCount(); slot++) {
+                var cell = drive.getInternalInventory().getStackInSlot(slot);
+                if (cell.getItem() instanceof IBasicCellItem basic && basic.getKeyType() == AEKeyType.items()
+                        && basic.getBytes(cell) >= 4096 && drive.getOriginalCellInventory(slot) != null) {
+                    remember(player, "umbral/storage/" + direction);
+                    return;
+                }
+            }
+        }
     }
 
     public static void bus(IGridNode node, String direction) {

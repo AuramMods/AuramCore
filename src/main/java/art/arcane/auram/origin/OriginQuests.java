@@ -4,7 +4,9 @@ import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
 import art.arcane.auram.compat.botania.BotaniaProgress;
 import art.arcane.auram.compat.create.progression.CreationistProgress;
 import art.arcane.auram.compat.dimensions.DimensionProgress;
+import art.arcane.auram.compat.enderio.EnderProgress;
 import art.arcane.auram.compat.engineer.EngineerProgress;
+import art.arcane.auram.compat.networking.NetworkingProgress;
 import art.arcane.auram.compat.quests.PersonalQuestReward;
 import art.arcane.auram.compat.terramity.AdventuringProgress;
 import art.arcane.auram.compat.thaumcraft.ThaumcraftProgress;
@@ -43,7 +45,8 @@ public final class OriginQuests {
     private enum Chapter {
         ARCANE("origin_arcane", OriginApi.ARCANE, "arcane_origin", 0x7AD2010000000611L, Items.AMETHYST_SHARD),
         HELLSCAPE("origin_hellscape", OriginApi.HELL, "hell_origin", 0x7AD2020000000611L, Items.MAGMA_CREAM),
-        DUNE("origin_dune", OriginApi.DUNE, "dune_origin", 0x7AD2030000000911L, Items.CHISELED_SANDSTONE);
+        DUNE("origin_dune", OriginApi.DUNE, "dune_origin", 0x7AD2030000000911L, Items.CHISELED_SANDSTONE),
+        UMBRAL("origin_umbral", OriginApi.UMBRAL, "umbral_origin", 0x7AD2040000000811L, Items.CRYING_OBSIDIAN);
 
         final String filename;
         final ResourceLocation origin;
@@ -154,11 +157,34 @@ public final class OriginQuests {
         return DimensionProgress.completed(player, id("dimensions/arid/pharaoh"));
     }
 
+    private static boolean networking(ServerPlayer player, String proof) {
+        return ModList.get().isLoaded("ae2") && NetworkingProgress.has(player, proof);
+    }
+
+    private static boolean storage(ServerPlayer player) {
+        return networking(player, "umbral/storage/in") && networking(player, "umbral/storage/out");
+    }
+
+    private static boolean enderIo(ServerPlayer player, String proof) {
+        return ModList.get().isLoaded("enderio") && EnderProgress.has(player, proof);
+    }
+
+    private static boolean enderWorkshop(ServerPlayer player) {
+        return enderIo(player, "operation/sag_mill") && enderIo(player, "routed_energy")
+                && enderIo(player, "recipe/alloy_smelting/energetic_alloy_ingot");
+    }
+
+    private static boolean midnight(ServerPlayer player, String proof) {
+        return DimensionProgress.completed(player, id("dimensions/umbral/" + proof));
+    }
+
     private static boolean qualified(ServerPlayer player, Chapter chapter) {
         return belongsTo(player, chapter) && switch (chapter) {
             case ARCANE -> (botania(player) || thaumcraft(player)) && forest(player);
             case HELLSCAPE -> bloodMagic(player) && gundalf(player);
             case DUNE -> workshop(player) && pharaoh(player);
+            case UMBRAL -> storage(player) && enderWorkshop(player) && midnight(player, "caverns")
+                    && midnight(player, "hunter");
         };
     }
 
@@ -237,6 +263,15 @@ public final class OriginQuests {
                     case "workshop" -> workshop(player);
                     case "pyramid" -> pharaoh(player) || DimensionProgress.completed(player, id("dimensions/arid/pyramid"));
                     case "pharaoh" -> pharaoh(player);
+                    default -> false;
+                };
+                case UMBRAL -> switch (milestone) {
+                    case "inscriber" -> networking(player, "inscriber/work") || storage(player);
+                    case "storage" -> storage(player);
+                    case "conductive" -> enderIo(player, "recipe/alloy_smelting/conductive_alloy_ingot")
+                            || enderWorkshop(player);
+                    case "workshop" -> enderWorkshop(player);
+                    case "caverns", "hunter" -> midnight(player, milestone);
                     default -> false;
                 };
             };

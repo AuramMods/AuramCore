@@ -3,10 +3,12 @@ package art.arcane.auram.mixin.networking;
 import appeng.api.config.Actionable;
 import appeng.api.networking.energy.IEnergySource;
 import appeng.api.networking.security.IActionSource;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.storage.MEStorage;
 import appeng.api.storage.StorageHelper;
 import art.arcane.auram.compat.networking.NetworkingProgress;
+import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -19,7 +21,7 @@ abstract class StorageTransferMixin {
     private static void networking$insert(IEnergySource power, MEStorage inventory, AEKey key, long amount,
                                          IActionSource source, Actionable mode, CallbackInfoReturnable<Long> ci) {
         if (mode == Actionable.MODULATE && ci.getReturnValueJ() > 0) {
-            source.player().ifPresent(player -> NetworkingProgress.storage(player, key, "in"));
+            auram$recordTransfer(power, key, source, "in");
         }
     }
 
@@ -28,7 +30,16 @@ abstract class StorageTransferMixin {
     private static void networking$extract(IEnergySource power, MEStorage inventory, AEKey key, long amount,
                                           IActionSource source, Actionable mode, CallbackInfoReturnable<Long> ci) {
         if (mode == Actionable.MODULATE && ci.getReturnValueJ() > 0) {
-            source.player().ifPresent(player -> NetworkingProgress.storage(player, key, "out"));
+            auram$recordTransfer(power, key, source, "out");
         }
+    }
+
+    private static void auram$recordTransfer(IEnergySource power, AEKey key, IActionSource source, String direction) {
+        source.player().ifPresent(player -> {
+            NetworkingProgress.storage(player, key, direction);
+            if (key instanceof AEItemKey && player instanceof ServerPlayer serverPlayer) {
+                NetworkingProgress.umbralStorage(serverPlayer, power, direction);
+            }
+        });
     }
 }
