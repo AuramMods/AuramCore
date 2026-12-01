@@ -14,12 +14,12 @@ import java.util.List;
 
 @Pseudo
 @Mixin(value = RecipeRegistration.class, remap = false)
-abstract class DeferredVanillaRecipeBatchesMixin {
+abstract class DeferredJeiRecipeBatchesMixin {
     @WrapOperation(method = "addRecipes", at = @At(value = "INVOKE",
             target = "Lmezz/jei/library/recipes/RecipeManagerInternal;addRecipes(Lmezz/jei/api/recipe/RecipeType;Ljava/util/List;)V"))
-    private <T> void auram$indexVanillaRecipesInBatches(RecipeManagerInternal manager, RecipeType<T> type, List<T> recipes,
+    private <T> void auram$indexRecipesInBatches(RecipeManagerInternal manager, RecipeType<T> type, List<T> recipes,
                                                        Operation<Void> index) {
-        if (JeiStartWork.isRegisteringVanillaRecipes()) {
+        if (JeiStartWork.isBatchingRecipeRegistration()) {
             JeiStartWork.batches(recipes, 32, batch -> index.call(manager, type, batch));
         } else {
             index.call(manager, type, recipes);

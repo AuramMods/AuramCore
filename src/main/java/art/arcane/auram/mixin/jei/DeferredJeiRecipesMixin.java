@@ -9,15 +9,22 @@ import mezz.jei.library.plugins.vanilla.VanillaPlugin;
 import mezz.jei.library.recipes.RecipeManagerInternal;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Slice;
 
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 @Pseudo
 @Mixin(value = PluginLoader.class, remap = false)
 abstract class DeferredJeiRecipesMixin {
+    // These callbacks only submit recipe lists. Their indexes can be populated after their
+    // callback returns, before JEI moves on to the next plugin.
+    @Unique
+    private static final Set<String> AURAM_BATCHED_PLUGINS = Set.of(
+            "com.simibubi.create.compat.jei.CreateJEI", "com.buuz135.industrial.plugin.jei.JEICustomPlugin");
     @WrapOperation(method = "createRecipeManager", slice = @Slice(from = @At(value = "NEW",
             target = "mezz/jei/library/load/registration/RecipeRegistration")), at = @At(value = "INVOKE",
             target = "Lmezz/jei/library/load/PluginCaller;callOnPlugins(Ljava/lang/String;Ljava/util/List;Ljava/util/function/Consumer;)V"))
@@ -29,8 +36,11 @@ abstract class DeferredJeiRecipesMixin {
         }
         for (IModPlugin plugin : plugins) {
             Runnable task = () -> call.call(title, List.of(plugin), register);
-            if (plugin.getClass() == VanillaPlugin.class) JeiStartWork.enqueueVanillaRecipes(task);
-            else JeiStartWork.later(task);
+            if (plugin.getClass() == VanillaPlugin.class || AURAM_BATCHED_PLUGINS.contains(plugin.getClass().getName())) {
+                JeiStartWork.enqueueBatchedRecipeRegistration(task);
+            } else {
+                JeiStartWork.later(task);
+            }
         }
     }
 

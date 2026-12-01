@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 @Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT)
 public final class JeiStartWork {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final long FRAME_BUDGET_NANOS = 8_000_000L;
+    private static final long FRAME_BUDGET_NANOS = 12_000_000L;
     private static final boolean ENABLED = !Boolean.getBoolean("auram.join.disableJeiScheduling");
     private static Job pending;
     private static Job executing;
@@ -45,22 +45,22 @@ public final class JeiStartWork {
         return executing != null;
     }
 
-    public static boolean isRegisteringVanillaRecipes() {
-        return executing != null && executing.vanillaRecipes;
+    public static boolean isBatchingRecipeRegistration() {
+        return executing != null && executing.batchRecipes;
     }
 
     public static void later(Runnable work) {
         executing.next.addLast(work);
     }
 
-    public static void enqueueVanillaRecipes(Runnable register) {
+    public static void enqueueBatchedRecipeRegistration(Runnable register) {
         later(() -> {
             Job job = executing;
-            job.vanillaRecipes = true;
+            job.batchRecipes = true;
             try {
                 register.run();
             } finally {
-                job.vanillaRecipes = false;
+                job.batchRecipes = false;
             }
         });
     }
@@ -122,7 +122,7 @@ public final class JeiStartWork {
         final Runnable stop;
         final Deque<Runnable> queue = new ArrayDeque<>();
         final Deque<Runnable> next = new ArrayDeque<>();
-        boolean vanillaRecipes;
+        boolean batchRecipes;
         boolean sawPlayableFrame;
         boolean started;
 
