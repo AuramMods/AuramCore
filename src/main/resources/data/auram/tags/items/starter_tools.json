@@ -1,0 +1,6 @@
+{
+  "values": [
+    {"id": "bloodmagic:sacrificialdagger", "required": false},
+    {"id": "crafting_on_a_stick:crafting_table", "required": false}
+  ]
+}

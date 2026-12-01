@@ -27,7 +27,6 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
@@ -45,7 +44,7 @@ import java.util.concurrent.TimeUnit;
 public final class OriginStart {
     public static final int HOLD_MILLIS = 1500;
     private static final ResourceLocation LIFE_MENDING = ResourceLocation.fromNamespaceAndPath("apotheosis", "life_mending");
-    private static final int SPAWN_RADIUS = 1;
+    static final int SPAWN_RADIUS = 1;
     private static final int SPAWN_TIMEOUT_TICKS = 1200;
     private static final int TERRAIN_SEARCH_TIMEOUT_TICKS = 2400;
     private static final long HOLD_NANOS = TimeUnit.MILLISECONDS.toNanos(HOLD_MILLIS);
@@ -70,9 +69,14 @@ public final class OriginStart {
     }
 
     private record Departure(OriginDefinition origin, ServerLevel level, BlockPos spawn, ChunkPos chunk,
-                             int deadline, SpawnSearch search, Reveal reveal) {
+                             int deadline, SpawnSearch search, Reveal reveal, boolean prepared) {
         Departure at(BlockPos candidate) {
-            return new Departure(origin, level, candidate, candidate == null ? null : new ChunkPos(candidate), deadline, search, reveal);
+            return new Departure(origin, level, candidate, candidate == null ? null : new ChunkPos(candidate),
+                    deadline, search, reveal, prepared);
+        }
+
+        int chunkRadius() {
+            return stagingRadius(origin.id());
         }
     }
 
@@ -257,6 +261,17 @@ public final class OriginStart {
     }
 
     static List<OriginDefinition> choices(MinecraftServer server) {
+        var preparation = OriginPreparation.current(server);
+        if (preparation != null) {
+            if (preparation.running()) return List.of();
+            if (preparation.preparedCount() > 0) {
+                return OriginApi.definitions().stream().filter(origin -> preparation.landing(origin.id()) != null).toList();
+            }
+        }
+        return availableChoices(server);
+    }
+
+    static List<OriginDefinition> availableChoices(MinecraftServer server) {
         return OriginApi.definitions().stream().filter(origin -> available(server, origin.id())).limit(511).toList();
     }
 
@@ -278,7 +293,7 @@ public final class OriginStart {
         switch (action) {
             case BEGIN -> {
                 if (OriginApi.RANDOM.equals(id) ? !choices(player.server).isEmpty()
-                        : OriginApi.definition(id).isPresent() && available(player.server, id)) {
+                        : choices(player.server).stream().anyMatch(origin -> origin.id().equals(id))) {
                     HOLDS.put(player, new Hold(id, System.nanoTime()));
                     OriginNetwork.sync(player, OriginNetwork.Status.HOLDING);
                 }
@@ -314,35 +329,76 @@ public final class OriginStart {
     }
 
     private static void stage(ServerPlayer player, OriginDefinition origin, Reveal reveal) {
+        var preparation = OriginPreparation.current(player.server);
+        stage(player, origin, reveal, preparation == null ? null : preparation.landing(origin.id()));
+    }
+
+    private static void stage(ServerPlayer player, OriginDefinition origin, Reveal reveal, BlockPos prepared) {
         var id = origin.id();
-        ServerLevel level;
-        var terrain = OriginSpawn.forOrigin(id);
-        if (OriginApi.DUNE.equals(id)) level = DuneAirship.level(player.server);
-        else if (terrain != null) level = terrain.level(player.server);
-        else level = player.server.overworld();
+        var level = originLevel(player.server, id);
         if (level == null) {
             OriginNetwork.sync(player, OriginNetwork.Status.TRY_AGAIN);
             return;
         }
-        SpawnSearch search = terrain == null ? null : terrain.new Search(level);
-        if (OriginApi.ARISTOCRAT.equals(id)) {
-            search = ManorSpawn.search(level);
-            if (search == null) {
-                OriginNetwork.sync(player, OriginNetwork.Status.TRY_AGAIN);
-                return;
-            }
+        if (prepared != null) {
+            var departure = new Departure(origin, level, prepared, new ChunkPos(prepared),
+                    player.server.getTickCount() + SPAWN_TIMEOUT_TICKS, null, reveal, true);
+            ticket(player, departure);
+            OriginNetwork.sync(player, OriginNetwork.Status.PREPARING);
+            return;
+        }
+        var search = spawnSearch(id, level);
+        if (search == null && OriginApi.ARISTOCRAT.equals(id)) {
+            OriginNetwork.sync(player, OriginNetwork.Status.TRY_AGAIN);
+            return;
         }
         if (search != null) {
             var departure = new Departure(origin, level, null, null,
-                    player.server.getTickCount() + TERRAIN_SEARCH_TIMEOUT_TICKS, search, reveal);
+                    player.server.getTickCount() + TERRAIN_SEARCH_TIMEOUT_TICKS, search, reveal, false);
             DEPARTURES.put(player, departure);
         } else {
-            BlockPos spawn = OriginApi.DUNE.equals(id) ? DuneAirship.stagingPosition(level) : level.getSharedSpawnPos();
+            BlockPos spawn = stagingPosition(id, level);
             var departure = new Departure(origin, level, spawn, new ChunkPos(spawn),
-                    player.server.getTickCount() + SPAWN_TIMEOUT_TICKS, null, reveal);
+                    player.server.getTickCount() + SPAWN_TIMEOUT_TICKS, null, reveal, false);
             ticket(player, departure);
         }
         OriginNetwork.sync(player, OriginNetwork.Status.PREPARING);
+    }
+
+    static ServerLevel originLevel(MinecraftServer server, ResourceLocation id) {
+        if (OriginApi.DUNE.equals(id)) return DuneAirship.level(server);
+        var terrain = OriginSpawn.forOrigin(id);
+        return terrain != null ? terrain.level(server) : server.overworld();
+    }
+
+    static SpawnSearch spawnSearch(ResourceLocation id, ServerLevel level) {
+        if (OriginApi.ARISTOCRAT.equals(id)) return ManorSpawn.search(level);
+        var terrain = OriginSpawn.forOrigin(id);
+        return terrain == null ? null : terrain.new Search(level);
+    }
+
+    static BlockPos stagingPosition(ResourceLocation id, ServerLevel level) {
+        return OriginApi.DUNE.equals(id) ? DuneAirship.stagingPosition(level) : level.getSharedSpawnPos();
+    }
+
+    static int stagingRadius(ResourceLocation id) {
+        return OriginApi.DUNE.equals(id) ? DuneAirship.CHUNK_RADIUS : SPAWN_RADIUS;
+    }
+
+    static boolean chunksReady(ServerLevel level, ChunkPos center, int radius) {
+        var chunks = level.getChunkSource();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                if (chunks.getChunkNow(center.x + dx, center.z + dz) == null) return false;
+            }
+        }
+        return true;
+    }
+
+    static BlockPos findLanding(ResourceLocation id, ServerLevel level, BlockPos candidate, SpawnSearch search) {
+        if (search != null) return search.landing(level, candidate);
+        if (OriginApi.DUNE.equals(id)) return DuneAirship.prepare(level, new ChunkPos(candidate));
+        return OriginHome.surfaceLanding(level, candidate);
     }
 
     private static void finishWhenReady(ServerPlayer player, Departure departure) {
@@ -361,21 +417,25 @@ public final class OriginStart {
             return;
         }
 
-        var chunks = departure.level().getChunkSource();
-        for (int dx = -SPAWN_RADIUS; dx <= SPAWN_RADIUS; dx++) {
-            for (int dz = -SPAWN_RADIUS; dz <= SPAWN_RADIUS; dz++) {
-                if (chunks.getChunkNow(departure.chunk().x + dx, departure.chunk().z + dz) == null) return;
-            }
-        }
+        if (!chunksReady(departure.level(), departure.chunk(), departure.chunkRadius())) return;
         if (departure.reveal() != null && !departure.reveal().seen) return;
 
-        boolean dune = OriginApi.DUNE.equals(departure.origin().id());
+        var id = departure.origin().id();
+        boolean dune = OriginApi.DUNE.equals(id);
+        boolean arcane = OriginApi.ARCANE.equals(id);
         var search = departure.search();
-        boolean arcane = OriginApi.ARCANE.equals(departure.origin().id());
-        BlockPos spawn = departure.spawn();
-        if (dune) spawn = DuneAirship.prepare(departure.level(), departure.chunk());
-        if (search != null) spawn = search.landing(departure.level(), spawn);
-        if (!dune && search == null) spawn = OriginHome.surfaceLanding(departure.level(), spawn);
+        BlockPos spawn;
+        if (departure.prepared()) {
+            spawn = departure.spawn();
+            if (!OriginHome.safeGround(departure.level(), spawn)
+                    || !departure.level().getWorldBorder().isWithinBounds(spawn)) {
+                clear(player);
+                stage(player, departure.origin(), departure.reveal(), null);
+                return;
+            }
+        } else {
+            spawn = findLanding(id, departure.level(), departure.spawn(), search);
+        }
         if (spawn == null) {
             clear(player);
             if (search != null && !search.exhausted()) DEPARTURES.put(player, departure.at(null));
@@ -414,10 +474,11 @@ public final class OriginStart {
             player.setHealth(player.getMaxHealth());
         }
         origin.equipment().forEach((slot, stack) -> {
-            give(player, player.getItemBySlot(slot));
+            var displaced = player.getItemBySlot(slot);
             player.setItemSlot(slot, stack);
+            OriginInventory.give(player, displaced);
         });
-        OriginApi.starterItems(origin).forEach(stack -> give(player, stack));
+        OriginApi.starterItems(origin).forEach(stack -> OriginInventory.give(player, stack));
         origin.books().forEach(stack -> BookLibraryNetwork.captureInventoryBook(player, stack));
         if (dune) {
             giveDuneSupplies(player);
@@ -431,7 +492,10 @@ public final class OriginStart {
             giveArcaneSupplies(player);
             OriginProgression.arcane(player);
         }
-        if (OriginApi.UMBRAL.equals(origin.id())) OriginProgression.umbral(player);
+        if (OriginApi.UMBRAL.equals(origin.id())) {
+            giveSupply(player, "projecte:dm_pick", 1);
+            OriginProgression.umbral(player);
+        }
         if (OriginApi.CLOUD.equals(origin.id())) OriginProgression.cloud(player);
         if (aristocrat) {
             OriginProgression.aristocrat(player);
@@ -443,15 +507,16 @@ public final class OriginStart {
 
     private static void giveDuneSupplies(ServerPlayer player) {
         var random = player.getRandom();
-        give(player, new ItemStack(Items.SLIME_BALL, random.nextIntBetweenInclusive(8, 16)));
+        OriginInventory.give(player, new ItemStack(Items.SLIME_BALL, random.nextIntBetweenInclusive(8, 16)));
         giveSupply(player, "create:super_glue", random.nextIntBetweenInclusive(4, 8));
         giveSupply(player, "create:andesite_alloy", random.nextIntBetweenInclusive(16, 64));
+        giveSupply(player, "waystones:waystone", 1);
     }
 
     private static void giveHellSupplies(ServerPlayer player) {
         var paxel = supply("mekanismtools:iron_paxel", 1);
         applyLifeMending(paxel, 2);
-        give(player, paxel);
+        OriginInventory.give(player, paxel);
         giveSupply(player, "waystones:blackstone_waystone", 1);
         giveSupply(player, "bloodmagic:altar", 1);
         giveSupply(player, "bloodmagic:weakbloodorb", 1);
@@ -462,7 +527,7 @@ public final class OriginStart {
         var axe = new ItemStack(Items.GOLDEN_AXE);
         axe.enchant(Enchantments.UNBREAKING, 3);
         applyLifeMending(axe, 3);
-        give(player, axe);
+        OriginInventory.give(player, axe);
     }
 
     private static void applyLifeMending(ItemStack stack, int level) {
@@ -473,24 +538,16 @@ public final class OriginStart {
 
     private static void giveAristocratSupplies(ServerPlayer player) {
         giveSupply(player, "crafting_on_a_stick:crafting_table", 1);
-        var core = supply("imperium:portable_roh_core", 1);
-        if (!core.isEmpty() && (!ModList.get().isLoaded("curios") || !OriginCurios.equip(player, core))) {
-            give(player, core);
-        }
+        giveSupply(player, "imperium:portable_roh_core", 1);
     }
 
     private static void giveSupply(ServerPlayer player, String id, int count) {
-        var stack = supply(id, count);
-        while (!stack.isEmpty()) give(player, stack.split(stack.getMaxStackSize()));
+        OriginInventory.give(player, supply(id, count));
     }
 
     private static ItemStack supply(String id, int count) {
         var item = ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(id));
         return item == null || item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item, count);
-    }
-
-    private static void give(ServerPlayer player, ItemStack stack) {
-        if (!stack.isEmpty()) player.getInventory().placeItemBackInInventory(stack.copy());
     }
 
     private static void recover(ServerPlayer player) {
@@ -528,7 +585,7 @@ public final class OriginStart {
     }
 
     private static void ticket(ServerPlayer player, Departure departure) {
-        departure.level().getChunkSource().addRegionTicket(SPAWN_TICKET, departure.chunk(), SPAWN_RADIUS, player.getUUID());
+        departure.level().getChunkSource().addRegionTicket(SPAWN_TICKET, departure.chunk(), departure.chunkRadius(), player.getUUID());
         DEPARTURES.put(player, departure);
     }
 
@@ -536,6 +593,6 @@ public final class OriginStart {
         HOLDS.remove(player);
         Departure departure = DEPARTURES.remove(player);
         if (departure != null && departure.chunk() != null) departure.level().getChunkSource().removeRegionTicket(
-                SPAWN_TICKET, departure.chunk(), SPAWN_RADIUS, player.getUUID());
+                SPAWN_TICKET, departure.chunk(), departure.chunkRadius(), player.getUUID());
     }
 }

@@ -7,17 +7,18 @@ import top.theillusivec4.curios.api.CuriosApi;
 final class OriginCurios {
     private OriginCurios() {}
 
-    static boolean equip(ServerPlayer player, ItemStack stack) {
+    static ItemStack equip(ServerPlayer player, ItemStack remaining) {
         var inventory = CuriosApi.getCuriosInventory(player).resolve().orElse(null);
-        if (inventory == null) return false;
+        if (inventory == null) return remaining;
         for (var slot : inventory.getCurios().values()) {
             var stacks = slot.getStacks();
             for (int index = 0; index < stacks.getSlots(); index++) {
-                if (stacks.getStackInSlot(index).isEmpty() && stacks.insertItem(index, stack, false).isEmpty()) {
-                    return true;
+                if (stacks.getStackInSlot(index).isEmpty()) {
+                    remaining = stacks.insertItem(index, remaining, false);
+                    if (remaining.isEmpty()) return ItemStack.EMPTY;
                 }
             }
         }
-        return false;
+        return remaining;
     }
 }

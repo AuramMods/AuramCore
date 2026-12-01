@@ -205,8 +205,14 @@ final class OriginScreen extends Screen {
         int top = cardTop(height);
         List<OriginNetwork.Card> cards = cards();
         if (cards.isEmpty()) {
-            graphics.drawCenteredString(font, Component.translatable("gui.auram.origin.loading"),
-                    width / 2, top + 12, text);
+            var state = OriginClient.state();
+            if (state != null && state.total() > 0) {
+                drawPreparation(graphics, top, text, accent, state.prepared(), state.total());
+            } else {
+                graphics.drawCenteredString(font, Component.translatable("gui.auram.origin.loading"),
+                        width / 2, top + 12, text);
+            }
+            return;
         }
         graphics.enableScissor(0, top - 15, width, Math.max(top - 15, height - 12));
         for (int index = rowOffset * columns(width); index < cards.size(); index++) {
@@ -236,6 +242,17 @@ final class OriginScreen extends Screen {
                     bounds.x() + CARD_WIDTH / 2, bounds.y() + 49, text);
         }
         graphics.disableScissor();
+    }
+
+    private void drawPreparation(GuiGraphics graphics, int top, int text, int accent, int prepared, int total) {
+        float fraction = Mth.clamp(prepared / (float) total, 0, 1);
+        graphics.drawCenteredString(font, Component.translatable("gui.auram.origin.preparing_origins",
+                Math.round(fraction * 100), prepared, total), width / 2, top + 12, text);
+        int barWidth = Math.min(176, Math.max(0, width - 24));
+        int left = (width - barWidth) / 2;
+        int y = top + 28;
+        graphics.fill(left, y, left + barWidth, y + 3, 0xff000000 | OriginDialog.tint(accent, 0.28F));
+        graphics.fill(left, y, left + Math.round(barWidth * fraction), y + 3, 0xff000000 | accent);
     }
 
     private void updatePreviews(OriginNetwork.Card hovered, long now) {

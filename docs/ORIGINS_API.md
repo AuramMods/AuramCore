@@ -2,6 +2,8 @@
 
 `auram:zero` gives a player an origin on their first join to a world, including when they create a new singleplayer world. A player who leaves during selection resumes it on their next join. Existing player saves keep their current progression. The origin selection is saved separately from the current origin definition, so changing a definition does not change anyone’s selection.
 
+The server finds the available origins' safe landing points at world startup and generates a five-chunk radius around each one. The selector shows how many origins are prepared, then offers the finished landings. Completed locations are saved with the world. Preparation retries unfinished origins on a later world startup.
+
 Register an `OriginDefinition` from common mod setup before players connect. Use a stable resource ID and a translatable label. The icon should be a 32 × 32 GUI texture. The RGB color controls the card border, glow, and detail dialog. Add a translation for the label key with `.description` appended for the dialog description. A landscape PNG at `assets/<namespace>/textures/gui/origins/<origin path>_art.png` fills the dialog. Use a 3:2 image and keep detail along the lower edge subdued for the title and controls. Origins without artwork use their icon and theme color.
 
 ```java
@@ -21,7 +23,7 @@ OriginApi.define(new OriginDefinition(
 
 The starter inventory combines the shared template and the origin’s own `items`, in that order. The default shared template contains 16 bread, and Kitchen Sink adds one stone axe. Use `OriginApi.setGlobalStarterItems(List.of(...))` during common setup to replace the shared template, or pass `false` as the last `OriginDefinition` argument to skip the template for one origin. `OriginApi.starterItems(origin)` returns the combined inventory as fresh stacks. Players receive the kit when they finish selecting an origin.
 
-Equipment goes into the specified slots. Starter books enter the same persistent Books library as other readable guides and use the same supported book formats. Starting max health sets the base health attribute once, at selection. `extraData()` supplies origin-wide configuration, while `playerData()` is stored per player. Both return copies.
+Equipment goes into the specified slots. Inventory grants put tools and food in the hotbar first, auto-equip armor and compatible Curios in free slots, and send other items to the main inventory. Add specialty tools to the `auram:starter_tools` item tag to include them in the hotbar. Starter books enter the same persistent Books library as other readable guides and use the same supported book formats. Starting max health sets the base health attribute once, at selection. `extraData()` supplies origin-wide configuration, while `playerData()` is stored per player. Both return copies.
 
 - `OriginApi.currentOrigin(player)` returns the saved ID, if the player has selected one.
 - `OriginApi.currentDefinition(player)` returns the current definition for that ID, if it is registered.
@@ -30,7 +32,7 @@ Equipment goes into the specified slots. Starter books enter the same persistent
 
 ## Dune
 
-Dune sends the player directly from Zero to a farmhouse airship in Atum. The airship is placed once per world and its deck is the Dune death respawn point. If the deck is dismantled, the respawn uses a safe nearby part of the ship or the sands below. Dune inherits the shared inventory and grants guides through Books. It starts the discovery quests and skill lines for Create, Tinkers’ Construct, Immersive Engineering, Satiscraftory, and Tom’s Simple Storage.
+Dune sends the player directly from Zero to the deck of a cargo airship in Atum. The ship is placed once per world with its crew, loot chests, and lower-deck workshop. Its deck is also the Dune death respawn point, with safe ground nearby as a fallback. Dune inherits the shared inventory and adds slimeballs, super glue, andesite alloy, and a waystone. It grants guides and starts the discovery quests and skill lines for Create, Tinkers’ Construct, Immersive Engineering, Satiscraftory, and Tom’s Simple Storage.
 
 ## Hell
 
@@ -42,11 +44,11 @@ Arcane starts on solid ground near Twilight Forest’s world spawn. The Books li
 
 ## Umbral
 
-Umbral starts on walkable ground in the Midnight’s Towering Vigilant Forest. It uses the shared starter inventory and grants Books guides and Journal discovery for ProjectE, Malum, Witchery, Bewitchment, Occultism, Applied Energistics 2, and Ender IO. Death returns the player to their Midnight landing site or safe ground nearby.
+Umbral starts on walkable ground in the Midnight’s Towering Vigilant Forest. It adds a Dark Matter Pickaxe and 36 glowstone dust to the shared kit. It grants Books guides and Journal discovery for ProjectE, Malum, Witchery, Bewitchment, Occultism, Applied Energistics 2, and Ender IO. Death returns the player to their Midnight landing site or safe ground nearby.
 
 ## Cloud
 
-Cloud starts on walkable ground in the Aether and uses the shared starter inventory. It grants Books guides and Journal discovery for Apotheosis, Ars Magica Legacy, Ars Nouveau, Astral Sorcery, Mekanism, Refined Storage, and Extreme Reactors. Falling into the Aether void kills Cloud players, who respawn in the Aether.
+Cloud starts on walkable ground in the Aether with the shared inventory and a stone axe. It grants Books guides and Journal discovery for Apotheosis, Ars Magica Legacy, Ars Nouveau, Astral Sorcery, Mekanism, Refined Storage, and Extreme Reactors. Falling into the Aether void kills Cloud players, who respawn in the Aether.
 
 ## Aristocrat
 
