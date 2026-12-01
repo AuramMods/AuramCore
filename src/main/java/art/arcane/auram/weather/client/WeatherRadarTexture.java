@@ -123,7 +123,7 @@ public final class WeatherRadarTexture {
         var image = texture.getPixels();
         for (int z = 0; z < size; z++) {
             for (int x = 0; x < size; x++) {
-                int color = flux ? fluxPixel(cells, side, (x + .5f) / 2f, (z + .5f) / 2f, radius)
+                int color = flux ? fluxPixel(cells, side, (x + .5f) / 2f, (z + .5f) / 2f, radius, view.localFlux())
                         : pixel(layer, cells[z * side + x], x - radius, z - radius, radius);
                 image.setPixelRGBA(x, z, color);
             }
@@ -170,15 +170,30 @@ public final class WeatherRadarTexture {
         return radarColor(color, intensity, dx, dz, radius);
     }
 
-    static int fluxPixel(int[] cells, int side, float x, float z, int radius) {
-        float intensity = 0f;
+    static int fluxPixel(int[] cells, int side, float x, float z, int radius, boolean localFlux) {
+        float intensity;
         int west = Mth.floor(x - .5f);
         int north = Mth.floor(z - .5f);
-        for (int row = Math.max(0, north); row <= north + 1 && row < side; row++) {
-            for (int column = Math.max(0, west); column <= west + 1 && column < side; column++) {
-                intensity = Math.max(intensity, FluxVisual.sample(cells[row * side + column],
-                        (x - column - .5f) * 16f, (z - row - .5f) * 16f));
+        if (localFlux) {
+            // Older servers send sources with a short, wind-shaped fringe.
+            intensity = 0f;
+            for (int row = Math.max(0, north); row <= north + 1 && row < side; row++) {
+                for (int column = Math.max(0, west); column <= west + 1 && column < side; column++) {
+                    intensity = Math.max(intensity, FluxVisual.sample(cells[row * side + column],
+                            (x - column - .5f) * 16f, (z - row - .5f) * 16f));
+                }
             }
+        } else {
+            // The server already spread the plume. Interpolate the same chunk centers used by the shader atlas.
+            float tx = x - west - .5f;
+            float tz = z - north - .5f;
+            int left = Math.max(0, west);
+            int right = Math.min(side - 1, west + 1);
+            int top = Math.max(0, north) * side;
+            int bottom = Math.min(side - 1, north + 1) * side;
+            intensity = Mth.lerp(tz,
+                    Mth.lerp(tx, cells[top + left] & 255, cells[top + right] & 255),
+                    Mth.lerp(tx, cells[bottom + left] & 255, cells[bottom + right] & 255)) / 255f;
         }
         if (intensity == 0f) return 0;
         return radarColor(gradient(0x68288f, 0xca58f4, intensity), (float) Math.sqrt(intensity),

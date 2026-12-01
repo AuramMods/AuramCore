@@ -1,8 +1,6 @@
 package art.arcane.auram.weather;
 
 import com.mojang.logging.LogUtils;
-import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.slf4j.Logger;
@@ -16,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.LongFunction;
 
 final class WeatherSimulation implements AutoCloseable {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -62,7 +61,6 @@ final class WeatherSimulation implements AutoCloseable {
     private final boolean fluxOnly;
     private final WeatherFlux flux = new WeatherFlux();
     private final WeatherRadiation radiation = new WeatherRadiation();
-    private volatile Long2IntOpenHashMap fluxWinds = new Long2IntOpenHashMap();
     private final VoxyWeatherBaseline voxy;
     private int voxyCursor;
     private final Thread worker;
@@ -109,12 +107,8 @@ final class WeatherSimulation implements AutoCloseable {
         if (fluxOnly) LockSupport.unpark(worker);
     }
 
-    Long2FloatOpenHashMap fluxSnapshot() {
+    WeatherFlux.Snapshot fluxSnapshot() {
         return flux.snapshot();
-    }
-
-    Long2IntOpenHashMap fluxWindSnapshot() {
-        return fluxWinds;
     }
 
     void captureRadiation(int x, int z, double rate, boolean loaded) {
@@ -269,13 +263,8 @@ final class WeatherSimulation implements AutoCloseable {
         if (!fluxOnly) drainCaptures(Math.min(deadline, started + TimeUnit.MILLISECONDS.toNanos(12)));
         boolean moved = frame.radius != previousRadius || !frame.players.equals(previousPlayers);
         drainFlux(Math.min(deadline, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(12)));
-        try {
-            flux.update(regions, frame.players, frame.radius, moved);
-        } catch (IOException ex) {
-            logIoFailure(ex);
-        }
         double weatherSeconds = frame.speed.weatherSeconds(frame.gameTime, started);
-        radiation.update(frame.players, frame.radius, frame.harmfulRadiationRate, key -> {
+        LongFunction<WeatherModel.Wind> windAt = key -> {
             int x = WeatherSweep.x(key);
             int z = WeatherSweep.z(key);
             Cell cell = visible.get(key);
@@ -289,16 +278,14 @@ final class WeatherSimulation implements AutoCloseable {
                 windZ += weight * anomaly.windZ();
             }
             return new WeatherModel.Wind(Math.max(-1, Math.min(1, windX)), Math.max(-1, Math.min(1, windZ)));
-        });
+        };
+        try {
+            flux.update(regions, frame.players, frame.radius, moved, windAt);
+        } catch (IOException ex) {
+            logIoFailure(ex);
+        }
+        radiation.update(frame.players, frame.radius, frame.harmfulRadiationRate, windAt);
         if (fluxOnly) {
-            // Give flux-only dimensions local wind without running a precipitation field there.
-            var winds = new Long2IntOpenHashMap();
-            for (var source : flux.snapshot().long2FloatEntrySet()) {
-                long key = source.getLongKey();
-                var wind = model.wind(WeatherSweep.x(key) + 0.5, WeatherSweep.z(key) + 0.5, weatherSeconds);
-                winds.put(key, WeatherCellEncoding.encodeWind(wind));
-            }
-            fluxWinds = winds;
             previousPlayers = frame.players;
             previousRadius = frame.radius;
             return;

@@ -36,7 +36,7 @@ public final class WeatherNetwork {
     public record Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension,
                          boolean localFlux, boolean twilightWeather) {
         public Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension) {
-            this(id, x, z, radius, interval, dimension, true, dimension.equals(TWILIGHT));
+            this(id, x, z, radius, interval, dimension, false, dimension.equals(TWILIGHT));
         }
 
         public boolean atum() { return dimension.equals(ATUM); }

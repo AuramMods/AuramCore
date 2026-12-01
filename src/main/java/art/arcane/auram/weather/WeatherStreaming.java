@@ -82,8 +82,7 @@ final class WeatherStreaming {
     private void sendTiles(ServerPlayer player, WeatherSimulation simulation, View view) {
         int sent = 0;
         int count = Math.min(MAX_TILES_EXAMINED, view.tiles.length);
-        var flux = simulation.fluxSnapshot();
-        var fluxWinds = simulation.fluxWindSnapshot();
+        var flux = simulation.fluxSnapshot().intensity();
         var radiation = simulation.radiationSnapshot();
         boolean hasRadiation = radiation.hasVisualField();
         var snapshot = simulation.snapshot();
@@ -118,7 +117,6 @@ final class WeatherStreaming {
                         if (intensity > 0) {
                             if (fluxCells == null) fluxCells = new byte[WeatherNetwork.TILE_CELLS];
                             fluxCells[z * SIZE + x] = (byte) intensity;
-                            if (fluxOnly) cells[z * SIZE + x] = fluxWinds.get(chunk);
                         }
                     }
                     if (hasRadiation) {

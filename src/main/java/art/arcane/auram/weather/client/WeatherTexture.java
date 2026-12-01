@@ -266,7 +266,8 @@ public final class WeatherTexture {
             int z = frame.z() * TILE - originZ;
             if (!Arrays.equals(previous == null ? null : previous.flux(), frame.flux())
                     || !Arrays.equals(previous == null ? null : previous.radiation(), frame.radiation())
-                    || (frame.flux() != null && previous != null && !Arrays.equals(previous.packedCells(), frame.packedCells()))) {
+                    || (WeatherClient.window.localFlux() && frame.flux() != null && previous != null
+                    && !Arrays.equals(previous.packedCells(), frame.packedCells()))) {
                 if (frame.flux() == null) FLUX_TILES.remove(key);
                 else FLUX_TILES.add(key);
                 if (frame.radiation() == null) RADIATION_TILES.remove(key);

@@ -113,19 +113,16 @@ public class WeatherSimulationTest {
             second.captureFlux(0, 0, 0.25f);
             first.input(occupied);
             awaitFlux(first, source, 0.8f);
-            assertEquals(0f, first.fluxSnapshot().get(WeatherSweep.key(4, 0)), 0f);
-            long windDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-            while (!first.fluxWindSnapshot().containsKey(source) && System.nanoTime() < windDeadline) Thread.sleep(5);
-            assertTrue(WeatherCellEncoding.valid(first.fluxWindSnapshot().get(source)));
+            assertTrue(first.fluxSnapshot().airborne().get(WeatherSweep.key(4, 0)) > 0f);
             assertNull(first.cell(0, 0));
-            assertTrue(second.fluxSnapshot().isEmpty());
+            assertTrue(second.fluxSnapshot().intensity().isEmpty());
 
             first.input(empty);
             awaitFlux(first, source, 0f);
             first.captureFlux(0, 0, 0f);
             assertEquals(0f, first.readField("auram:thaumcraft_flux", 0, 0, -1f).get(2, TimeUnit.SECONDS), 0);
             Thread.sleep(1100);
-            assertTrue(first.fluxSnapshot().isEmpty());
+            assertTrue(first.fluxSnapshot().intensity().isEmpty());
 
             first.input(occupied);
             second.input(occupied);
@@ -165,10 +162,10 @@ public class WeatherSimulationTest {
 
     private static void awaitFlux(WeatherSimulation simulation, long source, float expected) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
-        while (Math.abs(simulation.fluxSnapshot().get(source) - expected) > 1e-6f && System.nanoTime() < deadline) {
+        while (Math.abs(simulation.fluxSnapshot().intensity().get(source) - expected) > 1e-6f && System.nanoTime() < deadline) {
             Thread.sleep(5);
         }
-        assertEquals(expected, simulation.fluxSnapshot().get(source), 1e-6f);
+        assertEquals(expected, simulation.fluxSnapshot().intensity().get(source), 1e-6f);
     }
 
     private static WeatherSimulation.Cell awaitCell(WeatherSimulation simulation, int x, int z)

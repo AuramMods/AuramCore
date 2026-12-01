@@ -276,6 +276,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.startsWith("art.arcane.auram.mixin.weather.Iris")) {
             return "net.irisshaders.iris.api.v0.IrisApi";
         }
+        if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.AtmosphericFluxMixin")) {
+            return "com.leclowndu93150.thaumaturge.content.aura.AuraTickHandler";
+        }
         if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.FluxRiftRendererMixin")) {
             return "com.leclowndu93150.thaumaturge.client.entity.FluxRiftRenderer";
         }

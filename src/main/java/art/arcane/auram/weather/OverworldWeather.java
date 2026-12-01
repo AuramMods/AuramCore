@@ -38,8 +38,6 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = Auram.MODID)
 public final class OverworldWeather {
-    private static final int FLUX_REFRESH_RADIUS = 4;
-    private static final int FLUX_REFRESH_TICKS = 5;
     private static volatile Session active;
     private static volatile Session activeAtum;
     private static final Map<ServerLevel, Session> DIMENSION_SESSIONS = new ConcurrentHashMap<>();
@@ -119,10 +117,6 @@ public final class OverworldWeather {
         session.simulation.input(new WeatherSimulation.Input(centers, level.getDayTime(), level.getGameTime(),
                 radius, interval, config.chase(), enabled, anomalies, session.speed, harmfulRate));
         if (enabled) {
-            if (!centers.isEmpty() && level.getGameTime() % FLUX_REFRESH_TICKS == 0
-                    && ModList.get().isLoaded("thaumaturge")) {
-                refreshNearbyFlux(session);
-            }
             int streamInterval = session.speed.intervalMillis(interval, System.nanoTime());
             session.streaming.tick(level.players(), session.simulation, radius, streamInterval, level.dimension());
         } else {
@@ -167,20 +161,15 @@ public final class OverworldWeather {
         return session.simulation.radiationSnapshot().rate(WeatherSweep.key(pos.getX() >> 4, pos.getZ() >> 4));
     }
 
-    private static void refreshNearbyFlux(Session session) {
-        var level = session.level;
-        int width = 2 * FLUX_REFRESH_RADIUS + 1;
-        int row = Math.floorMod(level.getGameTime() / FLUX_REFRESH_TICKS, width) - FLUX_REFRESH_RADIUS;
-        // Read one strip of already-loaded chunks per player. Storage and falloff stay on the weather thread.
-        var source = level.getChunkSource();
-        for (var player : level.players()) {
-            var center = player.chunkPosition();
-            int z = center.z + row;
-            for (int x = center.x - FLUX_REFRESH_RADIUS; x <= center.x + FLUX_REFRESH_RADIUS; x++) {
-                LevelChunk chunk = source.getChunkNow(x, z);
-                if (chunk != null) captureFlux(session, chunk);
-            }
-        }
+    /** Called during Thaumaturge's loaded-chunk aura tick, on the server thread. */
+    public static void settleFlux(ServerLevel level, LevelChunk chunk) {
+        Session session = sessionFor(level);
+        if (session == null || session.level != level || level.players().isEmpty()) return;
+        var pos = chunk.getPos();
+        boolean enabled = sessionEnabled(session, level);
+        float airborne = enabled ? session.simulation.fluxSnapshot().airborne().get(WeatherSweep.key(pos.x, pos.z)) : 0f;
+        float intensity = ThaumcraftFlux.settle(level, chunk, airborne);
+        if (enabled && Float.isFinite(intensity)) session.simulation.captureFlux(pos.x, pos.z, intensity);
     }
 
     private static void captureFlux(Session session, LevelChunk chunk) {

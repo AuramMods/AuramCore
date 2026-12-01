@@ -77,7 +77,7 @@ public class AtumWeatherTest {
                 cell = simulation.cell(0, 0);
             }
             assertNotNull(cell);
-            assertEquals(0.6f, simulation.fluxSnapshot().get(WeatherSweep.key(0, 0)), 0);
+            assertEquals(0.6f, simulation.fluxSnapshot().intensity().get(WeatherSweep.key(0, 0)), 0);
             assertEquals(0f, cell.sample().humidity(), 0);
             assertEquals(0f, cell.precipitation(), 0);
             assertFalse(cell.snow());

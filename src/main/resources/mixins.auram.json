@@ -646,6 +646,7 @@
     "lithostitched.StructurePoolGeneratorMixin",
     "lithostitched.StructureStartTerrainMixin",
     "lithostitched.StartProjectionMixin",
+    "thaumaturge.AtmosphericFluxMixin",
     "thaumaturge.ObeliskHeightMixin",
     "thaumaturge.AdvancedFurnaceVaporMixin",
     "thaumaturge.AdaptWarpGainMixin",
