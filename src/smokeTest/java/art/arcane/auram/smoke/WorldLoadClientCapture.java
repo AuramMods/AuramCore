@@ -42,6 +42,17 @@ public final class WorldLoadClientCapture {
         }
     }
 
+    static void expectJeiRebuild() {
+        joinAt = System.nanoTime();
+        jeiStarted = false;
+        searchChecked = false;
+    }
+
+    static boolean hasVerifiedJei() throws ReflectiveOperationException {
+        if (!searchChecked && jeiStarted) verifySearch();
+        return searchChecked;
+    }
+
     static long playableMillis(long start) {
         return (playableAt - start) / 1_000_000L;
     }
@@ -78,9 +89,7 @@ public final class WorldLoadClientCapture {
         }
         if (!searchChecked && jeiStarted) verifySearch();
         if (now - playableAt < WorldLoadCapture.WINDOW_NANOS) return false;
-        if (ModList.get().isLoaded("jei") && !searchChecked) {
-            throw new IllegalStateException("JEI search was unavailable throughout the world-load capture");
-        }
+        if (ModList.get().isLoaded("jei") && !searchChecked) return false;
         FRAMES.save("world-load-client-frames-" + join + ".csv", "frame_ms");
         WorldLoadCapture.mark("client_capture_complete_" + join);
         joinAt = 0;
@@ -97,6 +106,7 @@ public final class WorldLoadClientCapture {
             filter.setFilterText("furnace");
             int matches = filter.getFilteredItemStacks().size();
             if (matches == 0) throw new IllegalStateException("JEI did not find furnace ingredients");
+            JoinDataSmoke.verifyJei(runtime);
             searchChecked = true;
             WorldLoadCapture.mark("first_jei_search_end_" + join + "_matches_" + matches);
             if (Boolean.getBoolean("auram.smoke.stoneWorkParity")) StoneWorkRecipeParity.capture(runtime, join);

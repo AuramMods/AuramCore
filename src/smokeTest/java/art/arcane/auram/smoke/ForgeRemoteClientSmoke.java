@@ -20,6 +20,7 @@ public final class ForgeRemoteClientSmoke {
     private static boolean connecting;
     private static int titleTicks;
     private static int captured;
+    private static boolean waitingForReload;
 
     private ForgeRemoteClientSmoke() {}
 
@@ -47,11 +48,21 @@ public final class ForgeRemoteClientSmoke {
         if (WorldLoadCapture.WINDOW_NANOS <= 0 || done || !connecting || event.phase != TickEvent.Phase.END
                 || !"forge-remote".equals(System.getProperty("auram.smoke"))) return;
         var client = Minecraft.getInstance();
+        if (waitingForReload) {
+            if (!JoinDataSmoke.hasReloadedFixture() || !WorldLoadClientCapture.hasVerifiedJei()) return;
+            WorldLoadCapture.mark("joined_datapack_reload_verified");
+            finish(client);
+            return;
+        }
         if (!WorldLoadClientCapture.awaitPlayableWindow(client)) return;
         if (++captured == 2) {
-            done = true;
-            Files.writeString(Path.of("auram-forge-remote-pass.txt"), "Captured a first join and reconnect.\n");
-            client.stop();
+            if (Boolean.getBoolean("auram.smoke.reloadJoinData")) {
+                waitingForReload = true;
+                WorldLoadClientCapture.expectJeiRebuild();
+                Files.writeString(Path.of("auram-forge-remote-ready-for-join-reload.txt"), "Ready to reload.\n");
+            } else {
+                finish(client);
+            }
         } else {
             done = true;
             client.tell(() -> {
@@ -62,6 +73,12 @@ public final class ForgeRemoteClientSmoke {
                 done = false;
             });
         }
+    }
+
+    private static void finish(Minecraft client) throws Exception {
+        done = true;
+        Files.writeString(Path.of("auram-forge-remote-pass.txt"), "Captured a first join and reconnect.\n");
+        client.stop();
     }
 
     @SubscribeEvent

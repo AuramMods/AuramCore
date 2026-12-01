@@ -64,6 +64,7 @@
     "SurfaceMapReceptionProbeMixin",
     "DhClientKeepAliveMixin",
     "DhJeiIndexingMixin",
+    "JeiRuntimeReadyMixin",
     "TomeCopyProbeMixin",
     "DraconicCoreRenderProbeMixin",
     "DraconicReactorRenderProbeMixin",
