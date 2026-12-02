@@ -67,7 +67,7 @@ public final class InputControlsScreen extends Screen {
             panelScroll = 0;
             panelRevision = -1;
         });
-        addRenderableWidget(panelSearch);
+        addWidget(panelSearch);
         updatePanelInput();
     }
 
@@ -97,6 +97,7 @@ public final class InputControlsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        updatePanelInput();
         graphics.fill(0, 0, width, HEADER, 0xff13242d);
         graphics.fill(0, HEADER - 1, width, HEADER, 0xff37505a);
         for (var item : Tab.values()) {
@@ -108,19 +109,24 @@ public final class InputControlsScreen extends Screen {
         List<Component> tooltip = List.of();
         switch (tab) {
             case KEYBOARD -> {
-                tooltip = renderKeyboard(graphics, mouseX, mouseY);
-                if (panelProgress() > 0 && selected != null) {
-                    var rowTooltip = renderPanel(graphics, mouseX, mouseY);
+                boolean overlay = panelProgress() > 0 && selected != null;
+                if (overlay) graphics.enableScissor(0, HEADER, panelLeft(), height);
+                try {
+                    tooltip = renderKeyboard(graphics, mouseX, mouseY);
+                } finally {
+                    if (overlay) graphics.disableScissor();
+                }
+                if (overlay) {
+                    var rowTooltip = renderPanelAboveKeyboard(graphics, mouseX, mouseY, partialTick);
                     if (panelOpen) tooltip = rowTooltip;
                 }
             }
             case BINDINGS -> tooltip = bindings.render(graphics, font, mouseX, mouseY, capture);
             case MOUSE -> mouse.render(graphics, font, mouseX, mouseY, width);
         }
-        updatePanelInput();
         super.render(graphics, mouseX, mouseY, partialTick);
         int fade = Math.round(214 * (1 - ease(Util.getMillis() - tabChanged)));
-        if (fade > 0) graphics.fill(0, HEADER, width, height, fade << 24 | 0x101a20);
+        if (fade > 0) graphics.fill(0, HEADER, width, height, 200, fade << 24 | 0x101a20);
         if (!tooltip.isEmpty()) graphics.renderComponentTooltip(font, tooltip, mouseX, mouseY);
     }
 
@@ -150,15 +156,37 @@ public final class InputControlsScreen extends Screen {
             if (hover || selected == key && panelOpen) edge = conflicts ? CONFLICT : ACCENT;
             if (hover || !actions.isEmpty()) graphics.fill(rect.x(), rect.y(), rect.right(), rect.bottom(), conflicts ? 0xff4a3227 : ACCENT_FILL);
             graphics.renderOutline(rect.x(), rect.y(), rect.w(), rect.h(), edge);
-            String name = font.plainSubstrByWidth(key.label(), Math.max(1, rect.w() - 4));
-            graphics.drawCenteredString(font, name, rect.x() + rect.w() / 2, rect.y() + (rect.h() - font.lineHeight) / 2,
-                    actions.isEmpty() ? MUTED : conflicts ? CONFLICT : TEXT_COLOR);
+            int labelWidth = Math.max(1, font.width(key.label()));
+            float scale = Math.min(1, Math.max(1, rect.w() - 3) / (float) labelWidth);
+            var pose = graphics.pose();
+            pose.pushPose();
+            pose.translate(rect.x() + rect.w() / 2f, rect.y() + (rect.h() - font.lineHeight * scale) / 2, 0);
+            pose.scale(scale, scale, 1);
+            graphics.drawCenteredString(font, key.label(), 0, 0, actions.isEmpty() ? MUTED : conflicts ? CONFLICT : TEXT_COLOR);
+            pose.popPose();
             if (hover) tooltip = keyTooltip(key, actions);
         }
         var button = numpadButton();
         paintButton(graphics, button.x(), button.y(), button.w(), button.h(),
                 Component.translatable(TEXT + "numpad", modeName()), false, !panelOpen && button.contains(mouseX, mouseY));
         return tooltip;
+    }
+
+    private List<Component> renderPanelAboveKeyboard(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        graphics.flush();
+        var pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(0, 0, 100);
+        try {
+            var tooltip = renderPanel(graphics, mouseX, mouseY);
+            panelSearch.render(graphics, mouseX, mouseY, partialTick);
+            int fade = Math.round(145 * (1 - panelProgress()));
+            if (fade > 0) graphics.fill(panelLeft(), PANEL_TOP, width, height, 20, fade << 24 | 0x101e27);
+            graphics.flush();
+            return tooltip;
+        } finally {
+            pose.popPose();
+        }
     }
 
     private List<Component> keyTooltip(KeyboardLayout.Key key, List<ControlCatalog.Action> actions) {

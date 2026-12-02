@@ -115,6 +115,20 @@ final class AuramSystemScreen extends Screen {
         return paneAttached && pane instanceof InputControlsScreen input && input.hasOverlay();
     }
 
+    boolean hasInputPane() {
+        return paneAttached && pane instanceof InputControlsScreen;
+    }
+
+    boolean captureInputKey(int key, int scan, int action, int modifiers) {
+        if (!(paneAttached && pane instanceof InputControlsScreen input && input.captureInProgress())) return false;
+        if (action == GLFW.GLFW_PRESS) {
+            if (key == GLFW.GLFW_KEY_ESCAPE) escapePressed();
+            else input.keyPressed(key, scan, modifiers);
+        }
+        else if (action == GLFW.GLFW_RELEASE) input.keyReleased(key, scan, modifiers);
+        return true;
+    }
+
     boolean backInput() {
         return paneAttached && pane instanceof InputControlsScreen input && input.back();
     }

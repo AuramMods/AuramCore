@@ -176,7 +176,8 @@ final class BindingsTable {
             var groups = new TreeMap<String, List<ControlCatalog.Action>>(String.CASE_INSENSITIVE_ORDER);
             for (var action : catalog.actions()) {
                 if (!filter.includes(action) || !action.matches(query)) continue;
-                String name = groupByKey ? ControlCatalog.keyText(action.binding()).getString() : action.mod();
+                String name = groupByKey ? ControlCatalog.keyText(new BindingValue(action.binding().key(), BindingValue.Modifier.NONE)).getString()
+                        : action.mod();
                 groups.computeIfAbsent(name, ignored -> new ArrayList<>()).add(action);
             }
             var result = new ArrayList<Row>();

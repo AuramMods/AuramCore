@@ -1039,6 +1039,7 @@
     "controls.OptionsControlsMixin",
     "controls.KeyMappingControlsMixin",
     "controls.SliderValueAccess",
+    "controls.ControlsKeyboardMixin",
     "menu.AdvancementsScreenAccess",
     "menu.AdvancementTabCanvasMixin",
     "menu.AdvancementWidgetCanvasMixin",

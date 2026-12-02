@@ -174,6 +174,14 @@ public final class AuramMenu {
                 || screen instanceof PauseScreen && ((PauseScreenAccess) screen).auram$hasPauseMenu();
     }
 
+    public static boolean isInput(Screen screen) {
+        return screen instanceof AuramSystemScreen system && system.hasInputPane();
+    }
+
+    public static boolean captureInputKey(Screen screen, int key, int scan, int action, int modifiers) {
+        return screen instanceof AuramSystemScreen system && system.captureInputKey(key, scan, action, modifiers);
+    }
+
     static void openAdvancedPause(PauseScreen screen) {
         advancedPause = screen;
         Minecraft.getInstance().setScreen(screen);
