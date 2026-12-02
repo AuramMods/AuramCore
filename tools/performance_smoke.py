@@ -22,6 +22,7 @@ parser.add_argument('--libraries', required=True, type=Path, help='Installed For
 parser.add_argument('--mode', default='movement')
 parser.add_argument('--with-mod', action='append', default=[], dest='extra_mods', help='Extra mod id and its dependencies')
 parser.add_argument('--baseline-jar', type=Path, help='Use another Auram jar as a regression control')
+parser.add_argument('--voxy-jar', type=Path, help='Use a specific Voxy runtime artifact in the fixture')
 parser.add_argument('--smoke-jar', type=Path, help='Pin the test instrumentation jar across a comparison')
 parser.add_argument('--no-build', action='store_true')
 parser.add_argument('--datapack', type=Path, action='append', default=[], help='Installed datapack zip/jar to load in the fixture')
@@ -125,6 +126,11 @@ while wanted - done:
     wanted.update(dep['modId'] for dep in meta.get('dependencies', {}).get(mod_id, [])
                   if dep.get('mandatory') and dep.get('side') != 'CLIENT')
 
+if args.voxy_jar:
+    for jar in (runtime/'mods').glob('neo-voxy-*.jar'):
+        jar.unlink()
+    copy_private(args.voxy_jar, runtime/'mods'/args.voxy_jar.name)
+
 artifact = args.baseline_jar or ROOT/f'build/libs/auram-{version}-all.jar'
 shutil.copy2(artifact, runtime/'mods/Auram.jar')
 smoke_artifact = args.smoke_jar or ROOT/f'build/libs/auram-{version}-smoke-test.jar'
@@ -132,6 +138,8 @@ shutil.copy2(smoke_artifact, runtime/'mods/auram-smoke.jar')
 config = runtime/'config'
 config.mkdir(exist_ok=True)
 fixture_overrides = {}
+if args.voxy_jar:
+    fixture_overrides['voxy_artifact_sha256'] = hashlib.sha256(args.voxy_jar.read_bytes()).hexdigest()
 if args.threadtweak_workers is not None:
     scheduling = config/'auram/thread-scheduling.json'
     settings = json.loads(scheduling.read_text()) if scheduling.exists() else {}
@@ -154,7 +162,7 @@ ground = '{"block":"minecraft:stone","height":71},' if args.mode == 'ftbrtp' els
     '{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:plains"}\n'
     f'level-seed={args.seed}\nmax-tick-time=-1\nview-distance={args.view_distance}\n'
     f'simulation-distance={args.simulation_distance}\nspawn-protection=0\n')
-if args.mode in {'ring-search', 'worldgen-bench', 'tuning', 'structureprobes', 'well', 'terrain', 'density', 'heightcache', 'mappingperf', 'wrought', 'sparse', 'terrainbatch', 'boundedslice', 'twigs', 'lithostarts', 'bronzeparity', 'scatterparity', 'regionparity', 'aquiferparity', 'surfacejitter', 'surfaceterrain'}:
+if args.mode in {'ring-search', 'worldgen-bench', 'voxy-priority', 'tuning', 'structureprobes', 'well', 'terrain', 'density', 'heightcache', 'mappingperf', 'wrought', 'sparse', 'terrainbatch', 'boundedslice', 'twigs', 'lithostarts', 'bronzeparity', 'scatterparity', 'regionparity', 'aquiferparity', 'surfacejitter', 'surfaceterrain'}:
     settings = (runtime/'server.properties').read_text().splitlines()
     (runtime/'server.properties').write_text('\n'.join(
         'level-type=minecraft:normal' if s.startswith('level-type=') else
