@@ -2,15 +2,20 @@ package art.arcane.auram.client.controls;
 
 import art.arcane.auram.Auram;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.logging.LogUtils;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.settings.KeyModifier;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.slf4j.Logger;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -20,11 +25,17 @@ import java.util.Set;
 @Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT)
 public final class ClientControls {
     private static final ClientControls INSTANCE = new ClientControls();
+    private static final Logger LOGGER = LogUtils.getLogger();
     private final ControlLayers layers = new ControlLayers();
     private final Map<String, KeyMapping> mappings = new LinkedHashMap<>();
     private final Set<KeyMapping> changed = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Set<KeyMapping> resetting = Collections.newSetFromMap(new IdentityHashMap<>());
     private Options options;
+    private KeyMapping[] registered;
+    private Path auramPath;
+    private Path playerPath;
+    private Map<String, BindingValue> startupLegacy;
+    private ControlsProfiles.Numpad numpad = ControlsProfiles.Numpad.AUTO;
     private boolean applying;
     private boolean loading;
     private long revision;
@@ -36,17 +47,27 @@ public final class ClientControls {
     private void initialize(Options options) {
         this.options = options;
         registerMappings();
-        var existing = new LinkedHashMap<String, BindingValue>();
-        for (var mapping : mappings.values()) {
-            var value = current(mapping);
-            if (!layers.inherit(mapping.getName()).value().equals(value)) existing.put(mapping.getName(), value);
+        var directory = Minecraft.getInstance().gameDirectory.toPath();
+        auramPath = directory.resolve("config/auramcontrols.json");
+        playerPath = directory.resolve("playercontrols.json");
+        layers.replaceAuram(ControlsProfiles.load(auramPath).profile().bindings());
+        var player = ControlsProfiles.load(playerPath);
+        if (player.existed()) {
+            layers.replacePlayer(player.profile().bindings());
+            numpad = player.profile().numpad();
+        } else {
+            var legacy = startupLegacy == null ? ControlsProfiles.legacy(directory.resolve("options.txt")) : startupLegacy;
+            layers.importLegacy(legacy);
+            savePlayer();
         }
-        layers.replacePlayer(existing);
+        startupLegacy = null;
         applyAll();
     }
 
     private void registerMappings() {
-        for (var mapping : options.keyMappings) {
+        registered = options.keyMappings;
+        mappings.clear();
+        for (var mapping : registered) {
             mappings.put(mapping.getName(), mapping);
             layers.register(mapping.getName(), new BindingValue(mapping.getDefaultKey().getName(),
                     BindingValue.Modifier.valueOf(mapping.getDefaultKeyModifier().name())));
@@ -59,9 +80,14 @@ public final class ClientControls {
         var client = Minecraft.getInstance();
         if (INSTANCE.options == null && client.options != null) INSTANCE.initialize(client.options);
         INSTANCE.captureChanges();
+        if (INSTANCE.options != null && INSTANCE.registered != INSTANCE.options.keyMappings) {
+            INSTANCE.registerMappings();
+            INSTANCE.applyAll();
+        }
     }
 
-    public static void beginLoad(Options options) {
+    public static void beginLoad(Options options, Path path) {
+        if (INSTANCE.options == null && INSTANCE.startupLegacy == null) INSTANCE.startupLegacy = ControlsProfiles.legacy(path);
         if (INSTANCE.options != options) return;
         INSTANCE.captureChanges();
         INSTANCE.loading = true;
@@ -134,7 +160,13 @@ public final class ClientControls {
     }
 
     private void savePlayer() {
-        // Profile persistence is owned by the layer store.
+        try {
+            ControlsProfiles.save(playerPath, new ControlsProfiles.Profile(layers.player(), numpad));
+        } catch (IOException ex) {
+            LOGGER.error("Could not save player controls {}", playerPath, ex);
+            var client = Minecraft.getInstance();
+            if (client.gui != null) client.gui.getChat().addMessage(Component.translatable("gui.auram.input.save_failed"));
+        }
     }
 
     static BindingValue current(KeyMapping mapping) {
@@ -149,8 +181,12 @@ public final class ClientControls {
                 var value = layers.resolve(entry.getKey()).value();
                 var mapping = entry.getValue();
                 if (!value.equals(current(mapping))) {
-                    applyValue(mapping, value);
-                    rebuild = true;
+                    try {
+                        applyValue(mapping, value);
+                        rebuild = true;
+                    } catch (IllegalArgumentException invalidKey) {
+                        LOGGER.warn("Cannot apply input {} for binding {}", value.encode(), entry.getKey());
+                    }
                 }
             }
             if (rebuild) KeyMapping.resetMapping();
@@ -167,4 +203,10 @@ public final class ClientControls {
     Map<String, KeyMapping> mappings() { return Collections.unmodifiableMap(mappings); }
     ControlLayers layers() { return layers; }
     long revision() { return revision; }
+    ControlsProfiles.Numpad numpad() { return numpad; }
+
+    void setNumpad(ControlsProfiles.Numpad setting) {
+        numpad = setting;
+        savePlayer();
+    }
 }

@@ -26,6 +26,22 @@ final class ControlLayers {
         player.putAll(values);
     }
 
+    void importLegacy(Map<String, BindingValue> values) {
+        player.clear();
+        for (var entry : values.entrySet()) {
+            String id = entry.getKey();
+            var value = entry.getValue();
+            if (!base.containsKey(id)) {
+                player.put(id, value);
+            } else if (!inherit(id).value().equals(value)) {
+                // These new defaults overlap the previous pack layout. Keep actual reassignments.
+                boolean imperiumDefault = id.startsWith("key.imperium.selection.")
+                        && BindingValue.UNBOUND.equals(auram.get(id)) && value.equals(base.get(id));
+                if (!imperiumDefault) player.put(id, value);
+            }
+        }
+    }
+
     boolean editPlayer(String id, BindingValue value) {
         if (!value.bound()) return clearPlayer(id);
         return !value.equals(player.put(id, value));

@@ -160,6 +160,7 @@
   "auram.waystone.marker.warp": "Warp",
   "auram.waystone.marker.home_and_warp": "Home and warp",
   "gui.auram.menu.system": "System",
+  "gui.auram.input.save_failed": "Could not save your controls. See the game log.",
   "gui.auram.menu.system.auram": "Auram",
   "gui.auram.menu.system.gameplay": "Gameplay",
   "gui.auram.menu.system.sound": "Sound",
