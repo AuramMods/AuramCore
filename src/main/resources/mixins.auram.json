@@ -1016,6 +1016,8 @@
     "ftbchunks.RegionMapSurfaceMixin",
     "ftbchunks.RenderMapSurfaceMixin",
     "menu.PauseScreenAccess",
+    "menu.BlackDirtBackgroundMixin",
+    "menu.BlackDirtTextureMixin",
     "menu.SettingsViewportGraphicsMixin",
     "menu.AdvancementsScreenAccess",
     "menu.AdvancementTabCanvasMixin",
