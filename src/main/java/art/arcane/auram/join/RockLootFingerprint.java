@@ -42,6 +42,7 @@ import java.util.TreeMap;
 public final class RockLootFingerprint {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final FileToIdConverter LOOT_MODIFIER_FILES = FileToIdConverter.json("loot_modifiers");
+    private static final String SCRIPT_LOOT_ADAPTER = "com.blamejared.crafttweaker.impl.loot.CraftTweakerLootModifierAdapter";
 
     private RockLootFingerprint() {}
 
@@ -108,12 +109,18 @@ public final class RockLootFingerprint {
 
     private static void addGlobalModifiers(MinecraftServer server, MessageDigest digest) throws IOException {
         var manager = (LootModifierEntriesAccess) ForgeLootModifiersAccessor.auram$lootModifiers();
-        // Forge applies the entries in this order after merging the datapack stacks.
+        // Include registered IDs in the same iteration order as Forge's applied modifiers.
         for (var entry : manager.auram$registeredModifiers().entrySet()) {
             var id = entry.getKey();
             var modifier = entry.getValue();
+            String implementation = modifier.getClass().getName();
             add(digest, id.toString());
-            add(digest, modifier.getClass().getName());
+            add(digest, implementation);
+            if (SCRIPT_LOOT_ADAPTER.equals(implementation)) {
+                // CraftTweaker registers these closures from the scripts already included in addInputs.
+                add(digest, "script");
+                continue;
+            }
             var encoded = IGlobalLootModifier.DIRECT_CODEC.encodeStart(JsonOps.INSTANCE, modifier).result();
             if (encoded.isPresent()) {
                 add(digest, "encoded");
