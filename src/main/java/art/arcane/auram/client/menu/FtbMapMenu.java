@@ -1,7 +1,10 @@
 package art.arcane.auram.client.menu;
 
 import art.arcane.auram.map.DimensionMapPolicy;
+import art.arcane.auram.map.SurfaceTile;
+import art.arcane.auram.map.client.FtbChunksSurface;
 import art.arcane.auram.map.client.FullscreenChunkClaims;
+import art.arcane.auram.map.client.MapRegionSurfaceAccess;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.ftb.mods.ftbchunks.FTBChunksWorldConfig;
 import dev.ftb.mods.ftbchunks.client.gui.ChunkScreen;
@@ -53,8 +56,9 @@ final class FtbMapMenu {
         // regions are checked, and getRenderedMapImage queues any missing raster work.
         synchronized (map.getManager().lock) {
             var raster = new Raster(map);
-            int zoom = MapMenuView.widestCoveredZoom(width, candidate -> raster.covers(
-                    x, z, MapMenuView.halfSpan(width, candidate), MapMenuView.halfSpan(height, candidate)));
+            int zoom = MapMenuView.widestCoveredZoom(width, candidate -> MapMenuView.covers(
+                    x, z, MapMenuView.halfSpan(width, candidate), MapMenuView.halfSpan(height, candidate),
+                    raster::coversChunk));
             if (zoom == 0) return null;
             double spanX = MapMenuView.halfSpan(width, zoom);
             double spanZ = MapMenuView.halfSpan(height, zoom);
@@ -81,10 +85,12 @@ final class FtbMapMenu {
 
     private static final class Raster {
         private final MapDimension map;
+        private final boolean countRecordedVoid;
         private final Map<XZ, NativeImage> images = new HashMap<>();
 
         private Raster(MapDimension map) {
             this.map = map;
+            countRecordedVoid = MapMenuView.countsRecordedVoid(map.dimension);
         }
 
         private int pixel(int x, int z) {
@@ -97,17 +103,20 @@ final class FtbMapMenu {
             return image == null ? 0 : image.getPixelRGBA(x & 511, z & 511);
         }
 
-        private boolean covers(double x, double z, double spanX, double spanZ) {
-            int firstX = Mth.floor(x - spanX) >> 4;
-            int lastX = (Mth.ceil(x + spanX) - 1) >> 4;
-            int firstZ = Mth.floor(z - spanZ) >> 4;
-            int lastZ = (Mth.ceil(z + spanZ) - 1) >> 4;
-            for (int chunkZ = firstZ; chunkZ <= lastZ; chunkZ++) {
-                for (int chunkX = firstX; chunkX <= lastX; chunkX++) {
-                    if ((pixel((chunkX << 4) + 8, (chunkZ << 4) + 8) >>> 24) == 0) return false;
-                }
-            }
-            return true;
+        private boolean coversChunk(int chunkX, int chunkZ) {
+            if ((pixel((chunkX << 4) + 8, (chunkZ << 4) + 8) >>> 24) != 0) return true;
+            if (!countRecordedVoid) return false;
+
+            // A transparent center can belong to an island edge or a fully generated void chunk.
+            var region = map.getRegions().get(XZ.of(chunkX >> 5, chunkZ >> 5));
+            if (region == null) return false;
+            int localX = chunkX & 31;
+            int localZ = chunkZ & 31;
+            if (FtbChunksSurface.hasNativeTerrain(region.getMapChunk(XZ.of(localX, localZ)))) return true;
+            var tiles = ((MapRegionSurfaceAccess) region).auram$tiles();
+            if (tiles == null) return false;
+            var tile = FtbChunksSurface.tile(tiles, localX, localZ);
+            return tile != null && tile.contains(SurfaceTile.slot(localX, localZ));
         }
     }
 }
