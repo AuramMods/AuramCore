@@ -18,9 +18,9 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.common.util.FakePlayer;
 
 public final class AristocratProgress {
-    public static final int POWER_WORK = 150;
+    public static final int POWER_WORK = 1_000;
     public static final int HYBRID_WORK = 8_000;
-    public static final int SURVIVAL_WORK = 10_000;
+    public static final int SURVIVAL_WORK = 25_000;
     private static final String LEDGER = "Aristocrat";
     private static final String HYBRID = "Hybrid";
     private static final ResourceLocation PEYOTE = ResourceLocation.fromNamespaceAndPath("psychedelicraft", "peyote");

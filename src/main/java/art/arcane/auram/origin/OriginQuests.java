@@ -13,6 +13,7 @@ import art.arcane.auram.compat.quests.PersonalQuestReward;
 import art.arcane.auram.compat.terramity.AdventuringProgress;
 import art.arcane.auram.compat.thaumcraft.ThaumcraftProgress;
 import dev.ftb.mods.ftblibrary.icon.ItemIcon;
+import dev.ftb.mods.ftbquests.net.TogglePinnedResponseMessage;
 import dev.ftb.mods.ftbquests.quest.Quest;
 import dev.ftb.mods.ftbquests.quest.ServerQuestFile;
 import dev.ftb.mods.ftbquests.quest.TeamData;
@@ -44,6 +45,7 @@ public final class OriginQuests {
     private static RewardType hybridType;
     private static final long ARISTOCRAT_BASE = 0x7AD2060000000000L;
     private static final long HYBRID_REWARD = ARISTOCRAT_BASE + 0x0911;
+    private static final String AUTO_TRACKED_ARISTOCRAT_QUESTS = "AutoTrackedAristocratQuests";
 
     private OriginQuests() {}
 
@@ -233,10 +235,44 @@ public final class OriginQuests {
         if (file == null) return;
         for (var chapter : Chapter.values()) {
             if (!belongsTo(player, chapter)) continue;
-            if (chapter == Chapter.ARISTOCRAT && !AristocratProgress.hybrid(player)
-                    && file.getReward(HYBRID_REWARD) instanceof HybridReward hybrid) claimWhenReady(player, hybrid, hybrid);
+            if (chapter == Chapter.ARISTOCRAT) {
+                if (!AristocratProgress.hybrid(player) && file.getReward(HYBRID_REWARD) instanceof HybridReward hybrid) {
+                    claimWhenReady(player, hybrid, hybrid);
+                }
+                autoTrackAristocratQuests(player, file);
+            }
             if (file.getReward(chapter.rewardId) instanceof TravelReward reward) claimWhenReady(player, reward, reward);
             return;
+        }
+    }
+
+    private static void autoTrackAristocratQuests(ServerPlayer player, ServerQuestFile file) {
+        var chapter = file.getChapter(ARISTOCRAT_BASE);
+        var team = TeamData.get(player);
+        if (chapter == null || team == null) return;
+
+        var profile = OriginApi.profile(player);
+        var tracked = profile.getCompound(AUTO_TRACKED_ARISTOCRAT_QUESTS);
+        boolean changed = false;
+        for (var quest : chapter.getQuests()) {
+            if (team.isCompleted(quest) || !team.areDependenciesComplete(quest) || !team.canStartTasks(quest)
+                    || quest.getTasks().stream().noneMatch(task -> task instanceof MilestoneTask milestone
+                    && milestone.getMaxProgress() > 1)) continue;
+            long id = quest.getId();
+            String key = Long.toHexString(id);
+            if (tracked.getBoolean(key)) continue;
+
+            // Pin each quest once per origin so manual unpinning survives a relog.
+            tracked.putBoolean(key, true);
+            changed = true;
+            if (!team.isQuestPinned(player, id)) {
+                team.setQuestPinned(player, id, true);
+                new TogglePinnedResponseMessage(id, true).sendTo(player);
+            }
+        }
+        if (changed) {
+            profile.put(AUTO_TRACKED_ARISTOCRAT_QUESTS, tracked);
+            OriginApi.save(player, profile);
         }
     }
 
