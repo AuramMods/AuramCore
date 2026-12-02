@@ -104,6 +104,7 @@ final class AuramSystemScreen extends Screen {
     }
 
     void escapePressed() {
+        // A held key can repeat after the section has already returned to the root.
         if (escapeReturnedToRoot) return;
         if (dismissSection()) escapeReturnedToRoot = section == Section.AURAM;
         else onClose();
@@ -273,7 +274,7 @@ final class AuramSystemScreen extends Screen {
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
         if (key == GLFW.GLFW_KEY_ESCAPE) {
-            escapePressed();
+            onClose();
             return true;
         }
         return paneAttached && paneFocused && pane.keyPressed(key, scan, modifiers)

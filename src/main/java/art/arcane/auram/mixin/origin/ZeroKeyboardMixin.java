@@ -5,6 +5,7 @@ import art.arcane.auram.client.menu.OriginClient;
 import art.arcane.auram.origin.ZeroDimension;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,7 +34,8 @@ abstract class ZeroKeyboardMixin {
         var screen = minecraft.screen;
         if (screen == null) {
             minecraft.pauseGame(false);
-        } else if (!AuramMenu.isSystem(screen) || !OriginClient.resumePicker(minecraft)) {
+        } else if (!(screen instanceof PauseScreen) || !AuramMenu.isSystem(screen) || !OriginClient.resumePicker(minecraft)) {
+            // The custom System screen handles its section before returning to the picker.
             screen.keyPressed(key, scan, 0);
         }
     }
