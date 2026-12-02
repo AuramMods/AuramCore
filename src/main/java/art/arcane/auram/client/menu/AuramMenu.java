@@ -64,6 +64,8 @@ public final class AuramMenu {
     private static Tab lastTab;
     private static Screen renderedScreen;
     private static Screen nativeBookScreen;
+    private static AuramSystemScreen systemScreen;
+    private static PauseScreen advancedPause;
     private static boolean openingNativeBook;
     private static long fadeStart;
     private static int capturedMouseButton = -1;
@@ -95,7 +97,7 @@ public final class AuramMenu {
     private static Tab tab(Screen screen) {
         if (screen == nativeBookScreen) return null;
         if (screen instanceof BooksScreen) return Tab.BOOKS;
-        if (isSystem(screen)) return Tab.SYSTEM;
+        if (screen instanceof AuramSystemScreen) return Tab.SYSTEM;
         if (screen instanceof AdvancementsScreen) return Tab.ADVANCEMENTS;
         if (screen instanceof SkillsStatus) return Tab.SKILLS;
         if (MenuIntegrations.loaded(Tab.SOCIAL)
@@ -121,6 +123,22 @@ public final class AuramMenu {
         if (MenuIntegrations.loaded(Tab.SOCIAL) && FtbSocialMenu.ignoreDelayedOpen(client, event.getNewScreen())) {
             event.setCanceled(true);
             return;
+        }
+        if (systemScreen != null) {
+            if (event.getCurrentScreen() == systemScreen) {
+                if (systemScreen.captureGraphicsReplacement(event.getNewScreen())
+                        || event.getNewScreen() == systemScreen && systemScreen.dismissPane()) {
+                    event.setCanceled(true);
+                    return;
+                }
+            } else if (systemScreen.ownsPane(event.getNewScreen())) {
+                event.setNewScreen(systemScreen);
+            }
+        }
+        if (client.level != null && client.player != null && event.getNewScreen() instanceof PauseScreen pause
+                && pause != advancedPause && ((PauseScreenAccess) pause).auram$hasPauseMenu()) {
+            systemScreen = new AuramSystemScreen(pause);
+            event.setNewScreen(systemScreen);
         }
         if (ZeroDimension.contains(client.level)) {
             Tab requested = tab(event.getNewScreen());
@@ -152,7 +170,13 @@ public final class AuramMenu {
     }
 
     public static boolean isSystem(Screen screen) {
-        return screen instanceof PauseScreen && ((PauseScreenAccess) screen).auram$hasPauseMenu();
+        return screen instanceof AuramSystemScreen
+                || screen instanceof PauseScreen && ((PauseScreenAccess) screen).auram$hasPauseMenu();
+    }
+
+    static void openAdvancedPause(PauseScreen screen) {
+        advancedPause = screen;
+        Minecraft.getInstance().setScreen(screen);
     }
 
     static boolean coversWorld() {
@@ -363,6 +387,7 @@ public final class AuramMenu {
         var client = Minecraft.getInstance();
         if (event.getMouseY() < 0 || event.getMouseY() >= BAR_HEIGHT) {
             if (event.isCanceled()) return;
+            if (screen instanceof AuramSystemScreen system && system.paneUnderMouse(event.getMouseX(), event.getMouseY())) return;
             var target = boundTab(client, key -> key.matchesMouse(event.getButton()) && key.getKeyModifier().isActive(null));
             if (target != null) {
                 event.setCanceled(true);
@@ -434,6 +459,11 @@ public final class AuramMenu {
         if (selected == null) return;
         var client = Minecraft.getInstance();
         if (event.getKeyCode() == GLFW.GLFW_KEY_ESCAPE) {
+            if (event.getScreen() instanceof AuramSystemScreen system) {
+                event.setCanceled(true);
+                system.onClose();
+                return;
+            }
             if (selected == Tab.MAP && FtbMapMenu.exitClaimMode(event.getScreen())) {
                 event.setCanceled(true);
                 return;
@@ -448,6 +478,7 @@ public final class AuramMenu {
         }
         boolean cycle = event.getKeyCode() == GLFW.GLFW_KEY_TAB
                 && (menuModifiers(event.getModifiers()) & GLFW.GLFW_MOD_CONTROL) != 0;
+        if (!cycle && event.getScreen() instanceof AuramSystemScreen system && system.editingText()) return;
         if (event.getScreen() instanceof BooksScreen books) {
             boolean booksKey = BOOKS_KEY.matches(event.getKeyCode(), event.getScanCode())
                     && matchesModifier(BOOKS_KEY, event.getModifiers());
@@ -504,6 +535,7 @@ public final class AuramMenu {
 
     private static boolean nativeModal(Screen screen, Tab tab) {
         return switch (tab) {
+            case SYSTEM -> screen instanceof AuramSystemScreen system && !system.mayLeavePane();
             case MAP, JOURNAL -> MenuIntegrations.nativeModal(screen);
             case SOCIAL -> FtbSocialMenu.hasDialog(screen) || MenuIntegrations.nativeModal(screen);
             default -> false;
@@ -632,6 +664,8 @@ public final class AuramMenu {
         CarriedBookOpening.disconnect();
         BookLibraryClient.disconnect();
         nativeBookScreen = null;
+        systemScreen = null;
+        advancedPause = null;
         if (MenuIntegrations.loaded(Tab.SOCIAL)) FtbSocialMenu.disconnect();
     }
 
@@ -658,7 +692,11 @@ public final class AuramMenu {
     public static void clearAfterMenu(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.END || world == null) return;
         var client = Minecraft.getInstance();
-        if (client.level != world || client.screen == null) reset(client);
+        if (client.level != world || client.screen == null) {
+            systemScreen = null;
+            advancedPause = null;
+            reset(client);
+        }
     }
 
     private static void reset(Minecraft client) {
