@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Collection;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.zip.GZIPOutputStream;
 
@@ -73,6 +74,11 @@ public final class JoinSnapshots {
         var snapshot = clientSnapshot;
         if (snapshot == null) return List.of();
         return () -> snapshot.buckets().stream().flatMap(Collection::stream).iterator();
+    }
+
+    public static String portableClientDigest() {
+        var snapshot = clientSnapshot;
+        return snapshot == null ? "" : HexFormat.of().formatHex(snapshot.digest());
     }
 
     static SharedJoinSnapshot.ClientSnapshot client() {

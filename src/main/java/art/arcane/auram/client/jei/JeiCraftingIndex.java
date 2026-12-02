@@ -44,7 +44,7 @@ import java.util.concurrent.CompletableFuture;
 public final class JeiCraftingIndex {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = !Boolean.getBoolean("auram.join.disableJeiScheduling");
-    private static final String FILE = "jei-crafting-index.v1.gz";
+    private static final String FILE = "jei-crafting-index.v2.gz";
     private static final int MAGIC = 0x4A435231;
     private static final int MAX_RECIPES = 150_000;
     private static final int MAX_MEMBERS = 4_000_000;
@@ -54,6 +54,7 @@ public final class JeiCraftingIndex {
     private static CompletableFuture<Map<String, Saved>> onDisk;
     private static Iterator<Map.Entry<String, Saved>> diskEntries;
     private static Iterator<Recipe<?>> snapshotRecipes;
+    private static int diskHits;
     private static boolean warm;
     private static boolean dirty;
     private static CompletableFuture<Void> writer = CompletableFuture.completedFuture(null);
@@ -79,7 +80,7 @@ public final class JeiCraftingIndex {
                 ResourceLocation id = ResourceLocation.tryParse(entry.getKey());
                 if (id != null) {
                     Projection projection = entry.getValue().bind();
-                    if (projection != null) prepared.putIfAbsent(id, projection);
+                    if (projection != null && prepared.putIfAbsent(id, projection) == null) diskHits++;
                 }
             } else if (snapshotRecipes.hasNext()) {
                 Recipe<?> recipe = snapshotRecipes.next();
@@ -91,7 +92,7 @@ public final class JeiCraftingIndex {
                 diskEntries = null;
                 snapshotRecipes = null;
                 onDisk = null;
-                LOGGER.info("Prepared {} static JEI crafting lookups at title", prepared.size());
+                LOGGER.info("Prepared {} static JEI crafting lookups at title ({} from disk)", prepared.size(), diskHits);
                 saveIfChanged();
                 return;
             }

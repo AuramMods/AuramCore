@@ -32,7 +32,7 @@ import java.util.concurrent.CompletableFuture;
 public final class JeiStaticIngredientNames {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = !Boolean.getBoolean("auram.join.disableJeiScheduling");
-    private static final String FILE = "jei-search-names.v1.gz";
+    private static final String FILE = "jei-search-names.v2.gz";
     private static final int MAGIC = 0x4A534E31;
     private static final int MAX_NAMES = 100_000;
     private static CompletableFuture<Saved> onDisk;

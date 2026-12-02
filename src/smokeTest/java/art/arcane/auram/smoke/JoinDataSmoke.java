@@ -71,10 +71,10 @@ public final class JoinDataSmoke {
         if (manager.createRecipeLookup(RecipeTypes.CRAFTING).limitFocus(List.of(wood)).get().findAny().isEmpty()) {
             throw new IllegalStateException("JEI crafting usage returned no recipes for oak planks");
         }
-        var sticks = new ItemStack(Items.STICK, 64);
         var ladderRecipe = manager.createRecipeLookup(RecipeTypes.CRAFTING).limitFocus(List.of(ladder)).get()
-                .filter(recipe -> recipe.getIngredients().stream().allMatch(input -> input.isEmpty() || input.test(sticks)))
-                .findFirst().orElseThrow();
+                .filter(recipe -> !recipe.isSpecial() && !recipe.getIngredients().isEmpty())
+                .filter(recipe -> recipe.getIngredients().stream().allMatch(input -> input.isEmpty() || input.getItems().length > 0))
+                .findFirst().orElseThrow(() -> new IllegalStateException("No JEI ladder recipe with transferable ingredients"));
         var ironPickaxe = focus.createFocus(RecipeIngredientRole.INPUT, VanillaTypes.ITEM_STACK, new ItemStack(Items.IRON_PICKAXE));
         long anvilRecipes = manager.createRecipeLookup(RecipeTypes.ANVIL).limitFocus(List.of(ironPickaxe)).get().count();
         if (anvilRecipes == 0) throw new IllegalStateException("JEI anvil usage returned no recipes for an iron pickaxe");
@@ -83,7 +83,13 @@ public final class JoinDataSmoke {
         var player = Minecraft.getInstance().player;
         if (player == null) throw new IllegalStateException("No local player for JEI recipe transfer");
         var inventory = new Inventory(player);
-        inventory.setItem(0, sticks);
+        int slot = 0;
+        for (var input : ladderRecipe.getIngredients()) {
+            if (input.isEmpty()) continue;
+            ItemStack stack = input.getItems()[0].copy();
+            stack.setCount(stack.getMaxStackSize());
+            inventory.setItem(slot++, stack);
+        }
         var menu = new CraftingMenu(0, inventory);
         var transfer = runtime.getRecipeTransferManager().getRecipeTransferHandler(menu, category).orElseThrow();
         var layout = manager.createRecipeLayoutDrawable(category, ladderRecipe, focus.getEmptyFocusGroup()).orElseThrow();
@@ -92,7 +98,7 @@ public final class JoinDataSmoke {
 
         if (sawReloadedRecipe) {
             var clay = focus.createFocus(RecipeIngredientRole.OUTPUT, VanillaTypes.ITEM_STACK, new ItemStack(Items.CLAY_BALL));
-            var stick = focus.createFocus(RecipeIngredientRole.INPUT, VanillaTypes.ITEM_STACK, sticks);
+            var stick = focus.createFocus(RecipeIngredientRole.INPUT, VanillaTypes.ITEM_STACK, new ItemStack(Items.STICK));
             for (var lookup : List.of(clay, stick)) {
                 if (manager.createRecipeLookup(RecipeTypes.CRAFTING).limitFocus(List.of(lookup)).get()
                         .noneMatch(recipe -> recipe.getId().equals(ID))) {
