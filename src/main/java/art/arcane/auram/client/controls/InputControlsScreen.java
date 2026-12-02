@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraftforge.client.settings.KeyModifier;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import java.util.Locale;
 public final class InputControlsScreen extends Screen {
     static final String TEXT = "gui.auram.input.";
     static final int HEADER = 24;
+    private static final int TAB_WIDTH = 82;
     static final int TEXT_COLOR = 0xffe2edf0;
     static final int MUTED = 0xff9eb4be;
     static final int ACCENT = 0xff9ce1e1;
@@ -28,7 +30,13 @@ public final class InputControlsScreen extends Screen {
 
     private final ClientControls controls = ClientControls.get();
     private final ControlCatalog catalog = new ControlCatalog(controls);
+    private final BindingsTable bindings = new BindingsTable(this, catalog, controls);
+    private Tab tab = Tab.KEYBOARD;
+    private long tabChanged = -500;
+    private MouseControls mouse;
     private EditBox panelSearch;
+    private String capture;
+    private InputConstants.Key heldModifier;
     private KeyboardLayout.Key selected;
     private BindingValue.Modifier panelModifier = BindingValue.Modifier.NONE;
     private boolean panelOpen;
@@ -39,12 +47,18 @@ public final class InputControlsScreen extends Screen {
     private long panelRevision = -1;
     private List<ControlCatalog.Action> panelActions = List.of();
 
+    private enum Tab { KEYBOARD, BINDINGS, MOUSE }
+
     public InputControlsScreen() {
         super(Component.translatable(TEXT + "title"));
     }
 
     @Override
     protected void init() {
+        addRenderableWidget(bindings.init(font));
+        mouse = new MouseControls(minecraft, width);
+        mouse.widgets().forEach(this::addWidget);
+        updateTabWidgets();
         panelSearch = new EditBox(font, 0, 68, panelWidth() - 20, 18, Component.translatable(TEXT + "search"));
         panelSearch.setHint(Component.translatable(TEXT + "search"));
         panelSearch.setValue(panelQuery);
@@ -57,13 +71,19 @@ public final class InputControlsScreen extends Screen {
         updatePanelInput();
     }
 
-    public boolean captureInProgress() { return false; }
+    public boolean captureInProgress() { return capture != null; }
 
-    public boolean hasOverlay() { return panelOpen; }
+    public boolean hasOverlay() { return panelOpen || capture != null; }
 
-    public boolean editingText() { return panelOpen && panelSearch != null && panelSearch.isFocused(); }
+    public boolean editingText() {
+        return panelOpen && panelSearch != null && panelSearch.isFocused() || bindings.editingText();
+    }
 
     public boolean back() {
+        if (capture != null) {
+            finishCapture(null, BindingValue.Modifier.NONE);
+            return true;
+        }
         if (!panelOpen) return false;
         closePanel();
         return true;
@@ -72,21 +92,49 @@ public final class InputControlsScreen extends Screen {
     @Override
     public void tick() {
         panelSearch.tick();
+        bindings.tick();
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, width, HEADER, 0xff13242d);
         graphics.fill(0, HEADER - 1, width, HEADER, 0xff37505a);
-        paintButton(graphics, 0, 0, 82, HEADER - 1, Component.translatable(TEXT + "keyboard"), true, false);
-        var tooltip = renderKeyboard(graphics, mouseX, mouseY);
-        if (panelProgress() > 0 && selected != null) {
-            var rowTooltip = renderPanel(graphics, mouseX, mouseY);
-            if (panelOpen) tooltip = rowTooltip;
+        for (var item : Tab.values()) {
+            int x = item.ordinal() * TAB_WIDTH;
+            paintButton(graphics, x, 0, TAB_WIDTH, HEADER - 1,
+                    Component.translatable(TEXT + item.name().toLowerCase(Locale.ROOT)), tab == item,
+                    !hasOverlay() && mouseX >= x && mouseX < x + TAB_WIDTH && mouseY >= 0 && mouseY < HEADER);
+        }
+        List<Component> tooltip = List.of();
+        switch (tab) {
+            case KEYBOARD -> {
+                tooltip = renderKeyboard(graphics, mouseX, mouseY);
+                if (panelProgress() > 0 && selected != null) {
+                    var rowTooltip = renderPanel(graphics, mouseX, mouseY);
+                    if (panelOpen) tooltip = rowTooltip;
+                }
+            }
+            case BINDINGS -> tooltip = bindings.render(graphics, font, mouseX, mouseY, capture);
+            case MOUSE -> mouse.render(graphics, font, mouseX, mouseY, width);
         }
         updatePanelInput();
         super.render(graphics, mouseX, mouseY, partialTick);
+        int fade = Math.round(214 * (1 - ease(Util.getMillis() - tabChanged)));
+        if (fade > 0) graphics.fill(0, HEADER, width, height, fade << 24 | 0x101a20);
         if (!tooltip.isEmpty()) graphics.renderComponentTooltip(font, tooltip, mouseX, mouseY);
+    }
+
+    private void selectTab(Tab next) {
+        if (next == tab) return;
+        setFocused(null);
+        tab = next;
+        tabChanged = Util.getMillis();
+        updateTabWidgets();
+    }
+
+    private void updateTabWidgets() {
+        bindings.visible(tab == Tab.BINDINGS && capture == null);
+        mouse.visible(tab == Tab.MOUSE);
     }
 
     private List<Component> renderKeyboard(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -191,11 +239,16 @@ public final class InputControlsScreen extends Screen {
     }
 
     private BindingValue selectedBinding() {
-        return new BindingValue(selected.name(), panelModifier);
+        var code = InputConstants.Type.KEYSYM.getOrCreate(selected.code());
+        return new BindingValue(code.getName(), KeyModifier.isKeyCodeModifier(code) ? BindingValue.Modifier.NONE : panelModifier);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (capture != null) {
+            finishCapture(InputConstants.Type.MOUSE.getOrCreate(button), BindingValue.Modifier.valueOf(KeyModifier.getActiveModifier().name()));
+            return true;
+        }
         if (panelOpen) {
             int x = panelLeft();
             if (mouseX < x || mouseY < PANEL_TOP) {
@@ -207,7 +260,8 @@ public final class InputControlsScreen extends Screen {
                 closePanel();
                 return true;
             }
-            if (mouseX >= x + panelWidth() - 73 && mouseY >= 48 && mouseY < 64) {
+            if (!KeyModifier.isKeyCodeModifier(InputConstants.Type.KEYSYM.getOrCreate(selected.code()))
+                    && mouseX >= x + panelWidth() - 73 && mouseY >= 48 && mouseY < 64) {
                 var options = BindingValue.Modifier.values();
                 panelModifier = options[(panelModifier.ordinal() + 1) % options.length];
                 panelRevision = -1;
@@ -229,6 +283,15 @@ public final class InputControlsScreen extends Screen {
             return true;
         }
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return super.mouseClicked(mouseX, mouseY, button);
+        if (mouseY >= 0 && mouseY < HEADER && mouseX >= 0 && mouseX < TAB_WIDTH * Tab.values().length) {
+            selectTab(Tab.values()[(int) mouseX / TAB_WIDTH]);
+            return true;
+        }
+        if (tab == Tab.BINDINGS) {
+            if (bindings.click(mouseX, mouseY)) return true;
+            return super.mouseClicked(mouseX, mouseY, button);
+        }
+        if (tab == Tab.MOUSE) return super.mouseClicked(mouseX, mouseY, button);
         if (numpadButton().contains(mouseX, mouseY)) {
             var modes = ControlsProfiles.Numpad.values();
             controls.setNumpad(modes[(controls.numpad().ordinal() + 1) % modes.length]);
@@ -246,9 +309,51 @@ public final class InputControlsScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (capture != null) return true;
+        if (tab == Tab.BINDINGS) return bindings.scroll(delta);
         if (!panelOpen) return super.mouseScrolled(mouseX, mouseY, delta);
         int limit = Math.max(0, panelRows().size() * ROW - (height - 6 - ROWS_TOP));
         panelScroll = Math.max(0, Math.min(limit, panelScroll - (int) Math.round(delta * ROW * 2)));
+        return true;
+    }
+
+    void startCapture(String id) {
+        capture = id;
+        heldModifier = null;
+        setFocused(null);
+        updateTabWidgets();
+    }
+
+    private void finishCapture(InputConstants.Key key, BindingValue.Modifier modifier) {
+        String id = capture;
+        capture = null;
+        heldModifier = null;
+        updateTabWidgets();
+        if (key != null) controls.assign(id, new BindingValue(key.getName(), modifier));
+    }
+
+    @Override
+    public boolean keyPressed(int code, int scanCode, int modifiers) {
+        if (capture == null) return super.keyPressed(code, scanCode, modifiers);
+        if (code == GLFW.GLFW_KEY_ESCAPE) return back();
+        var key = InputConstants.getKey(code, scanCode);
+        if (KeyModifier.isKeyCodeModifier(key)) heldModifier = key;
+        else {
+            var modifier = KeyModifier.getActiveModifier();
+            if ((modifiers & GLFW.GLFW_MOD_SHIFT) != 0) modifier = KeyModifier.SHIFT;
+            else if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0) modifier = KeyModifier.CONTROL;
+            else if ((modifiers & GLFW.GLFW_MOD_ALT) != 0) modifier = KeyModifier.ALT;
+            finishCapture(key, BindingValue.Modifier.valueOf(modifier.name()));
+        }
+        return true;
+    }
+
+    @Override
+    public boolean keyReleased(int code, int scanCode, int modifiers) {
+        if (capture == null) return super.keyReleased(code, scanCode, modifiers);
+        if (heldModifier != null && heldModifier.equals(InputConstants.getKey(code, scanCode))) {
+            finishCapture(heldModifier, BindingValue.Modifier.NONE);
+        }
         return true;
     }
 
@@ -274,8 +379,8 @@ public final class InputControlsScreen extends Screen {
     }
 
     private void updatePanelInput() {
-        panelSearch.visible = panelOpen;
-        panelSearch.active = panelOpen;
+        panelSearch.visible = panelOpen && tab == Tab.KEYBOARD;
+        panelSearch.active = panelSearch.visible;
         panelSearch.setX(panelLeft() + MARGIN);
     }
 

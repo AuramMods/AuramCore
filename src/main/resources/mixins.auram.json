@@ -1038,6 +1038,7 @@
     "menu.SettingsViewportGraphicsMixin",
     "controls.OptionsControlsMixin",
     "controls.KeyMappingControlsMixin",
+    "controls.SliderValueAccess",
     "menu.AdvancementsScreenAccess",
     "menu.AdvancementTabCanvasMixin",
     "menu.AdvancementWidgetCanvasMixin",
