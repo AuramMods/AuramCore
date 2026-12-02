@@ -13,6 +13,8 @@ public interface RegionMapSurfaceAccess {
 
     SurfaceMapView auram$view();
 
+    FullscreenMapTransform auram$mapTransform();
+
     boolean auram$takeRegionWork();
 
     void auram$addedRegion();

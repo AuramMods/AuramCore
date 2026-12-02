@@ -1,6 +1,7 @@
 package art.arcane.auram.client.menu;
 
 import art.arcane.auram.map.DimensionMapPolicy;
+import art.arcane.auram.map.client.FullscreenChunkClaims;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.ftb.mods.ftbchunks.FTBChunksWorldConfig;
 import dev.ftb.mods.ftbchunks.client.gui.ChunkScreen;
@@ -36,6 +37,11 @@ final class FtbMapMenu {
 
     static void open() {
         LargeMapScreen.openMap();
+    }
+
+    static boolean exitClaimMode(Screen screen) {
+        var map = FullscreenChunkClaims.onScreen(screen);
+        return map != null && map.auram$exitChunkClaims();
     }
 
     static Snapshot snapshot(LocalPlayer player, double x, double z, int width, int height) {

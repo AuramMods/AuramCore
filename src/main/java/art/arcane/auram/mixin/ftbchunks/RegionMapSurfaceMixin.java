@@ -5,6 +5,8 @@ import art.arcane.auram.map.SurfaceMapView;
 import art.arcane.auram.map.SurfaceOverview;
 import art.arcane.auram.map.client.FtbChunksSurface;
 import art.arcane.auram.map.client.FullscreenMapZoom;
+import art.arcane.auram.map.client.FullscreenMapTransform;
+import art.arcane.auram.map.client.FullscreenChunkClaims;
 import art.arcane.auram.map.client.MapLighting;
 import art.arcane.auram.map.client.SurfaceMapClient;
 import art.arcane.auram.map.client.WeatherRadar;
@@ -79,12 +81,15 @@ abstract class RegionMapSurfaceMixin extends Panel implements RegionMapSurfaceAc
             return null;
         }
         RegionMapPanel panel = (RegionMapPanel) (Object) this;
-        int size = largeMap.getRegionTileSize();
-        double displayedSize = auram$zoom == null ? size : auram$zoom.size();
-        double minX = (double) regionMinX * 512 + panel.getScrollX() * 512 / size;
-        double minZ = (double) regionMinZ * 512 + panel.getScrollY() * 512 / size;
-        return FtbChunksSurface.fullscreenView(largeMap.currentDimension().location(), minX, minZ,
-                panel.width * 512 / displayedSize, panel.height * 512 / displayedSize);
+        var view = auram$mapTransform();
+        return FtbChunksSurface.fullscreenView(largeMap.currentDimension().location(), view.minBlockX(), view.minBlockZ(),
+                panel.width / view.pixelsPerBlock(), panel.height / view.pixelsPerBlock());
+    }
+
+    @Override
+    public FullscreenMapTransform auram$mapTransform() {
+        return FullscreenMapTransform.fromLayout(regionMinX, regionMinZ, getScrollX(), getScrollY(),
+                largeMap.getRegionTileSize(), (float) auram$zoomScale());
     }
 
     @WrapMethod(method = "draw")
@@ -95,19 +100,20 @@ abstract class RegionMapSurfaceMixin extends Panel implements RegionMapSurfaceAc
         double fractionY = auram$fraction(getScrollY());
         if (scale == 1 && fractionX == 0 && fractionY == 0) {
             original.call(graphics, theme, x, y, w, h);
-            return;
+        } else {
+            var pose = graphics.pose();
+            pose.pushPose();
+            // FTB truncates its draw offsets to integers. The pose supplies the remainder.
+            pose.translate(x * (1 - scale) - fractionX * scale,
+                    y * (1 - scale) - fractionY * scale, 0);
+            pose.scale(scale, scale, 1);
+            try {
+                original.call(graphics, theme, x, y, w, h);
+            } finally {
+                pose.popPose();
+            }
         }
-        var pose = graphics.pose();
-        pose.pushPose();
-        // FTB truncates its draw offsets to integers. The pose supplies the remainder.
-        pose.translate(x * (1 - scale) - fractionX * scale,
-                y * (1 - scale) - fractionY * scale, 0);
-        pose.scale(scale, scale, 1);
-        try {
-            original.call(graphics, theme, x, y, w, h);
-        } finally {
-            pose.popPose();
-        }
+        ((FullscreenChunkClaims.Access) largeMap).auram$drawClaimTiles(graphics);
     }
 
     @Override

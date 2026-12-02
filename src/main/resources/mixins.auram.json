@@ -954,6 +954,8 @@
     "botania.ManaPoolRendererMixin",
     "ftbchunks.LargeMapSurfaceAccess",
     "ftbchunks.LargeMapNavigationMixin",
+    "ftbchunks.FullscreenClaimScreenMixin",
+    "ftbchunks.FullscreenClaimSyncMixin",
     "ftbchunks.MapRegionSurfaceMixin",
     "ftbchunks.MapTileFadeMixin",
     "ftbchunks.MapDimensionSurfaceMixin",
