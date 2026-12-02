@@ -21,7 +21,7 @@ abstract class DeferredJeiIngredientFilterMixin {
                                                                          Operation<Iterator<IListElementInfo<?>>> iterate) {
         if (!JeiStartWork.isExecuting()) return iterate.call(list);
         IngredientFilter filter = (IngredientFilter) (Object) this;
-        JeiStartWork.batches(list, 32, batch -> batch.forEach(filter::addIngredient));
+        JeiStartWork.forEach(iterate.call(list), filter::addIngredient);
         return Collections.emptyIterator();
     }
 }

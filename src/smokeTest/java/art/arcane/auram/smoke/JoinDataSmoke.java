@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -67,15 +68,38 @@ public final class JoinDataSmoke {
         var manager = runtime.getRecipeManager();
         var wood = focus.createFocus(RecipeIngredientRole.INPUT, VanillaTypes.ITEM_STACK, new ItemStack(Items.OAK_PLANKS));
         var ladder = focus.createFocus(RecipeIngredientRole.OUTPUT, VanillaTypes.ITEM_STACK, new ItemStack(Items.LADDER));
-        if (manager.createRecipeLookup(RecipeTypes.CRAFTING).limitFocus(List.of(wood)).get().findAny().isEmpty()
-                || manager.createRecipeLookup(RecipeTypes.CRAFTING).limitFocus(List.of(ladder)).get().findAny().isEmpty()) {
-            throw new IllegalStateException("JEI crafting lookup or usage returned no recipes");
+        if (manager.createRecipeLookup(RecipeTypes.CRAFTING).limitFocus(List.of(wood)).get().findAny().isEmpty()) {
+            throw new IllegalStateException("JEI crafting usage returned no recipes for oak planks");
         }
-        var category = manager.createRecipeCategoryLookup().limitTypes(List.of(RecipeTypes.CRAFTING)).get().findFirst().orElseThrow();
+        var sticks = new ItemStack(Items.STICK, 64);
+        var ladderRecipe = manager.createRecipeLookup(RecipeTypes.CRAFTING).limitFocus(List.of(ladder)).get()
+                .filter(recipe -> recipe.getIngredients().stream().allMatch(input -> input.isEmpty() || input.test(sticks)))
+                .findFirst().orElseThrow();
+        var ironPickaxe = focus.createFocus(RecipeIngredientRole.INPUT, VanillaTypes.ITEM_STACK, new ItemStack(Items.IRON_PICKAXE));
+        long anvilRecipes = manager.createRecipeLookup(RecipeTypes.ANVIL).limitFocus(List.of(ironPickaxe)).get().count();
+        if (anvilRecipes == 0) throw new IllegalStateException("JEI anvil usage returned no recipes for an iron pickaxe");
+        WorldLoadCapture.mark("jei_anvil_usage_count_" + anvilRecipes);
+        var category = manager.getRecipeCategory(RecipeTypes.CRAFTING);
         var player = Minecraft.getInstance().player;
-        if (player == null || runtime.getRecipeTransferManager()
-                .getRecipeTransferHandler(new CraftingMenu(0, player.getInventory()), category).isEmpty()) {
-            throw new IllegalStateException("JEI crafting transfer handler was unavailable");
+        if (player == null) throw new IllegalStateException("No local player for JEI recipe transfer");
+        var inventory = new Inventory(player);
+        inventory.setItem(0, sticks);
+        var menu = new CraftingMenu(0, inventory);
+        var transfer = runtime.getRecipeTransferManager().getRecipeTransferHandler(menu, category).orElseThrow();
+        var layout = manager.createRecipeLayoutDrawable(category, ladderRecipe, focus.getEmptyFocusGroup()).orElseThrow();
+        var transferError = transfer.transferRecipe(menu, ladderRecipe, layout.getRecipeSlotsView(), player, false, false);
+        if (transferError != null) throw new IllegalStateException("JEI ladder transfer simulation failed: " + transferError);
+
+        if (sawReloadedRecipe) {
+            var clay = focus.createFocus(RecipeIngredientRole.OUTPUT, VanillaTypes.ITEM_STACK, new ItemStack(Items.CLAY_BALL));
+            var stick = focus.createFocus(RecipeIngredientRole.INPUT, VanillaTypes.ITEM_STACK, sticks);
+            for (var lookup : List.of(clay, stick)) {
+                if (manager.createRecipeLookup(RecipeTypes.CRAFTING).limitFocus(List.of(lookup)).get()
+                        .noneMatch(recipe -> recipe.getId().equals(ID))) {
+                    throw new IllegalStateException("JEI index missed the reloaded recipe for " + lookup.getRole());
+                }
+            }
+            WorldLoadCapture.mark("jei_reloaded_recipe_lookup_and_usage_verified");
         }
         var filter = runtime.getIngredientFilter();
         String previous = filter.getFilterText();

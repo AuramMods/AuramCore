@@ -29,6 +29,8 @@ public final class WorldStartupClientSmoke {
     private static final String MODE = "world-startup";
     private static final int DH_SECONDS = Integer.getInteger("auram.smoke.dhSeconds", 0);
     private static final String DH_DIMENSION = System.getProperty("auram.smoke.dhDimension", "minecraft:overworld");
+    private static final long TITLE_WARMUP_NANOS = Integer.getInteger("auram.smoke.titleWarmupSeconds", 0) * 1_000_000_000L;
+    private static long firstTitleFrame;
     private static int phase;
     private static long start;
     private static long freshMillis;
@@ -40,6 +42,11 @@ public final class WorldStartupClientSmoke {
         if (!MODE.equals(System.getProperty("auram.smoke")) || event.phase != TickEvent.Phase.END) return;
         Minecraft client = Minecraft.getInstance();
         if (phase != 0 || client.getOverlay() != null || client.screen == null) return;
+        if (TITLE_WARMUP_NANOS > 0) {
+            long now = System.nanoTime();
+            if (firstTitleFrame == 0) firstTitleFrame = now;
+            if (now - firstTitleFrame < TITLE_WARMUP_NANOS) return;
+        }
         try {
             System.out.println("Auram world startup smoke opening from " + client.screen.getClass().getSimpleName());
             phase = 1;

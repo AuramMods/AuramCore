@@ -5,6 +5,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.RegistryLayer;
 import net.minecraft.tags.TagNetworkSerialization;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraftforge.event.OnDatapackSyncEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -18,6 +19,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Collection;
+import java.util.List;
 import java.util.zip.GZIPOutputStream;
 
 @Mod.EventBusSubscriber(modid = Auram.MODID)
@@ -64,6 +67,12 @@ public final class JoinSnapshots {
         } catch (IOException | RuntimeException e) {
             LOGGER.info("Auram join snapshot unavailable: {}", e.toString());
         }
+    }
+
+    public static Iterable<Recipe<?>> portableClientRecipes() {
+        var snapshot = clientSnapshot;
+        if (snapshot == null) return List.of();
+        return () -> snapshot.buckets().stream().flatMap(Collection::stream).iterator();
     }
 
     static SharedJoinSnapshot.ClientSnapshot client() {

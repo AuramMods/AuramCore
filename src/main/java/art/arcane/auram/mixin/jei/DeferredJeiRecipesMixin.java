@@ -24,7 +24,12 @@ abstract class DeferredJeiRecipesMixin {
     // callback returns, before JEI moves on to the next plugin.
     @Unique
     private static final Set<String> AURAM_BATCHED_PLUGINS = Set.of(
-            "com.simibubi.create.compat.jei.CreateJEI", "com.buuz135.industrial.plugin.jei.JEICustomPlugin");
+            "com.simibubi.create.compat.jei.CreateJEI",
+            "com.buuz135.industrial.plugin.jei.JEICustomPlugin",
+            "slimeknights.tconstruct.plugin.jei.JEIPlugin",
+            "net.yiran.jei_enchants.jei.JeiEnchantsPlugin",
+            "appeng.integration.modules.jei.JEIPlugin",
+            "jeresources.jei.JEIConfig");
     @WrapOperation(method = "createRecipeManager", slice = @Slice(from = @At(value = "NEW",
             target = "mezz/jei/library/load/registration/RecipeRegistration")), at = @At(value = "INVOKE",
             target = "Lmezz/jei/library/load/PluginCaller;callOnPlugins(Ljava/lang/String;Ljava/util/List;Ljava/util/function/Consumer;)V"))

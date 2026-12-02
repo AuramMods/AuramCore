@@ -12,27 +12,29 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-/** Shares failed StoneWork crafting lookups within one client recipe registration. */
+/** Isolates StoneWork crafting lookups to one client recipe registration. */
 public final class StoneWorkRecipeLookup {
-    private static final ThreadLocal<Map<Query, ItemStack>> MISSES = new ThreadLocal<>();
+    private static final ThreadLocal<Registration> ACTIVE = new ThreadLocal<>();
 
     private StoneWorkRecipeLookup() {}
 
     public static void duringRegistration(Runnable register) {
-        Map<Query, ItemStack> previous = MISSES.get();
-        MISSES.set(new HashMap<>());
-        try {
+        new Registration().withCache(() -> {
             register.run();
-        } finally {
-            if (previous == null) MISSES.remove();
-            else MISSES.set(previous);
-        }
+            return null;
+        });
+    }
+
+    public static HashMap<ItemStack, ItemStack> positiveResults(HashMap<ItemStack, ItemStack> shared) {
+        var registration = ACTIVE.get();
+        return registration == null ? shared : registration.positive;
     }
 
     public static Optional<? extends Recipe<?>> find(RecipeManager recipes, Container grid, Level level,
                                                       Supplier<Optional<? extends Recipe<?>>> original) {
-        var misses = MISSES.get();
-        if (misses == null) return original.get();
+        var registration = ACTIVE.get();
+        if (registration == null) return original.get();
+        var misses = registration.misses;
 
         // CraftingUtils.findOutput fills every slot with a copy of this stack.
         ItemStack input = grid.getItem(0);
@@ -45,6 +47,24 @@ public final class StoneWorkRecipeLookup {
         Optional<? extends Recipe<?>> result = original.get();
         if (result.isEmpty() && previous == null) misses.put(query, input.copy());
         return result;
+    }
+
+    public static final class Registration {
+        // Industrial Foregoing's static results can be changed by its integrated server
+        // between client work slices. The JEI walk owns an independent set of results.
+        private final HashMap<ItemStack, ItemStack> positive = new HashMap<>();
+        private final Map<Query, ItemStack> misses = new HashMap<>();
+
+        public <T> T withCache(Supplier<T> action) {
+            Registration previous = ACTIVE.get();
+            ACTIVE.set(this);
+            try {
+                return action.get();
+            } finally {
+                if (previous == null) ACTIVE.remove();
+                else ACTIVE.set(previous);
+            }
+        }
     }
 
     private record Query(RecipeManager recipes, Level level, int slots, Item item, int count) {}
