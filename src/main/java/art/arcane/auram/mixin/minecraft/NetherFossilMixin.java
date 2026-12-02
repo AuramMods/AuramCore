@@ -41,7 +41,7 @@ public abstract class NetherFossilMixin {
         if(context.chunkGenerator().getClass()!=NoiseBasedChunkGenerator.class) return;
         var generator = (NoiseBasedChunkGenerator) context.chunkGenerator();
         TerrainBatch batch = TerrainBatch.current(generator, context.heightAccessor(), context.randomState());
-        TerrainCell shared = batch == null ? null : batch.borrowCell(x, z, sampledHeight);
+        TerrainCell shared = batch == null ? null : batch.borrowCell(x, z, seaLevel, sampledHeight);
         try (TerrainCell owned = batch == null
                 ? TerrainCell.open(generator, x, z, context.heightAccessor(), context.randomState(), sampledHeight) : null) {
             TerrainCell cell = shared == null ? owned : shared;

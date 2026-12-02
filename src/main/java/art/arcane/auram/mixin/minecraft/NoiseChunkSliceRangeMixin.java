@@ -23,6 +23,7 @@ public abstract class NoiseChunkSliceRangeMixin implements NoiseSliceRange {
     @Shadow @Final private DensityFunction.ContextProvider sliceFillingContextProvider;
     @Shadow private int cellStartBlockX;
     @Shadow private int cellStartBlockZ;
+    @Shadow int arrayIndex;
     @Shadow int inCellX;
     @Shadow int inCellZ;
     @Shadow boolean interpolating;
@@ -30,23 +31,28 @@ public abstract class NoiseChunkSliceRangeMixin implements NoiseSliceRange {
     @Shadow long arrayInterpolationCounter;
 
     @Override
-    public boolean auram$initializeSlicePrefix(RandomState state, int rows) {
+    public boolean auram$initializeSliceRange(RandomState state, int firstRow, int rows) {
         if (!((NoiseRouterCapabilities) (Object) state).auram$canLimitSliceRows(AURAM_SLICE_LOOKUP)) return false;
         if (interpolating) throw new IllegalStateException("Starting interpolation twice");
         interpolating = true;
         interpolationCounter = 0L;
-        var context = new PrefixContext(sliceFillingContextProvider);
-        double[] prefix = new double[rows];
-        auram$fillPrefix(true, firstCellX, context, prefix);
-        auram$fillPrefix(false, firstCellX + 1, context, prefix);
+        var context = new SliceContext(index -> {
+            var point = sliceFillingContextProvider.forIndex(firstRow + index);
+            // CacheOnce indexes arrays by the current local index while the sampled Y is absolute.
+            arrayIndex = index;
+            return point;
+        });
+        double[] values = new double[rows];
+        auram$fillRange(true, firstCellX, firstRow, context, values);
+        auram$fillRange(false, firstCellX + 1, firstRow, context, values);
         cellStartBlockX = firstCellX * cellWidth;
         return true;
     }
 
     @Unique
-    private void auram$fillPrefix(boolean first, int cellX, PrefixContext context, double[] prefix) {
+    private void auram$fillRange(boolean first, int cellX, int firstRow, SliceContext context, double[] values) {
         // Match fillSlice's X/Z traversal and cache epochs, using a shorter
-        // destination so the usual density functions evaluate only the prefix.
+        // destination so the usual density functions evaluate only the wanted rows.
         cellStartBlockX = cellX * cellWidth;
         inCellX = 0;
         for (int z = 0; z <= cellCountXZ; z++) {
@@ -56,8 +62,8 @@ public abstract class NoiseChunkSliceRangeMixin implements NoiseSliceRange {
             for (var interpolator : interpolators) {
                 var slices = (NoiseInterpolatorSliceAccess) interpolator;
                 double[] target = (first ? slices.auram$slice0() : slices.auram$slice1())[z];
-                interpolator.fillArray(prefix, context);
-                System.arraycopy(prefix, 0, target, 0, prefix.length);
+                interpolator.fillArray(values, context);
+                System.arraycopy(values, 0, target, firstRow, values.length);
             }
         }
         ++arrayInterpolationCounter;

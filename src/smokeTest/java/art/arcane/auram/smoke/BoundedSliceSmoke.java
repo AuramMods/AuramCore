@@ -50,6 +50,20 @@ public final class BoundedSliceSmoke {
                 try (TerrainCell full = open(level, generator, state, x, z, Integer.MAX_VALUE);
                      TerrainCell prefix = open(level, generator, state, x, z, top)) {
                     int rows = (Math.min(top, 1023) - shape.minY()) / shape.getCellHeight() + 2;
+                    if (top > 64) {
+                        int firstRow = (63 - shape.minY()) / shape.getCellHeight();
+                        try (var range = TerrainCell.open(generator, x, z, level, state, 63, top)) {
+                            densities += compareRows((NoiseSliceCompareAccess) noise.get(full),
+                                    (NoiseSliceCompareAccess) noise.get(range), firstRow, rows);
+                            if (!range.covers(63, top)) throw new AssertionError("Missing fossil slice rows");
+                            for (int y = 63; y <= Math.min(top, 1023); y++) {
+                                if (range.state(x, y, z) != full.state(x, y, z)) {
+                                    throw new AssertionError("Range state changed at " + x + "," + y + "," + z);
+                                }
+                                states++;
+                            }
+                        }
+                    }
                     densities += compareRows((NoiseSliceCompareAccess) noise.get(full),
                             (NoiseSliceCompareAccess) noise.get(prefix), rows);
                     if (!prefix.coversThrough(top)) throw new AssertionError("Incomplete requested range at " + top);
@@ -82,20 +96,20 @@ public final class BoundedSliceSmoke {
         for (int run = -WARMUPS; run < PAIRS; run++) {
             // Same inputs and a fresh seeded world-noise state for each arm.
             // Alternate order to diminish effects of the preceding arm.
-            var stateA = state(level, generator, level.getSeed());
-            var stateB = state(level, generator, level.getSeed());
-            Timing full, prefix;
-            if ((run & 1) == 0) {
-                full = time(level, generator, stateA, run, false);
-                prefix = time(level, generator, stateB, run, true);
-            } else {
-                prefix = time(level, generator, stateB, run, true);
-                full = time(level, generator, stateA, run, false);
+            var timings = new Timing[3];
+            var statesByMode = new RandomState[] {state(level, generator, level.getSeed()),
+                    state(level, generator, level.getSeed()), state(level, generator, level.getSeed())};
+            for (int offset = 0; offset < timings.length; offset++) {
+                int mode = Math.floorMod(run + offset, timings.length);
+                timings[mode] = time(level, generator, statesByMode[mode], run, mode);
             }
-            if (!Arrays.equals(full.foundY, prefix.foundY)) {
+            var full = timings[0];
+            var prefix = timings[1];
+            var range = timings[2];
+            if (!Arrays.equals(full.foundY, prefix.foundY) || !Arrays.equals(full.foundY, range.foundY)) {
                 throw new AssertionError("Fossil-style surface search mismatch in batch " + run);
             }
-            if (run >= 0) pairs.add(new Pair(full, prefix));
+            if (run >= 0) pairs.add(new Pair(full, prefix, range));
         }
         Files.writeString(Path.of("bounded-slice.json"), new GsonBuilder().setPrettyPrinting().create().toJson(Map.of(
                 "bit_identical_density_values", densities, "equivalent_block_states", states, "bounded_cases", boundedCases, "expanded_cases", expansions,
@@ -103,6 +117,11 @@ public final class BoundedSliceSmoke {
     }
 
     private static int compareRows(NoiseSliceCompareAccess full, NoiseSliceCompareAccess prefix, int rows) {
+        return compareRows(full, prefix, 0, rows);
+    }
+
+    private static int compareRows(NoiseSliceCompareAccess full, NoiseSliceCompareAccess prefix,
+                                   int firstRow, int rows) {
         var fullInterpolators = full.auramSmoke$interpolators();
         var prefixInterpolators = prefix.auramSmoke$interpolators();
         if (fullInterpolators.size() != prefixInterpolators.size()) {
@@ -112,21 +131,21 @@ public final class BoundedSliceSmoke {
         for (int i = 0; i < fullInterpolators.size(); i++) {
             var a = (NoiseInterpolatorSliceAccess) fullInterpolators.get(i);
             var b = (NoiseInterpolatorSliceAccess) prefixInterpolators.get(i);
-            compared += compareRows(a.auram$slice0(), b.auram$slice0(), rows);
-            compared += compareRows(a.auram$slice1(), b.auram$slice1(), rows);
+            compared += compareRows(a.auram$slice0(), b.auram$slice0(), firstRow, rows);
+            compared += compareRows(a.auram$slice1(), b.auram$slice1(), firstRow, rows);
         }
         return compared;
     }
 
-    private static int compareRows(double[][] full, double[][] prefix, int rows) {
+    private static int compareRows(double[][] full, double[][] prefix, int firstRow, int rows) {
         for (int z = 0; z < full.length; z++) {
-            for (int y = 0; y < rows; y++) {
+            for (int y = firstRow; y < rows; y++) {
                 if (Double.doubleToRawLongBits(full[z][y]) != Double.doubleToRawLongBits(prefix[z][y])) {
                     throw new AssertionError("Slice density changed at row " + y);
                 }
             }
         }
-        return full.length * rows;
+        return full.length * (rows - firstRow);
     }
 
     private static RandomState state(ServerLevel level, NoiseBasedChunkGenerator generator, long seed) {
@@ -142,7 +161,7 @@ public final class BoundedSliceSmoke {
     }
 
     private static Timing time(ServerLevel level, NoiseBasedChunkGenerator generator,
-                               RandomState state, int run, boolean bounded) {
+                               RandomState state, int run, int mode) {
         var clock = ManagementFactory.getThreadMXBean();
         int sea = generator.getSeaLevel();
         int[] found = new int[BATCH];
@@ -152,7 +171,8 @@ public final class BoundedSliceSmoke {
             int index = run * BATCH + column;
             int x = -431 + 31 * index, z = 195 - 23 * index;
             int upper = sea + 1 + Math.floorMod(index * 113, 930);
-            try (var cell = open(level, generator, state, x, z, bounded ? upper : Integer.MAX_VALUE)) {
+            try (var cell = TerrainCell.open(generator, x, z, level, state,
+                    mode == 2 ? sea : Integer.MIN_VALUE, mode == 0 ? Integer.MAX_VALUE : upper)) {
                 int y = Math.min(upper, cell.maxY());
                 var pos = new BlockPos.MutableBlockPos(x, y, z);
                 var above = cell.state(x, y, z);
@@ -169,5 +189,5 @@ public final class BoundedSliceSmoke {
     }
 
     private record Timing(long wall_ns, long cpu_ns, int[] foundY) {}
-    private record Pair(Timing full, Timing prefix) {}
+    private record Pair(Timing full, Timing prefix, Timing range) {}
 }

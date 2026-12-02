@@ -25,7 +25,7 @@ public final class TerrainCell implements AutoCloseable {
     private final NoiseChunk noise;
     private final BlockState defaultBlock;
     private final int minY, maxY, width, cellHeight, baseCellY, originX, originZ;
-    private final int preparedTopY;
+    private final int preparedBottomY, preparedTopY;
     private int selectedY = Integer.MIN_VALUE;
     private boolean closed;
 
@@ -40,8 +40,13 @@ public final class TerrainCell implements AutoCloseable {
 
     public static TerrainCell open(NoiseBasedChunkGenerator generator, int x, int z,
                                    LevelHeightAccessor height, RandomState state, int topY) {
+        return open(generator, x, z, height, state, Integer.MIN_VALUE, topY);
+    }
+
+    public static TerrainCell open(NoiseBasedChunkGenerator generator, int x, int z,
+                                   LevelHeightAccessor height, RandomState state, int bottomY, int topY) {
         var settings = generator.generatorSettings().value().noiseSettings().clampToHeightAccessor(height);
-        return hasCompleteCells(settings) ? new TerrainCell(generator, x, z, state, settings, topY) : null;
+        return hasCompleteCells(settings) ? new TerrainCell(generator, x, z, state, settings, bottomY, topY) : null;
     }
 
     private static boolean hasCompleteCells(NoiseSettings settings) {
@@ -52,7 +57,7 @@ public final class TerrainCell implements AutoCloseable {
     }
 
     private TerrainCell(NoiseBasedChunkGenerator generator,int x,int z,RandomState state,
-                        NoiseSettings settings, int topY) {
+                        NoiseSettings settings, int bottomY, int topY) {
         var generatorSettings = generator.generatorSettings().value();
         width = settings.getCellWidth();
         cellHeight = settings.getCellHeight();
@@ -65,11 +70,16 @@ public final class TerrainCell implements AutoCloseable {
         noise = new NoiseChunk(1,state,originX,originZ,
                 settings,ZERO,generatorSettings,((NoiseGeneratorAccess)generator).auram$fluidPicker().get(),Blender.empty());
         int upperY = Math.min(maxY - 1, Math.max(minY, topY));
-        int rows = Math.floorDiv(upperY - minY, cellHeight) + 2;
+        int lowerY = Math.min(upperY, Math.max(minY, bottomY));
+        int firstRow = Math.floorDiv(lowerY - minY, cellHeight);
+        int lastRow = Math.floorDiv(upperY - minY, cellHeight) + 1;
+        int rows = lastRow - firstRow + 1;
         if (rows < settings.height() / cellHeight + 1
-                && ((NoiseSliceRange) noise).auram$initializeSlicePrefix(state, rows)) {
-            preparedTopY = minY + (rows - 1) * cellHeight - 1;
+                && ((NoiseSliceRange) noise).auram$initializeSliceRange(state, firstRow, rows)) {
+            preparedBottomY = minY + firstRow * cellHeight;
+            preparedTopY = minY + lastRow * cellHeight - 1;
         } else {
+            preparedBottomY = minY;
             preparedTopY = maxY - 1;
             noise.initializeForFirstCellX();
             noise.advanceCellX(0);
@@ -80,10 +90,14 @@ public final class TerrainCell implements AutoCloseable {
         return preparedTopY >= Math.min(y, maxY - 1);
     }
 
+    public boolean covers(int bottomY, int topY) {
+        return preparedBottomY <= Math.max(bottomY, minY) && coversThrough(topY);
+    }
+
     public BlockState state(int x,int y,int z) {
         if (closed) throw new IllegalStateException("Terrain cell is closed");
         if (y < minY || y >= maxY) return Blocks.AIR.defaultBlockState();
-        if (y > preparedTopY) throw new IllegalArgumentException("Y outside prepared interpolation rows: " + y);
+        if (y < preparedBottomY || y > preparedTopY) throw new IllegalArgumentException("Y outside prepared interpolation rows: " + y);
         int cellY = Math.floorDiv(y,cellHeight)-baseCellY;
         if (selectedY != cellY) {
             noise.selectCellYZ(cellY,0);

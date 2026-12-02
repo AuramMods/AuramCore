@@ -63,15 +63,19 @@ public final class TerrainBatch implements AutoCloseable {
     }
 
     private Cell cell(int x, int z, int topY) {
+        return cell(x, z, Integer.MIN_VALUE, topY);
+    }
+
+    private Cell cell(int x, int z, int bottomY, int topY) {
         if(closed) throw new IllegalStateException("Terrain batch is closed");
         if(height.getMinBuildHeight()!=minBuildHeight || height.getHeight()!=buildHeight) return null;
         long key=ChunkPos.asLong(Math.floorDiv(x,width),Math.floorDiv(z,width));
         if(cells==null) cells=new Long2ObjectLinkedOpenHashMap<>();
         Cell cached=cells.getAndMoveToLast(key);
-        if (cached != null && cached.terrain.coversThrough(topY)) return cached;
+        if (cached != null && cached.terrain.covers(bottomY, topY)) return cached;
         // A later wider query replaces the bounded sampler with a full one.
         TerrainCell terrain = TerrainCell.open(generator, x, z, height, state,
-                cached == null ? topY : Integer.MAX_VALUE);
+                cached == null ? bottomY : Integer.MIN_VALUE, cached == null ? topY : Integer.MAX_VALUE);
         if (terrain == null) return null;
         if (cached != null) cached.terrain.close();
         else if (cells.size() == LIMIT) cells.removeFirst().terrain.close();
@@ -103,6 +107,11 @@ public final class TerrainBatch implements AutoCloseable {
 
     public TerrainCell borrowCell(int x, int z, int topY) {
         Cell cell = cell(x, z, topY);
+        return cell == null ? null : cell.terrain;
+    }
+
+    public TerrainCell borrowCell(int x, int z, int bottomY, int topY) {
+        Cell cell = cell(x, z, bottomY, topY);
         return cell == null ? null : cell.terrain;
     }
 
