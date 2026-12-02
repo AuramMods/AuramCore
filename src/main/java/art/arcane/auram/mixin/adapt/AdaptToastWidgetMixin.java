@@ -8,7 +8,6 @@ import art.arcane.adapt.client.theme.PageTheme;
 import art.arcane.adapt.client.ui.UiDraw;
 import art.arcane.auram.client.adapt.AdaptDarkPalette;
 import art.arcane.auram.client.adapt.AdaptToastStyle;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -17,6 +16,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -53,9 +53,9 @@ abstract class AdaptToastWidgetMixin {
         return color & 0xffffff | 0x24000000;
     }
 
-    @ModifyExpressionValue(method = "divider", at = @At(value = "INVOKE",
-            target = "Lart/arcane/adapt/client/hud/HudPaint;inkTrack()I"))
+    @ModifyArg(method = "divider", at = @At(value = "INVOKE",
+            target = "Lart/arcane/adapt/client/hud/HudPaint;fade(ID)I"), index = 0)
     private static int auram$useDarkDivider(int color) {
-        return AdaptDarkPalette.BORDER;
+        return (color & 0xff000000) | (AdaptDarkPalette.BORDER & 0xffffff);
     }
 }

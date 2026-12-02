@@ -989,6 +989,7 @@
     "adapt.AdaptProgressColorsMixin",
     "adapt.AdaptToastLookMixin",
     "adapt.AdaptToastWidgetMixin",
+    "adapt.AdaptTooltipPaletteMixin",
     "adapt.AdaptSkillTrackerMixin",
     "adapt.AdaptAbilityBadgeMixin",
     "adapt.AdaptHudPaintMixin",

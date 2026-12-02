@@ -45,6 +45,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             "art.arcane.auram.mixin.adapt.AdaptThemedBookMixin",
             "art.arcane.auram.mixin.adapt.AdaptThemeKitMixin",
             "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin",
+            "art.arcane.auram.mixin.adapt.AdaptTooltipPaletteMixin",
             "art.arcane.auram.mixin.adapt.AdaptTomeMixin",
             "art.arcane.auram.mixin.adapt.AdaptUiRampMixin",
             "art.arcane.auram.mixin.adapt.AdaptUiThemeMixin",
@@ -379,7 +380,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "art.arcane.adapt.client.screen.AdaptScreen";
             case "art.arcane.auram.mixin.adapt.AdaptSkillsAccess" -> "art.arcane.adapt.client.screen.SkillsScreen";
             case "art.arcane.auram.mixin.adapt.AdaptSkillProgressionMixin" -> "art.arcane.adapt.client.screen.SkillScreen";
-            case "art.arcane.auram.mixin.adapt.AdaptOverviewKitMixin" -> "art.arcane.adapt.client.ui.kit.KitScreen";
+            case "art.arcane.auram.mixin.adapt.AdaptOverviewKitMixin",
+                    "art.arcane.auram.mixin.adapt.AdaptTooltipPaletteMixin" -> "art.arcane.adapt.client.ui.kit.KitScreen";
             case "art.arcane.auram.mixin.adapt.AdaptOverviewPopoverMixin" -> "art.arcane.adapt.client.ui.kit.Popover";
             case "art.arcane.auram.mixin.adapt.AdaptOverviewSearchMixin" -> "art.arcane.adapt.client.ui.kit.TextField";
             case "art.arcane.auram.mixin.adapt.AdaptKnowledgeGrantMixin" -> "art.arcane.adapt.engine.world.PlayerSkillLine";
