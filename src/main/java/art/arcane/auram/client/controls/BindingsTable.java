@@ -1,5 +1,6 @@
 package art.arcane.auram.client.controls;
 
+import art.arcane.auram.client.scroll.SmoothScrolling;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -13,7 +14,8 @@ import java.util.TreeMap;
 import static art.arcane.auram.client.controls.InputControlsScreen.*;
 
 final class BindingsTable {
-    private static final int TOP = 83;
+    private static final int TOP = 55;
+    private static final int FILTER_Y = 28;
     private static final int ROW_HEIGHT = 22;
     private static final int GROUP_WIDTH = 103;
 
@@ -40,6 +42,8 @@ final class BindingsTable {
     private boolean groupByKey;
     private Filter filter = Filter.ALL;
     private int scroll;
+    private double scrollPosition;
+    private double scrollTarget;
     private long revision = -1;
     private List<Row> rows = List.of();
 
@@ -49,9 +53,9 @@ final class BindingsTable {
         this.controls = controls;
     }
 
-    EditBox init(Font font) {
-        search = new EditBox(font, 10, 32, screen.width - 20, 18, Component.translatable(TEXT + "search"));
-        search.setHint(Component.translatable(TEXT + "search"));
+    EditBox init(EditBox widget) {
+        search = widget;
+        search.setMaxLength(128);
         search.setValue(query);
         search.setResponder(value -> {
             query = value;
@@ -72,7 +76,7 @@ final class BindingsTable {
     List<Component> render(GuiGraphics graphics, Font font, int mouseX, int mouseY, String capture) {
         if (capture == null) {
             Component grouping = Component.translatable(TEXT + (groupByKey ? "group.key" : "group.mod"));
-            screen.paintButton(graphics, 10, 56, GROUP_WIDTH, 19, grouping, true, mouseX >= 10 && mouseX < GROUP_WIDTH + 10 && mouseY >= 56 && mouseY < 75);
+            screen.paintButton(graphics, 10, FILTER_Y, GROUP_WIDTH, 19, grouping, true, mouseX >= 10 && mouseX < GROUP_WIDTH + 10 && mouseY >= FILTER_Y && mouseY < FILTER_Y + 19);
             for (var choice : Filter.values()) {
                 var rect = filterButton(choice);
                 screen.paintButton(graphics, rect.x(), rect.y(), rect.w(), rect.h(),
@@ -80,12 +84,14 @@ final class BindingsTable {
                         filter == choice, rect.contains(mouseX, mouseY));
             }
         } else {
-            graphics.drawString(font, Component.translatable(TEXT + "capture_help"), 10, 62, ACCENT);
+            graphics.drawString(font, Component.translatable(TEXT + "capture_help"), 10, FILTER_Y + 5, ACCENT);
         }
         graphics.fill(0, TOP - 1, screen.width, TOP, 0xff37505a);
         List<Component> tooltip = List.of();
         int bottom = screen.height - 4;
         var displayed = rows();
+        if (capture == null) scrollPosition = SmoothScrolling.advance(scrollPosition, scrollTarget, 0.65);
+        scroll = (int) Math.round(scrollPosition);
         graphics.enableScissor(0, TOP, screen.width, bottom);
         if (displayed.isEmpty()) graphics.drawString(font, Component.translatable(TEXT + "no_results"), 10, TOP + 7, MUTED);
         for (int i = scroll / ROW_HEIGHT; i < displayed.size(); i++) {
@@ -128,7 +134,7 @@ final class BindingsTable {
     }
 
     boolean click(double x, double y) {
-        if (y >= 56 && y < 75) {
+        if (y >= FILTER_Y && y < FILTER_Y + 19) {
             if (x >= 10 && x < GROUP_WIDTH + 10) {
                 groupByKey = !groupByKey;
                 invalidate();
@@ -155,7 +161,7 @@ final class BindingsTable {
     }
 
     boolean scroll(double delta) {
-        scroll -= (int) Math.round(delta * ROW_HEIGHT * 2);
+        scrollTarget -= delta * ROW_HEIGHT * 2;
         clampScroll();
         return true;
     }
@@ -163,10 +169,14 @@ final class BindingsTable {
     private void invalidate() {
         revision = -1;
         scroll = 0;
+        scrollPosition = scrollTarget = 0;
     }
 
     private void clampScroll() {
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, rows().size() * ROW_HEIGHT - (screen.height - 4 - TOP))));
+        int limit = Math.max(0, rows().size() * ROW_HEIGHT - (screen.height - 4 - TOP));
+        scrollTarget = Math.max(0, Math.min(scrollTarget, limit));
+        scrollPosition = Math.max(0, Math.min(scrollPosition, limit));
+        scroll = (int) Math.round(scrollPosition);
     }
 
     private List<Row> rows() {
@@ -193,6 +203,6 @@ final class BindingsTable {
 
     private Rect filterButton(Filter filter) {
         int w = Math.min(70, (screen.width - 133) / Filter.values().length);
-        return new Rect(122 + filter.ordinal() * w, 56, w, 19);
+        return new Rect(122 + filter.ordinal() * w, FILTER_Y, w, 19);
     }
 }

@@ -21,7 +21,7 @@ abstract class ZeroKeyboardMixin {
 
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void auram$allowOnlyEscape(long window, int key, int scan, int action, int modifiers, CallbackInfo ci) {
-        if (AuramMenu.isInput(minecraft.screen)) return;
+        if (AuramMenu.allowsSettingsInput(minecraft.screen)) return;
         if (!ZeroDimension.contains(minecraft.level)) {
             if (action == GLFW.GLFW_PRESS && window == minecraft.getWindow().getWindow()) {
                 OriginClient.movementKey(minecraft, key, scan);
@@ -43,6 +43,6 @@ abstract class ZeroKeyboardMixin {
 
     @Inject(method = "charTyped", at = @At("HEAD"), cancellable = true)
     private void auram$blockCharacterInput(CallbackInfo ci) {
-        if (ZeroDimension.contains(minecraft.level) && !AuramMenu.isInput(minecraft.screen)) ci.cancel();
+        if (ZeroDimension.contains(minecraft.level) && !AuramMenu.allowsSettingsInput(minecraft.screen)) ci.cancel();
     }
 }

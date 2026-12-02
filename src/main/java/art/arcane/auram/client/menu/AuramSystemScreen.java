@@ -2,6 +2,7 @@ package art.arcane.auram.client.menu;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.client.controls.InputControlsScreen;
+import art.arcane.auram.client.settings.SoundControlsScreen;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.gui.GuiGraphics;
@@ -12,7 +13,6 @@ import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.screens.GenericDirtMessageScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.SoundOptionsScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.VideoSettingsScreen;
 import net.minecraft.locale.Language;
@@ -115,8 +115,8 @@ final class AuramSystemScreen extends Screen {
         return paneAttached && pane instanceof InputControlsScreen input && input.hasOverlay();
     }
 
-    boolean hasInputPane() {
-        return paneAttached && pane instanceof InputControlsScreen;
+    boolean hasKeyboardSettings() {
+        return paneAttached && (pane instanceof InputControlsScreen || pane instanceof SoundControlsScreen);
     }
 
     boolean captureInputKey(int key, int scan, int action, int modifiers) {
@@ -166,7 +166,7 @@ final class AuramSystemScreen extends Screen {
         if (!section.hasPane()) return;
         if (pane == null) {
             pane = switch (section) {
-                case SOUND -> new SoundOptionsScreen(this, minecraft.options);
+                case SOUND -> new SoundControlsScreen(this::dismissSection);
                 case GRAPHICS -> createGraphicsPane();
                 case INPUT -> new InputControlsScreen();
                 default -> throw new IllegalStateException(section.name());
@@ -339,7 +339,7 @@ final class AuramSystemScreen extends Screen {
     private enum Section {
         AURAM("auram", 1, 1),
         GAMEPLAY("gameplay", 1, 1),
-        SOUND("sound", 334, 158),
+        SOUND("sound", 376, 170),
         GRAPHICS("graphics", 552, 238),
         INPUT("input", 432, 218);
 

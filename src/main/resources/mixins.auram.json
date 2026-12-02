@@ -801,6 +801,7 @@
     "clientmodel.DeferTitleShaderPipelineMixin",
     "clientmodel.LegacySignMaterialsMixin",
     "clientmodel.DynamicSurroundingsSoundAssetsMixin",
+    "clientmodel.DynamicSurroundingsSoundConfigMixin",
     "clientmodel.AnimalBucketModelPathsMixin",
     "clientmodel.RefinedStorageCoverModelsMixin",
     "clientmodel.MidnightSignSpriteMixin",

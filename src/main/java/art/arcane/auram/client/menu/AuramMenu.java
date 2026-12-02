@@ -174,8 +174,8 @@ public final class AuramMenu {
                 || screen instanceof PauseScreen && ((PauseScreenAccess) screen).auram$hasPauseMenu();
     }
 
-    public static boolean isInput(Screen screen) {
-        return screen instanceof AuramSystemScreen system && system.hasInputPane();
+    public static boolean allowsSettingsInput(Screen screen) {
+        return screen instanceof AuramSystemScreen system && system.hasKeyboardSettings();
     }
 
     public static boolean captureInputKey(Screen screen, int key, int scan, int action, int modifiers) {

@@ -1,28 +1,32 @@
 package art.arcane.auram.client.controls;
 
+import art.arcane.auram.client.settings.SettingsList;
+import art.arcane.auram.client.settings.SettingsSearchBox;
+import art.arcane.auram.client.settings.SettingsTabs;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraftforge.client.settings.KeyModifier;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
 public final class InputControlsScreen extends Screen {
     static final String TEXT = "gui.auram.input.";
-    static final int HEADER = 24;
-    private static final int TAB_WIDTH = 82;
-    static final int TEXT_COLOR = 0xffe2edf0;
-    static final int MUTED = 0xff9eb4be;
-    static final int ACCENT = 0xff9ce1e1;
+    static final int HEADER = SettingsTabs.HEIGHT;
+    static final int TEXT_COLOR = SettingsTabs.TEXT;
+    static final int MUTED = SettingsTabs.MUTED;
+    static final int ACCENT = SettingsTabs.ACCENT;
     static final int CONFLICT = 0xffffad66;
-    static final int ACCENT_FILL = 0xff24454e;
+    static final int ACCENT_FILL = SettingsTabs.SELECTED;
     private static final int PANEL_TOP = 25;
     private static final int ROWS_TOP = 96;
     private static final int ROW = 21;
@@ -32,8 +36,9 @@ public final class InputControlsScreen extends Screen {
     private final ControlCatalog catalog = new ControlCatalog(controls);
     private final BindingsTable bindings = new BindingsTable(this, catalog, controls);
     private Tab tab = Tab.KEYBOARD;
-    private long tabChanged = -500;
-    private MouseControls mouse;
+    private final SettingsTabs tabs = new SettingsTabs(Arrays.stream(Tab.values())
+            .<Component>map(item -> Component.translatable(TEXT + item.name().toLowerCase(Locale.ROOT))).toList());
+    private SettingsList mouse;
     private EditBox panelSearch;
     private String capture;
     private InputConstants.Key heldModifier;
@@ -55,12 +60,11 @@ public final class InputControlsScreen extends Screen {
 
     @Override
     protected void init() {
-        addRenderableWidget(bindings.init(font));
-        mouse = new MouseControls(minecraft, width);
-        mouse.widgets().forEach(this::addWidget);
+        addRenderableWidget(bindings.init(tabs.search(font, width, Component.translatable(TEXT + "search"))));
+        mouse = addWidget(new SettingsList(minecraft, tabs, width, height - 4, MouseControls.rows(minecraft),
+                Component.translatable("gui.auram.settings.search"), mouse == null ? "" : mouse.query()));
         updateTabWidgets();
-        panelSearch = new EditBox(font, 0, 68, panelWidth() - 20, 18, Component.translatable(TEXT + "search"));
-        panelSearch.setHint(Component.translatable(TEXT + "search"));
+        panelSearch = new SettingsSearchBox(font, 0, 68, panelWidth() - 20, 18, Component.translatable(TEXT + "search"));
         panelSearch.setValue(panelQuery);
         panelSearch.setResponder(query -> {
             panelQuery = query;
@@ -76,7 +80,8 @@ public final class InputControlsScreen extends Screen {
     public boolean hasOverlay() { return panelOpen || capture != null; }
 
     public boolean editingText() {
-        return panelOpen && panelSearch != null && panelSearch.isFocused() || bindings.editingText();
+        return panelOpen && panelSearch != null && panelSearch.isFocused() || bindings.editingText()
+                || tab == Tab.MOUSE && mouse.getFocused() instanceof EditBox;
     }
 
     public boolean back() {
@@ -93,20 +98,15 @@ public final class InputControlsScreen extends Screen {
     public void tick() {
         panelSearch.tick();
         bindings.tick();
+        if (tab == Tab.MOUSE) mouse.tick();
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         updatePanelInput();
-        graphics.fill(0, 0, width, HEADER, 0xff13242d);
-        graphics.fill(0, HEADER - 1, width, HEADER, 0xff37505a);
-        for (var item : Tab.values()) {
-            int x = item.ordinal() * TAB_WIDTH;
-            paintButton(graphics, x, 0, TAB_WIDTH, HEADER - 1,
-                    Component.translatable(TEXT + item.name().toLowerCase(Locale.ROOT)), tab == item,
-                    !hasOverlay() && mouseX >= x && mouseX < x + TAB_WIDTH && mouseY >= 0 && mouseY < HEADER);
-        }
+        tabs.render(graphics, font, width, hasOverlay() ? -1 : mouseX, mouseY);
         List<Component> tooltip = List.of();
+        var settingsTooltip = List.<FormattedCharSequence>of();
         switch (tab) {
             case KEYBOARD -> {
                 boolean overlay = panelProgress() > 0 && selected != null;
@@ -122,25 +122,25 @@ public final class InputControlsScreen extends Screen {
                 }
             }
             case BINDINGS -> tooltip = bindings.render(graphics, font, mouseX, mouseY, capture);
-            case MOUSE -> mouse.render(graphics, font, mouseX, mouseY, width);
+            case MOUSE -> settingsTooltip = mouse.render(graphics, mouseX, mouseY, partialTick);
         }
         super.render(graphics, mouseX, mouseY, partialTick);
-        int fade = Math.round(214 * (1 - ease(Util.getMillis() - tabChanged)));
-        if (fade > 0) graphics.fill(0, HEADER, width, height, 200, fade << 24 | 0x101a20);
+        tabs.fade(graphics, width, height);
         if (!tooltip.isEmpty()) graphics.renderComponentTooltip(font, tooltip, mouseX, mouseY);
+        if (!settingsTooltip.isEmpty()) graphics.renderTooltip(font, settingsTooltip, mouseX, mouseY);
     }
 
     private void selectTab(Tab next) {
         if (next == tab) return;
         setFocused(null);
         tab = next;
-        tabChanged = Util.getMillis();
+        tabs.select(next.ordinal());
         updateTabWidgets();
     }
 
     private void updateTabWidgets() {
         bindings.visible(tab == Tab.BINDINGS && capture == null);
-        mouse.visible(tab == Tab.MOUSE);
+        mouse.active(tab == Tab.MOUSE);
     }
 
     private List<Component> renderKeyboard(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -311,8 +311,9 @@ public final class InputControlsScreen extends Screen {
             return true;
         }
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return super.mouseClicked(mouseX, mouseY, button);
-        if (mouseY >= 0 && mouseY < HEADER && mouseX >= 0 && mouseX < TAB_WIDTH * Tab.values().length) {
-            selectTab(Tab.values()[(int) mouseX / TAB_WIDTH]);
+        int clickedTab = tabs.at(mouseX, mouseY);
+        if (clickedTab >= 0) {
+            selectTab(Tab.values()[clickedTab]);
             return true;
         }
         if (tab == Tab.BINDINGS) {
@@ -333,6 +334,15 @@ public final class InputControlsScreen extends Screen {
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (tab == Tab.MOUSE && mouse.isDragging()) {
+            setDragging(false);
+            return mouse.mouseReleased(x, y, button);
+        }
+        return super.mouseReleased(x, y, button);
     }
 
     @Override
@@ -409,17 +419,11 @@ public final class InputControlsScreen extends Screen {
     private void updatePanelInput() {
         panelSearch.visible = panelOpen && tab == Tab.KEYBOARD;
         panelSearch.active = panelSearch.visible;
-        panelSearch.setX(panelLeft() + MARGIN);
-    }
-
-    static float ease(long elapsed) {
-        if (elapsed <= 0) return 0;
-        if (elapsed >= 500) return 1;
-        return (float) ((1 - Math.pow(2, -10 * elapsed / 500.0)) / (1 - Math.pow(2, -10)));
+        panelSearch.setX(panelLeft() + MARGIN + 6);
     }
 
     private float panelProgress() {
-        return panelFrom + ((panelOpen ? 1 : 0) - panelFrom) * ease(Util.getMillis() - panelChanged);
+        return panelFrom + ((panelOpen ? 1 : 0) - panelFrom) * SettingsTabs.ease(Util.getMillis() - panelChanged);
     }
 
     private int panelWidth() { return Math.min(304, Math.max(190, width * 43 / 100)); }
@@ -459,9 +463,6 @@ public final class InputControlsScreen extends Screen {
     }
 
     void paintButton(GuiGraphics graphics, int x, int y, int w, int h, Component message, boolean active, boolean hover) {
-        if (active || hover) graphics.fill(x, y, x + w, y + h, hover ? 0xff31535e : ACCENT_FILL);
-        if (active) graphics.fill(x + 4, y + h - 1, x + w - 4, y + h, ACCENT);
-        graphics.drawCenteredString(font, font.plainSubstrByWidth(message.getString(), Math.max(1, w - 5)),
-                x + w / 2, y + (h - font.lineHeight) / 2 + 1, active || hover ? TEXT_COLOR : MUTED);
+        SettingsTabs.button(graphics, font, x, y, w, h, message, active, hover);
     }
 }
