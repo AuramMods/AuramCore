@@ -277,6 +277,7 @@
     "adapt.DiscoveryInsightMixin",
     "adapt.AdaptFoodSaturationMixin",
     "adapt.AdaptLanguageHotloadMixin",
+    "adapt.AdaptConfigWatchRootsMixin",
     "adapt.AdaptWorldPlayerDataMixin",
     "adapt.AdaptXpCurveMixin",
     "adapt.AdaptXpCurveCodecMixin",

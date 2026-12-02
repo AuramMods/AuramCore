@@ -45,6 +45,9 @@ public final class VoxyPlayerPrioritySmoke {
     private static Object generator;
     private static Field activeJobs;
     private static Field ticket;
+    private static Field write;
+    private static Field backfill;
+    private static int maxGenerationJobs;
 
     private VoxyPlayerPrioritySmoke() {}
 
@@ -63,8 +66,9 @@ public final class VoxyPlayerPrioritySmoke {
             var service = field(serviceClass, "current").get(null);
             generator = field(serviceClass, "generator").get(service);
             activeJobs = field(generator.getClass(), "active");
+            if (Boolean.getBoolean("auram.smoke.verifyAdaptWatches")) verifyWatchRoots();
         }
-        int pendingTickets = pendingTickets();
+        int pendingTickets = sampleGenerationJobs();
         int ready = player == null ? 0 : readyNearPlayer();
         if (phaseStarted == 0) phaseStarted = now;
         elapsed++;
@@ -99,7 +103,7 @@ public final class VoxyPlayerPrioritySmoke {
                 if (readyAt >= 0) next("recovery", now);
             }
             case "recovery" -> {
-                if (elapsed >= WINDOW) finish(server, now);
+                if (elapsed >= WINDOW * 3 || elapsed >= WINDOW && maxGenerationJobs >= 16) finish(server, now);
             }
             default -> throw new IllegalStateException("Unknown phase " + phase);
         }
@@ -129,13 +133,33 @@ public final class VoxyPlayerPrioritySmoke {
         target.getChunkSource().move(player);
     }
 
-    private static int pendingTickets() throws ReflectiveOperationException {
-        int count = 0;
+    private static int sampleGenerationJobs() throws ReflectiveOperationException {
+        int tickets = 0;
+        int generating = 0;
         for (Object job : ((Map<?, ?>) activeJobs.get(generator)).values()) {
-            if (ticket == null) ticket = field(job.getClass(), "ticket");
-            if (ticket.get(job) != null) count++;
+            if (ticket == null) {
+                ticket = field(job.getClass(), "ticket");
+                write = field(job.getClass(), "write");
+                backfill = field(job.getClass(), "backfill");
+            }
+            if (ticket.get(job) != null) {
+                tickets++;
+                generating++;
+            } else if (!backfill.getBoolean(job) && write.get(job) != null) {
+                generating++;
+            }
         }
-        return count;
+        maxGenerationJobs = Math.max(maxGenerationJobs, generating);
+        return tickets;
+    }
+
+    private static void verifyWatchRoots() throws Exception {
+        var type = Class.forName("art.arcane.adapt.util.config.ConfigHotload");
+        var hotload = type.getMethod("current").invoke(null);
+        var engine = field(type, "hotloadEngine").get(hotload);
+        var roots = (java.util.List<?>) field(engine.getClass(), "directoryWatchers").get(engine);
+        if (roots.size() != 3) throw new AssertionError("Expected three Adapt roots, observed " + roots.size());
+        Files.writeString(Path.of("adapt-watch-roots.txt"), Integer.toString(roots.size()));
     }
 
     private static int readyNearPlayer() {
@@ -152,19 +176,20 @@ public final class VoxyPlayerPrioritySmoke {
     }
 
     private static void next(String name, long now) {
-        PHASES.add(phase + "," + elapsed + "," + (now - phaseStarted) + "," + readyAt + "," + maxTickets);
+        PHASES.add(phase + "," + elapsed + "," + (now - phaseStarted) + "," + readyAt + "," + maxTickets + "," + maxGenerationJobs);
         System.out.printf("[Voxy priority smoke] %s complete after %d ticks, peak %d Voxy tickets%n", phase, elapsed, maxTickets);
         phase = name;
         phaseStarted = now;
         elapsed = 0;
         readyAt = -1;
         maxTickets = 0;
+        maxGenerationJobs = 0;
     }
 
     private static void finish(MinecraftServer server, long now) throws Exception {
         next("finish", now);
         SAMPLES.add(0, "phase,tick,active_ns,voxy_tickets,ready");
-        PHASES.add(0, "phase,ticks,elapsed_ns,nearby_ready_tick,peak_voxy_tickets");
+        PHASES.add(0, "phase,ticks,elapsed_ns,nearby_ready_tick,peak_voxy_tickets,peak_generation_jobs");
         Files.write(Path.of("voxy-priority-ticks.csv"), SAMPLES);
         Files.write(Path.of("voxy-priority-phases.csv"), PHASES);
         var players = (PlayerListAccess) server.getPlayerList();
