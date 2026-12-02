@@ -310,6 +310,7 @@
     "join.JoinPlayerListMixin",
     "kubejs.BotaniaBrewRegistryMixin",
     "forge.FurnaceFuelUseMixin",
+    "regionsunexplored.AsterLightMixin",
     "regionsunexplored.FurnaceFuelLookupMixin",
     "worldedit.ForgePropertyCacheMixin",
     "worldedit.BlockStateNeighborTableMixin",
