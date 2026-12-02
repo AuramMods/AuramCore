@@ -52,8 +52,8 @@ public record SettingsViewport(int x, int y, int width, int height, int nativeWi
     }
 
     boolean contains(double mouseX, double mouseY) {
-        return mouseX >= x && mouseX < x + nativeWidth * scale
-                && mouseY >= y && mouseY < y + nativeHeight * scale;
+        return mouseX >= x && mouseX < x + width
+                && mouseY >= y && mouseY < y + height;
     }
 
     private record RenderScope(GuiGraphics graphics, SettingsViewport viewport) {}

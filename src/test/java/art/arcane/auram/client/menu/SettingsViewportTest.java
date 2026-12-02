@@ -26,7 +26,7 @@ public class SettingsViewportTest {
         assertEquals(48, pane.localX(pane.screenX(48)), 0.0);
         assertEquals(64, pane.localY(pane.screenY(64)), 0.0);
         assertTrue(pane.contains(132, 40));
-        assertTrue(pane.contains(545.9, 277));
+        assertTrue(pane.contains(545.9, 277.9));
         assertFalse(pane.contains(131.9, 100));
         assertFalse(pane.contains(546, 100));
         assertFalse(pane.contains(200, 278));

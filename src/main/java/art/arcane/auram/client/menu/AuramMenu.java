@@ -127,7 +127,7 @@ public final class AuramMenu {
         if (systemScreen != null) {
             if (event.getCurrentScreen() == systemScreen) {
                 if (systemScreen.captureGraphicsReplacement(event.getNewScreen())
-                        || event.getNewScreen() == systemScreen && systemScreen.dismissPane()) {
+                        || event.getNewScreen() == systemScreen && systemScreen.dismissSection()) {
                     event.setCanceled(true);
                     return;
                 }
@@ -461,7 +461,7 @@ public final class AuramMenu {
         if (event.getKeyCode() == GLFW.GLFW_KEY_ESCAPE) {
             if (event.getScreen() instanceof AuramSystemScreen system) {
                 event.setCanceled(true);
-                system.onClose();
+                system.escapePressed();
                 return;
             }
             if (selected == Tab.MAP && FtbMapMenu.exitClaimMode(event.getScreen())) {

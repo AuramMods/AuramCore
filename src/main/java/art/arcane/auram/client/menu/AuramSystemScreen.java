@@ -28,6 +28,9 @@ final class AuramSystemScreen extends Screen {
     private static final String LANGUAGE = "gui.auram.menu.system.";
     private static final String EMBEDDIUM_ENTRY = "me.jellysquid.mods.sodium.client.gui.SodiumOptionsGUI";
     private static final String EMBEDDIUM_OPTIONS = "org.embeddedt.embeddium.gui.EmbeddiumVideoOptionsScreen";
+    private static final int LABEL_INSET = 7;
+    private static final int MAX_ROW_HEIGHT = 20;
+    private static final int FOOTER_HEIGHT = 24;
     private static final ResourceLocation GEAR = new ResourceLocation(Auram.MODID, "textures/gui/menu_gear.png");
     private static final Component ADVANCED = Component.translatable(LANGUAGE + "advanced");
     private static final Component WORK_IN_PROGRESS = Component.translatable(LANGUAGE + "gameplay_wait");
@@ -41,11 +44,9 @@ final class AuramSystemScreen extends Screen {
     private boolean initializingGraphicsEntry;
     private boolean paneAttached;
     private boolean paneFocused;
+    private boolean escapeReturnedToRoot;
     private int capturedButton = -1;
-    private int margin;
-    private int top;
-    private int bottom;
-    private int railWidth;
+    private int railRowsEnd;
 
     AuramSystemScreen(PauseScreen originalPause) {
         super(Component.translatable("gui.auram.menu.system"));
@@ -54,30 +55,31 @@ final class AuramSystemScreen extends Screen {
 
     @Override
     protected void init() {
-        margin = Math.min(18, Math.max(6, width / 42));
-        top = AuramMenu.BAR_HEIGHT + 10;
-        bottom = Math.max(top + 1, height - 30);
-        railWidth = Math.min(156, Math.max(76, width / 5));
-        int detailX = margin + railWidth + 10;
-        viewport = SettingsViewport.fit(detailX, top, Math.max(1, width - margin - detailX),
-                bottom - top, section.minWidth, section.minHeight);
+        var sections = Section.values();
+        int railWidth = 1;
+        for (var item : sections) railWidth = Math.max(railWidth, font.width(item.title) + LABEL_INSET * 2);
+        railWidth = Math.min(railWidth, Math.max(1, width / 4));
+        int top = AuramMenu.BAR_HEIGHT;
+        viewport = SettingsViewport.fit(railWidth, top, Math.max(1, width - railWidth),
+                Math.max(1, height - top), section.minWidth, section.minHeight);
 
-        int rowHeight = Math.max(10, Math.min(30, (bottom - top - 16) / Section.values().length));
-        int y = top + 8;
-        for (var item : Section.values()) {
-            addRenderableWidget(new MenuButton(margin + 5, y, railWidth - 10, rowHeight, item.title,
-                    ignored -> select(item), item));
-            y += rowHeight;
+        int rowHeight = Math.max(1, Math.min(MAX_ROW_HEIGHT, (viewport.height() - FOOTER_HEIGHT) / sections.length));
+        railRowsEnd = top;
+        for (var item : sections) {
+            var row = new MenuButton(0, railRowsEnd, railWidth, rowHeight, item.title, ignored -> select(item), item);
+            if (font.width(item.title) > railWidth - LABEL_INSET * 2) row.setTooltip(Tooltip.create(item.title));
+            addRenderableWidget(row);
+            railRowsEnd += rowHeight;
         }
 
         if (section == Section.AURAM) {
             int quitWidth = Math.min(162, Math.max(40, viewport.width() - 20));
-            addRenderableWidget(new MenuButton(detailX + (viewport.width() - quitWidth) / 2,
+            addRenderableWidget(new MenuButton(railWidth + (viewport.width() - quitWidth) / 2,
                     top + Math.max(2, (viewport.height() - 24) / 2), quitWidth, 24,
                     Component.translatable(LANGUAGE + "quit"), ignored -> confirmQuit(), null));
         }
 
-        var advanced = new MenuButton(width - margin - 18, height - 24, 18, 18, ADVANCED,
+        var advanced = new MenuButton(LABEL_INSET - 3, height - 21, 18, 18, ADVANCED,
                 ignored -> {
                     if (mayLeavePane()) AuramMenu.openAdvancedPause(originalPause);
                 }, null);
@@ -95,10 +97,16 @@ final class AuramSystemScreen extends Screen {
         rebuildWidgets();
     }
 
-    boolean dismissPane() {
-        if (pane == null) return false;
-        if (mayLeavePane()) select(Section.AURAM);
+    boolean dismissSection() {
+        if (section == Section.AURAM) return false;
+        select(Section.AURAM);
         return true;
+    }
+
+    void escapePressed() {
+        if (escapeReturnedToRoot) return;
+        if (dismissSection()) escapeReturnedToRoot = section == Section.AURAM;
+        else onClose();
     }
 
     boolean paneUnderMouse(double x, double y) {
@@ -177,12 +185,13 @@ final class AuramSystemScreen extends Screen {
 
     @Override
     public void removed() {
+        escapeReturnedToRoot = false;
         detachPane();
     }
 
     @Override
     public void onClose() {
-        if (!dismissPane() && !OriginClient.resumePicker(minecraft)) super.onClose();
+        if (!dismissSection() && !OriginClient.resumePicker(minecraft)) super.onClose();
     }
 
     @Override
@@ -193,10 +202,11 @@ final class AuramSystemScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
-        graphics.fillGradient(margin, top, margin + railWidth, bottom, 0xe9162630, 0xeb0c151e);
-        graphics.renderOutline(margin, top, railWidth, bottom - top, 0xaa44616e);
-        graphics.fillGradient(viewport.x(), top, width - margin, bottom, 0xab172630, 0xc60b141e);
-        graphics.renderOutline(viewport.x(), top, viewport.width(), viewport.height(), 0x8d3c5462);
+        int top = viewport.y();
+        int railWidth = viewport.x();
+        graphics.fill(0, top, railWidth, height, 0xe313202a);
+        graphics.fill(railWidth, top, width, height, 0x9c0c151c);
+        graphics.fill(railWidth - 1, top, railWidth, height, 0xaa354956);
 
         if (paneAttached) {
             var child = pane;
@@ -210,8 +220,12 @@ final class AuramSystemScreen extends Screen {
                     top + viewport.height() / 2 - 4, 0xffb5c7ce);
         }
         if (!mayLeavePane()) {
-            graphics.drawCenteredString(font, GRAPHICS_PENDING, viewport.x() + viewport.width() / 2,
-                    bottom + 10, 0xffebbf7c);
+            int y = railRowsEnd + 6;
+            for (var line : font.split(GRAPHICS_PENDING, Math.max(1, railWidth - LABEL_INSET * 2))) {
+                if (y + font.lineHeight > height - FOOTER_HEIGHT) break;
+                graphics.drawString(font, line, LABEL_INSET, y, 0xffebbf7c);
+                y += font.lineHeight;
+            }
         }
         super.render(graphics, mouseX, mouseY, partialTick);
     }
@@ -259,7 +273,7 @@ final class AuramSystemScreen extends Screen {
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
         if (key == GLFW.GLFW_KEY_ESCAPE) {
-            onClose();
+            escapePressed();
             return true;
         }
         return paneAttached && paneFocused && pane.keyPressed(key, scan, modifiers)
@@ -268,6 +282,7 @@ final class AuramSystemScreen extends Screen {
 
     @Override
     public boolean keyReleased(int key, int scan, int modifiers) {
+        if (key == GLFW.GLFW_KEY_ESCAPE) escapeReturnedToRoot = false;
         return paneAttached && paneFocused && pane.keyReleased(key, scan, modifiers)
                 || super.keyReleased(key, scan, modifiers);
     }
@@ -333,11 +348,11 @@ final class AuramSystemScreen extends Screen {
             if (selected || highlighted) {
                 graphics.fillGradient(x, y + 1, x + width, y + height - 1,
                         selected ? 0xbd285060 : 0x85304d59, selected ? 0x973a656b : 0x48294051);
-            } else if (item == null) {
-                graphics.fill(x, y, x + width, y + height, gear ? 0xad14242f : 0xaa502d35);
+            } else if (item == null && !gear) {
+                graphics.fill(x, y, x + width, y + height, 0xaa502d35);
             }
             if (selected) graphics.fill(x, y + 3, x + 2, y + height - 3, 0xff8ce6dc);
-            if (item == null || isFocused()) {
+            if (item == null && !gear || isFocused()) {
                 graphics.renderOutline(x, y, width, height, highlighted ? 0xff8fc8cf : 0x99597481);
             }
             int color = selected || highlighted ? 0xffeffffd : 0xffbfd0d9;
@@ -349,9 +364,9 @@ final class AuramSystemScreen extends Screen {
             } else if (item == null) {
                 graphics.drawCenteredString(font, getMessage(), x + width / 2, y + (height - 8) / 2, color);
             } else {
-                var label = font.substrByWidth(getMessage(), width - 20);
+                var label = font.substrByWidth(getMessage(), Math.max(0, width - LABEL_INSET * 2));
                 graphics.drawString(font, Language.getInstance().getVisualOrder(label),
-                        x + 11, y + (height - 8) / 2, color);
+                        x + LABEL_INSET, y + (height - 8) / 2, color);
             }
         }
     }
