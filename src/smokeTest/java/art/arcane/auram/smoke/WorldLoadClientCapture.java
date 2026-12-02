@@ -1,15 +1,20 @@
 package art.arcane.auram.smoke;
 
+import com.google.common.hash.Hashing;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.NarratorStatus;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.fml.ModList;
 import org.lwjgl.glfw.GLFW;
+
+import java.nio.charset.StandardCharsets;
+import java.util.stream.Collectors;
 
 public final class WorldLoadClientCapture {
     private static final WorldLoadCapture.TickSeries FRAMES = new WorldLoadCapture.TickSeries();
@@ -135,9 +140,13 @@ public final class WorldLoadClientCapture {
             if (matches == 0) throw new IllegalStateException("JEI did not find furnace ingredients");
             if (HOLD_INVENTORY_FOR_JEI) {
                 filter.setFilterText("@tconstruct");
-                int tinkers = filter.getFilteredItemStacks().size();
-                if (tinkers == 0) throw new IllegalStateException("JEI did not find Tinkers' Construct ingredients");
-                WorldLoadCapture.mark("jei_tinkers_filter_matches_" + tinkers);
+                var tinkers = filter.getFilteredItemStacks();
+                if (tinkers.isEmpty()) throw new IllegalStateException("JEI did not find Tinkers' Construct ingredients");
+                WorldLoadCapture.mark("jei_tinkers_filter_matches_" + tinkers.size());
+                String entries = tinkers.stream().map(stack -> stack.save(new CompoundTag()).getAsString())
+                        .sorted().collect(Collectors.joining("\n"));
+                String digest = Hashing.sha256().hashString(entries, StandardCharsets.UTF_8).toString();
+                WorldLoadCapture.mark("jei_tinkers_visible_stacks_" + join + "_" + digest);
             }
             JoinDataSmoke.verifyJei(runtime);
             searchChecked = true;
