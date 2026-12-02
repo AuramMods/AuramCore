@@ -4,39 +4,32 @@ import art.arcane.auram.join.JoinSnapshots;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLPaths;
 
-import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 final class JeiTitleIndexFile {
     private JeiTitleIndexFile() {}
 
     static DataInputStream read(String name) throws IOException {
-        InputStream opened = new BufferedInputStream(Files.newInputStream(path(name)));
+        DataInputStream input = JeiIndexStorage.open(path(name));
         try {
-            var input = new DataInputStream(new GZIPInputStream(opened));
-            opened = input;
             if (!input.readUTF().equals(fingerprint())) throw new IOException("JEI index inputs have changed");
             return input;
         } catch (IOException | RuntimeException e) {
             try {
-                opened.close();
+                input.close();
             } catch (IOException closeError) {
                 e.addSuppressed(closeError);
             }
@@ -47,17 +40,13 @@ final class JeiTitleIndexFile {
     static void write(String name, Encoder encode) throws IOException {
         Path target = path(name);
         Files.createDirectories(target.getParent());
-        Path temp = Files.createTempFile(target.getParent(), name, ".tmp");
+        Path temp = Files.createTempFile(name, ".tmp");
         try {
             try (var output = new DataOutputStream(new GZIPOutputStream(new BufferedOutputStream(Files.newOutputStream(temp))))) {
                 output.writeUTF(fingerprint());
                 encode.write(output);
             }
-            try {
-                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-            }
+            JeiIndexStorage.publish(target, temp);
         } finally {
             Files.deleteIfExists(temp);
         }
