@@ -1,9 +1,6 @@
 package art.arcane.auram.client.menu;
 
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.Level;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -20,11 +17,10 @@ public class MapMenuViewTest {
 
     @Test
     public void usesRecordedVoidForTheAetherAndEnd() {
-        var aether = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("aether:the_aether"));
-        assertTrue(MapMenuView.countsRecordedVoid(aether));
-        assertTrue(MapMenuView.countsRecordedVoid(Level.END));
-        assertFalse(MapMenuView.countsRecordedVoid(Level.OVERWORLD));
-        assertFalse(MapMenuView.countsRecordedVoid(Level.NETHER));
+        assertTrue(MapMenuView.countsRecordedVoid(ResourceLocation.parse("aether:the_aether")));
+        assertTrue(MapMenuView.countsRecordedVoid(ResourceLocation.parse("minecraft:the_end")));
+        assertFalse(MapMenuView.countsRecordedVoid(ResourceLocation.parse("minecraft:overworld")));
+        assertFalse(MapMenuView.countsRecordedVoid(ResourceLocation.parse("minecraft:the_nether")));
     }
 
     @Test

@@ -10,6 +10,7 @@ import java.util.function.IntPredicate;
 public record MapMenuView(ResourceKey<Level> dimension, double x, double z, int zoom) {
     public static final int MAX_ZOOM = 32768;
     private static final int BLOCKS_ACROSS = 16 * 16;
+    private static final ResourceLocation END = ResourceLocation.parse("minecraft:the_end");
     private static final ResourceLocation AETHER = ResourceLocation.fromNamespaceAndPath("aether", "the_aether");
 
     static int widestCoveredZoom(int width, IntPredicate covered) {
@@ -28,8 +29,8 @@ public record MapMenuView(ResourceKey<Level> dimension, double x, double z, int 
         return low;
     }
 
-    static boolean countsRecordedVoid(ResourceKey<Level> dimension) {
-        return dimension.equals(Level.END) || dimension.location().equals(AETHER);
+    static boolean countsRecordedVoid(ResourceLocation dimension) {
+        return END.equals(dimension) || AETHER.equals(dimension);
     }
 
     static boolean covers(double x, double z, double spanX, double spanZ, ChunkCoverage covered) {

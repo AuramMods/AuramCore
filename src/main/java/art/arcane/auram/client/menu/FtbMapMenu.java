@@ -90,7 +90,7 @@ final class FtbMapMenu {
 
         private Raster(MapDimension map) {
             this.map = map;
-            countRecordedVoid = MapMenuView.countsRecordedVoid(map.dimension);
+            countRecordedVoid = MapMenuView.countsRecordedVoid(map.dimension.location());
         }
 
         private int pixel(int x, int z) {
