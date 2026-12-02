@@ -7,13 +7,16 @@ import art.arcane.auram.map.client.SurfaceMapClient;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.ftb.mods.ftbchunks.client.map.MapChunk;
 import dev.ftb.mods.ftbchunks.client.map.MapMode;
 import dev.ftb.mods.ftbchunks.client.map.MapRegion;
+import dev.ftb.mods.ftbchunks.client.map.MapRegionData;
 import dev.ftb.mods.ftbchunks.client.map.RenderMapImageTask;
 import dev.ftb.mods.ftblibrary.math.XZ;
 import dev.ftb.mods.ftblibrary.snbt.config.BooleanValue;
+import it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,12 +27,17 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.function.IntPredicate;
+
 @Mixin(value = RenderMapImageTask.class, remap = false)
 abstract class RenderMapSurfaceMixin {
     @Shadow @Final private MapRegion region;
     @Unique private SurfaceTile[] auram$tiles;
     @Unique private NativeImage auram$raster;
     @Unique private NativeImage auram$destination;
+    @Unique private final Int2BooleanOpenHashMap auram$airColors = new Int2BooleanOpenHashMap();
+    @Unique private final IntPredicate auram$lookupAir = index ->
+            region.dimension.getManager().getBlock(index).defaultBlockState().isAir();
 
     @WrapMethod(method = "runMapTask")
     private void auram$closeRaster(Operation<Void> original) {
@@ -61,6 +69,16 @@ abstract class RenderMapSurfaceMixin {
     private Object auram$omitRasterGrid(BooleanValue grid, Operation<Object> original) {
         // This raster feeds both the region textures and the minimap.
         return false;
+    }
+
+    @WrapOperation(method = "runMapTask", slice = @Slice(from = @At(value = "INVOKE", target =
+            "Ldev/ftb/mods/ftbchunks/client/map/MapManager;getBlockColor(I)Ldev/ftb/mods/ftbchunks/client/map/color/BlockColor;")),
+            at = @At(value = "INVOKE", target = "Ldev/ftb/mods/ftbchunks/client/map/color/ColorUtils;convertToNative(I)I"),
+            require = 1, allow = 1)
+    private int auram$transparentAir(int color, Operation<Integer> original, @Local(name = "data") MapRegionData data,
+                                     @Local(name = "index") int index, @Local(name = "hasWater") boolean hasWater) {
+        return !hasWater && auram$airColors.computeIfAbsent(data.getBlockIndex(index), auram$lookupAir)
+                ? 0 : original.call(color);
     }
 
     @WrapOperation(method = "runMapTask", at = @At(value = "INVOKE",

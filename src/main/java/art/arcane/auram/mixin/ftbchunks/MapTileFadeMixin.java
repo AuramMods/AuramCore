@@ -5,6 +5,7 @@ import art.arcane.auram.map.client.MapRegionSurfaceAccess;
 import art.arcane.auram.map.client.RegionMapSurfaceAccess;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.ftb.mods.ftbchunks.client.gui.MapTileWidget;
 import dev.ftb.mods.ftbchunks.client.map.MapRegion;
 import dev.ftb.mods.ftblibrary.icon.Color4I;
@@ -45,6 +46,8 @@ abstract class MapTileFadeMixin {
         var surface = (MapRegionSurfaceAccess) region;
         int shade = MapLighting.fullscreenShade(region.dimension.dimension);
         if (!surface.auram$drawChunkFade(graphics, x, y, width, height, shade)) {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
             var tint = shade == 255 ? color : Color4I.rgba(
                     (color.redi() * shade + 127) / 255,
                     (color.greeni() * shade + 127) / 255,
