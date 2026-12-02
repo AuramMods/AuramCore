@@ -25,6 +25,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.BitSet;
+
 @Mixin(value = MapRegion.class, remap = false)
 abstract class MapRegionSurfaceMixin implements MapRegionSurfaceAccess {
     @Shadow private NativeImage renderedMapImage;
@@ -109,9 +111,9 @@ abstract class MapRegionSurfaceMixin implements MapRegionSurfaceAccess {
     }
 
     @Override
-    public void auram$publishRaster(NativeImage destination, NativeImage raster) {
+    public void auram$publishRaster(NativeImage destination, NativeImage raster, BitSet knownAir) {
         MapRegion region = (MapRegion) (Object) this;
-        var coverage = MapChunkFade.Coverage.scan(32, raster::getPixelRGBA);
+        var coverage = MapChunkFade.Coverage.scan(32, raster::getPixelRGBA, knownAir);
         synchronized (region.dimension.getManager().lock) {
             if (destination == renderedMapImage) {
                 destination.copyFrom(raster);

@@ -27,6 +27,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.BitSet;
 import java.util.function.IntPredicate;
 
 @Mixin(value = RenderMapImageTask.class, remap = false)
@@ -35,6 +36,7 @@ abstract class RenderMapSurfaceMixin {
     @Unique private SurfaceTile[] auram$tiles;
     @Unique private NativeImage auram$raster;
     @Unique private NativeImage auram$destination;
+    @Unique private final BitSet auram$knownAir = new BitSet();
     @Unique private final Int2BooleanOpenHashMap auram$airColors = new Int2BooleanOpenHashMap();
     @Unique private final IntPredicate auram$lookupAir = index ->
             region.dimension.getManager().getBlock(index).defaultBlockState().isAir();
@@ -49,6 +51,7 @@ abstract class RenderMapSurfaceMixin {
                 auram$raster = null;
             }
             auram$destination = null;
+            auram$knownAir.clear();
         }
     }
 
@@ -77,8 +80,11 @@ abstract class RenderMapSurfaceMixin {
             require = 1, allow = 1)
     private int auram$transparentAir(int color, Operation<Integer> original, @Local(name = "data") MapRegionData data,
                                      @Local(name = "index") int index, @Local(name = "hasWater") boolean hasWater) {
-        return !hasWater && auram$airColors.computeIfAbsent(data.getBlockIndex(index), auram$lookupAir)
-                ? 0 : original.call(color);
+        if (hasWater) return original.call(color);
+        int block = data.getBlockIndex(index);
+        if (!auram$airColors.computeIfAbsent(block, auram$lookupAir)) return original.call(color);
+        if (block != 0) auram$knownAir.set(index);
+        return 0;
     }
 
     @WrapOperation(method = "runMapTask", at = @At(value = "INVOKE",
@@ -103,7 +109,7 @@ abstract class RenderMapSurfaceMixin {
             target = "Ldev/ftb/mods/ftbchunks/client/map/MapRegion;afterImageRenderTask()V"))
     private void auram$paintSurface(CallbackInfo ci) {
         if (auram$raster != null) {
-            ((MapRegionSurfaceAccess) region).auram$publishRaster(auram$destination, auram$raster);
+            ((MapRegionSurfaceAccess) region).auram$publishRaster(auram$destination, auram$raster, auram$knownAir);
         }
     }
 

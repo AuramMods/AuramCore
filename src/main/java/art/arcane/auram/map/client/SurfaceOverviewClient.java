@@ -376,7 +376,8 @@ final class SurfaceOverviewClient implements AutoCloseable {
                 for (int x = 0; x < size; x++) image.setPixelRGBA(x, y, pixels[y * size + x]);
             }
             RenderSystem.bindTextureForSetup(texture);
-            image.upload(0, 0, 0, 0, 0, size, size, true, false, false, false);
+            // A coarse texel is either terrain or empty. Filtering across that boundary leaks color into empty space.
+            image.upload(0, 0, 0, 0, 0, size, size, false, true, false, false);
         }
         return texture;
     }

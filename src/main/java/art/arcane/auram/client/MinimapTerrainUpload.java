@@ -43,8 +43,8 @@ public final class MinimapTerrainUpload {
         startChunkX = chunkX - span / 2;
         startChunkZ = chunkZ - span / 2;
         side = span;
-        var visible = new BitSet(span * span);
-        var opaque = new BitSet(span * span);
+        var present = new BitSet(span * span);
+        var complete = new BitSet(span * span);
 
         // Keep the region images and matching coverage alive throughout the uploads.
         synchronized (dimension.getManager().lock) {
@@ -67,8 +67,8 @@ public final class MinimapTerrainUpload {
                             for (int column = 0; column < width; column++) {
                                 int source = (regionZ + row) * REGION_CHUNKS + regionX + column;
                                 int target = (z - startChunkZ + row) * span + x - startChunkX + column;
-                                if (coverage.visible().get(source)) visible.set(target);
-                                if (coverage.opaque().get(source)) opaque.set(target);
+                                if (coverage.present().get(source)) present.set(target);
+                                if (coverage.complete().get(source)) complete.set(target);
                             }
                         }
                     }
@@ -77,7 +77,7 @@ public final class MinimapTerrainUpload {
                 z += height;
             }
         }
-        fade.update(startChunkX, startChunkZ, span, new MapChunkFade.Coverage(visible, opaque), now);
+        fade.update(startChunkX, startChunkZ, span, new MapChunkFade.Coverage(present, complete), now);
         FADE_TEXTURE.update(fade, span, now);
         SurfaceMapClient.invalidateMinimapOverview();
     }

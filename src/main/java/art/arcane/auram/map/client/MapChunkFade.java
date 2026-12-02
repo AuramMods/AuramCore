@@ -14,29 +14,36 @@ public final class MapChunkFade {
     private int side;
     private long newest = MISSING;
     private long[] started = new long[0];
-    private BitSet opaque = new BitSet();
+    private BitSet complete = new BitSet();
 
-    public record Coverage(BitSet visible, BitSet opaque) {
+    public record Coverage(BitSet present, BitSet complete) {
         public static Coverage scan(int side, IntBinaryOperator pixel) {
-            var visible = new BitSet(side * side);
-            var opaque = new BitSet(side * side);
+            return scan(side, pixel, new BitSet());
+        }
+
+        public static Coverage scan(int side, IntBinaryOperator pixel, BitSet knownAir) {
+            var present = new BitSet(side * side);
+            var complete = new BitSet(side * side);
             for (int z = 0; z < side; z++) {
                 for (int x = 0; x < side; x++) {
-                    int alphaBits = 0;
-                    int allAlphaBits = 255;
+                    boolean anySample = false;
+                    boolean allSamples = true;
                     for (int dz = 0; dz < 16; dz++) {
                         for (int dx = 0; dx < 16; dx++) {
-                            int alpha = pixel.applyAsInt(x * 16 + dx, z * 16 + dz) >>> 24;
-                            alphaBits |= alpha;
-                            allAlphaBits &= alpha;
+                            int column = x * 16 + dx;
+                            int row = z * 16 + dz;
+                            int alpha = pixel.applyAsInt(column, row) >>> 24;
+                            boolean air = alpha == 0 && knownAir.get(row * side * 16 + column);
+                            anySample |= alpha != 0 || air;
+                            allSamples &= alpha == 255 || air;
                         }
                     }
                     int index = z * side + x;
-                    if (alphaBits != 0) visible.set(index);
-                    if (allAlphaBits == 255) opaque.set(index);
+                    if (anySample) present.set(index);
+                    if (allSamples) complete.set(index);
                 }
             }
-            return new Coverage(visible, opaque);
+            return new Coverage(present, complete);
         }
     }
 
@@ -47,7 +54,7 @@ public final class MapChunkFade {
             for (int column = 0; column < span; column++) {
                 int index = row * span + column;
                 long prior = startAt(x + column, z + row);
-                next[index] = !coverage.visible().get(index) ? MISSING : prior == MISSING ? now : prior;
+                next[index] = !coverage.present().get(index) ? MISSING : prior == MISSING ? now : prior;
                 latest = Math.max(latest, next[index]);
             }
         }
@@ -56,7 +63,7 @@ public final class MapChunkFade {
         side = span;
         started = next;
         newest = latest;
-        opaque = coverage.opaque();
+        complete = coverage.complete();
     }
 
     private long startAt(int x, int z) {
@@ -71,7 +78,7 @@ public final class MapChunkFade {
         for (int row = z; row < endZ; row++) {
             int start = (row - minZ) * side + x - minX;
             int end = start + endX - x;
-            if (opaque.nextClearBit(start) < end) return false;
+            if (complete.nextClearBit(start) < end) return false;
             if (animating) {
                 for (int i = start; i < end; i++) {
                     if (now - started[i] < DURATION) return false;

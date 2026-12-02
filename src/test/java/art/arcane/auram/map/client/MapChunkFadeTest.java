@@ -2,6 +2,8 @@ package art.arcane.auram.map.client;
 
 import org.junit.Test;
 
+import java.util.BitSet;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -31,6 +33,21 @@ public class MapChunkFadeTest {
 
         assertFalse(fade.covers(0, 0, 2, 2, 100 + MapChunkFade.DURATION));
         assertTrue(fade.covers(1, 0, 2, 2, 100 + MapChunkFade.DURATION));
+    }
+
+    @Test
+    public void knownAirCountsAsCoverageAfterTheFade() {
+        var fade = new MapChunkFade();
+        var air = new BitSet();
+        for (int row = 0; row < 16; row++) air.set(row * 32, row * 32 + 16);
+        var coverage = MapChunkFade.Coverage.scan(2, (x, z) -> 0, air);
+        long start = 100;
+        fade.update(0, 0, 2, coverage, start);
+
+        assertFalse(fade.covers(0, 0, 1, 1, start));
+        long settled = start + MapChunkFade.DURATION;
+        assertTrue(fade.covers(0, 0, 1, 1, settled));
+        assertFalse(fade.covers(1, 0, 2, 1, settled));
     }
 
     @Test

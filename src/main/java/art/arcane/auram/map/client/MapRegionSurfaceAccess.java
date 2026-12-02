@@ -4,6 +4,8 @@ import art.arcane.auram.map.SurfaceTile;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.gui.GuiGraphics;
 
+import java.util.BitSet;
+
 public interface MapRegionSurfaceAccess {
     boolean auram$drawChunkFade(GuiGraphics graphics, int x, int y, int width, int height, int shade);
 
@@ -13,7 +15,7 @@ public interface MapRegionSurfaceAccess {
 
     int auram$fullscreenTexture(RegionMapSurfaceAccess map);
 
-    void auram$publishRaster(NativeImage destination, NativeImage raster);
+    void auram$publishRaster(NativeImage destination, NativeImage raster, BitSet knownAir);
 
     void auram$markStreamOnly();
 
