@@ -2,6 +2,8 @@ package art.arcane.auram.join;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.mixin.join.ForgeLootModifiersAccessor;
+import art.arcane.auram.mixin.join.LootFunctionSequenceAccess;
+import art.arcane.auram.mixin.join.LootPredicateSequenceAccess;
 import com.google.gson.JsonElement;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
@@ -131,7 +133,14 @@ public final class RockLootFingerprint {
     private static <T> void addDefinitions(MessageDigest digest, LootDataManager data, LootDataType<T> type) {
         for (var id : data.getKeys(type).stream().sorted().toList()) {
             add(digest, id.toString());
-            add(digest, type.parser().toJson(data.getElement(new LootDataId<>(type, id))));
+            Object definition = data.getElement(new LootDataId<>(type, id));
+            // Top-level JSON arrays become internal sequences with no registered loot type.
+            if (definition instanceof LootFunctionSequenceAccess sequence) {
+                definition = sequence.auram$functions();
+            } else if (definition instanceof LootPredicateSequenceAccess sequence) {
+                definition = sequence.auram$terms();
+            }
+            add(digest, type.parser().toJson(definition));
         }
     }
 

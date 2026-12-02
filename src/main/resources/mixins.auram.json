@@ -308,6 +308,8 @@
     "forge.ConfigSyncBatchMixin",
     "join.TagPayloadAccess",
     "join.ForgeLootModifiersAccessor",
+    "join.LootFunctionSequenceAccess",
+    "join.LootPredicateSequenceAccess",
     "join.JoinHandshakeMixin",
     "join.JoinPlayerListMixin",
     "kubejs.BotaniaBrewRegistryMixin",
