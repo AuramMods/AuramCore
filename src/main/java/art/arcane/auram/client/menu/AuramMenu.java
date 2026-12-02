@@ -382,6 +382,13 @@ public final class AuramMenu {
     public static void mouseDown(ScreenEvent.MouseButtonPressed.Pre event) {
         var screen = event.getScreen();
         if (!active(screen)) return;
+        if (screen instanceof AuramSystemScreen system && system.hasInputOverlay()
+                && !system.paneUnderMouse(event.getMouseX(), event.getMouseY())) {
+            event.setCanceled(true);
+            capturedMouseButton = event.getButton();
+            system.backInput();
+            return;
+        }
         var selected = tab(screen);
         if (selected == null || nativeModal(screen, selected)) return;
         var client = Minecraft.getInstance();
@@ -478,7 +485,7 @@ public final class AuramMenu {
         }
         boolean cycle = event.getKeyCode() == GLFW.GLFW_KEY_TAB
                 && (menuModifiers(event.getModifiers()) & GLFW.GLFW_MOD_CONTROL) != 0;
-        if (!cycle && event.getScreen() instanceof AuramSystemScreen system && system.editingText()) return;
+        if (event.getScreen() instanceof AuramSystemScreen system && system.editingText()) return;
         if (event.getScreen() instanceof BooksScreen books) {
             boolean booksKey = BOOKS_KEY.matches(event.getKeyCode(), event.getScanCode())
                     && matchesModifier(BOOKS_KEY, event.getModifiers());

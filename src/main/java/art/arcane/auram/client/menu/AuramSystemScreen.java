@@ -1,6 +1,7 @@
 package art.arcane.auram.client.menu;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.client.controls.InputControlsScreen;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.gui.GuiGraphics;
@@ -14,7 +15,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.SoundOptionsScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.VideoSettingsScreen;
-import net.minecraft.client.gui.screens.controls.ControlsScreen;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -106,8 +106,17 @@ final class AuramSystemScreen extends Screen {
     void escapePressed() {
         // A held key can repeat after the section has already returned to the root.
         if (escapeReturnedToRoot) return;
-        if (dismissSection()) escapeReturnedToRoot = section == Section.AURAM;
+        if (backInput()) escapeReturnedToRoot = true;
+        else if (dismissSection()) escapeReturnedToRoot = section == Section.AURAM;
         else onClose();
+    }
+
+    boolean hasInputOverlay() {
+        return paneAttached && pane instanceof InputControlsScreen input && input.hasOverlay();
+    }
+
+    boolean backInput() {
+        return paneAttached && pane instanceof InputControlsScreen input && input.back();
     }
 
     boolean paneUnderMouse(double x, double y) {
@@ -115,6 +124,9 @@ final class AuramSystemScreen extends Screen {
     }
 
     boolean editingText() {
+        if (paneAttached && pane instanceof InputControlsScreen input) {
+            return input.editingText() || input.captureInProgress();
+        }
         if (!paneAttached || !paneFocused) return false;
         var focus = pane.getFocused();
         while (focus instanceof ContainerEventHandler container) focus = container.getFocused();
@@ -142,7 +154,7 @@ final class AuramSystemScreen extends Screen {
             pane = switch (section) {
                 case SOUND -> new SoundOptionsScreen(this, minecraft.options);
                 case GRAPHICS -> createGraphicsPane();
-                case INPUT -> new ControlsScreen(this, minecraft.options);
+                case INPUT -> new InputControlsScreen();
                 default -> throw new IllegalStateException(section.name());
             };
         }
@@ -192,7 +204,7 @@ final class AuramSystemScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (!dismissSection() && !OriginClient.resumePicker(minecraft)) super.onClose();
+        if (!backInput() && !dismissSection() && !OriginClient.resumePicker(minecraft)) super.onClose();
     }
 
     @Override
@@ -233,6 +245,7 @@ final class AuramSystemScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (hasInputOverlay() && !paneUnderMouse(mouseX, mouseY)) return backInput();
         if (paneUnderMouse(mouseX, mouseY)) {
             setFocused(null);
             paneFocused = true;
@@ -314,7 +327,7 @@ final class AuramSystemScreen extends Screen {
         GAMEPLAY("gameplay", 1, 1),
         SOUND("sound", 334, 158),
         GRAPHICS("graphics", 552, 238),
-        INPUT("input", 326, 172);
+        INPUT("input", 432, 218);
 
         private final Component title;
         private final int minWidth;

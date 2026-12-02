@@ -8,11 +8,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.settings.KeyModifier;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
+import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -38,6 +40,7 @@ public final class ClientControls {
     private ControlsProfiles.Numpad numpad = ControlsProfiles.Numpad.AUTO;
     private boolean applying;
     private boolean loading;
+    private boolean sawKeypad;
     private long revision;
 
     static ClientControls get() {
@@ -84,6 +87,12 @@ public final class ClientControls {
             INSTANCE.registerMappings();
             INSTANCE.applyAll();
         }
+    }
+
+    @SubscribeEvent
+    public static void keyPressed(InputEvent.Key event) {
+        if (event.getAction() == GLFW.GLFW_PRESS && event.getKey() >= GLFW.GLFW_KEY_KP_0
+                && event.getKey() <= GLFW.GLFW_KEY_KP_EQUAL) INSTANCE.sawKeypad = true;
     }
 
     public static void beginLoad(Options options, Path path) {
@@ -204,6 +213,7 @@ public final class ClientControls {
     ControlLayers layers() { return layers; }
     long revision() { return revision; }
     ControlsProfiles.Numpad numpad() { return numpad; }
+    boolean sawKeypad() { return sawKeypad; }
 
     void setNumpad(ControlsProfiles.Numpad setting) {
         numpad = setting;

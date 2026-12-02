@@ -1,0 +1,334 @@
+package art.arcane.auram.client.controls;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.Util;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+public final class InputControlsScreen extends Screen {
+    static final String TEXT = "gui.auram.input.";
+    static final int HEADER = 24;
+    static final int TEXT_COLOR = 0xffe2edf0;
+    static final int MUTED = 0xff9eb4be;
+    static final int ACCENT = 0xff9ce1e1;
+    static final int CONFLICT = 0xffffad66;
+    static final int ACCENT_FILL = 0xff24454e;
+    private static final int PANEL_TOP = 25;
+    private static final int ROWS_TOP = 96;
+    private static final int ROW = 21;
+    private static final int MARGIN = 10;
+
+    private final ClientControls controls = ClientControls.get();
+    private final ControlCatalog catalog = new ControlCatalog(controls);
+    private EditBox panelSearch;
+    private KeyboardLayout.Key selected;
+    private BindingValue.Modifier panelModifier = BindingValue.Modifier.NONE;
+    private boolean panelOpen;
+    private long panelChanged = -500;
+    private float panelFrom;
+    private int panelScroll;
+    private String panelQuery = "";
+    private long panelRevision = -1;
+    private List<ControlCatalog.Action> panelActions = List.of();
+
+    public InputControlsScreen() {
+        super(Component.translatable(TEXT + "title"));
+    }
+
+    @Override
+    protected void init() {
+        panelSearch = new EditBox(font, 0, 68, panelWidth() - 20, 18, Component.translatable(TEXT + "search"));
+        panelSearch.setHint(Component.translatable(TEXT + "search"));
+        panelSearch.setValue(panelQuery);
+        panelSearch.setResponder(query -> {
+            panelQuery = query;
+            panelScroll = 0;
+            panelRevision = -1;
+        });
+        addRenderableWidget(panelSearch);
+        updatePanelInput();
+    }
+
+    public boolean captureInProgress() { return false; }
+
+    public boolean hasOverlay() { return panelOpen; }
+
+    public boolean editingText() { return panelOpen && panelSearch != null && panelSearch.isFocused(); }
+
+    public boolean back() {
+        if (!panelOpen) return false;
+        closePanel();
+        return true;
+    }
+
+    @Override
+    public void tick() {
+        panelSearch.tick();
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        graphics.fill(0, 0, width, HEADER, 0xff13242d);
+        graphics.fill(0, HEADER - 1, width, HEADER, 0xff37505a);
+        paintButton(graphics, 0, 0, 82, HEADER - 1, Component.translatable(TEXT + "keyboard"), true, false);
+        var tooltip = renderKeyboard(graphics, mouseX, mouseY);
+        if (panelProgress() > 0 && selected != null) {
+            var rowTooltip = renderPanel(graphics, mouseX, mouseY);
+            if (panelOpen) tooltip = rowTooltip;
+        }
+        updatePanelInput();
+        super.render(graphics, mouseX, mouseY, partialTick);
+        if (!tooltip.isEmpty()) graphics.renderComponentTooltip(font, tooltip, mouseX, mouseY);
+    }
+
+    private List<Component> renderKeyboard(GuiGraphics graphics, int mouseX, int mouseY) {
+        var area = keyboardArea();
+        List<Component> tooltip = List.of();
+        for (var key : KeyboardLayout.keys()) {
+            if (key.keypad() && !area.numpad()) continue;
+            var rect = area.position(key);
+            boolean hover = !panelOpen && rect.contains(mouseX, mouseY);
+            var actions = catalog.forKey(key.name());
+            boolean conflicts = actions.stream().anyMatch(action -> !action.conflicts().isEmpty());
+            int edge = conflicts ? CONFLICT : actions.isEmpty() ? 0xff34535f : 0xff508693;
+            if (hover || selected == key && panelOpen) edge = conflicts ? CONFLICT : ACCENT;
+            if (hover || !actions.isEmpty()) graphics.fill(rect.x(), rect.y(), rect.right(), rect.bottom(), conflicts ? 0xff4a3227 : ACCENT_FILL);
+            graphics.renderOutline(rect.x(), rect.y(), rect.w(), rect.h(), edge);
+            String name = font.plainSubstrByWidth(key.label(), Math.max(1, rect.w() - 4));
+            graphics.drawCenteredString(font, name, rect.x() + rect.w() / 2, rect.y() + (rect.h() - font.lineHeight) / 2,
+                    actions.isEmpty() ? MUTED : conflicts ? CONFLICT : TEXT_COLOR);
+            if (hover) tooltip = keyTooltip(key, actions);
+        }
+        var button = numpadButton();
+        paintButton(graphics, button.x(), button.y(), button.w(), button.h(),
+                Component.translatable(TEXT + "numpad", modeName()), false, !panelOpen && button.contains(mouseX, mouseY));
+        return tooltip;
+    }
+
+    private List<Component> keyTooltip(KeyboardLayout.Key key, List<ControlCatalog.Action> actions) {
+        var tooltip = new ArrayList<Component>();
+        tooltip.add(InputConstants.Type.KEYSYM.getOrCreate(key.code()).getDisplayName());
+        if (actions.isEmpty()) tooltip.add(Component.translatable(TEXT + "unbound"));
+        for (var action : actions) tooltip.add(Component.translatable(TEXT + "assignment", action.label(), ControlCatalog.keyText(action.binding())));
+        return tooltip;
+    }
+
+    private List<Component> renderPanel(GuiGraphics graphics, int mouseX, int mouseY) {
+        int x = panelLeft();
+        int panelWidth = panelWidth();
+        graphics.fill(x, PANEL_TOP, x + panelWidth, height, 0xff101e27);
+        graphics.fill(x, PANEL_TOP, x + 1, height, 0xff4b727d);
+        var key = selectedBinding();
+        graphics.drawString(font, ControlCatalog.keyText(key), x + MARGIN, 36, TEXT_COLOR);
+        paintButton(graphics, x + panelWidth - 22, 31, 16, 17, Component.literal("×"), false,
+                mouseX >= x + panelWidth - 22 && mouseX < x + panelWidth - 6 && mouseY >= 31 && mouseY < 48);
+        graphics.drawString(font, Component.translatable(TEXT + "assigned", panelAssignments()), x + MARGIN, 53, MUTED);
+        paintButton(graphics, x + panelWidth - 73, 48, 63, 16,
+                Component.translatable(TEXT + "modifier." + panelModifier.name().toLowerCase(Locale.ROOT)), false,
+                mouseX >= x + panelWidth - 73 && mouseX < x + panelWidth - 10 && mouseY >= 48 && mouseY < 64);
+        graphics.fill(x + MARGIN, ROWS_TOP - 3, x + panelWidth - MARGIN, ROWS_TOP - 2, 0xff34535f);
+        List<Component> tooltip = List.of();
+        int bottom = height - 6;
+        var actions = panelRows();
+        graphics.enableScissor(x, ROWS_TOP, Math.min(width, x + panelWidth), bottom);
+        for (int i = panelScroll / ROW; i < actions.size(); i++) {
+            int y = ROWS_TOP + i * ROW - panelScroll;
+            if (y >= bottom) break;
+            var action = actions.get(i);
+            boolean assigned = key.equals(action.binding());
+            boolean inherited = action.effective().source() != ControlLayers.Source.PLAYER;
+            boolean hover = panelOpen && mouseX >= x && mouseX < width && mouseY >= Math.max(y, ROWS_TOP) && mouseY < Math.min(y + ROW, bottom);
+            if (hover || assigned) graphics.fill(x + 2, y, x + panelWidth - 2, y + ROW - 1, hover ? 0xff213945 : 0xff142c35);
+            int box = x + MARGIN;
+            graphics.renderOutline(box, y + 6, 9, 9, assigned ? ACCENT : 0xff536f7a);
+            if (assigned) graphics.fill(box + 2, y + 8, box + 7, y + 13, inherited ? MUTED : ACCENT);
+            graphics.drawString(font, font.plainSubstrByWidth(action.label().getString(), panelWidth - 34), box + 15, y + 6,
+                    !action.conflicts().isEmpty() ? CONFLICT : TEXT_COLOR);
+            if (hover) tooltip = actionTooltip(action);
+        }
+        graphics.disableScissor();
+        if (actions.isEmpty()) graphics.drawString(font, Component.translatable(TEXT + "no_results"), x + MARGIN, ROWS_TOP + 4, MUTED);
+        return tooltip;
+    }
+
+    static List<Component> actionTooltip(ControlCatalog.Action action) {
+        var details = new ArrayList<Component>();
+        details.add(action.label());
+        details.add(Component.literal(action.mod()));
+        details.add(Component.translatable(TEXT + "effective", ControlCatalog.keyText(action.binding()), source(action.effective())));
+        details.add(Component.translatable(TEXT + "fallback", ControlCatalog.keyText(action.fallback().value()), source(action.fallback())));
+        for (var conflict : action.conflicts()) details.add(Component.translatable(TEXT + "conflict_with", conflict));
+        return details;
+    }
+
+    static Component source(ControlLayers.Resolved resolved) {
+        return Component.translatable(TEXT + "source." + resolved.source().name().toLowerCase(Locale.ROOT));
+    }
+
+    private List<ControlCatalog.Action> panelRows() {
+        // Rebuild on binding edits and search changes, then render only the visible rows.
+        long revision = controls.revision();
+        if (panelRevision != revision) {
+            panelRevision = revision;
+            var current = selectedBinding();
+            panelActions = catalog.actions().stream().filter(action -> action.matches(panelQuery))
+                    .sorted(Comparator.comparing(action -> !action.binding().equals(current))).toList();
+        }
+        return panelActions;
+    }
+
+    private int panelAssignments() {
+        var key = selectedBinding();
+        return (int) catalog.forKey(key.key()).stream().filter(action -> key.equals(action.binding())).count();
+    }
+
+    private BindingValue selectedBinding() {
+        return new BindingValue(selected.name(), panelModifier);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (panelOpen) {
+            int x = panelLeft();
+            if (mouseX < x || mouseY < PANEL_TOP) {
+                closePanel();
+                return true;
+            }
+            if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return true;
+            if (mouseX >= x + panelWidth() - 22 && mouseY >= 31 && mouseY < 48) {
+                closePanel();
+                return true;
+            }
+            if (mouseX >= x + panelWidth() - 73 && mouseY >= 48 && mouseY < 64) {
+                var options = BindingValue.Modifier.values();
+                panelModifier = options[(panelModifier.ordinal() + 1) % options.length];
+                panelRevision = -1;
+                panelScroll = 0;
+                return true;
+            }
+            if (mouseY >= ROWS_TOP && mouseY < height - 6) {
+                var actions = panelRows();
+                int index = (int) (mouseY - ROWS_TOP + panelScroll) / ROW;
+                if (index < actions.size()) {
+                    var action = actions.get(index);
+                    var key = selectedBinding();
+                    if (key.equals(action.binding())) controls.clear(action.id());
+                    else controls.assign(action.id(), key);
+                }
+                return true;
+            }
+            super.mouseClicked(mouseX, mouseY, button);
+            return true;
+        }
+        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return super.mouseClicked(mouseX, mouseY, button);
+        if (numpadButton().contains(mouseX, mouseY)) {
+            var modes = ControlsProfiles.Numpad.values();
+            controls.setNumpad(modes[(controls.numpad().ordinal() + 1) % modes.length]);
+            return true;
+        }
+        var area = keyboardArea();
+        for (var key : KeyboardLayout.keys()) {
+            if ((!key.keypad() || area.numpad()) && area.position(key).contains(mouseX, mouseY)) {
+                openPanel(key);
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (!panelOpen) return super.mouseScrolled(mouseX, mouseY, delta);
+        int limit = Math.max(0, panelRows().size() * ROW - (height - 6 - ROWS_TOP));
+        panelScroll = Math.max(0, Math.min(limit, panelScroll - (int) Math.round(delta * ROW * 2)));
+        return true;
+    }
+
+    private void openPanel(KeyboardLayout.Key key) {
+        selected = key;
+        panelModifier = BindingValue.Modifier.NONE;
+        panelScroll = 0;
+        panelRevision = -1;
+        panelSearch.setValue("");
+        panelFrom = panelProgress();
+        panelChanged = Util.getMillis();
+        panelOpen = true;
+        setFocused(panelSearch);
+        updatePanelInput();
+    }
+
+    private void closePanel() {
+        panelFrom = panelProgress();
+        panelChanged = Util.getMillis();
+        panelOpen = false;
+        setFocused(null);
+        updatePanelInput();
+    }
+
+    private void updatePanelInput() {
+        panelSearch.visible = panelOpen;
+        panelSearch.active = panelOpen;
+        panelSearch.setX(panelLeft() + MARGIN);
+    }
+
+    static float ease(long elapsed) {
+        if (elapsed <= 0) return 0;
+        if (elapsed >= 500) return 1;
+        return (float) ((1 - Math.pow(2, -10 * elapsed / 500.0)) / (1 - Math.pow(2, -10)));
+    }
+
+    private float panelProgress() {
+        return panelFrom + ((panelOpen ? 1 : 0) - panelFrom) * ease(Util.getMillis() - panelChanged);
+    }
+
+    private int panelWidth() { return Math.min(304, Math.max(190, width * 43 / 100)); }
+    private int panelLeft() { return width - Math.round(panelWidth() * panelProgress()); }
+
+    private Rect numpadButton() { return new Rect(width - 111, height - 26, 101, 18); }
+
+    private Component modeName() {
+        return Component.translatable(TEXT + "numpad." + controls.numpad().name().toLowerCase(Locale.ROOT));
+    }
+
+    private KeyboardArea keyboardArea() {
+        boolean numpad = switch (controls.numpad()) {
+            case SHOW -> true;
+            case HIDE -> false;
+            case AUTO -> controls.sawKeypad() || KeyboardLayout.keys().stream().anyMatch(key -> key.keypad() && !catalog.forKey(key.name()).isEmpty());
+        };
+        float columns = numpad ? KeyboardLayout.WIDTH_WITH_NUMPAD : KeyboardLayout.WIDTH;
+        float space = Math.min((width - 2f * MARGIN) / columns, (height - HEADER - 39f) / KeyboardLayout.HEIGHT);
+        float pitch = Math.max(1, Math.min(33f, space));
+        float x = (width - pitch * columns) / 2;
+        float y = HEADER + (height - HEADER - 31f - pitch * KeyboardLayout.HEIGHT) / 2;
+        return new KeyboardArea(numpad, x, y, pitch);
+    }
+
+    private record KeyboardArea(boolean numpad, float x, float y, float pitch) {
+        Rect position(KeyboardLayout.Key key) {
+            return new Rect(Math.round(x + key.x() * pitch), Math.round(y + key.y() * pitch),
+                    Math.max(1, Math.round(key.width() * pitch) - 2), Math.max(1, Math.round(key.height() * pitch) - 2));
+        }
+    }
+
+    static record Rect(int x, int y, int w, int h) {
+        int right() { return x + w; }
+        int bottom() { return y + h; }
+        boolean contains(double mouseX, double mouseY) { return mouseX >= x && mouseX < right() && mouseY >= y && mouseY < bottom(); }
+    }
+
+    void paintButton(GuiGraphics graphics, int x, int y, int w, int h, Component message, boolean active, boolean hover) {
+        if (active || hover) graphics.fill(x, y, x + w, y + h, hover ? 0xff31535e : ACCENT_FILL);
+        if (active) graphics.fill(x + 4, y + h - 1, x + w - 4, y + h, ACCENT);
+        graphics.drawCenteredString(font, font.plainSubstrByWidth(message.getString(), Math.max(1, w - 5)),
+                x + w / 2, y + (h - font.lineHeight) / 2 + 1, active || hover ? TEXT_COLOR : MUTED);
+    }
+}
