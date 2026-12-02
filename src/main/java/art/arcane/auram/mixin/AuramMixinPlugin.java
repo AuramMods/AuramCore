@@ -222,6 +222,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String optionalTarget(String mixinClassName) {
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.iceandfire.")) {
+            return "com.github.alexthe666.iceandfire.world.gen.WorldGenMyrmexHive";
+        }
         if (mixinClassName.endsWith(".LegacyPatchouliBookMixin")) {
             return "vazkii.patchouli.common.book.BookRegistry";
         }
