@@ -123,8 +123,56 @@ public final class SelectorSmoke {
         }
         result.put("guns_arrow_selector", arrowSelector(player, source));
         result.put("attachment_and_shield_checks", attachmentAndShieldChecks(player, source));
+        manager.get(ResourceLocation.tryParse("ggunz:auram_bench/loop")).ifPresent(
+                stock -> result.put("guns_cpu_pairs", compareGuns(manager, source, stock)));
+        if (Boolean.getBoolean("auram.smoke.gunsTesla")) {
+            result.put("active_tesla", activeTesla(player, source));
+        }
         Files.writeString(Path.of("selector-benchmark.json"),new GsonBuilder().setPrettyPrinting().create().toJson(result)+"\n");
         channel.finishAndReleaseAll();
+    }
+
+    private static List<List<Long>> compareGuns(ServerFunctionManager manager, CommandSourceStack source,
+                                               CommandFunction stock) {
+        var candidate = manager.get(ResourceLocation.tryParse("ggunz:loop")).orElseThrow();
+        var clock = java.lang.management.ManagementFactory.getThreadMXBean();
+        var pairs = new ArrayList<List<Long>>();
+        for (int batch = -10; batch < 30; batch++) {
+            long[] cpu = new long[2];
+            for (int offset = 0; offset < 2; offset++) {
+                int arm = Math.floorMod(batch + offset, 2);
+                long start = clock.getCurrentThreadCpuTime();
+                for (int run = 0; run < 20; run++) manager.execute(arm == 0 ? stock : candidate, source);
+                cpu[arm] = clock.getCurrentThreadCpuTime() - start;
+            }
+            if (batch >= 0) pairs.add(List.of(cpu[0], cpu[1]));
+        }
+        return pairs;
+    }
+
+    private static List<List<Double>> activeTesla(ServerPlayer player, CommandSourceStack source) {
+        var level = player.serverLevel();
+        var first = new ArmorStand(level, 6, -62, 6);
+        var second = new ArmorStand(level, 9, -62, 9);
+        var sparks = List.of(first, second);
+        var initial = sparks.stream().map(ArmorStand::position).toList();
+        for (var spark : sparks) {
+            spark.addTag("teslazap");
+            spark.setNoGravity(true);
+            level.addFreshEntity(spark);
+        }
+        try {
+            var laser = player.server.getFunctions().get(ResourceLocation.tryParse("ggunz:projectiles/hit/entity/laser")).orElseThrow();
+            player.server.getFunctions().execute(laser, source);
+            int moved = 0;
+            for (int i = 0; i < sparks.size(); i++) {
+                if (sparks.get(i).position().distanceToSqr(initial.get(i)) > 0.1) moved++;
+            }
+            check(moved == 1, "Tesla still moves its first matching spark with multiple active sparks");
+            return sparks.stream().map(spark -> List.of(spark.getX(), spark.getY(), spark.getZ())).toList();
+        } finally {
+            for (var spark : sparks) spark.discard();
+        }
     }
 
     private static List<Map<String, Object>> checkFunctionRecording(MinecraftServer server, CommandSourceStack source)
