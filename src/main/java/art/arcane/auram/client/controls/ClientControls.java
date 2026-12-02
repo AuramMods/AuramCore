@@ -1,0 +1,170 @@
+package art.arcane.auram.client.controls;
+
+import art.arcane.auram.Auram;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.settings.KeyModifier;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+@Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT)
+public final class ClientControls {
+    private static final ClientControls INSTANCE = new ClientControls();
+    private final ControlLayers layers = new ControlLayers();
+    private final Map<String, KeyMapping> mappings = new LinkedHashMap<>();
+    private final Set<KeyMapping> changed = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<KeyMapping> resetting = Collections.newSetFromMap(new IdentityHashMap<>());
+    private Options options;
+    private boolean applying;
+    private boolean loading;
+    private long revision;
+
+    static ClientControls get() {
+        return INSTANCE;
+    }
+
+    private void initialize(Options options) {
+        this.options = options;
+        registerMappings();
+        var existing = new LinkedHashMap<String, BindingValue>();
+        for (var mapping : mappings.values()) {
+            var value = current(mapping);
+            if (!layers.inherit(mapping.getName()).value().equals(value)) existing.put(mapping.getName(), value);
+        }
+        layers.replacePlayer(existing);
+        applyAll();
+    }
+
+    private void registerMappings() {
+        for (var mapping : options.keyMappings) {
+            mappings.put(mapping.getName(), mapping);
+            layers.register(mapping.getName(), new BindingValue(mapping.getDefaultKey().getName(),
+                    BindingValue.Modifier.valueOf(mapping.getDefaultKeyModifier().name())));
+        }
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        var client = Minecraft.getInstance();
+        if (INSTANCE.options == null && client.options != null) INSTANCE.initialize(client.options);
+        INSTANCE.captureChanges();
+    }
+
+    public static void beginLoad(Options options) {
+        if (INSTANCE.options != options) return;
+        INSTANCE.captureChanges();
+        INSTANCE.loading = true;
+    }
+
+    public static void endLoad(Options options, boolean forgeReload) {
+        var client = Minecraft.getInstance();
+        if (INSTANCE.options == null && forgeReload && client != null && client.options == options) {
+            INSTANCE.initialize(options);
+        } else if (INSTANCE.options == options) {
+            INSTANCE.loading = false;
+            INSTANCE.registerMappings();
+            INSTANCE.applyAll();
+        }
+    }
+
+    public static void beforeSave(Options options) {
+        if (INSTANCE.options == options) INSTANCE.captureChanges();
+    }
+
+    public static void nativeEdit(KeyMapping mapping) {
+        var instance = INSTANCE;
+        if (!instance.applying && !instance.loading && instance.mappings.get(mapping.getName()) == mapping) {
+            instance.changed.add(mapping);
+        }
+    }
+
+    // Forge's Reset button goes through IForgeKeyMapping.setToDefault. That is an inheritance action.
+    public static boolean resetNative(KeyMapping mapping) {
+        var instance = INSTANCE;
+        if (instance.applying || instance.loading || instance.mappings.get(mapping.getName()) != mapping) return false;
+        instance.changed.add(mapping);
+        instance.resetting.add(mapping);
+        instance.applying = true;
+        try {
+            applyValue(mapping, instance.layers.inherit(mapping.getName()).value());
+        } finally {
+            instance.applying = false;
+        }
+        return true;
+    }
+
+    private void captureChanges() {
+        if (changed.isEmpty() || loading || applying) return;
+        boolean dirty = false;
+        for (var mapping : changed) {
+            String id = mapping.getName();
+            var value = current(mapping);
+            if (resetting.remove(mapping)) dirty |= layers.clearPlayer(id);
+            else if (!value.bound() || !value.equals(layers.resolve(id).value())) dirty |= layers.editPlayer(id, value);
+        }
+        changed.clear();
+        applyAll();
+        if (dirty) savePlayer();
+    }
+
+    void assign(String id, BindingValue value) {
+        captureChanges();
+        if (layers.editPlayer(id, value)) {
+            applyAll();
+            savePlayer();
+        }
+    }
+
+    void clear(String id) {
+        if (layers.clearPlayer(id)) {
+            applyAll();
+            savePlayer();
+        }
+    }
+
+    private void savePlayer() {
+        // Profile persistence is owned by the layer store.
+    }
+
+    static BindingValue current(KeyMapping mapping) {
+        return new BindingValue(mapping.saveString(), BindingValue.Modifier.valueOf(mapping.getKeyModifier().name()));
+    }
+
+    private void applyAll() {
+        applying = true;
+        try {
+            boolean rebuild = false;
+            for (var entry : mappings.entrySet()) {
+                var value = layers.resolve(entry.getKey()).value();
+                var mapping = entry.getValue();
+                if (!value.equals(current(mapping))) {
+                    applyValue(mapping, value);
+                    rebuild = true;
+                }
+            }
+            if (rebuild) KeyMapping.resetMapping();
+            revision++;
+        } finally {
+            applying = false;
+        }
+    }
+
+    private static void applyValue(KeyMapping mapping, BindingValue value) {
+        mapping.setKeyModifierAndCode(KeyModifier.valueOf(value.modifier().name()), InputConstants.getKey(value.key()));
+    }
+
+    Map<String, KeyMapping> mappings() { return Collections.unmodifiableMap(mappings); }
+    ControlLayers layers() { return layers; }
+    long revision() { return revision; }
+}

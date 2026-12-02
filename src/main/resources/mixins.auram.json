@@ -1036,6 +1036,8 @@
     "menu.BlackDirtBackgroundMixin",
     "menu.BlackDirtTextureMixin",
     "menu.SettingsViewportGraphicsMixin",
+    "controls.OptionsControlsMixin",
+    "controls.KeyMappingControlsMixin",
     "menu.AdvancementsScreenAccess",
     "menu.AdvancementTabCanvasMixin",
     "menu.AdvancementWidgetCanvasMixin",
