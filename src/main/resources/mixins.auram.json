@@ -802,6 +802,7 @@
     "questadapt.DimensionChapterVisibilityMixin",
     "origin.ZeroLocalPlayerMixin",
     "origin.ZeroMinecraftMixin",
+    "origin.ZeroClientAdvancementsMixin",
     "origin.ZeroKeyboardMixin",
     "origin.ZeroMouseMixin",
     "origin.ZeroPauseBackgroundMixin",
