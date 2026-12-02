@@ -1,0 +1,156 @@
+package art.arcane.auram.join;
+
+import art.arcane.auram.Auram;
+import art.arcane.auram.mixin.join.ForgeLootModifiersAccessor;
+import com.google.gson.JsonElement;
+import com.mojang.logging.LogUtils;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.RegistryLayer;
+import net.minecraft.tags.TagNetworkSerialization;
+import net.minecraft.world.level.storage.loot.LootDataId;
+import net.minecraft.world.level.storage.loot.LootDataManager;
+import net.minecraft.world.level.storage.loot.LootDataType;
+import net.minecraftforge.common.loot.IGlobalLootModifier;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.config.ConfigTracker;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.slf4j.Logger;
+
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+
+public final class RockLootFingerprint {
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    private RockLootFingerprint() {}
+
+    public static String capture(MinecraftServer server) {
+        if (Boolean.getBoolean("auram.rock.disableInputCache")) return null;
+        try {
+            RockLootFingerprint inputs = new RockLootFingerprint();
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            inputs.addInputs(server, digest);
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (IOException | RuntimeException | LinkageError failure) {
+            LOGGER.info("Auram rock recipe cache inputs unavailable: {}", failure.toString());
+            return null;
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    private void addInputs(MinecraftServer server, MessageDigest digest) throws IOException {
+        add(digest, "auram:rock-inputs/1");
+        var level = server.overworld();
+        add(digest, Long.toString(level.getSeed()));
+        add(digest, level.dimension().location().toString());
+        add(digest, level.getDifficulty().getKey());
+        ModList.get().getMods().stream().sorted(Comparator.comparing(mod -> mod.getModId()))
+                .forEach(mod -> add(digest, mod.getModId() + "=" + mod.getVersion()));
+
+        for (var type : List.of(ModConfig.Type.COMMON, ModConfig.Type.SERVER)) {
+            var configs = ConfigTracker.INSTANCE.configSets().getOrDefault(type, Set.of());
+            for (var config : configs.stream().sorted(Comparator.comparing(ModConfig::getFileName)).toList()) {
+                add(digest, config.getFileName());
+                if (config.getConfigData() != null) {
+                    add(digest, new TreeMap<>(config.getConfigData().valueMap()).toString());
+                }
+            }
+        }
+
+        Path game = server.getServerDirectory().toPath();
+        addScripts(digest, game.resolve("scripts"));
+        addScripts(digest, game.resolve("kubejs/server_scripts"));
+        addScripts(digest, game.resolve("kubejs/startup_scripts"));
+
+        var mappings = new TreeMap<ResourceLocation, ResourceLocation>();
+        Auram.ROCK_ITEM_TO_ORE_BLOCK.forEach((rock, block) ->
+                mappings.put(Objects.requireNonNull(ForgeRegistries.ITEMS.getKey(rock)), block.getLootTable()));
+        var seen = new HashSet<ResourceLocation>();
+        var data = server.getLootData();
+        for (var entry : mappings.entrySet()) {
+            add(digest, entry.getKey().toString());
+            add(digest, entry.getValue().toString());
+            addTable(digest, data, entry.getValue(), seen);
+        }
+
+        addDefinitions(digest, data, LootDataType.PREDICATE);
+        addDefinitions(digest, data, LootDataType.MODIFIER);
+        for (var modifier : ForgeLootModifiersAccessor.auram$lootModifiers().getAllLootMods()) {
+            var encoded = IGlobalLootModifier.DIRECT_CODEC.encodeStart(JsonOps.INSTANCE, modifier).result().orElseThrow();
+            add(digest, encoded.toString());
+        }
+
+        var registries = server.registries().getLayer(RegistryLayer.STATIC);
+        var tags = TagNetworkSerialization.serializeTagsToNetwork(server.registries());
+        for (var key : List.of(Registries.ITEM, Registries.BLOCK, Registries.FLUID)) {
+            add(digest, PortableTags.write(registries.registryOrThrow(key), tags.get(key)));
+        }
+    }
+
+    private static void addTable(MessageDigest digest, LootDataManager data, ResourceLocation id, Set<ResourceLocation> seen) {
+        if (!seen.add(id)) return;
+        var loot = data.getLootTable(id);
+        var json = LootDataType.TABLE.parser().toJsonTree(loot);
+        add(digest, id.toString());
+        add(digest, json.toString());
+        addLinkedTables(digest, data, json, seen);
+    }
+
+    private static void addLinkedTables(MessageDigest digest, LootDataManager data, JsonElement element, Set<ResourceLocation> seen) {
+        if (element.isJsonObject()) {
+            var object = element.getAsJsonObject();
+            var type = object.get("type");
+            if (type != null && type.isJsonPrimitive() && "minecraft:loot_table".equals(type.getAsString())
+                    && object.has("name") && object.get("name").isJsonPrimitive()) {
+                var id = ResourceLocation.tryParse(object.get("name").getAsString());
+                if (id != null) addTable(digest, data, id, seen);
+            }
+            object.entrySet().forEach(entry -> addLinkedTables(digest, data, entry.getValue(), seen));
+        } else if (element.isJsonArray()) {
+            element.getAsJsonArray().forEach(member -> addLinkedTables(digest, data, member, seen));
+        }
+    }
+
+    private static <T> void addDefinitions(MessageDigest digest, LootDataManager data, LootDataType<T> type) {
+        for (var id : data.getKeys(type).stream().sorted().toList()) {
+            add(digest, id.toString());
+            add(digest, type.parser().toJson(data.getElement(new LootDataId<>(type, id))));
+        }
+    }
+
+    private static void addScripts(MessageDigest digest, Path directory) throws IOException {
+        if (!Files.isDirectory(directory)) return;
+        try (var paths = Files.walk(directory)) {
+            for (var path : paths.filter(Files::isRegularFile).sorted().toList()) {
+                add(digest, directory.relativize(path).toString());
+                add(digest, Files.readAllBytes(path));
+            }
+        }
+    }
+
+    private static void add(MessageDigest digest, String text) {
+        add(digest, text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void add(MessageDigest digest, byte[] bytes) {
+        digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
+        digest.update(bytes);
+    }
+}

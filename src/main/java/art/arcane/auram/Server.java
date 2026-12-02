@@ -1,9 +1,11 @@
 package art.arcane.auram;
 
 import art.arcane.auram.client.launch.LaunchProgress;
+import art.arcane.auram.join.RockLootFingerprint;
 import art.arcane.auram.util.CachedRecipe;
 import art.arcane.auram.util.LootHelper;
 import art.arcane.auram.util.RecipeCache;
+import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -15,12 +17,14 @@ import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
+import org.slf4j.Logger;
 
 import java.util.HashMap;
 import java.util.Map;
 
 @Mod.EventBusSubscriber(modid = Auram.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class Server {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final ResourceLocation LOGICRAFT_GUIDE = ResourceLocation.tryParse("ggunz:recipe/recipe");
 
     @SubscribeEvent
@@ -35,7 +39,7 @@ public class Server {
 
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
-        refreshRecipeCache(event.getServer());
+        refreshRecipeCache(event.getServer(), "server start");
         if (event.getServer().isDedicatedServer()) LaunchProgress.finish();
     }
 
@@ -44,12 +48,21 @@ public class Server {
         if (event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) {
             MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
             if (server != null) {
-                refreshRecipeCache(server);
+                refreshRecipeCache(server, "tag reload");
             }
         }
     }
 
-    private static void refreshRecipeCache(MinecraftServer server) {
+    private static void refreshRecipeCache(MinecraftServer server, String phase) {
+        long start = System.nanoTime();
+        String fingerprint = RockLootFingerprint.capture(server);
+        long fingerprintMs = (System.nanoTime() - start) / 1_000_000;
+        if (RecipeCache.matches(fingerprint)) {
+            LOGGER.info("Reused {} Auram rock recipes at {} in {} ms",
+                    RecipeCache.RECIPE_MAP.size(), phase, (System.nanoTime() - start) / 1_000_000);
+            reportMissingVirtualRecipes();
+            return;
+        }
         ServerLevel level = server.overworld();
         Map<ResourceLocation, CachedRecipe> newMappings = new HashMap<>();
 
@@ -72,13 +85,17 @@ public class Server {
             Auram.BYPASS_ROCK_GENERATION = false;
         }
 
-        RecipeCache.save(newMappings);
+        RecipeCache.save(newMappings, fingerprint);
         RecipeCache.RECIPE_MAP.clear();
         newMappings.forEach((k, v) -> RecipeCache.RECIPE_MAP.put(k.toString(), v));
 
-        System.out.println("Auram: Calculated " + newMappings.size() + " recipes. Virtual Pack Count: " + Data.VIRTUAL_FILE_COUNT);
+        LOGGER.info("Calculated {} Auram rock recipes at {} in {} ms ({} ms fingerprint, {} virtual recipes)",
+                newMappings.size(), phase, (System.nanoTime() - start) / 1_000_000, fingerprintMs, Data.VIRTUAL_FILE_COUNT);
+        reportMissingVirtualRecipes();
+    }
 
-        if (newMappings.size() > 0 && Data.VIRTUAL_FILE_COUNT == 0) {
+    private static void reportMissingVirtualRecipes() {
+        if (!RecipeCache.RECIPE_MAP.isEmpty() && Data.VIRTUAL_FILE_COUNT == 0) {
             System.out.println("Auram: First run detected. Please run /reload or Restart to activate recipes.");
         }
     }
