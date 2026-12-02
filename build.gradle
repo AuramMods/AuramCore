@@ -78,10 +78,13 @@ repositories {
         name = 'Auram pack pinned mods'
         url = 'https://raw.githubusercontent.com/AuramMods/Auram'
         patternLayout {
-            artifact '[revision]/minecraft/mods/Adapt-3.0.0.[ext]'
+            artifact '[revision]/minecraft/mods/[artifact].[ext]'
         }
         metadataSources { artifact() }
-        content { includeModule 'auram.pack', 'adapt-forge' }
+        content {
+            includeModule 'auram.pack', 'Adapt-3.0.0'
+            includeModule 'auram.pack', 'Adapt-3.0.2'
+        }
     }
     ivy {
         name = 'Thaumaturge Forge releases'
@@ -216,15 +219,27 @@ repositories {
     }
 }
 
+configurations {
+    packAdaptHookTest
+}
+
+tasks.named('test', Test) {
+    inputs.files(configurations.packAdaptHookTest)
+    doFirst {
+        systemProperty 'auram.test.packAdaptJar', configurations.packAdaptHookTest.singleFile.absolutePath
+    }
+}
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     testImplementation 'junit:junit:4.13.2'
     compileOnly(fg.deobf('top.theillusivec4.curios:curios-forge:5.14.1+1.20.1:api') { transitive = false })
     // Optional runtime targets; compile against the pack's actual Malum/Lodestone APIs.
     compileOnly fg.deobf('curse.maven:journeymap-32274:5789363')
-    def adaptForge = 'auram.pack:adapt-forge:a0307d29fa3c91a6990265dfc358a46eb9d7e6cb'
+    def adaptForge = 'auram.pack:Adapt-3.0.0:a0307d29fa3c91a6990265dfc358a46eb9d7e6cb'
     compileOnly(adaptForge) { transitive = false }
     testImplementation(adaptForge) { transitive = false }
+    packAdaptHookTest('auram.pack:Adapt-3.0.2:e9d85866a7ccd4fbb29f78c8ffc95efa92808e61') { transitive = false }
     compileOnly(fg.deobf('maven.modrinth:jade:LecuGude') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:toms-storage:XELeoPjZ') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:apotheosis:tT3CLYvK') { transitive = false })

@@ -18,6 +18,8 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
+import java.util.jar.JarFile;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -28,17 +30,23 @@ public class AdaptHookCheckTest {
     private static final String PACKAGE = "art/arcane/auram/mixin/";
 
     @Test
-    public void everyAdaptHookMatchesTheBuiltAgainstAdapt() throws IOException {
+    public void everyAdaptHookMatchesItsTargetVersion() throws IOException {
         List<String> failures = new ArrayList<>();
         int checked = 0;
-        for (String mixin : configuredMixins()) {
-            ClassNode node = load(PACKAGE + mixin.replace('.', '/'));
-            for (String target : targets(node)) {
-                if (!target.startsWith("art/arcane/adapt/")) continue;
-                ClassNode adapt = load(target);
-                String mismatch = adapt == null ? "class is gone" : AdaptHookCheck.mismatch(node, adapt, AdaptHookCheckTest::load);
-                if (mismatch != null) failures.add(mixin + " -> " + target + ": " + mismatch);
-                checked++;
+        try (JarFile packJar = new JarFile(System.getProperty("auram.test.packAdaptJar"))) {
+            for (String mixin : configuredMixins()) {
+                ClassNode node = load(PACKAGE + mixin.replace('.', '/'));
+                // The pack introduced the config watcher after the compile-time Adapt version.
+                Function<String, ClassNode> loadTarget = mixin.equals("adapt.AdaptConfigWatchRootsMixin")
+                        ? name -> loadFromJar(packJar, name)
+                        : AdaptHookCheckTest::load;
+                for (String target : targets(node)) {
+                    if (!target.startsWith("art/arcane/adapt/")) continue;
+                    ClassNode adapt = loadTarget.apply(target);
+                    String mismatch = adapt == null ? "class is gone" : AdaptHookCheck.mismatch(node, adapt, loadTarget);
+                    if (mismatch != null) failures.add(mixin + " -> " + target + ": " + mismatch);
+                    checked++;
+                }
             }
         }
         assertTrue("Only " + checked + " Adapt hooks were found", checked > 50);
@@ -133,12 +141,25 @@ public class AdaptHookCheckTest {
 
     private static ClassNode load(String internalName) {
         try (InputStream stream = AdaptHookCheckTest.class.getClassLoader().getResourceAsStream(internalName + ".class")) {
-            if (stream == null) return null;
-            ClassNode node = new ClassNode();
-            new ClassReader(stream).accept(node, 0);
-            return node;
+            return stream == null ? null : readClass(stream);
         } catch (IOException e) {
             throw new IllegalStateException(internalName, e);
         }
+    }
+
+    private static ClassNode loadFromJar(JarFile jar, String internalName) {
+        var entry = jar.getJarEntry(internalName + ".class");
+        if (entry == null) return null;
+        try (InputStream stream = jar.getInputStream(entry)) {
+            return readClass(stream);
+        } catch (IOException e) {
+            throw new IllegalStateException(internalName, e);
+        }
+    }
+
+    private static ClassNode readClass(InputStream stream) throws IOException {
+        ClassNode node = new ClassNode();
+        new ClassReader(stream).accept(node, 0);
+        return node;
     }
 }
