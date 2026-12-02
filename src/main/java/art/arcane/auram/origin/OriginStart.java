@@ -250,7 +250,7 @@ public final class OriginStart {
     static boolean available(MinecraftServer server, ResourceLocation id) {
         if (OriginApi.DUNE.equals(id)) return DuneAirship.available(server);
         var structure = StructureSpawn.forOrigin(id);
-        if (structure != null) return structure.available(server.overworld());
+        if (structure != null) return structure.available(originLevel(server, id));
         var terrain = OriginSpawn.forOrigin(id);
         if (terrain != null) return terrain.available(server);
         return true;

@@ -21,8 +21,9 @@ import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStruct
 import java.util.Iterator;
 
 enum StructureSpawn {
-    MANOR("wooden_manor", 8, 12, OriginStart.SPAWN_RADIUS),
-    CASTLE("villager_castle", 5, 31, 2);
+    MANOR("trek:overworld/rare/wooden_manor", 8, 12, OriginStart.SPAWN_RADIUS),
+    CASTLE("trek:overworld/rare/villager_castle", 5, 31, 2),
+    CITADEL("aether_villages:olympic_citadel", 40, 15, OriginStart.SPAWN_RADIUS);
 
     private static final int SEARCH_REGIONS = 32;
     final ResourceKey<Structure> key;
@@ -31,8 +32,7 @@ enum StructureSpawn {
     private final int landingChunkRadius;
 
     StructureSpawn(String path, int floorOffset, int searchRadius, int landingChunkRadius) {
-        key = ResourceKey.create(Registries.STRUCTURE,
-                ResourceLocation.fromNamespaceAndPath("trek", "overworld/rare/" + path));
+        key = ResourceKey.create(Registries.STRUCTURE, ResourceLocation.parse(path));
         this.floorOffset = floorOffset;
         this.searchRadius = searchRadius;
         this.landingChunkRadius = landingChunkRadius;
@@ -40,6 +40,7 @@ enum StructureSpawn {
 
     static StructureSpawn forOrigin(ResourceLocation id) {
         if (OriginApi.ARISTOCRAT.equals(id)) return MANOR;
+        if (OriginApi.CLOUD.equals(id)) return CITADEL;
         return OriginApi.KITCHEN_SINK.equals(id) ? CASTLE : null;
     }
 
@@ -113,7 +114,7 @@ enum StructureSpawn {
             var pos = new ChunkPos(candidate);
             var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
             var start = chunk == null ? null : chunk.getStartForStructure(structure.value());
-            // The structure set is shared. A candidate chunk can contain a different Trek structure.
+            // A candidate chunk is usable only if the requested structure actually generated.
             if (start != null && start.isValid()) piece = start.getPieces().get(0).getBoundingBox();
             return null;
         }
@@ -133,7 +134,9 @@ enum StructureSpawn {
                 boolean builtFloor = floor.is(BlockTags.PLANKS) || floor.is(BlockTags.WOODEN_SLABS)
                         || floor.is(Blocks.STONE_BRICKS) || floor.is(Blocks.POLISHED_ANDESITE)
                         || this == CASTLE && (floor.is(Blocks.MOSSY_STONE_BRICKS) || floor.is(Blocks.CRACKED_STONE_BRICKS)
-                        || floor.is(Blocks.COBBLESTONE) || floor.is(Blocks.POLISHED_BLACKSTONE_BRICKS));
+                        || floor.is(Blocks.COBBLESTONE) || floor.is(Blocks.POLISHED_BLACKSTONE_BRICKS))
+                        || this == CITADEL && (floor.is(Blocks.WHITE_TERRACOTTA) || floor.is(Blocks.SMOOTH_QUARTZ)
+                        || floor.is(Blocks.BRICKS));
                 if (!builtFloor || !hasRoof(level, bounds, pos)) continue;
                 int exits = 0;
                 for (var direction : Direction.Plane.HORIZONTAL) {
@@ -145,10 +148,14 @@ enum StructureSpawn {
         return null;
     }
 
-    private static boolean hasRoof(ServerLevel level, BoundingBox bounds, BlockPos pos) {
-        for (int y = pos.getY() + 2; y <= Math.min(bounds.maxY(), pos.getY() + 9); y++) {
+    private boolean hasRoof(ServerLevel level, BoundingBox bounds, BlockPos pos) {
+        // The Citadel's central hall has a tall ceiling above its main floor.
+        int roofReach = this == CITADEL ? 32 : 9;
+        for (int y = pos.getY() + 2; y <= Math.min(bounds.maxY(), pos.getY() + roofReach); y++) {
             var ceiling = pos.atY(y);
-            if (!level.getBlockState(ceiling).getCollisionShape(level, ceiling).isEmpty()) return true;
+            var state = level.getBlockState(ceiling);
+            if (this == CITADEL ? state.isFaceSturdy(level, ceiling, Direction.DOWN)
+                    : !state.getCollisionShape(level, ceiling).isEmpty()) return true;
         }
         return false;
     }

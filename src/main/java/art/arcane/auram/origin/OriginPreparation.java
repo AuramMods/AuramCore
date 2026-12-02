@@ -25,6 +25,7 @@ public final class OriginPreparation extends SavedData {
     private static final int RADIUS = 5;
     private static final int TIMEOUT_TICKS = 6000;
     private static final String CASTLE_LANDING = "KitchenSinkCastle";
+    private static final String CITADEL_LANDING = "CloudCitadel";
     private static final TicketType<ResourceLocation> TICKET = TicketType.create("auram_origin_preparation", ResourceLocation::compareTo);
     private static final Map<MinecraftServer, OriginPreparation> WORLDS = new HashMap<>();
     private static final org.slf4j.Logger LOGGER = LogUtils.getLogger();
@@ -137,9 +138,13 @@ public final class OriginPreparation extends SavedData {
     private static OriginPreparation load(CompoundTag tag) {
         var preparation = new OriginPreparation();
         for (var key : tag.getAllKeys()) {
-            // A legacy Kitchen Sink entry points to the old Overworld spawn.
-            if (key.equals(OriginApi.KITCHEN_SINK.toString())) continue;
-            var id = CASTLE_LANDING.equals(key) ? OriginApi.KITCHEN_SINK : ResourceLocation.tryParse(key);
+            var id = switch (key) {
+                case CASTLE_LANDING -> OriginApi.KITCHEN_SINK;
+                case CITADEL_LANDING -> OriginApi.CLOUD;
+                // Legacy entries refer to terrain spawns from before these origins used structures.
+                case "auram:kitchen_sink", "auram:cloud" -> null;
+                default -> ResourceLocation.tryParse(key);
+            };
             if (id != null && tag.contains(key, net.minecraft.nbt.Tag.TAG_LONG)) {
                 preparation.ready.put(id, BlockPos.of(tag.getLong(key)));
             }
@@ -149,8 +154,11 @@ public final class OriginPreparation extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag) {
-        ready.forEach((id, landing) -> tag.putLong(
-                OriginApi.KITCHEN_SINK.equals(id) ? CASTLE_LANDING : id.toString(), landing.asLong()));
+        ready.forEach((id, landing) -> {
+            var key = OriginApi.KITCHEN_SINK.equals(id) ? CASTLE_LANDING
+                    : OriginApi.CLOUD.equals(id) ? CITADEL_LANDING : id.toString();
+            tag.putLong(key, landing.asLong());
+        });
         return tag;
     }
 

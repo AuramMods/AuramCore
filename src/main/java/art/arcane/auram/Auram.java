@@ -5,6 +5,7 @@ import art.arcane.auram.join.RecipeReloadNetwork;
 import art.arcane.auram.books.BookNetwork;
 import art.arcane.auram.books.BookLibraryNetwork;
 import art.arcane.auram.origin.AristocratManorLoot;
+import art.arcane.auram.origin.CloudCitadelLoot;
 import art.arcane.auram.origin.KitchenSinkCastleLoot;
 import art.arcane.auram.origin.OriginQuests;
 import art.arcane.auram.origin.OriginNetwork;
@@ -180,6 +181,8 @@ public class Auram {
             LOOT_MODIFIERS.register("aristocrat_manor", AristocratManorLoot.CODEC);
     public static final RegistryObject<Codec<KitchenSinkCastleLoot>> CASTLE_LOOT =
             LOOT_MODIFIERS.register("kitchen_sink_castle", KitchenSinkCastleLoot.CODEC);
+    public static final RegistryObject<Codec<CloudCitadelLoot>> CITADEL_LOOT =
+            LOOT_MODIFIERS.register("cloud_citadel", CloudCitadelLoot.CODEC);
     public static final Map<Item, Block> ROCK_ITEM_TO_ORE_BLOCK = new HashMap<>();
     public static final Map<ResourceLocation, ResourceLocation> ORE_BLOCK_ID_TO_ROCK_ID = new HashMap<>();
     public static final List<ResourceLocation> GENERATED_ROCKS = new ArrayList<>();

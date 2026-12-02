@@ -5,7 +5,6 @@ import com.google.common.base.Suppliers;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.ftb.mods.ftbquests.quest.ServerQuestFile;
-import dev.ftb.mods.ftbquests.quest.reward.ItemReward;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
@@ -62,14 +61,7 @@ public final class KitchenSinkCastleLoot extends LootModifier {
 
         private static void roll(ObjectArrayList<ItemStack> loot, RandomSource random, ServerQuestFile file, long[] tables) {
             int rarity = random.nextInt(100);
-            var table = file.getRewardTable(tables[rarity < 80 ? 0 : rarity < 97 ? 1 : 2]);
-            if (table == null) return;
-            // Copy the loot instead of claiming a quest reward for the player opening the container.
-            for (var weighted : table.generateWeightedRandomRewards(random, 1, true)) {
-                if (weighted.getReward() instanceof ItemReward reward && !reward.getItem().isEmpty() && reward.getCount() > 0) {
-                    loot.add(reward.getItem().copyWithCount(reward.getCount()));
-                }
-            }
+            OriginRewardLoot.rollTable(loot, random, file.getRewardTable(tables[rarity < 80 ? 0 : rarity < 97 ? 1 : 2]));
         }
     }
 }
