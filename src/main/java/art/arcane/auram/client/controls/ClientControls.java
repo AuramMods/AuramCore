@@ -215,6 +215,25 @@ public final class ClientControls {
     ControlsProfiles.Numpad numpad() { return numpad; }
     boolean sawKeypad() { return sawKeypad; }
 
+    ControlsExport previewExport(ControlsExport.Mode mode) throws IOException {
+        captureChanges();
+        return ControlsExport.preview(mode, exportProfile(mode), auramPath);
+    }
+
+    boolean applyExport(ControlsExport preview) throws IOException {
+        captureChanges();
+        if (!preview.stillCurrent(exportProfile(preview.mode()), auramPath)) return false;
+        ControlsProfiles.save(auramPath, preview.profile());
+        layers.replaceAuram(preview.profile().bindings());
+        applyAll();
+        return true;
+    }
+
+    private ControlsProfiles.Profile exportProfile(ControlsExport.Mode mode) {
+        return mode == ControlsExport.Mode.PLAYER ? new ControlsProfiles.Profile(layers.player(), numpad)
+                : new ControlsProfiles.Profile(layers.effective(), ControlsProfiles.Numpad.AUTO);
+    }
+
     void setNumpad(ControlsProfiles.Numpad setting) {
         numpad = setting;
         savePlayer();
