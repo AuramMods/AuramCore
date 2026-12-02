@@ -8,6 +8,8 @@ import art.arcane.auram.mixin.join.LootPredicateSequenceAccess;
 import com.google.gson.JsonElement;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
@@ -32,6 +34,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
@@ -62,7 +65,7 @@ public final class RockLootFingerprint {
     }
 
     private void addInputs(MinecraftServer server, MessageDigest digest) throws IOException {
-        add(digest, "auram:rock-inputs/2");
+        add(digest, "auram:rock-inputs/3");
         var level = server.overworld();
         add(digest, Long.toString(level.getSeed()));
         add(digest, level.dimension().location().toString());
@@ -102,9 +105,24 @@ public final class RockLootFingerprint {
 
         var registries = server.registries().getLayer(RegistryLayer.STATIC);
         var tags = TagNetworkSerialization.serializeTagsToNetwork(server.registries());
-        for (var key : List.of(Registries.ITEM, Registries.BLOCK, Registries.FLUID)) {
+        add(digest, itemTagFingerprint(registries.registryOrThrow(Registries.ITEM), tags.get(Registries.ITEM)));
+        for (var key : List.of(Registries.BLOCK, Registries.FLUID)) {
             add(digest, PortableTags.write(registries.registryOrThrow(key), tags.get(key)));
         }
+    }
+
+    private static <T> byte[] itemTagFingerprint(Registry<T> registry, TagNetworkSerialization.NetworkPayload payload) {
+        if (payload == null) return PortableTags.write(registry, payload);
+        var tags = new HashMap<>(PortableTags.wireMembers(payload));
+        tags.replaceAll((id, members) -> {
+            // Create builds these wood-cutting recipe ingredients with an unordered HashMultimap.
+            if (!"create".equals(id.getNamespace()) || !id.getPath().startsWith("runtime_generated/compat/")) return members;
+            var sorted = new IntArrayList(members);
+            sorted.sort((int left, int right) ->
+                    registry.getKey(registry.byId(left)).compareTo(registry.getKey(registry.byId(right))));
+            return sorted;
+        });
+        return PortableTags.write(registry, tags);
     }
 
     private static void addGlobalModifiers(MinecraftServer server, MessageDigest digest) throws IOException {

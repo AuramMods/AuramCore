@@ -19,7 +19,11 @@ import java.util.TreeMap;
 record PortableTags(Map<ResourceLocation, List<ResourceLocation>> members) {
     static <T> byte[] write(Registry<T> registry, TagNetworkSerialization.NetworkPayload payload) {
         if (payload == null) return new byte[] {0};
-        var tags = new TreeMap<>(wireMembers(payload));
+        return write(registry, wireMembers(payload));
+    }
+
+    static <T> byte[] write(Registry<T> registry, Map<ResourceLocation, IntList> members) {
+        var tags = new TreeMap<>(members);
         var buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
             buffer.writeMap(tags, FriendlyByteBuf::writeResourceLocation, (out, ids) -> {
