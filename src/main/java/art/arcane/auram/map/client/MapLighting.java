@@ -8,6 +8,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -26,7 +27,6 @@ public final class MapLighting {
     private static ClientLevel level;
     private static long sampledAt;
     private static boolean sampled;
-    private static boolean hasNearbyLight;
 
     private MapLighting() {}
 
@@ -43,7 +43,6 @@ public final class MapLighting {
             MINIMAP.reset(1);
             FULLSCREEN.reset(1);
             sampled = false;
-            hasNearbyLight = false;
         }
         if (world == null || player == null || client.isPaused()) return;
 
@@ -57,24 +56,24 @@ public final class MapLighting {
         else FULLSCREEN.retarget(now, sunlight);
 
         if (!sampled || now - sampledAt >= SAMPLE_INTERVAL) {
+            var center = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
+            // The world light cache and map clock can disagree about daylight on the client.
+            double skyReduction = NearbyMapLight.skyLightReduction(sunlight);
+            float nearby = NearbyMapLight.sample(center, RANDOM, pos -> nearbyLight(world, pos, skyReduction));
+            float brightness = Float.isFinite(nearby) ? nearby : sunlight;
+            if (sampled) MINIMAP.retarget(now, brightness);
+            else MINIMAP.reset(brightness);
             sampledAt = now;
             sampled = true;
-            var center = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
-            float nearby = NearbyMapLight.sample(center, RANDOM, pos -> nearbyLight(world, pos));
-            if (Float.isFinite(nearby)) {
-                if (hasNearbyLight) MINIMAP.retarget(now, nearby);
-                else MINIMAP.reset(nearby);
-                hasNearbyLight = true;
-            }
         }
     }
 
-    private static int nearbyLight(ClientLevel world, BlockPos pos) {
+    private static double nearbyLight(ClientLevel world, BlockPos pos, double skyReduction) {
         if (world.isOutsideBuildHeight(pos)
                 || !world.hasChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()))
                 || world.getBlockState(pos).getLightBlock(world, pos) == 15) return -1;
-        // Combines emitted block light with skylight reduced by the current time and weather.
-        return world.getMaxLocalRawBrightness(pos);
+        return NearbyMapLight.effectiveLight(world.getBrightness(LightLayer.BLOCK, pos),
+                world.getBrightness(LightLayer.SKY, pos), skyReduction);
     }
 
     public static float minimapBrightness() {

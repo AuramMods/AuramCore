@@ -57,6 +57,29 @@ public class MapLightingTest {
     }
 
     @Test
+    public void minimapUnderOpenSkyUsesTheSameDaylightCurve() {
+        var center = new BlockPos(0, 200, 0);
+        for (float angle : new float[] {0F, 0.25F, 0.5F, 0.75F}) {
+            float sunlight = MapDayClock.brightness(angle);
+            double skyReduction = NearbyMapLight.skyLightReduction(sunlight);
+            assertEquals(sunlight, NearbyMapLight.sample(center, new Random(42),
+                    pos -> NearbyMapLight.effectiveLight(0, 15, skyReduction)), 1e-6F);
+        }
+    }
+
+    @Test
+    public void blockLightsRemainVisibleAtNightAndInDimensionsWithoutSkylight() {
+        var center = new BlockPos(0, 64, 0);
+        double night = NearbyMapLight.skyLightReduction(MapDayClock.brightness(0.5F));
+        assertEquals(0.88F, NearbyMapLight.sample(center, new Random(42),
+                pos -> NearbyMapLight.effectiveLight(12, 15, night)), 1e-6F);
+        assertEquals(0.88F, NearbyMapLight.sample(center, new Random(42),
+                pos -> NearbyMapLight.effectiveLight(12, 0, 0)), 1e-6F);
+        assertEquals(0.40F, NearbyMapLight.sample(center, new Random(42),
+                pos -> NearbyMapLight.effectiveLight(0, 0, 0)), 1e-6F);
+    }
+
+    @Test
     public void dayClockAdvancesThroughLagAndRespectsTimeCommandsAndFrozenDaylight() {
         var clock = new MapDayClock();
         assertEquals(12_000, clock.tick(1000, 12_000, true));
