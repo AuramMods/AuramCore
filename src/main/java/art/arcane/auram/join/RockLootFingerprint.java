@@ -3,11 +3,13 @@ package art.arcane.auram.join;
 import art.arcane.auram.Auram;
 import art.arcane.auram.mixin.join.ForgeLootModifiersAccessor;
 import art.arcane.auram.mixin.join.LootFunctionSequenceAccess;
+import art.arcane.auram.mixin.join.LootModifierEntriesAccess;
 import art.arcane.auram.mixin.join.LootPredicateSequenceAccess;
 import com.google.gson.JsonElement;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.RegistryLayer;
@@ -39,6 +41,7 @@ import java.util.TreeMap;
 
 public final class RockLootFingerprint {
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final FileToIdConverter LOOT_MODIFIER_FILES = FileToIdConverter.json("loot_modifiers");
 
     private RockLootFingerprint() {}
 
@@ -58,7 +61,7 @@ public final class RockLootFingerprint {
     }
 
     private void addInputs(MinecraftServer server, MessageDigest digest) throws IOException {
-        add(digest, "auram:rock-inputs/1");
+        add(digest, "auram:rock-inputs/2");
         var level = server.overworld();
         add(digest, Long.toString(level.getSeed()));
         add(digest, level.dimension().location().toString());
@@ -94,15 +97,34 @@ public final class RockLootFingerprint {
 
         addDefinitions(digest, data, LootDataType.PREDICATE);
         addDefinitions(digest, data, LootDataType.MODIFIER);
-        for (var modifier : ForgeLootModifiersAccessor.auram$lootModifiers().getAllLootMods()) {
-            var encoded = IGlobalLootModifier.DIRECT_CODEC.encodeStart(JsonOps.INSTANCE, modifier).result().orElseThrow();
-            add(digest, encoded.toString());
-        }
+        addGlobalModifiers(server, digest);
 
         var registries = server.registries().getLayer(RegistryLayer.STATIC);
         var tags = TagNetworkSerialization.serializeTagsToNetwork(server.registries());
         for (var key : List.of(Registries.ITEM, Registries.BLOCK, Registries.FLUID)) {
             add(digest, PortableTags.write(registries.registryOrThrow(key), tags.get(key)));
+        }
+    }
+
+    private static void addGlobalModifiers(MinecraftServer server, MessageDigest digest) throws IOException {
+        var manager = (LootModifierEntriesAccess) ForgeLootModifiersAccessor.auram$lootModifiers();
+        // Forge applies the entries in this order after merging the datapack stacks.
+        for (var entry : manager.auram$registeredModifiers().entrySet()) {
+            var id = entry.getKey();
+            var modifier = entry.getValue();
+            add(digest, id.toString());
+            add(digest, modifier.getClass().getName());
+            var encoded = IGlobalLootModifier.DIRECT_CODEC.encodeStart(JsonOps.INSTANCE, modifier).result();
+            if (encoded.isPresent()) {
+                add(digest, "encoded");
+                add(digest, encoded.get().toString());
+            } else {
+                // Some loaded modifiers decode successfully but cannot round-trip through their codec.
+                add(digest, "resource");
+                try (var resource = server.getResourceManager().open(LOOT_MODIFIER_FILES.idToFile(id))) {
+                    add(digest, resource.readAllBytes());
+                }
+            }
         }
     }
 

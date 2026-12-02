@@ -309,6 +309,7 @@
     "join.TagPayloadAccess",
     "join.ForgeLootModifiersAccessor",
     "join.LootFunctionSequenceAccess",
+    "join.LootModifierEntriesAccess",
     "join.LootPredicateSequenceAccess",
     "join.JoinHandshakeMixin",
     "join.JoinPlayerListMixin",
