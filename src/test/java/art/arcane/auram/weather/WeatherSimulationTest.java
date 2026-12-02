@@ -148,7 +148,7 @@ public class WeatherSimulationTest {
 
         long warm = WeatherClimate.pack(64, 0.9f, 0.7f, true, false, false);
         long cold = WeatherClimate.pack(64, 0.9f, 0.0f, true, false, false);
-        try (var fullWeather = new WeatherSimulation(directory, 3, null)) {
+        try (var fullWeather = new WeatherSimulation(directory, 3, null, WeatherSimulation.Mode.TWILIGHT)) {
             fullWeather.capture(0, 0, new WeatherClimate(warm, warm, warm, warm));
             fullWeather.capture(1, 0, new WeatherClimate(cold, cold, cold, cold));
             fullWeather.input(input);

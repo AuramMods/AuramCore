@@ -28,6 +28,32 @@ public class WeatherModelTest {
     }
 
     @Test
+    public void twilightProducesLessHumidityAndSuppressesLightRain() {
+        var overworld = new WeatherModel(42);
+        var twilight = new WeatherModel(42, true);
+        var forest = new WeatherModel.Climate(0.8f, 0.7f, 1, 0.2f, 0);
+        var normal = overworld.sample(-100, 35, 20000, 120, forest);
+        var drier = twilight.sample(-100, 35, 20000, 120, forest);
+        assertEquals(normal.humidity() * 0.85f, drier.humidity(), 0.000001f);
+        assertEquals(normal.pressure(), drier.pressure(), 0);
+
+        var shower = new WeatherModel.Sample(0.8f, 0.5f, 0, 0);
+        assertEquals(0.55f, overworld.precipitation(shower), 0.000001f);
+        assertEquals(Math.pow(0.55, 1.5), twilight.precipitation(shower), 0.000001);
+        assertEquals(0, twilight.precipitation(new WeatherModel.Sample(0.1f, 0, 0, 0)), 0);
+        assertEquals(1, twilight.precipitation(new WeatherModel.Sample(1, 0, 0, 0)), 0);
+    }
+
+    @Test
+    public void twilightWindBandsCoverMoreGroundAtTheSameStrength() {
+        var overworld = new WeatherModel(42);
+        var twilight = new WeatherModel(42, true);
+        assertEquals(overworld.wind(300, -150, 120), twilight.wind(400, -200, 120));
+        assertEquals(overworld.wind(336, -147, 120), twilight.wind(448, -196, 120));
+        assertTrue(!twilight.wind(400, -200, 120).equals(twilight.wind(448, -196, 120)));
+    }
+
+    @Test
     public void shorterPassesRetainChaseRate() {
         double fraction = WeatherModel.alpha(0.15, 250);
         assertEquals(0.15, 1 - Math.pow(1 - fraction, 4), 0.000001);

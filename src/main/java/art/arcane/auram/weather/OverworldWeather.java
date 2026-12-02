@@ -74,7 +74,9 @@ public final class OverworldWeather {
                 var path = DimensionType.getStorageFolder(dimension, root.resolve("auram-weather").resolve("flux"));
                 long seed = level.getSeed() ^ (long) dimension.location().hashCode();
                 var simulation = precipitation
-                        ? new WeatherSimulation(path, seed, voxyClimate(level, root))
+                        ? new WeatherSimulation(path, seed, voxyClimate(level, root),
+                                dimension.equals(WeatherNetwork.TWILIGHT) ? WeatherSimulation.Mode.TWILIGHT
+                                        : WeatherSimulation.Mode.OVERWORLD)
                         : new WeatherSimulation(path, seed, null, WeatherSimulation.Mode.FLUX_ONLY);
                 return new Session(level, simulation, new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
             });

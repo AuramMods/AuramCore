@@ -28,7 +28,7 @@ final class WeatherSimulation implements AutoCloseable {
     private static final long FLUSH_NANOS = TimeUnit.SECONDS.toNanos(10);
     private static final long IDLE_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
     private static final int MAX_CAPTURES_PER_PASS = 4096;
-    enum Mode { OVERWORLD, ATUM, FLUX_ONLY }
+    enum Mode { OVERWORLD, TWILIGHT, ATUM, FLUX_ONLY }
 
     record Input(List<WeatherSweep.Center> players, long dayTime, long gameTime,
                  int radius, int intervalMillis, double chase, boolean enabled,
@@ -84,7 +84,7 @@ final class WeatherSimulation implements AutoCloseable {
         this.atum = mode == Mode.ATUM;
         this.fluxOnly = mode == Mode.FLUX_ONLY;
         regions = new WeatherRegionStore(directory, 144);
-        model = new WeatherModel(seed);
+        model = new WeatherModel(seed, mode == Mode.TWILIGHT);
         worker = new Thread(this::run, "Auram weather " + directory.getFileName());
         worker.start();
     }
@@ -388,7 +388,7 @@ final class WeatherSimulation implements AutoCloseable {
                 region.getFloat(WIND_X, slot, 0), region.getFloat(WIND_Z, slot, 0)).chase(target, alpha);
         WeatherModel.Sample transported = model.transport(value, target, x, z, weatherSeconds, transport, previous);
         value = forced ? transported.retainForcing(value, humidity, pressure, windX, windZ) : transported;
-        float precipitation = atum ? 0f : value.precipitation();
+        float precipitation = atum ? 0f : model.precipitation(value);
         float haboob = atum ? WeatherModel.haboob(value) : 0f;
         if (!atum) region.putFloat(HUMIDITY, slot, value.humidity(), 0);
         region.putFloat(PRESSURE, slot, value.pressure(), 0.5f);

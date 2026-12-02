@@ -7,6 +7,7 @@ final class WeatherModel {
     private final long windSeed;
     private final long gustSeed;
     private final long transportSeed;
+    private final boolean twilight;
 
     record Climate(float downfall, float warm, float wetFraction, float waterFraction, float oceanFraction) {}
     record Wind(float x, float z) {}
@@ -37,6 +38,11 @@ final class WeatherModel {
     }
 
     WeatherModel(long dimensionSeed) {
+        this(dimensionSeed, false);
+    }
+
+    WeatherModel(long dimensionSeed, boolean twilight) {
+        this.twilight = twilight;
         humiditySeed = hash(dimensionSeed ^ 0x208787cd310c139aL);
         pressureSeed = hash(dimensionSeed ^ 0x417469a353a12e06L);
         windSeed = hash(dimensionSeed ^ 0x66a1b1a09b6999aeL);
@@ -82,7 +88,7 @@ final class WeatherModel {
         // Follow the procedural wind's curls, with a small varying crosswind in wet air.
         double x = (chunkX + 0.5) / 15.0 + weatherSeconds / 83.0;
         double z = (chunkZ + 0.5) / 15.0 - weatherSeconds / 109.0;
-        float turn = (noise(transportSeed, x, z) - 0.5f) * (0.34f + 0.48f * center.precipitation());
+        float turn = (noise(transportSeed, x, z) - 0.5f) * (0.34f + 0.48f * precipitation(center));
         float halfReach = pass.reach * 0.5f;
         Sample midway = center;
         if (halfReach * strength > 0.5f) {
@@ -151,6 +157,7 @@ final class WeatherModel {
         float humidity = mix(lower, upper, unit(dailyHumidity + humidityNoise * fluctuation + frontMoisture));
         float oceanMoisture = mix(0.18f, 0.25f, unit((climate.warm - 0.45f) / 0.40f));
         humidity = unit(humidity + 0.055f * climate.waterFraction + oceanMoisture * climate.oceanFraction);
+        if (twilight) humidity *= 0.85f;
 
         Wind wind = wind(x, z, weatherSeconds);
         return new Sample(humidity, pressure, wind.x(), wind.z());
@@ -186,8 +193,10 @@ final class WeatherModel {
 
     Wind wind(double x, double z, double weatherSeconds) {
         double windTime = weatherSeconds * 3;
-        double wx = x / 48 + windTime / 680;
-        double wz = z / 48 - windTime / 1050;
+        // Widen Twilight's wind bands and gusts without weakening them or changing their timing.
+        double windWavelength = twilight ? 48.0 / 0.75 : 48.0;
+        double wx = x / windWavelength + windTime / 680;
+        double wz = z / windWavelength - windTime / 1050;
         float curlX = (ridge(wx, wz + 0.035) - ridge(wx, wz - 0.035)) * 4.7f;
         float curlZ = (ridge(wx - 0.035, wz) - ridge(wx + 0.035, wz)) * 4.7f;
         float gustBand = noise(gustSeed, wx * 3.2, wz * 3.2);
@@ -206,6 +215,11 @@ final class WeatherModel {
         double warpedZ = z + 1.1 * (noise(windSeed ^ 0x34df2fb4L, x * 0.78, z * 0.78) - 0.5);
         double phase = noise(windSeed ^ 0x234a532cL, warpedX, warpedZ) * (Math.PI * 3.75);
         return (float) (Math.cos(phase) * 0.5 + 0.5);
+    }
+
+    float precipitation(Sample sample) {
+        float intensity = sample.precipitation();
+        return twilight ? intensity * (float) Math.sqrt(intensity) : intensity;
     }
 
     static float precipitation(float humidity, float pressure) {
