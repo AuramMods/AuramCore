@@ -30,6 +30,6 @@ public final class AuramXpCurve implements NewtonCurve {
     }
 
     private static double cost(int level) {
-        return 500.0 + Math.pow(level - 1.0, 2.25);
+        return 775.0 + Math.pow(level - 1.0, 2.25);
     }
 }
