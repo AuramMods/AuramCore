@@ -60,7 +60,7 @@ public final class AristocratProgress {
         if (!(event.getEntity() instanceof ServerPlayer player) || !eligible(player) || has(player, "ManorSupplies")) return;
         var level = player.serverLevel();
         if (!(level.getBlockEntity(event.getPos()) instanceof BaseContainerBlockEntity)) return;
-        var manor = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(ManorSpawn.MANOR);
+        var manor = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(StructureSpawn.MANOR.key);
         if (manor != null && level.structureManager().getStructureWithPieceAt(event.getPos(), manor).isValid()) {
             prove(player, "ManorSupplies");
         }

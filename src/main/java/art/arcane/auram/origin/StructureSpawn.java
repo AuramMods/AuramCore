@@ -20,19 +20,35 @@ import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStruct
 
 import java.util.Iterator;
 
-final class ManorSpawn {
-    static final ResourceKey<Structure> MANOR = ResourceKey.create(Registries.STRUCTURE,
-            ResourceLocation.fromNamespaceAndPath("trek", "overworld/rare/wooden_manor"));
+enum StructureSpawn {
+    MANOR("wooden_manor", 8, 12, OriginStart.SPAWN_RADIUS),
+    CASTLE("villager_castle", 5, 31, 2);
+
     private static final int SEARCH_REGIONS = 32;
+    final ResourceKey<Structure> key;
+    private final int floorOffset;
+    private final int searchRadius;
+    private final int landingChunkRadius;
 
-    private ManorSpawn() {}
-
-    static boolean available(ServerLevel level) {
-        return level != null && level.registryAccess().registryOrThrow(Registries.STRUCTURE).containsKey(MANOR.location());
+    StructureSpawn(String path, int floorOffset, int searchRadius, int landingChunkRadius) {
+        key = ResourceKey.create(Registries.STRUCTURE,
+                ResourceLocation.fromNamespaceAndPath("trek", "overworld/rare/" + path));
+        this.floorOffset = floorOffset;
+        this.searchRadius = searchRadius;
+        this.landingChunkRadius = landingChunkRadius;
     }
 
-    static Search search(ServerLevel level) {
-        var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolder(MANOR).orElse(null);
+    static StructureSpawn forOrigin(ResourceLocation id) {
+        if (OriginApi.ARISTOCRAT.equals(id)) return MANOR;
+        return OriginApi.KITCHEN_SINK.equals(id) ? CASTLE : null;
+    }
+
+    boolean available(ServerLevel level) {
+        return level != null && level.registryAccess().registryOrThrow(Registries.STRUCTURE).containsKey(key.location());
+    }
+
+    OriginStart.SpawnSearch search(ServerLevel level) {
+        var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolder(key).orElse(null);
         if (structure == null) return null;
         var state = level.getChunkSource().getGeneratorState();
         for (var placement : state.getPlacementsForStructure(structure)) {
@@ -41,12 +57,12 @@ final class ManorSpawn {
         return null;
     }
 
-    static final class Search implements OriginStart.SpawnSearch {
+    private final class Search implements OriginStart.SpawnSearch {
         private final Holder<Structure> structure;
         private final ChunkGeneratorStructureState state;
         private final RandomSpreadStructurePlacement placement;
         private final Iterator<BlockPos.MutableBlockPos> regions;
-        private BoundingBox manor;
+        private BoundingBox piece;
 
         Search(ServerLevel level, Holder<Structure> structure, ChunkGeneratorStructureState state,
                RandomSpreadStructurePlacement placement) {
@@ -60,7 +76,7 @@ final class ManorSpawn {
 
         @Override
         public BlockPos nextCandidate(ServerLevel level) {
-            if (manor != null) return manor.getCenter();
+            if (piece != null) return piece.getCenter();
             long deadline = System.nanoTime() + 2_000_000;
             for (int i = 0; i < 8 && regions.hasNext(); i++) {
                 var region = regions.next();
@@ -78,40 +94,46 @@ final class ManorSpawn {
 
         @Override
         public boolean exhausted() {
-            return manor == null && !regions.hasNext();
+            return piece == null && !regions.hasNext();
+        }
+
+        @Override
+        public int chunkRadius() {
+            return piece == null ? OriginStart.SPAWN_RADIUS : landingChunkRadius;
         }
 
         @Override
         public BlockPos landing(ServerLevel level, BlockPos candidate) {
-            if (manor != null) {
-                var bounds = manor;
-                manor = null;
+            if (piece != null) {
+                var bounds = piece;
+                piece = null;
                 var inside = indoors(level, bounds);
-                return inside == null ? outdoors(level, bounds, candidate) : inside;
+                return inside == null && StructureSpawn.this == MANOR ? outdoors(level, bounds, candidate) : inside;
             }
             var pos = new ChunkPos(candidate);
             var chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
             var start = chunk == null ? null : chunk.getStartForStructure(structure.value());
             // The structure set is shared. A candidate chunk can contain a different Trek structure.
-            if (start != null && start.isValid()) manor = start.getPieces().get(0).getBoundingBox();
+            if (start != null && start.isValid()) piece = start.getPieces().get(0).getBoundingBox();
             return null;
         }
     }
 
-    static BlockPos indoors(ServerLevel level, BoundingBox bounds) {
+    private BlockPos indoors(ServerLevel level, BoundingBox bounds) {
         var center = bounds.getCenter();
         int first = Math.max(bounds.minY() + 1, level.getMinBuildHeight() + 1);
         int last = Math.min(bounds.maxY() - 2, level.getMaxBuildHeight() - 3);
         if (first > last) return null;
-        // Trek's main hall is eight blocks above the bottom of the template.
-        int preferred = Mth.clamp(bounds.minY() + 8, first, last);
+        int preferred = Mth.clamp(bounds.minY() + floorOffset, first, last);
         for (int y : Mth.outFromOrigin(preferred, first, last, 1).toArray()) {
-            for (var column : BlockPos.spiralAround(center, 12, Direction.EAST, Direction.SOUTH)) {
+            for (var column : BlockPos.spiralAround(center, searchRadius, Direction.EAST, Direction.SOUTH)) {
                 var pos = column.atY(y);
                 if (!bounds.isInside(pos) || !level.getWorldBorder().isWithinBounds(pos) || !OriginHome.safeGround(level, pos)) continue;
                 var floor = level.getBlockState(pos.below());
                 boolean builtFloor = floor.is(BlockTags.PLANKS) || floor.is(BlockTags.WOODEN_SLABS)
-                        || floor.is(Blocks.STONE_BRICKS) || floor.is(Blocks.POLISHED_ANDESITE);
+                        || floor.is(Blocks.STONE_BRICKS) || floor.is(Blocks.POLISHED_ANDESITE)
+                        || this == CASTLE && (floor.is(Blocks.MOSSY_STONE_BRICKS) || floor.is(Blocks.CRACKED_STONE_BRICKS)
+                        || floor.is(Blocks.COBBLESTONE) || floor.is(Blocks.POLISHED_BLACKSTONE_BRICKS));
                 if (!builtFloor || !hasRoof(level, bounds, pos)) continue;
                 int exits = 0;
                 for (var direction : Direction.Plane.HORIZONTAL) {

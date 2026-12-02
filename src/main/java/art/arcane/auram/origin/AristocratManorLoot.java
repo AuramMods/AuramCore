@@ -47,7 +47,7 @@ public final class AristocratManorLoot extends LootModifier {
         var block = level.getBlockState(position);
         // Each half has a table, but the player opens the two halves as one chest.
         if (!(block.getBlock() instanceof ChestBlock) || block.getValue(ChestBlock.TYPE) == ChestType.RIGHT
-                || !level.structureManager().getStructureWithPieceAt(position, ManorSpawn.MANOR).isValid()) return loot;
+                || !level.structureManager().getStructureWithPieceAt(position, StructureSpawn.MANOR.key).isValid()) return loot;
 
         var random = context.getRandom();
         if (random.nextFloat() < 0.15F) loot.add(new ItemStack(Items.OBSIDIAN, random.nextIntBetweenInclusive(16, 32)));

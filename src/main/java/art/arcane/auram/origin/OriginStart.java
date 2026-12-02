@@ -66,17 +66,17 @@ public final class OriginStart {
         BlockPos nextCandidate(ServerLevel level);
         boolean exhausted();
         BlockPos landing(ServerLevel level, BlockPos candidate);
+
+        default int chunkRadius() {
+            return SPAWN_RADIUS;
+        }
     }
 
     private record Departure(OriginDefinition origin, ServerLevel level, BlockPos spawn, ChunkPos chunk,
-                             int deadline, SpawnSearch search, Reveal reveal, boolean prepared) {
+                             int chunkRadius, int deadline, SpawnSearch search, Reveal reveal, boolean prepared) {
         Departure at(BlockPos candidate) {
             return new Departure(origin, level, candidate, candidate == null ? null : new ChunkPos(candidate),
-                    deadline, search, reveal, prepared);
-        }
-
-        int chunkRadius() {
-            return stagingRadius(origin.id());
+                    search.chunkRadius(), deadline, search, reveal, prepared);
         }
     }
 
@@ -249,7 +249,8 @@ public final class OriginStart {
 
     static boolean available(MinecraftServer server, ResourceLocation id) {
         if (OriginApi.DUNE.equals(id)) return DuneAirship.available(server);
-        if (OriginApi.ARISTOCRAT.equals(id)) return ManorSpawn.available(server.overworld());
+        var structure = StructureSpawn.forOrigin(id);
+        if (structure != null) return structure.available(server.overworld());
         var terrain = OriginSpawn.forOrigin(id);
         if (terrain != null) return terrain.available(server);
         return true;
@@ -336,24 +337,24 @@ public final class OriginStart {
             return;
         }
         if (prepared != null) {
-            var departure = new Departure(origin, level, prepared, new ChunkPos(prepared),
+            var departure = new Departure(origin, level, prepared, new ChunkPos(prepared), stagingRadius(id),
                     player.server.getTickCount() + SPAWN_TIMEOUT_TICKS, null, reveal, true);
             ticket(player, departure);
             OriginNetwork.sync(player, OriginNetwork.Status.PREPARING);
             return;
         }
         var search = spawnSearch(id, level);
-        if (search == null && OriginApi.ARISTOCRAT.equals(id)) {
+        if (search == null && StructureSpawn.forOrigin(id) != null) {
             OriginNetwork.sync(player, OriginNetwork.Status.TRY_AGAIN);
             return;
         }
         if (search != null) {
-            var departure = new Departure(origin, level, null, null,
+            var departure = new Departure(origin, level, null, null, search.chunkRadius(),
                     player.server.getTickCount() + TERRAIN_SEARCH_TIMEOUT_TICKS, search, reveal, false);
             DEPARTURES.put(player, departure);
         } else {
             BlockPos spawn = stagingPosition(id, level);
-            var departure = new Departure(origin, level, spawn, new ChunkPos(spawn),
+            var departure = new Departure(origin, level, spawn, new ChunkPos(spawn), stagingRadius(id),
                     player.server.getTickCount() + SPAWN_TIMEOUT_TICKS, null, reveal, false);
             ticket(player, departure);
         }
@@ -367,7 +368,8 @@ public final class OriginStart {
     }
 
     static SpawnSearch spawnSearch(ResourceLocation id, ServerLevel level) {
-        if (OriginApi.ARISTOCRAT.equals(id)) return ManorSpawn.search(level);
+        var structure = StructureSpawn.forOrigin(id);
+        if (structure != null) return structure.search(level);
         var terrain = OriginSpawn.forOrigin(id);
         return terrain == null ? null : terrain.new Search(level);
     }

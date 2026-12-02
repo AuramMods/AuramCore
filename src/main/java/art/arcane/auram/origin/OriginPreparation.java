@@ -24,6 +24,7 @@ import java.util.Map;
 public final class OriginPreparation extends SavedData {
     private static final int RADIUS = 5;
     private static final int TIMEOUT_TICKS = 6000;
+    private static final String CASTLE_LANDING = "KitchenSinkCastle";
     private static final TicketType<ResourceLocation> TICKET = TicketType.create("auram_origin_preparation", ResourceLocation::compareTo);
     private static final Map<MinecraftServer, OriginPreparation> WORLDS = new HashMap<>();
     private static final org.slf4j.Logger LOGGER = LogUtils.getLogger();
@@ -92,8 +93,8 @@ public final class OriginPreparation extends SavedData {
                 return;
             }
             var search = OriginStart.spawnSearch(id, level);
-            if (search == null && OriginApi.ARISTOCRAT.equals(id)) {
-                LOGGER.warn("Could not prepare origin {} because the manor has no structure placement", id);
+            if (search == null && StructureSpawn.forOrigin(id) != null) {
+                LOGGER.warn("Could not prepare origin {} because its structure has no placement", id);
                 return;
             }
             active = new Job(id, level, search, server.getTickCount() + TIMEOUT_TICKS);
@@ -105,7 +106,7 @@ public final class OriginPreparation extends SavedData {
             finish(null);
         } else if (job.candidate == null) {
             var candidate = job.search.nextCandidate(job.level);
-            if (candidate != null) job.stage(candidate, OriginStart.stagingRadius(job.id));
+            if (candidate != null) job.stage(candidate, job.search.chunkRadius());
             else if (job.search.exhausted()) finish(null);
         } else if (OriginStart.chunksReady(job.level, job.chunk, job.radius)) {
             if (job.radius == RADIUS) {
@@ -136,7 +137,9 @@ public final class OriginPreparation extends SavedData {
     private static OriginPreparation load(CompoundTag tag) {
         var preparation = new OriginPreparation();
         for (var key : tag.getAllKeys()) {
-            var id = ResourceLocation.tryParse(key);
+            // A legacy Kitchen Sink entry points to the old Overworld spawn.
+            if (key.equals(OriginApi.KITCHEN_SINK.toString())) continue;
+            var id = CASTLE_LANDING.equals(key) ? OriginApi.KITCHEN_SINK : ResourceLocation.tryParse(key);
             if (id != null && tag.contains(key, net.minecraft.nbt.Tag.TAG_LONG)) {
                 preparation.ready.put(id, BlockPos.of(tag.getLong(key)));
             }
@@ -146,7 +149,8 @@ public final class OriginPreparation extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag) {
-        ready.forEach((id, landing) -> tag.putLong(id.toString(), landing.asLong()));
+        ready.forEach((id, landing) -> tag.putLong(
+                OriginApi.KITCHEN_SINK.equals(id) ? CASTLE_LANDING : id.toString(), landing.asLong()));
         return tag;
     }
 

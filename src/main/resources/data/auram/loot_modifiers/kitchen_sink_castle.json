@@ -1,0 +1,13 @@
+{
+  "type": "auram:kitchen_sink_castle",
+  "conditions": [
+    {
+      "condition": "forge:loot_table_id",
+      "loot_table_id": "trek:overworld/rare/villager_castle/default_loot"
+    },
+    {
+      "condition": "minecraft:random_chance",
+      "chance": 0.2
+    }
+  ]
+}
