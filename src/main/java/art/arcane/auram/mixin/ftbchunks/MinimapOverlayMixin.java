@@ -16,17 +16,27 @@ import dev.ftb.mods.ftbchunks.client.FTBChunksClient;
 import dev.ftb.mods.ftbchunks.client.FTBChunksClientConfig;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL14;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Slice;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = FTBChunksClient.class, remap = false)
 abstract class MinimapOverlayMixin {
     @Unique
     private static final ResourceLocation AURAM$PLAYER_DOT =
             new ResourceLocation(Auram.MODID, "textures/gui/minimap_player_dot.png");
+
+    @Inject(method = "generateTextureId", at = @At("RETURN"))
+    private void auram$clampMapTextureEdges(int width, int height, CallbackInfoReturnable<Integer> result) {
+        // TextureUtil.prepareImage leaves the new map texture bound. Limit linear sampling to its own edges.
+        RenderSystem.texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        RenderSystem.texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+    }
 
     @WrapOperation(method = "renderHud", slice = @Slice(
             from = @At(value = "FIELD", target = "Ldev/ftb/mods/ftbchunks/client/FTBChunksClient;CIRCLE_MASK:Lnet/minecraft/resources/ResourceLocation;"),

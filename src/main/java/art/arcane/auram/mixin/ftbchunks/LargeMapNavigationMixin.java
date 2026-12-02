@@ -84,9 +84,9 @@ abstract class LargeMapNavigationMixin extends BaseScreen {
         if (size > 0) cir.setReturnValue(size);
     }
 
-    @WrapMethod(method = "drawBackground")
-    private void auram$animateMapGrid(GuiGraphics graphics, Theme theme, int x, int y, int width, int height,
-                                      Operation<Void> original) {
+    @Inject(method = "drawBackground", at = @At("HEAD"))
+    private void auram$animateMap(GuiGraphics graphics, Theme theme, int x, int y, int width, int height,
+                                  CallbackInfo ci) {
         long now = System.nanoTime();
         var surface = auram$mapSurface();
         surface.auram$advanceZoom(now);
@@ -95,19 +95,14 @@ abstract class LargeMapNavigationMixin extends BaseScreen {
         if (offset.x() != 0 || offset.y() != 0) {
             auram$pan(offset.x() / scale, offset.y() / scale);
         }
-        if (scale == 1) {
-            original.call(graphics, theme, x, y, width, height);
-            return;
-        }
-        var pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(x * (1 - scale), y * (1 - scale), 0);
-        pose.scale(scale, scale, 1);
-        try {
-            original.call(graphics, theme, x, y, width, height);
-        } finally {
-            pose.popPose();
-        }
+    }
+
+    @Inject(method = "drawBackground", at = @At(value = "INVOKE",
+            target = "Ldev/ftb/mods/ftbchunks/client/gui/LargeMapScreen;getRegionTileSize()I"), cancellable = true)
+    private void auram$hideRegionGrid(GuiGraphics graphics, Theme theme, int x, int y, int width, int height,
+                                      CallbackInfo ci) {
+        // The rest of FTB's background draw only paints the region grid.
+        ci.cancel();
     }
 
     @WrapMethod(method = "mousePressed")
@@ -161,6 +156,13 @@ abstract class LargeMapNavigationMixin extends BaseScreen {
             target = "Ldev/ftb/mods/ftbchunks/client/gui/LargeMapScreen;movedToPlayer:Z", opcode = Opcodes.PUTFIELD))
     private void auram$recenterWithoutMomentum(Key key, CallbackInfoReturnable<Boolean> result) {
         auram$stopPanning();
+    }
+
+    @Inject(method = "keyPressed", at = @At(value = "FIELD", target =
+            "Ldev/ftb/mods/ftbchunks/client/FTBChunksClientConfig;CHUNK_GRID:Ldev/ftb/mods/ftblibrary/snbt/config/BooleanValue;"),
+            cancellable = true)
+    private void auram$consumeChunkGridShortcut(Key key, CallbackInfoReturnable<Boolean> result) {
+        result.setReturnValue(true);
     }
 
     @Inject(method = "onInit", at = @At("HEAD"))
