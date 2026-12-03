@@ -136,14 +136,16 @@ Design changes from the plan:
   patched.
 
 ### F. Discovery and Insight
-Prefer moving AuramCore's client focus, entity bars and local readout into AuramAdapt Insight natively.
+AuramCore sets `AdaptClientApi.insightFocusTiming(new InsightFocusTiming(65, 155))`. Without this override,
+Adapt uses 140 ms in both directions. The preference panel now reads the minimum ranks already carried on
+each toggle choice and hides controls with no reachable choice. No new preference property or wire field is needed.
 
 | Mixin | AuramAdapt | Status |
 |---|---|---|
-| `adapt/InsightHudMixin` | Native client focus and bars, or `AdaptClientApi.insight()` targeting provider | ☐ |
-| `adapt/InsightFocusMixin` | Focus timing settings | ☐ |
-| `adapt/DiscoveryInsightMixin` | Client-focus targeting with line-of-sight check, rank thresholds in config, `extendPreferences`, description via lang | ☐ |
-| `adapt/AdaptOverlayControlsMixin` | `PlayerPreference.requiresLevel(n)` | ☐ |
+| `adapt/InsightHudMixin` | See Kept | Kept |
+| `adapt/InsightFocusMixin` | `AdaptClientApi.insightFocusTiming(InsightFocusTiming)` | ☑ |
+| `adapt/DiscoveryInsightMixin` | See Kept | Kept |
+| `adapt/AdaptOverlayControlsMixin` | Use existing minimum levels for binary choices | ☑ |
 
 ### G. Knowledge on the HUD and held notifications
 AuramAdapt posts `KnowledgeGrantedEvent` after a positive grant is credited. AuramCore keeps its existing Forge
@@ -211,6 +213,8 @@ Mixins that still exist after the migration, with the reason each can't be an AP
 
 | Mixin | Target | Reason |
 |---|---|---|
+| `adapt/InsightHudMixin` | `InsightHud` | Uses Minecraft's picked entity, draws Auram's world-space entity bars, and swaps in a local readout when the Auram focus channel is negotiated. A target callback alone cannot replace the render and state changes. |
+| `adapt/DiscoveryInsightMixin` | `DiscoveryInsight` | Pairs with the Auram focus channel to resolve a Forge entity, check server line of sight before XP credit, and redact target details by rank. Replacing it needs a coordinated targeting and trust model for both sides, not a server hook that exposes native entity handles. |
 | `darkmodeeverywhere/AdaptOverviewContrastMixin` | Dark Mode Everywhere | Targets another mod; reads `AdaptClientApi.rendering()` |
 | `menu/AdaptBookScissorMixin` | vanilla `GuiGraphics` | Remove if AuramAdapt's scissor applies the current transform |
 
@@ -232,3 +236,5 @@ Record each landed step here: date, AuramAdapt commit, AuramCore commit, what wa
   Needs `applyLanguageUpdatesLive = false` to preserve the pack's language update behaviour.
 - 2026-12-03 · Group G (AuramAdapt 5939cea6a) · The Forge and AuramCore builds, hook check, and targeted
   `PlayerProfileTest` passed. Removed four mixins; retained the tracker tint separately for Group H.
+- 2026-12-03 · Group F (AuramAdapt 5e1615a71) · The Forge and AuramCore builds and tests passed,
+  including the hook check. Removed two mixins and kept the paired Insight focus channel patches.

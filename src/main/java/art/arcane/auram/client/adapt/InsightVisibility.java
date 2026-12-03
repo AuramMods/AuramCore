@@ -6,14 +6,12 @@ import art.arcane.adapt.client.view.CatalogIndex;
 import art.arcane.adapt.client.view.CatalogView;
 import art.arcane.adapt.client.view.PlayerView;
 import art.arcane.adapt.client.view.PreferenceOwner;
-import art.arcane.adapt.client.view.PreferenceView;
 import art.arcane.auram.compat.adapt.InsightRanks;
 import art.arcane.auram.compat.adapt.OverlayPreference;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.fml.ModList;
 
 import java.util.EnumSet;
-import java.util.List;
 import java.util.Set;
 
 public final class InsightVisibility {
@@ -75,17 +73,6 @@ public final class InsightVisibility {
     public static boolean fullDetails() {
         rank();
         return lastFullDetails;
-    }
-
-    public static List<PreferenceView> visibleOverlayControls(String adaptationId, int rank,
-                                                              List<PreferenceView> preferences) {
-        var controls = OverlayPreference.values();
-        return preferences.stream().filter(preference -> {
-            for (var control : controls) {
-                if (control.matches(adaptationId, preference.id())) return rank >= control.requiredRank;
-            }
-            return true;
-        }).toList();
     }
 
     static Set<OverlayPreference> disabledOverlays(PlayerView player) {

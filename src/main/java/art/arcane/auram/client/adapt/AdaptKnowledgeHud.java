@@ -1,6 +1,7 @@
 package art.arcane.auram.client.adapt;
 
 import art.arcane.adapt.api.client.AdaptClientApi;
+import art.arcane.adapt.api.client.InsightFocusTiming;
 import art.arcane.auram.Auram;
 import art.arcane.auram.client.menu.AuramMenu;
 import art.arcane.auram.compat.adapt.AdaptKnowledgeNetwork;
@@ -18,6 +19,7 @@ public final class AdaptKnowledgeHud {
     public static void setup(FMLClientSetupEvent event) {
         if (ModList.get().isLoaded("adapt")) {
             event.enqueueWork(() -> {
+                AdaptClientApi.insightFocusTiming(new InsightFocusTiming(65, 155));
                 var hud = AdaptClientApi.hud();
                 hud.holdNotificationsWhile(AuramMenu::holdsXpNotifications);
                 AdaptKnowledgeNetwork.setReceiver(gain -> hud.showKnowledge(gain.skill(), gain.amount(), gain.level(), gain.progress()));

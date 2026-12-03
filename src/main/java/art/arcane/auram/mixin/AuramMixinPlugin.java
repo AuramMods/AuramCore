@@ -46,8 +46,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             "art.arcane.auram.mixin.adapt.AdaptTooltipPaletteMixin",
             "art.arcane.auram.mixin.adapt.AdaptTomeMixin",
             "art.arcane.auram.mixin.adapt.AdaptUiRampMixin",
-            "art.arcane.auram.mixin.adapt.AdaptUiThemeMixin",
-            "art.arcane.auram.mixin.adapt.InsightFocusMixin");
+            "art.arcane.auram.mixin.adapt.AdaptUiThemeMixin");
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
@@ -353,9 +352,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "me.adda.enhanced_falling_trees.trees.DefaultTree";
             case "art.arcane.auram.mixin.adapt.DiscoveryInsightMixin" ->
                     "art.arcane.adapt.content.adaptation.discovery.DiscoveryInsight";
-            case "art.arcane.auram.mixin.adapt.InsightFocusMixin" -> "art.arcane.adapt.client.insight.InsightFocus";
             case "art.arcane.auram.mixin.adapt.InsightHudMixin" -> "art.arcane.adapt.client.insight.InsightHud";
-            case "art.arcane.auram.mixin.adapt.AdaptOverlayControlsMixin" -> "art.arcane.adapt.client.screen.AdaptationScreen";
             case "art.arcane.auram.mixin.jade.AristocratToolHintMixin" -> "snownee.jade.impl.BlockAccessorClientHandler";
             case "art.arcane.auram.mixin.jade.JadeOverlayMixin" -> "snownee.jade.overlay.OverlayRenderer";
             case "art.arcane.auram.mixin.insight.JadeEntityTooltipMixin" -> "snownee.jade.impl.EntityAccessorClientHandler";

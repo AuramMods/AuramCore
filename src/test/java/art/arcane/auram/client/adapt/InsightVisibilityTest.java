@@ -10,7 +10,6 @@ import art.arcane.adapt.client.view.PlayerView;
 import art.arcane.adapt.client.view.PreferenceKey;
 import art.arcane.adapt.client.view.PreferenceOwner;
 import art.arcane.adapt.client.view.PreferenceValue;
-import art.arcane.adapt.client.view.PreferenceView;
 import art.arcane.adapt.client.view.SkillView;
 import art.arcane.auram.compat.adapt.InsightRanks;
 import art.arcane.auram.compat.adapt.OverlayPreference;
@@ -55,25 +54,6 @@ public class InsightVisibilityTest {
         assertTrue(InsightVisibility.permits(true, 0, InsightRanks.JADE));
         assertTrue(InsightVisibility.permits(true, 0, InsightRanks.DETAILS));
         assertTrue(InsightVisibility.permits(true, 0, InsightRanks.WEATHER_RADAR));
-    }
-
-    @Test
-    public void showsTheOverlaySwitchesAtTheirUnlockRanks() {
-        var enabled = new PreferenceView("enabled", "", "ON", List.of(), true);
-        var jade = new PreferenceView(OverlayPreference.JADE.id, "", "ON", List.of(), true);
-        var weather = new PreferenceView(OverlayPreference.WEATHER_RADAR.id, "", "ON", List.of(), true);
-        var flux = new PreferenceView(OverlayPreference.FLUX_RADAR.id, "", "ON", List.of(), true);
-        var insightControls = List.of(enabled, jade, weather);
-        assertEquals(List.of(enabled), InsightVisibility.visibleOverlayControls(InsightRanks.INSIGHT, 0, insightControls));
-        assertEquals(List.of(enabled, jade), InsightVisibility.visibleOverlayControls(InsightRanks.INSIGHT, 1, insightControls));
-        assertEquals(List.of(enabled, jade), InsightVisibility.visibleOverlayControls(InsightRanks.INSIGHT, 4, insightControls));
-        assertEquals(insightControls, InsightVisibility.visibleOverlayControls(InsightRanks.INSIGHT, 5, insightControls));
-
-        var fluxControls = List.of(enabled, flux);
-        String sense = OverlayPreference.FLUX_RADAR.adaptationId;
-        assertEquals(List.of(enabled), InsightVisibility.visibleOverlayControls(sense, 1, fluxControls));
-        assertEquals(fluxControls, InsightVisibility.visibleOverlayControls(sense, 2, fluxControls));
-        assertEquals(fluxControls, InsightVisibility.visibleOverlayControls("auram:other", 0, fluxControls));
     }
 
     @Test
