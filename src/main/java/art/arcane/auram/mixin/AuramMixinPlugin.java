@@ -31,7 +31,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             "art.arcane.auram.mixin.adapt.AdaptHudColorsMixin",
             "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin",
             "art.arcane.auram.mixin.adapt.AdaptHudRendererMixin",
-            "art.arcane.auram.mixin.adapt.AdaptLanguageHotloadMixin",
             "art.arcane.auram.mixin.adapt.AdaptLevelTextMixin",
             "art.arcane.auram.mixin.adapt.AdaptOverviewKitMixin",
             "art.arcane.auram.mixin.adapt.AdaptOverviewPopoverMixin",
@@ -342,8 +341,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.create.WindmillWeatherMixin" ->
                     "com.simibubi.create.content.contraptions.bearing.WindmillBearingBlockEntity";
             case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
-            case "art.arcane.auram.mixin.questadapt.AdaptPowerCapacityMixin" ->
-                    "dev.ftb.mods.ftbquests.quest.TeamData";
             case "art.arcane.auram.mixin.questadapt.QuestRewardClaimMixin" ->
                     "dev.ftb.mods.ftbquests.quest.TeamData";
             case "art.arcane.auram.mixin.questadapt.QuestRewardOwnershipMixin" ->
@@ -354,14 +351,11 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "art.arcane.adapt.content.skill.SkillAxes";
             case "art.arcane.auram.mixin.felling.BrimwoodTreeMixin" ->
                     "me.adda.enhanced_falling_trees.trees.DefaultTree";
-            case "art.arcane.auram.mixin.felling.AdaptBlockSnapshotMixin", "art.arcane.auram.mixin.felling.AdaptAxesCuttingToolMixin" ->
-                    "me.adda.enhanced_falling_trees.event.EventHandler";
             case "art.arcane.auram.mixin.adapt.DiscoveryInsightMixin" ->
                     "art.arcane.adapt.content.adaptation.discovery.DiscoveryInsight";
             case "art.arcane.auram.mixin.adapt.InsightFocusMixin" -> "art.arcane.adapt.client.insight.InsightFocus";
             case "art.arcane.auram.mixin.adapt.InsightHudMixin" -> "art.arcane.adapt.client.insight.InsightHud";
             case "art.arcane.auram.mixin.adapt.AdaptOverlayControlsMixin" -> "art.arcane.adapt.client.screen.AdaptationScreen";
-            case "art.arcane.auram.mixin.adapt.AdaptLanguageHotloadMixin" -> "art.arcane.adapt.localization.AdaptLanguage";
             case "art.arcane.auram.mixin.jade.AristocratToolHintMixin" -> "snownee.jade.impl.BlockAccessorClientHandler";
             case "art.arcane.auram.mixin.jade.JadeOverlayMixin" -> "snownee.jade.overlay.OverlayRenderer";
             case "art.arcane.auram.mixin.insight.JadeEntityTooltipMixin" -> "snownee.jade.impl.EntityAccessorClientHandler";

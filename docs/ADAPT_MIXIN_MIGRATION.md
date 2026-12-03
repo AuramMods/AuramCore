@@ -117,10 +117,23 @@ module can't resolve `HiddenOre:master-SNAPSHOT`. That problem predates this cha
 
 | Mixin | AuramAdapt | Status |
 |---|---|---|
-| `questadapt/AdaptPowerCapacityMixin` | `registerPowerModifier((PlayerProfile, int) -> int)` | ☐ |
-| `adapt/AdaptLanguageHotloadMixin` | `languages.applyUpstream`, `languages.reloadOnInstall`, `reloadLanguages()` | ☐ |
-| `felling/AdaptAxesCuttingToolMixin` | `BlockBreakEvent.tool()` | ☐ |
-| `felling/AdaptBlockSnapshotMixin` | `Integrations.reportFelledBlock(player, block, priorState, tool)` | ☐ |
+| `questadapt/AdaptPowerCapacityMixin` | `AdaptPolicies.powerBonus(PlayerSection<T>, ToIntFunction<T>)`, added in `PlayerData.getMaxPower` | ☑ |
+| `adapt/AdaptLanguageHotloadMixin` | `applyLanguageUpdatesLive` setting (default true) | ☑ |
+| `felling/AdaptAxesCuttingToolMixin` | `BlockBreakEvent(..., ItemRef tool)` and `tool()`; `SkillAxes` checks `e.tool()` | ☑ |
+| `felling/AdaptBlockSnapshotMixin` | `ModRefs.brokenBlock(level, pos, priorState)`, a `ModBlockRef` that reports the state it broke from | ☑ |
+
+Design changes from the plan:
+
+- The power bonus reads from the addon's own player section, because Auram's quest power is stored there.
+  This needs no `PlayerProfile` for offline data. `AdaptQuestProgress` replaces its registration whenever
+  the content registers again.
+- Language: one setting instead of two. With `applyLanguageUpdatesLive = false`, downloaded updates and
+  newly installed locales are still written to `languages/`, and they apply on `/adapt reload` or a restart.
+  **Pack config change:** `config/adapt/adapt.toml` needs `applyLanguageUpdatesLive = false` to keep Auram's
+  old behaviour.
+- Felling: Auram still builds the felled-block event itself, because only AuramCore knows about the other
+  mod's tree feller. Adapt now supplies the tool and the pre-break block state, so no Adapt internals are
+  patched.
 
 ### F. Discovery and Insight
 Prefer moving AuramCore's client focus, entity bars and local readout into AuramAdapt Insight natively.
@@ -210,3 +223,6 @@ Record each landed step here: date, AuramAdapt commit, AuramCore commit, what wa
 - 2026-12-03 · Group C (AuramAdapt 922c1bb24) · AuramAdapt api and core tests (new `XpCurvesTest`,
   `AddonXpCurveTest`) and the Forge build pass, as do AuramCore's build and tests (new `AuramXpCurveTest`).
   Removed 4 mixins and `AdaptXpProgress`. Needs `addonXpCurve = "auram"` in the pack's `adapt.toml`.
+- 2026-12-03 · Group E (AuramAdapt 8de7aaade) · The Forge build and AuramCore build and tests passed,
+  including `packAdaptHookTest`. Removed 4 mixins for quest power, language reload, and felling.
+  Needs `applyLanguageUpdatesLive = false` to preserve the pack's language update behaviour.
