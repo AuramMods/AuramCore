@@ -51,6 +51,15 @@ java tools/WorldgenWindowProfile.java /path/to/profile.jfr \
 
 An instrument check on this M4 Max used the original 50-request cap and a 60-second command-based warmup. AuramCore 1.0.288 generated 1,026 FULL chunks in 300.041 seconds (3.420 chunks/s) at 99.03% occupancy. The first FULL chunk arrived after warmup, so this run is not a steady-state baseline.
 
+The unchanged full server export and AuramCore 1.0.288 gave the following two steady controls on the M4 Max with 16 available processors, 192 pending requests, and no parity-only ordering flags:
+
+| Run | FULL chunks | Window (s) | FULL chunks/s | Overworld mailbox occupied |
+| --- | ---: | ---: | ---: | ---: |
+| Control 1 | 2,399 | 300.048 | 7.995 | 98.62% |
+| Control 2 | 2,467 | 300.047 | 8.222 | 98.03% |
+
+The controls differ by 0.227 FULL chunks/s. The first control's 26,594 worker JFR samples included density mapping (27.63%), Puffish biome dithering (4.82%), vertical layer scans (3.69%), Dreamtinker scatter ore (3.44%), sculk patches (2.61%), and Quark deferred features (1.52%). Treat these as inclusive sample shares, not CPU time. About half the sampled stacks were truncated.
+
 ## Aquifer probe pilot
 
 The first production-mapped observer run completed all 48 cold FULL targets on the four-vCPU VM using AuramCore 1.0.20. Cold starts, noise fill and carving spent 36.85 s, 35.17 s and 9.39 s of thread CPU in the original preliminary scans respectively. Those scans accounted for 46%, 49% and 66% of their measured stage CPU. The observer found 3,722 repeat scans during starts, 2,324 during noise fill and 535 during carving. All observed repeat heights matched exactly.
