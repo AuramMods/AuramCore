@@ -1,7 +1,8 @@
 package art.arcane.auram.client.adapt;
 
-import art.arcane.adapt.client.AdaptClient;
+import art.arcane.adapt.api.client.AdaptClientApi;
 import art.arcane.auram.Auram;
+import art.arcane.auram.client.menu.AuramMenu;
 import art.arcane.auram.compat.adapt.AdaptKnowledgeNetwork;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -13,25 +14,14 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 public final class AdaptKnowledgeHud {
     private AdaptKnowledgeHud() {}
 
-    public interface Receiver {
-        void auram$receiveKnowledge(AdaptKnowledgeNetwork.Gain gain);
-    }
-
-    public interface Row {
-        void auram$startKnowledgeRow(String skill, int level, double progress, long now);
-        void auram$addKnowledge(long amount, long now);
-        String auram$knowledgeLabel();
-    }
-
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
         if (ModList.get().isLoaded("adapt")) {
-            event.enqueueWork(() -> AdaptKnowledgeNetwork.setReceiver(AdaptKnowledgeHud::receive));
+            event.enqueueWork(() -> {
+                var hud = AdaptClientApi.hud();
+                hud.holdNotificationsWhile(AuramMenu::holdsXpNotifications);
+                AdaptKnowledgeNetwork.setReceiver(gain -> hud.showKnowledge(gain.skill(), gain.amount(), gain.level(), gain.progress()));
+            });
         }
-    }
-
-    private static void receive(AdaptKnowledgeNetwork.Gain gain) {
-        var client = AdaptClient.instance();
-        if (client != null) ((Receiver) (Object) client.hud().model()).auram$receiveKnowledge(gain);
     }
 }

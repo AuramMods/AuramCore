@@ -146,14 +146,18 @@ Prefer moving AuramCore's client focus, entity bars and local readout into Auram
 | `adapt/AdaptOverlayControlsMixin` | `PlayerPreference.requiresLevel(n)` | ☐ |
 
 ### G. Knowledge on the HUD and held notifications
-AuramAdapt: native knowledge frame and label; `AdaptClientApi.hud().holdNotificationsWhile(BooleanSupplier)`.
+AuramAdapt posts `KnowledgeGrantedEvent` after a positive grant is credited. AuramCore keeps its existing Forge
+packet so unmodified Adapt clients and servers don't need a new wire capability. The client forwards the packet to
+`AdaptClientApi.hud().showKnowledge(...)`. Adapt measures and draws the label for both activity and pinned rows.
+`holdNotificationsWhile(BooleanSupplier)` defers XP, knowledge and level-up visuals without deferring skill state.
+The tracker tint moved to `AdaptTrackerTintMixin` for Group H review; it no longer handles knowledge.
 
 | Mixin | Status |
 |---|---|
-| `adapt/AdaptKnowledgeGrantMixin` | ☐ |
-| `adapt/AdaptKnowledgeRowMixin` | ☐ |
-| `adapt/AdaptSkillTrackerMixin` | ☐ |
-| `adapt/AdaptXpNotificationsMixin` | ☐ |
+| `adapt/AdaptKnowledgeGrantMixin` | ☑ |
+| `adapt/AdaptKnowledgeRowMixin` | ☑ |
+| `adapt/AdaptSkillTrackerMixin` | ☑ (tint remains in Group H) |
+| `adapt/AdaptXpNotificationsMixin` | ☑ |
 
 ### H. Dark theme
 AuramAdapt: `AdaptClientApi.themes().palette(UiPalette)` (or a complete `PageTone.DARK`) plus
@@ -226,3 +230,5 @@ Record each landed step here: date, AuramAdapt commit, AuramCore commit, what wa
 - 2026-12-03 · Group E (AuramAdapt 8de7aaade) · The Forge build and AuramCore build and tests passed,
   including `packAdaptHookTest`. Removed 4 mixins for quest power, language reload, and felling.
   Needs `applyLanguageUpdatesLive = false` to preserve the pack's language update behaviour.
+- 2026-12-03 · Group G (AuramAdapt 5939cea6a) · The Forge and AuramCore builds, hook check, and targeted
+  `PlayerProfileTest` passed. Removed four mixins; retained the tracker tint separately for Group H.

@@ -87,6 +87,7 @@ public final class AuramAdapt {
                         .message("overlay.flux-radar", "Flux Radar")
                         .build());
                 AuramSkills.registerContent(registrar);
+                registrar.listener(new AdaptKnowledgeNetwork.Listener());
                 DimensionAdaptations.register(registrar);
                 GameplaySkillXp.register(registrar);
                 if (questsLoaded) AdaptQuestProgress.register(registrar);
