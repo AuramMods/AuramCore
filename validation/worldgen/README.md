@@ -72,6 +72,19 @@ Adding `reuseChunkNoise` generated 3,335 FULL chunks in 300.005 seconds: 11.116 
 
 Adding the original `prefilterStructureBiomes` scan generated 721 FULL chunks in 300.048 seconds: 2.403 FULL chunks/s at 99.75% mailbox occupancy. Time to the first FULL chunk rose from 43.188 to 217.717 seconds. The scan was present in 15,207 of 22,352 worker samples (68.03%), with a Perlin noise leaf in 14,081 of those samples. Rejecting a structure could cost an entire chunk's climate sampling on the serial queue even after terrain probes became cheaper.
 
+Adding `parallelWorldgen` raised the cumulative rate to 13.994 FULL chunks/s, with 4,199 chunks in 300.047 seconds and 85.72% mailbox occupancy. Adding `surfaceBiomeCache`, `protoChunkBounds`, `directLayerScan` and `reuseRouterWrappers` raised it to 20.577 FULL chunks/s, with 6,174 chunks in 300.049 seconds and 81.15% mailbox occupancy. Both arms used 16 available processors and 192 pending requests. The latter cleared the five-minute target without a density bytecode compiler. These cumulative runs do not isolate individual gains.
+
+The exact WS6 window had 74,536 worker samples, 53,926 with truncated stacks. The structure biome scan appeared in 44,304 samples, and 40,023 of them ended in Perlin noise. Density mapping appeared in 192 samples and surface dithering in 342. The serial feature targets had these remaining costs:
+
+| Feature path | Inclusive samples | Leading sampled leaves |
+| --- | ---: | --- |
+| Dreamtinker scatter ore | 2,584 | Chunk palette reads, the existing tag predicate wrapper and its maps |
+| Sculk patches | 1,175 | Chunk palette reads and sculk vein placement checks |
+| Quark deferred features | 817 | Perlin noise and chunk palette reads |
+| Count on every layer | 652 | Chunk palette reads and fluid state checks |
+
+These are worker sample counts, not per-feature CPU times. This result establishes the residual hotspots after the shared layer, surface and chunk changes. The scatter fixture exercises placement and random draws against a test world proxy, so it does not validate a new fast path for the real `WorldGenRegion`.
+
 ## Aquifer probe pilot
 
 The first production-mapped observer run completed all 48 cold FULL targets on the four-vCPU VM using AuramCore 1.0.20. Cold starts, noise fill and carving spent 36.85 s, 35.17 s and 9.39 s of thread CPU in the original preliminary scans respectively. Those scans accounted for 46%, 49% and 66% of their measured stage CPU. The observer found 3,722 repeat scans during starts, 2,324 during noise fill and 535 during carving. All observed repeat heights matched exactly.
