@@ -26,6 +26,7 @@ public final class AdaptKnowledgeHud {
         if (ModList.get().isLoaded("adapt")) {
             event.enqueueWork(() -> {
                 AdaptClientApi.appearance(new UiAppearance(name -> !FLAT_CHROME.contains(name), AdaptDarkPalette::text));
+                AdaptClientApi.bookBodyTextScale(0.8);
                 AdaptClientApi.insightFocusTiming(new InsightFocusTiming(65, 155));
                 var hud = AdaptClientApi.hud();
                 hud.holdNotificationsWhile(AuramMenu::holdsXpNotifications);

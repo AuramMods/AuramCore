@@ -23,13 +23,15 @@ upstreamable fix, a setting, or a small API hook, and makes AuramCore call that 
 
 - AuramAdapt: `JAVA_HOME=$(/usr/libexec/java_home -v 25) ./gradlew -p adapters/forge -PminecraftVersion=1.20.1 build`
   (runs the full test suite, 1,385 tests at 3.0.0). The jar lands in `adapters/forge/build/1.20.1/libs/`.
-- AuramCore compiles against a pinned Adapt jar from the pack repo (`build.gradle`, `auram.pack:Adapt-*`).
+- AuramCore normally compiles against a pinned Adapt jar from the pack repo (`build.gradle`, `auram.pack:Adapt-*`).
   Until an AuramAdapt release with these hooks is pinned there, build with
   `-PauramAdaptJar=<path to the AuramAdapt jar>`, which replaces the compile, test and hook-check jars.
-  Gradle 8.8 needs JDK 21: `JAVA_HOME=$(/usr/libexec/java_home -v 21.0.9) ./gradlew build -PauramAdaptJar=...`.
+  Gradle 8.8 needs JDK 21: `JAVA_HOME=$(/usr/libexec/java_home -v 21.0.9) ./gradlew build -x deployToModpack -PauramAdaptJar=...`.
+  Excluding `deployToModpack` avoids copying a second AuramCore jar into Prism.
 - The AuramAdapt build needs `VolmLib` and `Wormholes` checkouts beside the repo (or `-PlocalVolmLibDirectory`,
   `-PlocalWormholesDirectory`).
-- `AdaptHookCheckTest` now checks every remaining Adapt hook against that same AuramAdapt jar.
+- `AdaptHookCheckTest` checks every remaining Adapt hook against that same AuramAdapt jar and compares the
+  compiled Adapt targets with the Kept table.
 - Boot check: install both jars in the Auram Prism instance, reach the title screen with no crash report and
   no `Mixin apply failed`, and confirm `Adapt core started with 79 skill(s)` once a world loads.
 
@@ -189,26 +191,31 @@ Adapt's own palette and textures, so switching tones would not preserve the pack
 | `adapt/AdaptOverviewKitMixin` (dark rendering wrapper) | ☑ (overview controls remain in I) |
 
 ### I. Full-bleed book layout
-AuramAdapt: `screens().viewport(...)`, `screens().transition(...)`, `screens().skillsLayout(...)` with a public
-`SkillsScreenView`, `catalog().revealFilter(...)`, body-text scale setting.
+AuramCore sets `AdaptClientApi.bookBodyTextScale(0.8)` for skill and adaptation descriptions, level text,
+and XP guide paragraphs. Adapt marks these roles where it creates or renders them. It uses the same scale
+for layout and drawing, and leaves unrelated text and the stock `1.0` scale alone.
+
+The proposed viewport, transition, layout and reveal APIs would have to expose the mutable widget tree,
+private book geometry or Forge's framebuffer. Keep those local patches instead of treating the whole layout
+as an Adapt API. Reveal filtering is paired with the pack's page layout and card density and remains there.
 
 | Mixin | Status |
 |---|---|
-| `adapt/AdaptBookLayoutMixin` | ☐ |
-| `adapt/AdaptBookClipMixin` | ☐ |
-| `adapt/AdaptBookBandMixin` | ☐ |
-| `adapt/AdaptBookDressingMixin` | ☐ |
-| `adapt/AdaptThemedBookMixin` (particles, wisps, flyers) | ☐ |
-| `adapt/AdaptOverviewPopoverMixin` | ☐ |
-| `adapt/AdaptBookScreenMixin` | ☐ |
-| `adapt/AdaptScreenMixin` | ☐ |
-| `adapt/AdaptOverviewKitMixin` (overview controls) | ☐ |
-| `adapt/AdaptScreenAccess` | ☐ |
-| `adapt/AdaptSkillsAccess` | ☐ |
-| `adapt/AdaptSkillProgressionMixin` | ☐ |
-| `adapt/AdaptBookDescriptionMixin` | ☐ |
-| `adapt/AdaptSkillGuideTextMixin` | ☐ |
-| `adapt/AdaptLevelTextMixin` | ☐ |
+| `adapt/AdaptBookLayoutMixin` | Kept |
+| `adapt/AdaptBookClipMixin` | Kept |
+| `adapt/AdaptBookBandMixin` | Kept |
+| `adapt/AdaptBookDressingMixin` | Kept |
+| `adapt/AdaptThemedBookMixin` (particles, wisps, flyers) | Kept |
+| `adapt/AdaptOverviewPopoverMixin` | Kept |
+| `adapt/AdaptBookScreenMixin` | Kept |
+| `adapt/AdaptScreenMixin` | Kept |
+| `adapt/AdaptOverviewKitMixin` (overview controls) | Kept |
+| `adapt/AdaptScreenAccess` | Kept |
+| `adapt/AdaptSkillsAccess` | Kept |
+| `adapt/AdaptSkillProgressionMixin` | Kept |
+| `adapt/AdaptBookDescriptionMixin` | ☑ |
+| `adapt/AdaptSkillGuideTextMixin` | ☑ |
+| `adapt/AdaptLevelTextMixin` | ☑ |
 
 ### Kept
 
@@ -230,8 +237,21 @@ Mixins that still exist after the migration, with the reason each can't be an AP
 | `adapt/AdaptTrackerTintMixin` | `SkillTrackerWidget` | Tints both XP and pinned row backgrounds from the live skill catalog and the row's highlight. The shared HUD paper palette has neither the skill nor the highlight. |
 | `adapt/AdaptOverviewSearchMixin` | `TextField` | Applies overview-specific placeholder ink only while Auram redraws the native search control. A global placeholder override would affect unrelated forms. |
 | `adapt/AdaptThemedBookMixin` | `ThemedBook` | Tints each sheet by its owning skill and relocates three types of decoration for the full-bleed viewport. The sheet and decoration calls share private book geometry. |
-| `darkmodeeverywhere/AdaptOverviewContrastMixin` | Dark Mode Everywhere | Targets another mod; reads `AdaptClientApi.rendering()` |
-| `menu/AdaptBookScissorMixin` | vanilla `GuiGraphics` | Remove if AuramAdapt's scissor applies the current transform |
+| `adapt/AdaptBookLayoutMixin` | `AdaptScreen` | Changes bounds in both solve and placement, keeps the snackbar inside the plate, and builds edge decorations for those bounds. A viewport rectangle alone would leave Adapt's size cap and reserved feedback area in place. |
+| `adapt/AdaptBookClipMixin` | `KitScreen` | Overrides the opening offset and clips the live book but not Auram's offscreen capture. These are paired with Auram's own opening animation and capture coordinates. |
+| `adapt/AdaptBookBandMixin` | `BandStage` | Lets band art cross the plate edge in the full-bleed book without dropping protected regions. The numeric insets are specific to the band fitter. |
+| `adapt/AdaptBookDressingMixin` | `Dressing` | Lets page art cross the new plate edges while still respecting protected boxes. A viewport hook would not change the dresser's fit checks. |
+| `adapt/AdaptOverviewPopoverMixin` | `Popover` | Positions and sizes the native popup below Auram's top bar only in the overview. The active viewport depends on Auram's own UI state. |
+| `adapt/AdaptBookScreenMixin` | `MinecraftUiScreen` | Uses native `GuiGraphics` and two mouse-input modes while Auram captures and composites the opening frame. This is specific to Auram's Forge screen transition. |
+| `adapt/AdaptScreenMixin` | `AdaptScreen` | Replaces the overview control placement with Auram's live skill tree layout. A general placement hook would have to expose mutable native controls. |
+| `adapt/AdaptOverviewKitMixin` | `KitScreen` | Draws the native controls into Auram's in-world overview, while retaining the original UI's input and tooltip state. It no longer handles dark render tracking. |
+| `adapt/AdaptScreenAccess` | `AdaptScreen` | Opens a skill through Adapt's internal router from Auram's external tree. Publishing that router would also expose navigation and screen ownership internals. |
+| `adapt/AdaptSkillsAccess` | `SkillsScreen` | Reuses the exact native list after overview search and visibility filtering. Returning that private list as a public view would expose UI state beyond the catalog. |
+| `adapt/AdaptSkillProgressionMixin` | `SkillScreen` | Applies Auram's reveal rules as Adapt rebuilds visible groups and opts into a fourth card only on the wide page. A general catalog filter would also affect other catalog consumers. |
+
+Related patches with non-Adapt targets: `darkmodeeverywhere/AdaptOverviewContrastMixin` reads the draw scope
+from Dark Mode Everywhere; `menu/AdaptBookScissorMixin` transforms vanilla `GuiGraphics` scissors during
+Auram's offscreen book capture. Neither targets `art.arcane.adapt.*`.
 
 ## Log
 
@@ -256,3 +276,7 @@ Record each landed step here: date, AuramAdapt commit, AuramCore commit, what wa
 - 2026-12-03 · Group H (AuramAdapt 1c61c2210) · The Forge and AuramCore builds and tests passed,
   including the steady-state HUD allocation test and hook check. Removed five mixins and the dark-rendering
   portion of the overview wrapper.
+- 2026-12-03 · Group I (AuramAdapt d0cb0070d) · The Forge build passed with 1,395 tests. AuramCore's
+  build and all 213 main tests passed, including the check that the 25 Adapt-targeting mixins match Kept.
+  Removed three body-text mixins and their helper. Kept the layout and rendering patches that need native
+  UI internals.

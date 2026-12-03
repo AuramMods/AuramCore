@@ -225,6 +225,8 @@ configurations {
 
 tasks.named('test', Test) {
     inputs.files(configurations.packAdaptHookTest)
+    inputs.file(layout.projectDirectory.file('docs/ADAPT_MIXIN_MIGRATION.md'))
+    systemProperty 'auram.test.adaptMigrationDoc', layout.projectDirectory.file('docs/ADAPT_MIXIN_MIGRATION.md').asFile.absolutePath
     doFirst {
         systemProperty 'auram.test.packAdaptJar', configurations.packAdaptHookTest.singleFile.absolutePath
     }

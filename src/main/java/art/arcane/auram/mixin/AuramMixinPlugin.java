@@ -23,18 +23,15 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     private static final Set<String> SOFT_ADAPT_HOOKS = Set.of(
             "art.arcane.auram.mixin.adapt.AdaptBookBandMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookClipMixin",
-            "art.arcane.auram.mixin.adapt.AdaptBookDescriptionMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookDressingMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookLayoutMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookScreenMixin",
             "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin",
-            "art.arcane.auram.mixin.adapt.AdaptLevelTextMixin",
             "art.arcane.auram.mixin.adapt.AdaptOverviewKitMixin",
             "art.arcane.auram.mixin.adapt.AdaptOverviewPopoverMixin",
             "art.arcane.auram.mixin.adapt.AdaptOverviewSearchMixin",
             "art.arcane.auram.mixin.adapt.AdaptProgressColorsMixin",
             "art.arcane.auram.mixin.adapt.AdaptSkillAccentMixin",
-            "art.arcane.auram.mixin.adapt.AdaptSkillGuideTextMixin",
             "art.arcane.auram.mixin.adapt.AdaptTrackerTintMixin",
             "art.arcane.auram.mixin.adapt.AdaptThemedBookMixin",
             "art.arcane.auram.mixin.adapt.AdaptThemeKitMixin",
@@ -367,9 +364,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.adapt.AdaptBookClipMixin" -> "art.arcane.adapt.client.ui.kit.KitScreen";
             case "art.arcane.auram.mixin.adapt.AdaptBookDressingMixin" -> "art.arcane.adapt.client.theme.Dressing";
             case "art.arcane.auram.mixin.adapt.AdaptBookBandMixin" -> "art.arcane.adapt.client.theme.BandStage";
-            case "art.arcane.auram.mixin.adapt.AdaptBookDescriptionMixin" -> "art.arcane.adapt.client.ui.kit.TextBox";
-            case "art.arcane.auram.mixin.adapt.AdaptSkillGuideTextMixin" -> "art.arcane.adapt.client.ui.kit.Label";
-            case "art.arcane.auram.mixin.adapt.AdaptLevelTextMixin" -> "art.arcane.adapt.client.screen.AdaptationScreen$StatsBox";
             case "art.arcane.auram.mixin.adapt.AdaptThemedBookMixin" -> "art.arcane.adapt.client.theme.ThemedBook";
             case "art.arcane.auram.mixin.adapt.AdaptThemeKitMixin" -> "art.arcane.adapt.client.theme.ThemeKit";
             case "art.arcane.auram.mixin.adapt.AdaptSkillAccentMixin" -> "art.arcane.adapt.client.screen.Palette";
