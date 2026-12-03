@@ -8,7 +8,10 @@ import java.util.Map;
 
 public final class WorldgenWindowProfile {
     private static final Map<String, String> TARGETS = Map.of(
+            "bwg_arch", ".arch.ArchStructure.",
             "dreamtinker_scatter_ore", "ScatterReplaceOreFeature",
+            "lithostitched_jigsaw", "AlternateJigsawGenerator",
+            "nether_fossil", "NetherFossilStructure.",
             "quark_deferred_feature", "DeferredFeature",
             "sculk_patch", "SculkPatchFeature",
             "count_on_every_layer", "CountOnEveryLayerPlacement",
