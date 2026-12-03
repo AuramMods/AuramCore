@@ -16,6 +16,7 @@ import java.lang.management.ThreadInfo;
 import java.lang.management.ThreadMXBean;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -42,6 +43,7 @@ public final class ChunkyBenchSmoke {
     private static long chunkyStarted;
     private static long warmupStarted;
     private static WorldgenMailboxProbe.Snapshot windowStart;
+    private static Instant windowStartedAt;
     private static long windowChunks;
     private static long windowProcessCpuNs;
     private static long windowWorkerCpuNs;
@@ -87,6 +89,7 @@ public final class ChunkyBenchSmoke {
         var mailbox = WorldgenMailboxProbe.snapshot();
         if (windowStart == null && warmupStarted != 0 && now - warmupStarted >= WARMUP_SECONDS * 1_000_000_000L) {
             windowStart = mailbox;
+            windowStartedAt = Instant.now();
             windowChunks = count;
             windowProcessCpuNs = processCpu();
             windowWorkerCpuNs = workerCpu();
@@ -122,6 +125,7 @@ public final class ChunkyBenchSmoke {
 
     private static void finish(WorldgenMailboxProbe.Snapshot end) throws IOException {
         finished = true;
+        Instant windowEndedAt = Instant.now();
         double seconds = (end.timeNanos() - windowStart.timeNanos()) / 1e9;
         long chunks = newChunks.sum() - windowChunks;
         long mailbox = end.busyNanos() - windowStart.busyNanos();
@@ -129,6 +133,8 @@ public final class ChunkyBenchSmoke {
         long workers = workerCpu() - windowWorkerCpuNs;
         String json = String.format(Locale.ROOT, """
                 {
+                  "window_started_at": "%s",
+                  "window_ended_at": "%s",
                   "window_seconds": %.3f,
                   "full_chunks": %d,
                   "full_chunks_per_second": %.3f,
@@ -143,7 +149,7 @@ public final class ChunkyBenchSmoke {
                   "center": [%d, %d],
                   "radius": %d
                 }
-                """, seconds, chunks, chunks / seconds, mailbox / 1e9, mailbox / 1e9 / seconds,
+                """, windowStartedAt, windowEndedAt, seconds, chunks, chunks / seconds, mailbox / 1e9, mailbox / 1e9 / seconds,
                 end.tasks() - windowStart.tasks(), process / 1e9 / seconds, workers / 1e9 / seconds,
                 Runtime.getRuntime().availableProcessors(), (warmupStarted - chunkyStarted) / 1e9,
                 WARMUP_SECONDS, CENTER_X, CENTER_Z, RADIUS);

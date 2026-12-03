@@ -178,17 +178,49 @@ command = [args.java, *([] if args.xms=='default' else [f'-Xms{args.xms}']), f'-
 print(f'Runtime: {runtime}', flush=True)
 start = time.monotonic()
 codes = []
+crash_reports = []
+
+def run_server(log):
+    deadline = time.monotonic() + args.timeout
+    with subprocess.Popen(command, cwd=runtime, stdout=log, stderr=subprocess.STDOUT) as server:
+        try:
+            while True:
+                remaining = deadline - time.monotonic()
+                try:
+                    code = server.wait(timeout=max(0, min(remaining, 1)))
+                except subprocess.TimeoutExpired:
+                    code = None
+                reports = sorted((runtime/'crash-reports').glob('crash-*-server.txt'))
+                if reports:
+                    print(f'Server crash: {reports[0]}', file=sys.stderr, flush=True)
+                    return code or 1, reports
+                if code is not None:
+                    return code, []
+                if time.monotonic() >= deadline:
+                    raise subprocess.TimeoutExpired(command, args.timeout)
+        finally:
+            if server.poll() is None:
+                server.terminate()
+                try:
+                    server.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
+
 for phase in range(2 if args.mode == 'chunks' else 1):
     with (runtime/f'console-{phase+1}.log').open('w') as log:
-        result = subprocess.run(command, cwd=runtime, stdout=log, stderr=subprocess.STDOUT, timeout=args.timeout)
-    codes.append(result.returncode)
+        code, crash_reports = run_server(log)
+        codes.append(code)
+    if codes[-1] or crash_reports:
+        break
 marker = 'auram-smoke-pass.txt' if args.mode == 'chunks' else f'auram-{args.mode}-pass.txt'
 if args.mode == 'worldgen-bench':
     marker = 'worldgen-chunks.csv'
 if args.mode == 'chunky-bench':
     marker = 'chunky-bench.json'
-passed = all(code == 0 for code in codes) and (runtime/marker).exists()
+passed = not crash_reports and all(code == 0 for code in codes) and (runtime/marker).exists()
 summary = {'mode': args.mode, 'runtime': str(runtime), 'passed': passed, 'exit_codes': codes,
+           'crash_reports': [str(path) for path in crash_reports],
            'elapsed_seconds': time.monotonic()-start, 'artifact_sha256': hashlib.sha256(artifact.read_bytes()).hexdigest(),
            'smoke_sha256': hashlib.sha256((runtime/'mods/auram-smoke.jar').read_bytes()).hexdigest(),
            'fixture': fixture, 'jvm_command': command,
