@@ -76,7 +76,7 @@ public final class TerrainCell implements AutoCloseable {
         this.generator = generator;
         this.randomState = state;
         this.settings = settings;
-        pooled = WorldgenToggles.reuseTerrainNoise;
+        pooled = WorldgenToggles.reuseTerrainNoise && BetterCavesSky.canRebuildAquifer();
         Supplier<NoiseChunk> create = () -> new NoiseChunk(1, state, originX, originZ, settings, ZERO,
                 generatorSettings, ((NoiseGeneratorAccess) generator).auram$fluidPicker().get(), Blender.empty());
         noise = pooled ? TerrainNoisePool.acquire(generator, state, settings, originX, originZ, create) : create.get();

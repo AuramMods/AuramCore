@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.minecraft;
 
+import art.arcane.auram.util.BetterCavesSky;
 import art.arcane.auram.util.BeardifierSlot;
 import art.arcane.auram.util.ChunkNoisePool;
 import art.arcane.auram.util.EmptyBeardifier;
@@ -41,7 +42,8 @@ public abstract class ChunkNoiseReuseMixin {
     private NoiseChunk auram$pooledChunkNoise(ChunkAccess chunk, RandomState random,
             DensityFunctions.BeardifierOrMarker beardifier, NoiseGeneratorSettings settings,
             Aquifer.FluidPicker fluids, Blender blender, Operation<NoiseChunk> original) {
-        if (!WorldgenToggles.reuseChunkNoise || blender != Blender.empty() || !auram$poolable()) {
+        if (!WorldgenToggles.reuseChunkNoise || blender != Blender.empty() || !auram$poolable()
+                || !BetterCavesSky.canRebuildAquifer()) {
             return original.call(chunk, random, beardifier, settings, fluids, blender);
         }
         NoiseBasedChunkGenerator self = (NoiseBasedChunkGenerator) (Object) this;

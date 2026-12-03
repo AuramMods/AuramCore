@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.minecraft;
 
+import art.arcane.auram.util.BetterCavesSky;
 import art.arcane.auram.util.BeardifierSlot;
 import art.arcane.auram.util.ChunkNoisePool;
 import art.arcane.auram.util.NoiseChunkReuse;
@@ -142,8 +143,8 @@ public abstract class NoiseChunkReuseMixin implements NoiseChunkReuse {
     private void auram$rebuildMaterials(int originX, int originZ) {
         ChunkPos pos = new ChunkPos(SectionPos.blockToSectionCoord(originX), SectionPos.blockToSectionCoord(originZ));
         aquifer = auram$generatorSettings.isAquifersEnabled()
-                ? Aquifer.create((NoiseChunk) (Object) this, pos, auram$mappedRouter, auram$random.aquiferRandom(),
-                        noiseSettings.minY(), noiseSettings.height(), auram$fluids)
+                ? BetterCavesSky.rebuildAquifer(aquifer, () -> Aquifer.create((NoiseChunk) (Object) this, pos,
+                        auram$mappedRouter, auram$random.aquiferRandom(), noiseSettings.minY(), noiseSettings.height(), auram$fluids))
                 : Aquifer.createDisabled(auram$fluids);
         NoiseChunk.BlockStateFiller aquiferRule = ((MaterialRuleList) blockStateRule).materialRuleList().get(0);
         blockStateRule = new MaterialRuleList(auram$generatorSettings.oreVeinsEnabled()
