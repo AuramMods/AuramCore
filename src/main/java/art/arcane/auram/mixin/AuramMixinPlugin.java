@@ -362,16 +362,11 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.adapt.InsightHudMixin" -> "art.arcane.adapt.client.insight.InsightHud";
             case "art.arcane.auram.mixin.adapt.AdaptOverlayControlsMixin" -> "art.arcane.adapt.client.screen.AdaptationScreen";
             case "art.arcane.auram.mixin.adapt.AdaptLanguageHotloadMixin" -> "art.arcane.adapt.localization.AdaptLanguage";
-            case "art.arcane.auram.mixin.skillassign.AdaptGameplayXpAccessMixin" -> "art.arcane.adapt.engine.xp.XP";
             case "art.arcane.auram.mixin.adapt.AdaptXpCurveMixin" -> "art.arcane.adapt.engine.xp.Curves";
             case "art.arcane.auram.mixin.adapt.AdaptXpCurveCodecMixin" ->
                     "art.arcane.adapt.shadow.gson.internal.bind.TypeAdapters$EnumTypeAdapter";
-            case "art.arcane.auram.mixin.adapt.AdaptXpProgressMixin",
-                    "art.arcane.auram.mixin.skillassign.AdaptSkillUnlockXpMixin" -> "art.arcane.adapt.engine.world.PlayerSkillLine";
+            case "art.arcane.auram.mixin.adapt.AdaptXpProgressMixin" -> "art.arcane.adapt.engine.world.PlayerSkillLine";
             case "art.arcane.auram.mixin.adapt.AdaptXpTickerProgressMixin" -> "art.arcane.adapt.engine.notification.Notifier";
-            case "art.arcane.auram.mixin.origin.ZeroAdaptTickMixin" -> "art.arcane.adapt.engine.world.AdaptPlayer";
-            case "art.arcane.auram.mixin.origin.ZeroAdaptAbilityMixin" -> "art.arcane.adapt.engine.adaptation.AdaptationRuntimeGuards";
-            case "art.arcane.auram.mixin.origin.ZeroAdaptXpMixin" -> "art.arcane.adapt.engine.xp.XP";
             case "art.arcane.auram.mixin.jade.AristocratToolHintMixin" -> "snownee.jade.impl.BlockAccessorClientHandler";
             case "art.arcane.auram.mixin.jade.JadeOverlayMixin" -> "snownee.jade.overlay.OverlayRenderer";
             case "art.arcane.auram.mixin.insight.JadeEntityTooltipMixin" -> "snownee.jade.impl.EntityAccessorClientHandler";

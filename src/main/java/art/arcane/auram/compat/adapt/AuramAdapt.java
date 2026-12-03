@@ -5,6 +5,7 @@ import art.arcane.adapt.api.addon.AdaptAddon;
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.asset.AssetBundle;
 import art.arcane.adapt.api.player.PlayerProfile;
+import art.arcane.adapt.api.policy.AdaptPolicies;
 import art.arcane.adapt.api.text.MessageBundle;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.auram.compat.ars.ArsProgress;
@@ -65,6 +66,8 @@ public final class AuramAdapt {
     private AuramAdapt() {}
 
     public static void install(boolean questsLoaded, boolean thaumaturgeLoaded, boolean astralLoaded, boolean botaniaLoaded, boolean bloodMagicLoaded, boolean embersLoaded, boolean malumLoaded, boolean arsLoaded, boolean enderIoLoaded, boolean archiveLoaded, boolean imperiumLoaded, boolean nouveauLoaded, boolean mekanismLoaded, boolean tinkersLoaded, boolean tomsLoaded, boolean apotheosisLoaded, boolean industrialForegoingLoaded, boolean createLoaded, boolean bewitchmentLoaded, boolean draconicLoaded, boolean butcheryLoaded, boolean projectRedLoaded, boolean mysticalLoaded, boolean psiLoaded, boolean dynamicsLoaded, boolean pneumaticcraftLoaded, boolean nuclearcraftLoaded, boolean fancyTrinketsLoaded, boolean farmersDelightLoaded, boolean refinedStorageLoaded, boolean hexereiLoaded, boolean ae2Loaded, boolean forbiddenArcanusLoaded, boolean immersiveEngineeringLoaded, boolean qCraftLoaded, boolean psychedelicraftLoaded, boolean nomadicTentsLoaded, boolean occultismLoaded, boolean projectELoaded, boolean satiscraftoryLoaded, boolean aquacultureLoaded, boolean naturesAuraLoaded, boolean rootsClassicLoaded, boolean extremeReactorsLoaded, boolean terramityLoaded, boolean thermalLoaded, boolean theurgyLoaded, boolean witcheryLoaded) {
+        AdaptPolicies.suspension(ZeroAdapt::suspended);
+        AuramSkills.installAccess();
         AdaptApi.addons().install(new AdaptAddon() {
             @Override
             public String namespace() {

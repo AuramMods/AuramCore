@@ -35,32 +35,48 @@ upstreamable fix, a setting, or a small API hook, and makes AuramCore call that 
 
 ## Status
 
-Legend: ☐ to do · ◐ in progress · ☑ done (AuramAdapt merged, AuramCore mixin deleted, boot verified)
+Legend: ☐ to do · ◐ in progress · ☑ done (AuramAdapt hook on the feature branch, AuramCore mixin deleted, both
+builds and test suites pass). The boot check runs once all groups are done.
 
 ### A. Player suspension (zero dimension)
-AuramAdapt: `AdaptApi.players().registerSuspension(Predicate<PlayerRef>)`. Checked in `AdaptPlayer.onTick`,
-`XP.award`, `PlayerSkillLine.award` (empty receipt), `AdaptationRuntimeGuards.canUse` and
-`canEvaluateActiveLevel`. AuramCore: `registerSuspension(ZeroAdapt::suspended)`.
+AuramAdapt: `AdaptPolicies.suspension(PlayerSuspension)` (`api/policy`). A suspended player is skipped in
+`AdaptPlayer.onTick` and `XP.award`, gets an empty receipt from `PlayerSkillLine.award`, and has no usable
+adaptations (`AdaptationRuntimeGuards.canUse`, `canEvaluateActiveLevel`). AuramCore:
+`AdaptPolicies.suspension(ZeroAdapt::suspended)`.
+
+Design change from the plan: policies live in `AdaptPolicies` rather than `AdaptApi.players()`, so a policy
+needs no host key and survives core restarts, like ability hooks.
 
 | Mixin | Status |
 |---|---|
-| `origin/ZeroAdaptTickMixin` | ☐ |
-| `origin/ZeroAdaptXpMixin` | ☐ |
-| `origin/ZeroAdaptAbilityMixin` | ☐ |
-| `skillassign/AdaptSkillUnlockXpMixin` (suspended receipt) | ☐ |
+| `origin/ZeroAdaptTickMixin` | ☑ |
+| `origin/ZeroAdaptXpMixin` | ☑ |
+| `origin/ZeroAdaptAbilityMixin` | ☑ |
+| `skillassign/AdaptSkillUnlockXpMixin` (suspended receipt) | ☑ |
 
 ### B. Skill assignment
-AuramAdapt: `SkillAccessPolicy` (`canUse`, `canEarn`, `onFirstCreditedXp`, `alwaysListed`) and
-`SimpleSkill.withoutDefaultKit()`. `canEarn` replaces the re-entrant `checkingXpPermission` workaround.
+AuramAdapt: `AdaptPolicies.skillAccess(SkillAccess)` with `canUse`, `canEarn`, `credits` and `alwaysListed`,
+plus `SimpleSkill.omitMutationKit()`. Every policy must allow; operators and debug mode don't bypass one.
+
+- `canUse` is checked in `SkillRuntimeGuards.hasUsePermission` and `AdaptationRuntimeGuards.hasUsePermission`.
+- `canEarn` only widens access: `AdaptationGate.shouldSkipPlayer` lets gameplay XP through when the player can
+  use the skill **or** a policy says they can earn it (`SkillHost.canEarn`, which still checks Adapt's
+  permission node). `XP.award` keeps upstream's gate call. This replaces the re-entrant
+  `checkingXpPermission` workaround.
+- `credits` runs after `SkillXpEvent` listeners in `PlayerSkillLine.award`. Returning false withholds the XP,
+  and AuramCore uses it to unlock a skill on its first credited XP. Every policy is asked.
+- `alwaysListed` lists a skill on the skills page before progress (`SkillsGui.entries`).
+
+AuramCore: `AuramSkills.installAccess()` registers one policy; `ManagedSkill` calls `omitMutationKit()`.
 
 | Mixin | Status |
 |---|---|
-| `skillassign/AdaptSkillAccessMixin` | ☐ |
-| `skillassign/AdaptAbilitySkillAccessMixin` | ☐ |
-| `skillassign/AdaptGameplayXpAccessMixin` | ☐ |
-| `skillassign/AdaptSkillUnlockXpMixin` (unlock on first credited XP) | ☐ |
-| `skillassign/AdaptAssignedSkillsGuiMixin` | ☐ |
-| `skillassign/AdaptSkillKitMixin` | ☐ |
+| `skillassign/AdaptSkillAccessMixin` | ☑ |
+| `skillassign/AdaptAbilitySkillAccessMixin` | ☑ |
+| `skillassign/AdaptGameplayXpAccessMixin` | ☑ |
+| `skillassign/AdaptSkillUnlockXpMixin` (unlock on first credited XP) | ☑ |
+| `skillassign/AdaptAssignedSkillsGuiMixin` | ☑ |
+| `skillassign/AdaptSkillKitMixin` | ☑ |
 
 ### C. XP curve
 AuramAdapt: curve registry (`registerCurve(Id, XpCurve)`, `xpCurve` setting accepts ids and old enum names).
@@ -171,6 +187,9 @@ Mixins that still exist after the migration, with the reason each can't be an AP
 
 Record each landed step here: date, AuramAdapt commit, AuramCore commit, what was verified.
 
-- 2026-12-03 · Group D · Both builds and test suites pass. Removed 5 mixins (food saturation, fake-player
+- 2026-12-03 · Group D (AuramAdapt d50b046d1, AuramCore 64c3828) · Both builds and test suites pass. Removed 5 mixins (food saturation, fake-player
   rebind, config watch roots, world player data, inert ability badge). Added `AdaptLegacyPlayerData`.
   Fixed `InsightVisibilityTest` for AuramAdapt's `AdaptationView.usage`.
+- 2026-12-03 · Groups A and B (AuramAdapt 8c6c690c9) · AuramAdapt api, core, content and Forge tests pass, as do AuramCore's build
+  and tests. Removed 9 mixins (3 zero-dimension, 6 skill assignment) and AuramSkills' re-entrant XP
+  permission check.
