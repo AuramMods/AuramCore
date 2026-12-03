@@ -21,7 +21,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     // Adapt hooks that only change how Adapt looks or when it applies edits. One that no longer matches Adapt is
     // left out with a warning; every other Adapt hook stays required.
     private static final Set<String> SOFT_ADAPT_HOOKS = Set.of(
-            "art.arcane.auram.mixin.adapt.AdaptAbilityBadgeMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookBandMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookClipMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookDescriptionMixin",
@@ -359,13 +358,10 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "me.adda.enhanced_falling_trees.event.EventHandler";
             case "art.arcane.auram.mixin.adapt.DiscoveryInsightMixin" ->
                     "art.arcane.adapt.content.adaptation.discovery.DiscoveryInsight";
-            case "art.arcane.auram.mixin.adapt.AdaptFoodSaturationMixin" -> "art.arcane.adapt.mod.event.PlayerHooks";
             case "art.arcane.auram.mixin.adapt.InsightFocusMixin" -> "art.arcane.adapt.client.insight.InsightFocus";
             case "art.arcane.auram.mixin.adapt.InsightHudMixin" -> "art.arcane.adapt.client.insight.InsightHud";
             case "art.arcane.auram.mixin.adapt.AdaptOverlayControlsMixin" -> "art.arcane.adapt.client.screen.AdaptationScreen";
             case "art.arcane.auram.mixin.adapt.AdaptLanguageHotloadMixin" -> "art.arcane.adapt.localization.AdaptLanguage";
-            case "art.arcane.auram.mixin.adapt.AdaptConfigWatchRootsMixin" -> "art.arcane.adapt.util.config.ConfigHotload";
-            case "art.arcane.auram.mixin.adapt.AdaptWorldPlayerDataMixin" -> "art.arcane.adapt.engine.world.AdaptPlayer";
             case "art.arcane.auram.mixin.skillassign.AdaptGameplayXpAccessMixin" -> "art.arcane.adapt.engine.xp.XP";
             case "art.arcane.auram.mixin.adapt.AdaptXpCurveMixin" -> "art.arcane.adapt.engine.xp.Curves";
             case "art.arcane.auram.mixin.adapt.AdaptXpCurveCodecMixin" ->
@@ -411,7 +407,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.adapt.AdaptToastLookMixin" -> "art.arcane.adapt.client.hud.ToastLook";
             case "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin" -> "art.arcane.adapt.client.hud.ToastWidget";
             case "art.arcane.auram.mixin.adapt.AdaptSkillTrackerMixin" -> "art.arcane.adapt.client.hud.SkillTrackerWidget";
-            case "art.arcane.auram.mixin.adapt.AdaptAbilityBadgeMixin" -> "art.arcane.adapt.client.hud.AbilityWidget";
             case "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin" -> "art.arcane.adapt.client.hud.HudPaint";
             case "art.arcane.auram.mixin.adapt.AdaptHudColorsMixin" -> "art.arcane.adapt.client.hud.HudEditorScreen";
             case "art.arcane.auram.mixin.adapt.AdaptHudRendererMixin" -> "art.arcane.adapt.client.hud.HudRenderer";

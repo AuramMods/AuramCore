@@ -236,10 +236,18 @@ dependencies {
     compileOnly(fg.deobf('top.theillusivec4.curios:curios-forge:5.14.1+1.20.1:api') { transitive = false })
     // Optional runtime targets; compile against the pack's actual Malum/Lodestone APIs.
     compileOnly fg.deobf('curse.maven:journeymap-32274:5789363')
-    def adaptForge = 'auram.pack:Adapt-3.0.0:a0307d29fa3c91a6990265dfc358a46eb9d7e6cb'
-    compileOnly(adaptForge) { transitive = false }
-    testImplementation(adaptForge) { transitive = false }
-    packAdaptHookTest('auram.pack:Adapt-3.0.2:e9d85866a7ccd4fbb29f78c8ffc95efa92808e61') { transitive = false }
+    // -PauramAdaptJar=<path> builds against a local AuramAdapt jar instead of the one pinned in the pack.
+    def localAdapt = findProperty('auramAdaptJar')
+    if (localAdapt) {
+        compileOnly files(localAdapt)
+        testImplementation files(localAdapt)
+        packAdaptHookTest files(localAdapt)
+    } else {
+        def adaptForge = 'auram.pack:Adapt-3.0.0:a0307d29fa3c91a6990265dfc358a46eb9d7e6cb'
+        compileOnly(adaptForge) { transitive = false }
+        testImplementation(adaptForge) { transitive = false }
+        packAdaptHookTest('auram.pack:Adapt-3.0.2:e9d85866a7ccd4fbb29f78c8ffc95efa92808e61') { transitive = false }
+    }
     compileOnly(fg.deobf('maven.modrinth:jade:LecuGude') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:toms-storage:XELeoPjZ') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:apotheosis:tT3CLYvK') { transitive = false })

@@ -13,6 +13,7 @@ import art.arcane.auram.origin.OriginResetNetwork;
 import art.arcane.auram.commands.AuramCommands;
 import art.arcane.auram.compat.adapt.AdaptKnowledgeNetwork;
 import art.arcane.auram.compat.adapt.InsightFocusNetwork;
+import art.arcane.auram.compat.adapt.AdaptLegacyPlayerData;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.dimensions.DimensionJournalNetwork;
 import art.arcane.auram.compat.dimensions.DimensionMilestoneTask;
@@ -341,6 +342,7 @@ public class Auram {
                 if (theurgyLoaded) TheurgyProgress.install();
                 boolean witcheryLoaded = ModList.get().isLoaded("witchery");
                 if (witcheryLoaded) WitcheryProgress.install();
+                AdaptLegacyPlayerData.install();
                 AuramAdapt.install(questsLoaded, thaumaturgeLoaded, astralLoaded, botaniaLoaded, bloodMagicLoaded, embersLoaded, malumLoaded, arsLoaded, enderIoLoaded, archiveLoaded, imperiumLoaded, nouveauLoaded, mekanismLoaded, tinkersLoaded, tomsLoaded, apotheosisLoaded, industrialForegoingLoaded, createLoaded, bewitchmentLoaded, draconicLoaded, butcheryLoaded, projectRedLoaded, mysticalLoaded, psiLoaded, dynamicsLoaded, pneumaticcraftLoaded, nuclearcraftLoaded, fancyTrinketsLoaded, farmersDelightLoaded, refinedStorageLoaded, hexereiLoaded, ae2Loaded, forbiddenArcanusLoaded, immersiveEngineeringLoaded, qCraftLoaded, psychedelicraftLoaded, nomadicTentsLoaded, occultismLoaded, projectELoaded, satiscraftoryLoaded, aquacultureLoaded, naturesAuraLoaded, rootsClassicLoaded, extremeReactorsLoaded, terramityLoaded, thermalLoaded, theurgyLoaded, witcheryLoaded);
                 if (questsLoaded && thaumaturgeLoaded) {
                     ThaumcraftResearchTask.register();

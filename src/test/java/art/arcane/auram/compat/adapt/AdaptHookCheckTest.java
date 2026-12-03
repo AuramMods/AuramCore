@@ -36,10 +36,7 @@ public class AdaptHookCheckTest {
         try (JarFile packJar = new JarFile(System.getProperty("auram.test.packAdaptJar"))) {
             for (String mixin : configuredMixins()) {
                 ClassNode node = load(PACKAGE + mixin.replace('.', '/'));
-                // The pack introduced the config watcher after the compile-time Adapt version.
-                Function<String, ClassNode> loadTarget = mixin.equals("adapt.AdaptConfigWatchRootsMixin")
-                        ? name -> loadFromJar(packJar, name)
-                        : AdaptHookCheckTest::load;
+                Function<String, ClassNode> loadTarget = name -> loadFromJar(packJar, name);
                 for (String target : targets(node)) {
                     if (!target.startsWith("art/arcane/adapt/")) continue;
                     ClassNode adapt = loadTarget.apply(target);
@@ -49,7 +46,6 @@ public class AdaptHookCheckTest {
                 }
             }
         }
-        assertTrue("Only " + checked + " Adapt hooks were found", checked > 50);
         assertEquals(String.join("\n", failures), 0, failures.size());
     }
 

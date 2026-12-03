@@ -1,0 +1,176 @@
+# Adapt mixin migration
+
+AuramCore patches Adapt with 60 mixins that target `art.arcane.adapt.*`. Most of them break whenever Adapt
+changes internals. This migration moves each patch into AuramAdapt (`AuramMods/AuramAdapt`) as either an
+upstreamable fix, a setting, or a small API hook, and makes AuramCore call that API instead.
+
+## Rules
+
+- **Upstream-friendly AuramAdapt diffs.** New API types go in new files under `api/` (server) or
+  `AdaptClientApi` (client), marked `@ApiStatus.Experimental`. Edits to existing Adapt classes are limited to
+  a short call at the decision point (`if (Hooks.x(...)) ...`). Don't reformat or reorganise Adapt code.
+  Genuine bugs are fixed the way upstream would fix them.
+- **Register, don't patch.** AuramCore registers providers through the public API from its Adapt
+  integration entry point. It never reaches into `art.arcane.adapt.engine`, `client`, `mod` or `content`
+  internals for something the API covers.
+- **Platform-neutral API.** Server hooks use `PlayerRef`, `Id` and `PlayerProfile`, not Forge types.
+  Forge-only behaviour lives in `adapters/mod-common`.
+- **No Auram defaults in Adapt.** With no AuramCore present, AuramAdapt behaves like upstream unless the
+  change is a bug fix.
+- **Remaining mixins are listed and justified** in the "Kept" table below.
+
+## Build and verify
+
+- AuramAdapt: `JAVA_HOME=$(/usr/libexec/java_home -v 25) ./gradlew -p adapters/forge -PminecraftVersion=1.20.1 build`
+  (runs the full test suite, 1,385 tests at 3.0.0). The jar lands in `adapters/forge/build/1.20.1/libs/`.
+- AuramCore compiles against a pinned Adapt jar from the pack repo (`build.gradle`, `auram.pack:Adapt-*`).
+  Until an AuramAdapt release with these hooks is pinned there, build with
+  `-PauramAdaptJar=<path to the AuramAdapt jar>`, which replaces the compile, test and hook-check jars.
+  Gradle 8.8 needs JDK 21: `JAVA_HOME=$(/usr/libexec/java_home -v 21.0.9) ./gradlew build -PauramAdaptJar=...`.
+- The AuramAdapt build needs `VolmLib` and `Wormholes` checkouts beside the repo (or `-PlocalVolmLibDirectory`,
+  `-PlocalWormholesDirectory`).
+- `AdaptHookCheckTest` now checks every remaining Adapt hook against that same AuramAdapt jar.
+- Boot check: install both jars in the Auram Prism instance, reach the title screen with no crash report and
+  no `Mixin apply failed`, and confirm `Adapt core started with 79 skill(s)` once a world loads.
+
+## Status
+
+Legend: ☐ to do · ◐ in progress · ☑ done (AuramAdapt merged, AuramCore mixin deleted, boot verified)
+
+### A. Player suspension (zero dimension)
+AuramAdapt: `AdaptApi.players().registerSuspension(Predicate<PlayerRef>)`. Checked in `AdaptPlayer.onTick`,
+`XP.award`, `PlayerSkillLine.award` (empty receipt), `AdaptationRuntimeGuards.canUse` and
+`canEvaluateActiveLevel`. AuramCore: `registerSuspension(ZeroAdapt::suspended)`.
+
+| Mixin | Status |
+|---|---|
+| `origin/ZeroAdaptTickMixin` | ☐ |
+| `origin/ZeroAdaptXpMixin` | ☐ |
+| `origin/ZeroAdaptAbilityMixin` | ☐ |
+| `skillassign/AdaptSkillUnlockXpMixin` (suspended receipt) | ☐ |
+
+### B. Skill assignment
+AuramAdapt: `SkillAccessPolicy` (`canUse`, `canEarn`, `onFirstCreditedXp`, `alwaysListed`) and
+`SimpleSkill.withoutDefaultKit()`. `canEarn` replaces the re-entrant `checkingXpPermission` workaround.
+
+| Mixin | Status |
+|---|---|
+| `skillassign/AdaptSkillAccessMixin` | ☐ |
+| `skillassign/AdaptAbilitySkillAccessMixin` | ☐ |
+| `skillassign/AdaptGameplayXpAccessMixin` | ☐ |
+| `skillassign/AdaptSkillUnlockXpMixin` (unlock on first credited XP) | ☐ |
+| `skillassign/AdaptAssignedSkillsGuiMixin` | ☐ |
+| `skillassign/AdaptSkillKitMixin` | ☐ |
+
+### C. XP curve
+AuramAdapt: curve registry (`registerCurve(Id, XpCurve)`, `xpCurve` setting accepts ids and old enum names).
+Bug fix: level progress on stepped curves (`SKYRIM`, `WOW`) is always 0; compute it from level thresholds.
+
+| Mixin | Status |
+|---|---|
+| `adapt/AdaptXpCurveMixin` | ☐ |
+| `adapt/AdaptXpCurveCodecMixin` | ☐ |
+| `adapt/AdaptXpProgressMixin` | ☐ |
+| `adapt/AdaptXpTickerProgressMixin` | ☐ |
+
+### D. Bug fixes in AuramAdapt (nothing replaces them in AuramCore)
+
+| Mixin | Fix | Status |
+|---|---|---|
+| `adapt/AdaptFoodSaturationMixin` | `PlayerHooks.feeding` returns vanilla's nutrition when no handler changed the clamped food level (`FoodRules`, tested) | ☑ |
+| `skillassign/AdaptRealPlayerBindingMixin` | `ModPlayerRef.rebind` never replaces a real player with a fake one sharing its UUID (all three variants) | ☑ |
+| `adapt/AdaptConfigWatchRootsMixin` | None needed: AuramAdapt already passes only the three sibling roots, so the mixin filtered nothing | ☑ |
+| `adapt/AdaptWorldPlayerDataMixin` | None needed: Adapt 3.0 already stores per world (`<world>/adapt`, SQLite). AuramCore's `AdaptLegacyPlayerData` moves profiles from the old `<world>/data/adapt/players` before Adapt's store conversion | ☑ |
+| `adapt/AdaptAbilityBadgeMixin` | Already inert: its colour constant no longer exists in AuramAdapt 3.0.0 (the soft hook was skipped at runtime) | ☑ |
+
+### E. One-off server hooks
+
+| Mixin | AuramAdapt | Status |
+|---|---|---|
+| `questadapt/AdaptPowerCapacityMixin` | `registerPowerModifier((PlayerProfile, int) -> int)` | ☐ |
+| `adapt/AdaptLanguageHotloadMixin` | `languages.applyUpstream`, `languages.reloadOnInstall`, `reloadLanguages()` | ☐ |
+| `felling/AdaptAxesCuttingToolMixin` | `BlockBreakEvent.tool()` | ☐ |
+| `felling/AdaptBlockSnapshotMixin` | `Integrations.reportFelledBlock(player, block, priorState, tool)` | ☐ |
+
+### F. Discovery and Insight
+Prefer moving AuramCore's client focus, entity bars and local readout into AuramAdapt Insight natively.
+
+| Mixin | AuramAdapt | Status |
+|---|---|---|
+| `adapt/InsightHudMixin` | Native client focus and bars, or `AdaptClientApi.insight()` targeting provider | ☐ |
+| `adapt/InsightFocusMixin` | Focus timing settings | ☐ |
+| `adapt/DiscoveryInsightMixin` | Client-focus targeting with line-of-sight check, rank thresholds in config, `extendPreferences`, description via lang | ☐ |
+| `adapt/AdaptOverlayControlsMixin` | `PlayerPreference.requiresLevel(n)` | ☐ |
+
+### G. Knowledge on the HUD and held notifications
+AuramAdapt: native knowledge frame and label; `AdaptClientApi.hud().holdNotificationsWhile(BooleanSupplier)`.
+
+| Mixin | Status |
+|---|---|
+| `adapt/AdaptKnowledgeGrantMixin` | ☐ |
+| `adapt/AdaptKnowledgeRowMixin` | ☐ |
+| `adapt/AdaptSkillTrackerMixin` | ☐ |
+| `adapt/AdaptXpNotificationsMixin` | ☐ |
+
+### H. Dark theme
+AuramAdapt: `AdaptClientApi.themes().palette(UiPalette)` (or a complete `PageTone.DARK`) plus
+`AdaptClientApi.rendering()`. AuramCore registers `AuramDarkPalette`.
+
+| Mixin | Status |
+|---|---|
+| `adapt/AdaptUiThemeMixin` | ☐ |
+| `adapt/AdaptUiRampMixin` | ☐ |
+| `adapt/AdaptThemeKitMixin` | ☐ |
+| `adapt/AdaptChromeMixin` | ☐ |
+| `adapt/AdaptTomeMixin` | ☐ |
+| `adapt/AdaptTextColorsMixin` | ☐ |
+| `adapt/AdaptTooltipPaletteMixin` | ☐ |
+| `adapt/AdaptProgressColorsMixin` | ☐ |
+| `adapt/AdaptHudPaintMixin` | ☐ |
+| `adapt/AdaptSkillAccentMixin` | ☐ |
+| `adapt/AdaptToastLookMixin` | ☐ |
+| `adapt/AdaptToastWidgetMixin` | ☐ |
+| `adapt/AdaptHudRendererMixin` | ☐ |
+| `adapt/AdaptHudColorsMixin` | ☐ |
+| `adapt/AdaptOverviewSearchMixin` | ☐ |
+| `adapt/AdaptThemedBookMixin` (paper tint) | ☐ |
+| `adapt/AdaptOverviewKitMixin` (dark rendering wrapper) | ☐ |
+
+### I. Full-bleed book layout
+AuramAdapt: `screens().viewport(...)`, `screens().transition(...)`, `screens().skillsLayout(...)` with a public
+`SkillsScreenView`, `catalog().revealFilter(...)`, body-text scale setting.
+
+| Mixin | Status |
+|---|---|
+| `adapt/AdaptBookLayoutMixin` | ☐ |
+| `adapt/AdaptBookClipMixin` | ☐ |
+| `adapt/AdaptBookBandMixin` | ☐ |
+| `adapt/AdaptBookDressingMixin` | ☐ |
+| `adapt/AdaptThemedBookMixin` (particles, wisps, flyers) | ☐ |
+| `adapt/AdaptOverviewPopoverMixin` | ☐ |
+| `adapt/AdaptBookScreenMixin` | ☐ |
+| `adapt/AdaptScreenMixin` | ☐ |
+| `adapt/AdaptOverviewKitMixin` (overview controls) | ☐ |
+| `adapt/AdaptScreenAccess` | ☐ |
+| `adapt/AdaptSkillsAccess` | ☐ |
+| `adapt/AdaptSkillProgressionMixin` | ☐ |
+| `adapt/AdaptBookDescriptionMixin` | ☐ |
+| `adapt/AdaptSkillGuideTextMixin` | ☐ |
+| `adapt/AdaptLevelTextMixin` | ☐ |
+
+### Kept
+
+Mixins that still exist after the migration, with the reason each can't be an API call.
+
+| Mixin | Target | Reason |
+|---|---|---|
+| `darkmodeeverywhere/AdaptOverviewContrastMixin` | Dark Mode Everywhere | Targets another mod; reads `AdaptClientApi.rendering()` |
+| `menu/AdaptBookScissorMixin` | vanilla `GuiGraphics` | Remove if AuramAdapt's scissor applies the current transform |
+
+## Log
+
+Record each landed step here: date, AuramAdapt commit, AuramCore commit, what was verified.
+
+- 2026-12-03 · Group D · Both builds and test suites pass. Removed 5 mixins (food saturation, fake-player
+  rebind, config watch roots, world player data, inert ability badge). Added `AdaptLegacyPlayerData`.
+  Fixed `InsightVisibilityTest` for AuramAdapt's `AdaptationView.usage`.

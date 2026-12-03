@@ -112,7 +112,7 @@ public class InsightVisibilityTest {
 
     private static CatalogView catalog(boolean skillEnabled, boolean insightEnabled) {
         var costs = List.of(1, 1, 1, 1, 1);
-        var insight = new AdaptationView(InsightRanks.INSIGHT, DISCOVERY, "Insight", "", ICON, insightEnabled, 5,
+        var insight = new AdaptationView(InsightRanks.INSIGHT, DISCOVERY, "Insight", "", "", ICON, insightEnabled, 5,
                 false, costs, costs, costs, List.of(), List.of(List.of(), List.of(), List.of(), List.of(), List.of()),
                 List.of(), List.of());
         var discovery = new SkillView(DISCOVERY, "Discovery", "", ICON, 0, skillEnabled,
