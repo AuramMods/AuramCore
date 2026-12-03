@@ -323,6 +323,7 @@ public final class OverworldWeather {
         var stats = session.simulation.stats();
         String prefix = dimension.equals(WeatherNetwork.ATUM) ? "Atum "
                 : dimension.equals(WeatherNetwork.MARS) ? "Mars "
+                : dimension.equals(WeatherNetwork.ASTRAL) ? "Astral "
                 : dimension.equals(WeatherNetwork.TWILIGHT) ? "Twilight " : "";
         return stats == null ? null : new DebugLine(prefix + "Weather", stats.debugValue());
     }

@@ -65,6 +65,11 @@ public final class WeatherClient {
         return hasField() && window.dimension().equals(Level.OVERWORLD);
     }
 
+    static boolean inAstralDimension() {
+        var level = Minecraft.getInstance().level;
+        return level != null && level.dimension().equals(WeatherNetwork.ASTRAL);
+    }
+
     public static boolean hasField() {
         var level = Minecraft.getInstance().level;
         return window != null && window.radius() > 0 && level != null && level.dimension().equals(window.dimension());

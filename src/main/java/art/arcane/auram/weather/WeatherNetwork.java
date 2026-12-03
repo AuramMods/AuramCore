@@ -21,6 +21,8 @@ public final class WeatherNetwork {
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("ad_astra", "mars"));
     public static final ResourceKey<Level> TWILIGHT =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("twilightforest", "twilight_forest"));
+    public static final ResourceKey<Level> ASTRAL =
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("astral_dimension", "astral_dimension"));
     public static final int TILE_SIZE = 16;
     public static final int TILE_CELLS = TILE_SIZE * TILE_SIZE;
     private static final String VERSION = "1";
@@ -32,7 +34,7 @@ public final class WeatherNetwork {
             .simpleChannel();
 
     public static boolean isPrecipitationDimension(ResourceKey<Level> dimension) {
-        return dimension.equals(Level.OVERWORLD) || dimension.equals(TWILIGHT);
+        return dimension.equals(Level.OVERWORLD) || dimension.equals(TWILIGHT) || dimension.equals(ASTRAL);
     }
 
     public static boolean isDustDimension(ResourceKey<Level> dimension) {
@@ -40,15 +42,16 @@ public final class WeatherNetwork {
     }
 
     public record Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension,
-                         boolean localFlux, boolean twilightWeather) {
+                         boolean localFlux, boolean localPrecipitation) {
         public Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension) {
-            this(id, x, z, radius, interval, dimension, false, dimension.equals(TWILIGHT));
+            this(id, x, z, radius, interval, dimension, false,
+                    !dimension.equals(Level.OVERWORLD) && isPrecipitationDimension(dimension));
         }
 
         public boolean atum() { return dimension.equals(ATUM); }
         public boolean dust() { return isDustDimension(dimension); }
         public boolean precipitation() {
-            return dimension.equals(Level.OVERWORLD) || (twilightWeather && dimension.equals(TWILIGHT));
+            return dimension.equals(Level.OVERWORLD) || (localPrecipitation && isPrecipitationDimension(dimension));
         }
         public boolean fluxOnly() { return !dust() && !precipitation(); }
     }
@@ -72,12 +75,12 @@ public final class WeatherNetwork {
                     buf.writeShort(window.interval);
                     boolean extraDimension = !window.dimension().equals(Level.OVERWORLD);
                     if (extraDimension || window.localFlux()) buf.writeBoolean(window.atum());
-                    // Keep the legacy dimension and flux prefix before Twilight's weather capability.
+                    // Keep the legacy dimension and flux prefix before the local precipitation capability.
                     if (!window.atum() && (extraDimension || window.localFlux())) {
                         buf.writeResourceLocation(window.dimension().location());
                     }
-                    if (window.localFlux() || window.twilightWeather()) buf.writeBoolean(window.localFlux());
-                    if (window.twilightWeather()) buf.writeBoolean(true);
+                    if (window.localFlux() || window.localPrecipitation()) buf.writeBoolean(window.localFlux());
+                    if (window.localPrecipitation()) buf.writeBoolean(true);
                 })
                 .decoder(buf -> {
                     long id = buf.readLong();
@@ -89,8 +92,9 @@ public final class WeatherNetwork {
                     var dimension = atum ? ATUM : buf.isReadable()
                             ? ResourceKey.create(Registries.DIMENSION, buf.readResourceLocation()) : Level.OVERWORLD;
                     boolean localFlux = buf.isReadable() && buf.readBoolean();
-                    boolean twilightWeather = dimension.equals(TWILIGHT) && buf.isReadable() && buf.readBoolean();
-                    return new Window(id, x, z, radius, interval, dimension, localFlux, twilightWeather);
+                    boolean localPrecipitation = !dimension.equals(Level.OVERWORLD) && isPrecipitationDimension(dimension)
+                            && buf.isReadable() && buf.readBoolean();
+                    return new Window(id, x, z, radius, interval, dimension, localFlux, localPrecipitation);
                 })
                 .consumerMainThread((window, context) -> windowConsumer.accept(window))
                 .add();
