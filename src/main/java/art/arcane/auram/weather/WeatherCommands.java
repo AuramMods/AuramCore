@@ -23,8 +23,8 @@ public final class WeatherCommands {
     private static final SimpleCommandExceptionType CLIENT_REQUIRED =
             new SimpleCommandExceptionType(Component.literal("Personal shader weather requires AuramCore on the client."));
 
-    private static final SimpleCommandExceptionType ATUM_DRY =
-            new SimpleCommandExceptionType(Component.literal("Atum's haboobs respond to pressure and wind."));
+    private static final SimpleCommandExceptionType DUST_WEATHER =
+            new SimpleCommandExceptionType(Component.literal("Dust storms respond to pressure and wind, not humidity or precipitation."));
 
     private enum Field {
         HUMIDITY, PRESSURE, PRECIPITATION, WIND
@@ -72,8 +72,8 @@ public final class WeatherCommands {
             throws CommandSyntaxException {
         var source = context.getSource();
         var player = source.getPlayerOrException();
-        if (player.serverLevel().dimension().equals(WeatherNetwork.ATUM)
-                && (field == Field.HUMIDITY || field == Field.PRECIPITATION)) throw ATUM_DRY.create();
+        if (WeatherNetwork.isDustDimension(player.serverLevel().dimension())
+                && (field == Field.HUMIDITY || field == Field.PRECIPITATION)) throw DUST_WEATHER.create();
         var chunk = player.chunkPosition();
         float change = field == Field.WIND ? 0 : FloatArgumentType.getFloat(context, "change") / 100f;
         float windX = field == Field.WIND ? FloatArgumentType.getFloat(context, "x") / 100f : 0;

@@ -28,7 +28,7 @@ final class WeatherSimulation implements AutoCloseable {
     private static final long FLUSH_NANOS = TimeUnit.SECONDS.toNanos(10);
     private static final long IDLE_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
     private static final int MAX_CAPTURES_PER_PASS = 4096;
-    enum Mode { OVERWORLD, TWILIGHT, ATUM, FLUX_ONLY }
+    enum Mode { OVERWORLD, TWILIGHT, ATUM, MARS, FLUX_ONLY }
 
     record Input(List<WeatherSweep.Center> players, long dayTime, long gameTime,
                  int radius, int intervalMillis, double chase, boolean enabled,
@@ -60,7 +60,7 @@ final class WeatherSimulation implements AutoCloseable {
 
     private final WeatherRegionStore regions;
     private final WeatherModel model;
-    private final boolean atum;
+    private final boolean dust;
     private final boolean fluxOnly;
     private final WeatherFlux flux = new WeatherFlux();
     private final WeatherRadiation radiation = new WeatherRadiation();
@@ -84,10 +84,10 @@ final class WeatherSimulation implements AutoCloseable {
 
     WeatherSimulation(Path directory, long seed, VoxyWeatherBaseline voxy, Mode mode) {
         this.voxy = voxy;
-        this.atum = mode == Mode.ATUM;
+        this.dust = mode == Mode.ATUM || mode == Mode.MARS;
         this.fluxOnly = mode == Mode.FLUX_ONLY;
         regions = new WeatherRegionStore(directory, 144);
-        model = new WeatherModel(seed, mode == Mode.TWILIGHT);
+        model = new WeatherModel(seed, mode == Mode.TWILIGHT, mode == Mode.MARS ? 0.5 : 1.0);
         worker = new Thread(this::run, "Auram weather " + directory.getFileName());
         worker.start();
     }
@@ -314,7 +314,7 @@ final class WeatherSimulation implements AutoCloseable {
         // Each pass still advances one configured interval of cell chasing and wind transport.
         float alpha = WeatherModel.alpha(frame.chase, frame.intervalMillis);
         var transport = WeatherModel.Transport.forPass(frame.chase, frame.intervalMillis);
-        if (atum) {
+        if (dust) {
             // Dry fronts drift across the dunes without using rain's faster air mass transport.
             transport = new WeatherModel.Transport(transport.reach() * 0.25f,
                     transport.relaxation(), transport.diffusion());
@@ -346,7 +346,7 @@ final class WeatherSimulation implements AutoCloseable {
             try {
                 long regionKey = entry.getLongKey();
                 var region = regions.region(WeatherSweep.x(regionKey), WeatherSweep.z(regionKey));
-                var counts = region.coverage(entry.getValue(), atum ? UPDATED : WeatherClimate.FIRST_SAMPLE, UPDATED);
+                var counts = region.coverage(entry.getValue(), dust ? UPDATED : WeatherClimate.FIRST_SAMPLE, UPDATED);
                 eligible += counts.eligible();
                 oldest = Math.min(oldest, counts.earliestUpdate());
             } catch (IOException ex) {
@@ -367,13 +367,13 @@ final class WeatherSimulation implements AutoCloseable {
         int z = WeatherSweep.z(key);
         WeatherRegionStore.Region region = regions.region(x, z);
         int slot = WeatherRegionStore.slot(x, z);
-        WeatherClimate climate = atum ? null : WeatherClimate.load(region, slot);
-        if (!atum && climate == null) {
+        WeatherClimate climate = dust ? null : WeatherClimate.load(region, slot);
+        if (!dust && climate == null) {
             return false;
         }
 
-        var localClimate = atum ? null : climate.average();
-        WeatherModel.Sample target = atum ? model.drySample(x, z, weatherSeconds)
+        var localClimate = dust ? null : climate.average();
+        WeatherModel.Sample target = dust ? model.drySample(x, z, weatherSeconds)
                 : model.sample(x, z, frame.dayTime, weatherSeconds, localClimate);
         float humidity = 0;
         float pressure = 0;
@@ -382,7 +382,7 @@ final class WeatherSimulation implements AutoCloseable {
         for (WeatherAnomaly anomaly : frame.anomalies) {
             float weight = anomaly.weight(x, z, frame.gameTime);
             if (weight > 0) {
-                if (!atum) humidity += weight * anomaly.humidity();
+                if (!dust) humidity += weight * anomaly.humidity();
                 pressure += weight * anomaly.pressure();
                 windX += weight * anomaly.windX();
                 windZ += weight * anomaly.windZ();
@@ -394,20 +394,20 @@ final class WeatherSimulation implements AutoCloseable {
         }
         long last = region.get(UPDATED, slot, 0);
         WeatherModel.Sample value = last == 0 ? target : new WeatherModel.Sample(
-                atum ? 0f : region.getFloat(HUMIDITY, slot, 0), region.getFloat(PRESSURE, slot, 0.5f),
+                dust ? 0f : region.getFloat(HUMIDITY, slot, 0), region.getFloat(PRESSURE, slot, 0.5f),
                 region.getFloat(WIND_X, slot, 0), region.getFloat(WIND_Z, slot, 0)).chase(target, alpha);
         WeatherModel.Sample transported = model.transport(value, target, x, z, weatherSeconds, transport, previous);
         value = forced ? transported.retainForcing(value, humidity, pressure, windX, windZ) : transported;
-        float precipitation = atum ? 0f : model.precipitation(value);
-        float haboob = atum ? WeatherModel.haboob(value) : 0f;
-        if (!atum) region.putFloat(HUMIDITY, slot, value.humidity(), 0);
+        float precipitation = dust ? 0f : model.precipitation(value);
+        float haboob = dust ? WeatherModel.haboob(value) : 0f;
+        if (!dust) region.putFloat(HUMIDITY, slot, value.humidity(), 0);
         region.putFloat(PRESSURE, slot, value.pressure(), 0.5f);
         region.putFloat(WIND_X, slot, value.windX(), 0);
         region.putFloat(WIND_Z, slot, value.windZ(), 0);
-        if (atum) region.putFloat(HABOOB, slot, haboob, 0);
+        if (dust) region.putFloat(HABOOB, slot, haboob, 0);
         else region.putFloat(PRECIPITATION, slot, precipitation, 0);
         region.put(UPDATED, slot, now, 0);
-        next.put(key, new Cell(value, precipitation, now, !atum && localClimate.warm() < 0.15f, haboob));
+        next.put(key, new Cell(value, precipitation, now, !dust && localClimate.warm() < 0.15f, haboob));
         return true;
     }
 

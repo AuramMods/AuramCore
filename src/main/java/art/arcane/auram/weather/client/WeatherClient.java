@@ -74,6 +74,10 @@ public final class WeatherClient {
         return hasField() && window.atum();
     }
 
+    public static boolean hasDustWeather() {
+        return hasField() && window.dust();
+    }
+
     public static WeatherNetwork.Window radarWindow(boolean flux) {
         return hasField() && (flux || !window.fluxOnly()) ? window : null;
     }
@@ -184,11 +188,11 @@ public final class WeatherClient {
                 continue;
             }
             int offset = i * CELL_STRIDE;
-            if (window.atum()) {
+            if (window.dust()) {
                 values[offset] = WeatherCellEncoding.windX(cell);
                 values[offset + 1] = WeatherCellEncoding.windZ(cell);
                 values[offset + PRESSURE] = WeatherCellEncoding.pressure(cell);
-                // The shared atlas's weather amount channel carries Haboob intensity in Atum.
+                // The shared atlas's weather amount channel carries dust storm intensity in dry dimensions.
                 values[offset + RAIN] = WeatherCellEncoding.haboob(cell);
             } else {
                 decodeCell(cell, values, offset);

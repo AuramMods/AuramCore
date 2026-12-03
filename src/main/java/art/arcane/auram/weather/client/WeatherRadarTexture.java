@@ -83,7 +83,7 @@ public final class WeatherRadarTexture {
 
     public static WeatherRadarLayer visibleLayer() {
         var layer = AuramConfig.CLIENT.weatherRadarLayer.get();
-        return canUse(layer) && layer.available(WeatherClient.hasAtumWeather()) ? layer : WeatherRadarLayer.OFF;
+        return canUse(layer) && layer.available(WeatherClient.hasDustWeather()) ? layer : WeatherRadarLayer.OFF;
     }
 
     public static WeatherNetwork.Window snapshot() {

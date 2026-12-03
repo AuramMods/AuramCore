@@ -17,6 +17,8 @@ import java.util.function.Consumer;
 public final class WeatherNetwork {
     public static final ResourceKey<Level> ATUM =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("atum", "atum"));
+    public static final ResourceKey<Level> MARS =
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("ad_astra", "mars"));
     public static final ResourceKey<Level> TWILIGHT =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("twilightforest", "twilight_forest"));
     public static final int TILE_SIZE = 16;
@@ -33,6 +35,10 @@ public final class WeatherNetwork {
         return dimension.equals(Level.OVERWORLD) || dimension.equals(TWILIGHT);
     }
 
+    public static boolean isDustDimension(ResourceKey<Level> dimension) {
+        return dimension.equals(ATUM) || dimension.equals(MARS);
+    }
+
     public record Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension,
                          boolean localFlux, boolean twilightWeather) {
         public Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension) {
@@ -40,10 +46,11 @@ public final class WeatherNetwork {
         }
 
         public boolean atum() { return dimension.equals(ATUM); }
+        public boolean dust() { return isDustDimension(dimension); }
         public boolean precipitation() {
             return dimension.equals(Level.OVERWORLD) || (twilightWeather && dimension.equals(TWILIGHT));
         }
-        public boolean fluxOnly() { return !atum() && !precipitation(); }
+        public boolean fluxOnly() { return !dust() && !precipitation(); }
     }
     public record Tile(long window, int x, int z, int[] cells, byte[] flux, byte[] radiation) {}
     private static final byte[] EMPTY_FIELD = new byte[TILE_CELLS];

@@ -68,7 +68,7 @@ public final class OverworldWeather {
             var path = root.resolve("auram-weather").resolve("overworld");
             active = new Session(level, new WeatherSimulation(path, level.getSeed() ^ 0x1d5aedbbcf12af1dL,
                     voxyClimate(level, root)), new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
-        } else if (precipitation || ModList.get().isLoaded("thaumaturge") || ModList.get().isLoaded("nuclearcraft")) {
+        } else if (precipitation || dimension.equals(WeatherNetwork.MARS) || ModList.get().isLoaded("thaumaturge") || ModList.get().isLoaded("nuclearcraft")) {
             DIMENSION_SESSIONS.computeIfAbsent(level, ignored -> {
                 // Reuse the existing per-dimension flux store so saved aura readings survive the upgrade.
                 var path = DimensionType.getStorageFolder(dimension, root.resolve("auram-weather").resolve("flux"));
@@ -77,7 +77,8 @@ public final class OverworldWeather {
                         ? new WeatherSimulation(path, seed, voxyClimate(level, root),
                                 dimension.equals(WeatherNetwork.TWILIGHT) ? WeatherSimulation.Mode.TWILIGHT
                                         : WeatherSimulation.Mode.OVERWORLD)
-                        : new WeatherSimulation(path, seed, null, WeatherSimulation.Mode.FLUX_ONLY);
+                        : new WeatherSimulation(path, seed, null, dimension.equals(WeatherNetwork.MARS)
+                                ? WeatherSimulation.Mode.MARS : WeatherSimulation.Mode.FLUX_ONLY);
                 return new Session(level, simulation, new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
             });
         }
@@ -250,7 +251,9 @@ public final class OverworldWeather {
     }
 
     private static Session simulatedSession(ServerLevel level) {
-        return level.dimension().equals(WeatherNetwork.ATUM) ? activeAtum : precipitationSession(level);
+        var dimension = level.dimension();
+        return WeatherNetwork.isDustDimension(dimension) || WeatherNetwork.isPrecipitationDimension(dimension)
+                ? sessionFor(level) : null;
     }
 
     private static boolean sessionEnabled(Session session, ServerLevel level) {
@@ -319,6 +322,7 @@ public final class OverworldWeather {
         if (session == null || session.level != level) return null;
         var stats = session.simulation.stats();
         String prefix = dimension.equals(WeatherNetwork.ATUM) ? "Atum "
+                : dimension.equals(WeatherNetwork.MARS) ? "Mars "
                 : dimension.equals(WeatherNetwork.TWILIGHT) ? "Twilight " : "";
         return stats == null ? null : new DebugLine(prefix + "Weather", stats.debugValue());
     }

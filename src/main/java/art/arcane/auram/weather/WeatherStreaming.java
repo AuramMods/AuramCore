@@ -88,7 +88,7 @@ final class WeatherStreaming {
         var snapshot = simulation.snapshot();
         boolean hasFlux = !flux.isEmpty();
         boolean fluxOnly = view.window.fluxOnly();
-        boolean atum = view.window.atum();
+        boolean dust = view.window.dust();
         if (fluxOnly && !hasFlux && !hasRadiation && view.delivered.isEmpty()) return;
         int[] cells = new int[WeatherNetwork.TILE_CELLS];
         for (int examined = 0; examined < count && sent < MAX_TILES_SENT; examined++) {
@@ -98,7 +98,7 @@ final class WeatherStreaming {
             int tileZ = WeatherSweep.z(key);
             int minX = tileX * SIZE;
             int minZ = tileZ * SIZE;
-            if (atum) haboobFront.prepare(snapshot, minX, minZ);
+            if (dust) haboobFront.prepare(snapshot, minX, minZ);
             boolean any = false;
             byte[] fluxCells = null;
             byte[] radiationCells = null;
@@ -107,7 +107,7 @@ final class WeatherStreaming {
                     long chunk = WeatherSweep.key(minX + x, minZ + z);
                     if (!fluxOnly) {
                         var cell = snapshot.get(chunk);
-                        int value = atum && cell != null ? WeatherCellEncoding.encode(cell, haboobFront.strength(x, z))
+                        int value = dust && cell != null ? WeatherCellEncoding.encode(cell, haboobFront.strength(x, z))
                                 : WeatherCellEncoding.encode(cell);
                         cells[z * SIZE + x] = value;
                         any |= value != 0;

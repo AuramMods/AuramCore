@@ -8,6 +8,7 @@ final class WeatherModel {
     private final long gustSeed;
     private final long transportSeed;
     private final boolean twilight;
+    private final double spatialFrequency;
 
     record Climate(float downfall, float warm, float wetFraction, float waterFraction, float oceanFraction) {}
     record Wind(float x, float z) {}
@@ -42,7 +43,12 @@ final class WeatherModel {
     }
 
     WeatherModel(long dimensionSeed, boolean twilight) {
+        this(dimensionSeed, twilight, 1.0);
+    }
+
+    WeatherModel(long dimensionSeed, boolean twilight, double spatialFrequency) {
         this.twilight = twilight;
+        this.spatialFrequency = spatialFrequency;
         humiditySeed = hash(dimensionSeed ^ 0x208787cd310c139aL);
         pressureSeed = hash(dimensionSeed ^ 0x417469a353a12e06L);
         windSeed = hash(dimensionSeed ^ 0x66a1b1a09b6999aeL);
@@ -178,6 +184,8 @@ final class WeatherModel {
     }
 
     private float pressure(double x, double z, double weatherSeconds) {
+        x *= spatialFrequency;
+        z *= spatialFrequency;
         double pressureTime = weatherSeconds * 2;
         double px = pressureTime / 1900;
         double pz = pressureTime / 2600;
@@ -192,6 +200,8 @@ final class WeatherModel {
     }
 
     Wind wind(double x, double z, double weatherSeconds) {
+        x *= spatialFrequency;
+        z *= spatialFrequency;
         double windTime = weatherSeconds * 3;
         // Widen Twilight's wind bands and gusts without weakening them or changing their timing.
         double windWavelength = twilight ? 48.0 / 0.75 : 48.0;

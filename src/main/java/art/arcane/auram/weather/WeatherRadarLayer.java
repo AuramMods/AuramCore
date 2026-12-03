@@ -13,10 +13,10 @@ public enum WeatherRadarLayer {
     public final String titleKey;
     public final int accent;
 
-    public boolean available(boolean atum) {
+    public boolean available(boolean dust) {
         return switch (this) {
-            case HUMIDITY, PRECIPITATION -> !atum;
-            case HABOOB -> atum;
+            case HUMIDITY, PRECIPITATION -> !dust;
+            case HABOOB -> dust;
             default -> true;
         };
     }

@@ -119,7 +119,8 @@ public class WeatherSimulationTest {
         var occupied = new WeatherSimulation.Input(List.of(new WeatherSweep.Center(0, 0)), 0, 0,
                 5, 250, 0.15, true, List.of(), WeatherSpeed.NORMAL);
         long warm = WeatherClimate.pack(64, 0.9f, 0.7f, true, false, false);
-        for (var mode : List.of(WeatherSimulation.Mode.OVERWORLD, WeatherSimulation.Mode.ATUM, WeatherSimulation.Mode.TWILIGHT)) {
+        for (var mode : List.of(WeatherSimulation.Mode.OVERWORLD, WeatherSimulation.Mode.ATUM,
+                WeatherSimulation.Mode.MARS, WeatherSimulation.Mode.TWILIGHT)) {
             try (var simulation = new WeatherSimulation(world.newFolder(mode.name()).toPath(), 0, null, mode)) {
                 assertFalse(simulation.pause());
                 simulation.capture(0, 0, new WeatherClimate(warm, warm, warm, warm));
@@ -138,6 +139,29 @@ public class WeatherSimulationTest {
                 simulation.input(occupied);
                 awaitCell(simulation, 0, 0);
             }
+        }
+    }
+
+    @Test(timeout = 10000)
+    public void marsUsesWiderDryFieldsAndEmitsOnlyDust() throws Exception {
+        var atum = new WeatherModel(42);
+        var mars = new WeatherModel(42, false, 0.5);
+        assertEquals(atum.wind(12.5, -17.5, 300), mars.wind(25.0, -35.0, 300));
+        assertTrue(Math.abs(atum.drySample(12, -18, 300).pressure()
+                - mars.drySample(25, -35, 300).pressure()) < 0.06f);
+
+        var forcing = new WeatherAnomaly(0, 0, 4, Long.MAX_VALUE, 1, 1, 2, 0);
+        var input = new WeatherSimulation.Input(List.of(new WeatherSweep.Center(0, 0)), 0, 0,
+                5, 250, 1, true, List.of(forcing), WeatherSpeed.NORMAL);
+        try (var simulation = new WeatherSimulation(world.getRoot().toPath(), 42, null, WeatherSimulation.Mode.MARS)) {
+            simulation.input(input);
+            var cell = awaitCell(simulation, 0, 0);
+            assertEquals(0f, cell.sample().humidity(), 0f);
+            assertEquals(0f, cell.precipitation(), 0f);
+            assertFalse(cell.snow());
+            assertTrue(cell.haboob() > 0.9f);
+            int packet = WeatherCellEncoding.encode(cell);
+            assertTrue(WeatherCellEncoding.haboob(packet) > 0.9f);
         }
     }
 

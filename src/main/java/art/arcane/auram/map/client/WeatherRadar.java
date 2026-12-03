@@ -76,9 +76,9 @@ public final class WeatherRadar extends Widget {
             @Override
             public boolean shouldDraw() {
                 var dimension = map.currentDimension();
-                boolean atum = dimension.equals(WeatherNetwork.ATUM);
-                return (candidate == WeatherRadarLayer.FLUX || atum || WeatherNetwork.isPrecipitationDimension(dimension))
-                        && candidate.available(atum) && WeatherRadarTexture.canUse(candidate);
+                boolean dust = WeatherNetwork.isDustDimension(dimension);
+                return (candidate == WeatherRadarLayer.FLUX || dust || WeatherNetwork.isPrecipitationDimension(dimension))
+                        && candidate.available(dust) && WeatherRadarTexture.canUse(candidate);
             }
 
             @Override
@@ -100,8 +100,10 @@ public final class WeatherRadar extends Widget {
 
             @Override
             public void addMouseOverText(TooltipList list) {
-                list.add(getTitle());
-                list.add(Component.translatable(candidate.titleKey + ".legend"));
+                String key = candidate == WeatherRadarLayer.HABOOB && map.currentDimension().equals(WeatherNetwork.MARS)
+                        ? "auram.map.radar.sandstorm" : candidate.titleKey;
+                list.add(Component.translatable(key));
+                list.add(Component.translatable(key + ".legend"));
                 if (WeatherClient.radarWindow(candidate == WeatherRadarLayer.FLUX) == null) {
                     list.add(Component.translatable("auram.map.radar.unavailable"));
                 }
