@@ -196,6 +196,7 @@ public final class PatchSmokeMod {
                 return;
             }
             if (smokeMode.equals("terrainreuse")) {
+                if (Boolean.getBoolean("auram.smoke.checkFossilTag")) FossilSmoke.checkPackTag(event.getServer());
                 TerrainReuseSmoke.run(event.getServer().overworld());
                 Files.writeString(Path.of("auram-terrainreuse-pass.txt"), "PASS pooled terrain sampler parity\n");
                 return;

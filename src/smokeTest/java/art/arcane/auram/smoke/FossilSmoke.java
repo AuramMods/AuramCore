@@ -7,6 +7,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
@@ -28,8 +29,28 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 public final class FossilSmoke {
+    static void checkPackTag(MinecraftServer server) throws Exception {
+        var biomes = server.registryAccess().registryOrThrow(Registries.BIOME);
+        var fossilTag = TagKey.create(Registries.BIOME, new ResourceLocation("minecraft", "has_structure/nether_fossil"));
+        Set<String> members = new TreeSet<>();
+        biomes.getTag(fossilTag).orElseThrow().forEach(holder ->
+                members.add(holder.unwrapKey().orElseThrow().location().toString()));
+        for (String removed : List.of("nyctophobia:ancient_dead_coral_reef", "nyctophobia:eroded_haunted_forest")) {
+            check(!members.contains(removed), "Overworld biome remains in fossil tag: " + removed + " in " + members);
+        }
+        for (String retained : List.of("minecraft:soul_sand_valley", "incendium:weeping_valley", "incendium:quartz_flats",
+                "biomesoplenty:dryland", "astral_dimension:soul_fiery_forest", "astral_dimension:sludgy_wasteland")) {
+            if (biomes.containsKey(new ResourceLocation(retained))) {
+                check(members.contains(retained), "Fossil tag lost registered biome: " + retained + " in " + members);
+            }
+        }
+        Files.write(Path.of("auram-fossil-tag-pass.txt"), members);
+    }
+
     public static void run(MinecraftServer server) throws Exception {
         ServerLevel level = server.getLevel(Level.NETHER);
         NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();

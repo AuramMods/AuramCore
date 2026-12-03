@@ -62,6 +62,8 @@ The controls differ by 0.227 FULL chunks/s. The first control's 26,594 worker JF
 
 With only the pack's fossil tag override, the same Core jar generated 2,031 FULL chunks in 300.003 seconds, or 6.770 FULL chunks/s, with 98.40% mailbox occupancy. This single arm was slower than both controls. Its profile still sampled `NetherFossilStructure` in 0.98% of worker stacks against 1.06% and 1.09% in the controls. Those profiles include all worker dimensions; they do not show which biome tags the Overworld actually used.
 
+The full-pack `terrainreuse` fixture with `-Dauram.smoke.checkFossilTag=true` verified the loaded registry rather than reading the override file. The tag contained `minecraft:soul_sand_valley`, `biomesoplenty:dryland`, both Incendium biomes, and both Astral Dimension biomes. Neither Nyctophobia biome remained. Pack commit: `a9b385d2`.
+
 ## Aquifer probe pilot
 
 The first production-mapped observer run completed all 48 cold FULL targets on the four-vCPU VM using AuramCore 1.0.20. Cold starts, noise fill and carving spent 36.85 s, 35.17 s and 9.39 s of thread CPU in the original preliminary scans respectively. Those scans accounted for 46%, 49% and 66% of their measured stage CPU. The observer found 3,722 repeat scans during starts, 2,324 during noise fill and 535 during carving. All observed repeat heights matched exactly.
