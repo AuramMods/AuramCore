@@ -96,9 +96,16 @@ final class WeatherSimulation implements AutoCloseable {
         Input previous = input;
         input = frame;
         if (previous == null || previous.enabled != frame.enabled || previous.intervalMillis != frame.intervalMillis
-                || previous.speed != frame.speed || previous.players.isEmpty() != frame.players.isEmpty()) {
+                || previous.speed != frame.speed) {
             LockSupport.unpark(worker);
         }
+    }
+
+    boolean pause() {
+        if (input == null) return false;
+        input = null;
+        LockSupport.unpark(worker);
+        return true;
     }
 
     void capture(int x, int z, WeatherClimate climate) {
@@ -199,7 +206,7 @@ final class WeatherSimulation implements AutoCloseable {
                 Input frame = input;
                 long start = System.nanoTime();
                 long nextPass = 0;
-                if (frame != null && frame.enabled && !frame.players.isEmpty()) {
+                if (frame != null && frame.enabled) {
                     int intervalMillis = frame.speed.intervalMillis(frame.intervalMillis, start);
                     long interval = TimeUnit.MILLISECONDS.toNanos(intervalMillis);
                     nextPass = lastPass == 0 ? start : lastPass + interval;

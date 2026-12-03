@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -114,16 +115,40 @@ public class WeatherSimulationTest {
     }
 
     @Test(timeout = 10000)
+    public void pausesPrecipitationWhenPlayersLeaveAndResumesWhenTheyReturn() throws Exception {
+        var occupied = new WeatherSimulation.Input(List.of(new WeatherSweep.Center(0, 0)), 0, 0,
+                5, 250, 0.15, true, List.of(), WeatherSpeed.NORMAL);
+        long warm = WeatherClimate.pack(64, 0.9f, 0.7f, true, false, false);
+        for (var mode : List.of(WeatherSimulation.Mode.OVERWORLD, WeatherSimulation.Mode.ATUM, WeatherSimulation.Mode.TWILIGHT)) {
+            try (var simulation = new WeatherSimulation(world.newFolder(mode.name()).toPath(), 0, null, mode)) {
+                assertFalse(simulation.pause());
+                simulation.capture(0, 0, new WeatherClimate(warm, warm, warm, warm));
+                simulation.input(occupied);
+                awaitCell(simulation, 0, 0);
+
+                assertTrue(simulation.pause());
+                assertFalse(simulation.pause());
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+                while (simulation.stats() != null && System.nanoTime() < deadline) {
+                    Thread.sleep(5);
+                }
+                assertNull(simulation.stats());
+                assertNull(simulation.cell(0, 0));
+
+                simulation.input(occupied);
+                awaitCell(simulation, 0, 0);
+            }
+        }
+    }
+
+    @Test(timeout = 10000)
     public void fluxOnlyDimensionsKeepSeparateFieldsAndPauseDecayWithoutPlayers() throws Exception {
         var occupied = new WeatherSimulation.Input(List.of(new WeatherSweep.Center(0, 0)), 0, 0,
-                24, 1000, 0.15, true, List.of(), WeatherSpeed.NORMAL);
-        var empty = new WeatherSimulation.Input(List.of(), 0, 0,
                 24, 1000, 0.15, true, List.of(), WeatherSpeed.NORMAL);
         long source = WeatherSweep.key(0, 0);
         var mode = WeatherSimulation.Mode.FLUX_ONLY;
         try (var first = new WeatherSimulation(world.newFolder("first").toPath(), 0, null, mode);
              var second = new WeatherSimulation(world.newFolder("second").toPath(), 0, null, mode)) {
-            second.input(empty);
             first.captureFlux(0, 0, 0.8f);
             second.captureFlux(0, 0, 0.25f);
             first.input(occupied);
@@ -132,7 +157,7 @@ public class WeatherSimulationTest {
             assertNull(first.cell(0, 0));
             assertTrue(second.fluxSnapshot().intensity().isEmpty());
 
-            first.input(empty);
+            assertTrue(first.pause());
             awaitFlux(first, source, 0f);
             first.captureFlux(0, 0, 0f);
             assertEquals(0f, first.readField("auram:thaumcraft_flux", 0, 0, -1f).get(2, TimeUnit.SECONDS), 0);

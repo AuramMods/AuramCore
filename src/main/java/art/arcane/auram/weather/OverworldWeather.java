@@ -107,22 +107,28 @@ public final class OverworldWeather {
     private static void tick(Session session, MinecraftServer server, WeatherSettings config) {
         if (session == null || session.level.getServer() != server) return;
         var level = session.level;
-        var centers = level.players().stream().map(player -> player.chunkPosition())
+        var players = level.players();
+        if (players.isEmpty()) {
+            if (session.simulation.pause()) session.streaming.reset(players, level.dimension());
+            return;
+        }
+
+        var centers = players.stream().map(player -> player.chunkPosition())
                 .map(pos -> new WeatherSweep.Center(pos.x, pos.z)).toList();
         session.anomalies.removeIf(entry -> entry.anomaly.expiresAt() <= level.getGameTime());
         var anomalies = session.anomalies.stream().map(OwnedAnomaly::anomaly).toList();
         boolean enabled = config.enabled();
         int radius = config.radius();
         int interval = config.intervalMillis();
-        double harmfulRate = enabled && !centers.isEmpty() && ModList.get().isLoaded("nuclearcraft")
+        double harmfulRate = enabled && ModList.get().isLoaded("nuclearcraft")
                 ? NuclearcraftWeather.minimumHarmfulRate() : 0;
         session.simulation.input(new WeatherSimulation.Input(centers, level.getDayTime(), level.getGameTime(),
                 radius, interval, config.chase(), enabled, anomalies, session.speed, harmfulRate));
         if (enabled) {
             int streamInterval = session.speed.intervalMillis(interval, System.nanoTime());
-            session.streaming.tick(level.players(), session.simulation, radius, streamInterval, level.dimension());
+            session.streaming.tick(players, session.simulation, radius, streamInterval, level.dimension());
         } else {
-            session.streaming.reset(level.players(), level.dimension());
+            session.streaming.reset(players, level.dimension());
         }
     }
 
