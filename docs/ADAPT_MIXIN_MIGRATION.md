@@ -276,7 +276,10 @@ Record each landed step here: date, AuramAdapt commit, AuramCore commit, what wa
 - 2026-12-03 · Group H (AuramAdapt 1c61c2210) · The Forge and AuramCore builds and tests passed,
   including the steady-state HUD allocation test and hook check. Removed five mixins and the dark-rendering
   portion of the overview wrapper.
-- 2026-12-03 · Group I (AuramAdapt d0cb0070d) · The Forge build passed with 1,395 tests. AuramCore's
+- 2026-12-03 · Group I (AuramAdapt d0cb0070d, AuramCore a7def49) · The Forge build passed with 1,395 tests. AuramCore's
   build and all 213 main tests passed, including the check that the 25 Adapt-targeting mixins match Kept.
   Removed three body-text mixins and their helper. Kept the layout and rendering patches that need native
   UI internals.
+- 2026-12-03 · Prism smoke test (Minecraft 1.20.1, Forge 47.4.10) · With both built jars installed, the
+  pack reached the title screen and loaded a copy of a single-player save. Adapt registered 79 skills and
+  the player joined. Neither launch logged `Mixin apply failed` or produced a new crash report.
