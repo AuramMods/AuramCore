@@ -25,6 +25,66 @@ python3 tools/compare_saved_chunks.py /path/to/run-1/world /path/to/run-2/world 
 
 Point the comparator to the corresponding dimension directory when measuring another dimension. It decodes canonical biome and block palettes, including fluid blocks and waterlogged states, and compares complete structure starts and saved fluid ticks. In full-pack comparisons, establish baseline repeatability before attributing differences to a patch.
 
+## Full-CPU Chunky pregen
+
+Use `chunky-bench` for sustained FULL throughput, rather than comparing it with the 48-chunk latency run above. Run one arm at a time with the same JVM, pack template, seed, heap and Chunky request limit. Leave `ActiveProcessorCount` unset. Keep a JFR recording for each arm.
+
+```sh
+python3 tools/performance_smoke.py --no-build --mode chunky-bench \
+  --java /path/to/java17 --libraries /path/to/forge-libraries \
+  --server-template /path/to/private/server-export --runtime-parent /path/to/runs \
+  --baseline-jar /path/to/core-variant.jar --smoke-jar /path/to/smoke.jar \
+  --seed 104729 --xms 10G --xmx 20G --no-mixin-export --timeout 2400 \
+  --java-arg=-Dchunky.maxWorkingCount=192 --java-arg=-Dauram.smoke.stageTimings=true \
+  --java-arg=-XX:StartFlightRecording=settings=profile
+```
+
+The clock starts with the first new Overworld FULL chunk. Warmup is 60 seconds and the measurement window is at least 300 seconds. `chunky-bench.json` counts only new FULL chunks in the selected area and reports wall time, worker CPU and Overworld serial mailbox occupancy. Occupancy measures time inside each actual task, including the portion of an active task inside the window. It excludes other dimensions and empty queue polls. The earlier drain-boundary probe sometimes reported more than 100%; its occupancy figures are not comparable.
+
+Read the JFR for the same UTC window as the chunk counter. The output counts inclusive and self samples on `Worker-Main` threads and reports truncated stacks. Sample counts are not CPU durations.
+
+```sh
+java tools/WorldgenWindowProfile.java /path/to/profile.jfr \
+  "$(jq -r .window_started_at /path/to/chunky-bench.json)" \
+  "$(jq -r .window_ended_at /path/to/chunky-bench.json)"
+```
+
+Add `--hotspots` to print the ten most sampled leaf methods for each target to stderr. Stdout keeps the same summary CSV format.
+
+An instrument check on this M4 Max used the original 50-request cap and a 60-second command-based warmup. AuramCore 1.0.288 generated 1,026 FULL chunks in 300.041 seconds (3.420 chunks/s) at 99.03% occupancy. The first FULL chunk arrived after warmup, so this run is not a steady-state baseline.
+
+The unchanged full server export and AuramCore 1.0.288 gave the following two steady controls on the M4 Max with 16 available processors, 192 pending requests, and no parity-only ordering flags:
+
+| Run | FULL chunks | Window (s) | FULL chunks/s | Overworld mailbox occupied |
+| --- | ---: | ---: | ---: | ---: |
+| Control 1 | 2,399 | 300.048 | 7.995 | 98.62% |
+| Control 2 | 2,467 | 300.047 | 8.222 | 98.03% |
+
+The controls differ by 0.227 FULL chunks/s. The first control's 26,594 worker JFR samples included density mapping (27.63%), Puffish biome dithering (4.82%), vertical layer scans (3.69%), Dreamtinker scatter ore (3.44%), sculk patches (2.61%), and Quark deferred features (1.52%). Treat these as inclusive sample shares, not CPU time. About half the sampled stacks were truncated.
+
+With only the pack's fossil tag override, the same Core jar generated 2,031 FULL chunks in 300.003 seconds, or 6.770 FULL chunks/s, with 98.40% mailbox occupancy. This single arm was slower than both controls. Its profile still sampled `NetherFossilStructure` in 0.98% of worker stacks against 1.06% and 1.09% in the controls. Those profiles include all worker dimensions; they do not show which biome tags the Overworld actually used.
+
+The full-pack `terrainreuse` fixture with `-Dauram.smoke.checkFossilTag=true` verified the loaded registry rather than reading the override file. The tag contained `minecraft:soul_sand_valley`, `biomesoplenty:dryland`, both Incendium biomes, and both Astral Dimension biomes. Neither Nyctophobia biome remained. Pack commit: `a9b385d2`.
+
+The cumulative pooling arm (fossil override and `reuseTerrainNoise` only) generated 3,766 FULL chunks in 300.048 seconds: 12.551 FULL chunks/s at 98.09% mailbox occupancy. Density mapping accounted for 5,380 of 29,986 worker samples (17.94%), compared with 7,349 of 26,594 (27.63%) in Control 1. It still spent almost the entire window inside the serial queue.
+
+Adding `reuseChunkNoise` generated 3,335 FULL chunks in 300.005 seconds: 11.116 FULL chunks/s at 98.67% mailbox occupancy. Density mapping fell to 2,528 of 28,317 worker samples (8.93%), but throughput was lower in this single run. Each run reaches a different set of chunks in the same fixed time, so this does not isolate the cost of the toggle.
+
+Adding the original `prefilterStructureBiomes` scan generated 721 FULL chunks in 300.048 seconds: 2.403 FULL chunks/s at 99.75% mailbox occupancy. Time to the first FULL chunk rose from 43.188 to 217.717 seconds. The scan was present in 15,207 of 22,352 worker samples (68.03%), with a Perlin noise leaf in 14,081 of those samples. Rejecting a structure could cost an entire chunk's climate sampling on the serial queue even after terrain probes became cheaper.
+
+Adding `parallelWorldgen` raised the cumulative rate to 13.994 FULL chunks/s, with 4,199 chunks in 300.047 seconds and 85.72% mailbox occupancy. Adding `surfaceBiomeCache`, `protoChunkBounds`, `directLayerScan` and `reuseRouterWrappers` raised it to 20.577 FULL chunks/s, with 6,174 chunks in 300.049 seconds and 81.15% mailbox occupancy. Both arms used 16 available processors and 192 pending requests. The latter cleared the five-minute target without a density bytecode compiler. These cumulative runs do not isolate individual gains.
+
+The exact WS6 window had 74,536 worker samples, 53,926 with truncated stacks. The structure biome scan appeared in 44,304 samples, and 40,023 of them ended in Perlin noise. Density mapping appeared in 192 samples and surface dithering in 342. The serial feature targets had these remaining costs:
+
+| Feature path | Inclusive samples | Leading sampled leaves |
+| --- | ---: | --- |
+| Dreamtinker scatter ore | 2,584 | Chunk palette reads, the existing tag predicate wrapper and its maps |
+| Sculk patches | 1,175 | Chunk palette reads and sculk vein placement checks |
+| Quark deferred features | 817 | Perlin noise and chunk palette reads |
+| Count on every layer | 652 | Chunk palette reads and fluid state checks |
+
+These are worker sample counts, not per-feature CPU times. This result establishes the residual hotspots after the shared layer, surface and chunk changes. The scatter fixture exercises placement and random draws against a test world proxy, so it does not validate a new fast path for the real `WorldGenRegion`.
+
 ## Aquifer probe pilot
 
 The first production-mapped observer run completed all 48 cold FULL targets on the four-vCPU VM using AuramCore 1.0.20. Cold starts, noise fill and carving spent 36.85 s, 35.17 s and 9.39 s of thread CPU in the original preliminary scans respectively. Those scans accounted for 46%, 49% and 66% of their measured stage CPU. The observer found 3,722 repeat scans during starts, 2,324 during noise fill and 535 during carving. All observed repeat heights matched exactly.
@@ -165,3 +225,45 @@ The proof uses the Tectonic 3.0.17 fluid picker, the exact preliminary density s
 At the pack's Y=1024 ceiling, seed 123456789 and 48 cold chunks per run, the two low-terrain comparisons used 16.12 and 14.06 seconds of noise CPU on the controls, and 10.19 and 6.48 seconds on the candidates. End-to-end throughput ranged from 1.03 to 3.28 chunks per second on the controls and from 0.83 to 5.47 on the candidates. In the mountains, noise CPU was 14.40 and 14.87 seconds on the controls and 15.89 and 12.19 on the candidates. Both mountain candidate runs had slower request-to-FULL timing.
 
 The original aquifer agreed on 14,481,840 skipped states and fluid-update flags in a headless Forge replay. The pre-decoration saved comparison matched all 13,369,344 block states, biomes, fluid ticks, structure starts, heightmaps and effective light values over 48 chunks. Use the saved-chunk comparator's `--skylight` option for the Overworld so an implicit full-brightness layer and its explicit representation compare equally. Repeat completed-chunk controls had placement differences, including stone and decorations.
+
+## Full-pack pre-decoration parity
+
+Run `performance_smoke.py --mode pregenparity` with a full server template and seed 104729. The fixture requests three 12×12 Overworld grids through the normal chunk scheduler, serializes each chunk at `CARVERS`, and reads every saved chunk back. Compare the two `pregen-parity-world` directories with `compare_saved_chunks.py --before-decoration --require-identical --positions <control>/pregen-chunks.csv --output parity.json`.
+
+Pass `--java-arg=-Dauram.smoke.orderBlueprintSlices=true` and `--java-arg=-Dauram.smoke.orderTerraBlenderRegions=true` to both parity arms. These smoke-only hooks hold the biome inputs constant across restarts: full-pack controls otherwise assigned different TerraBlender regions to the same region indices and generated different terrain before decoration. The ordered repeat control matched all 120,324,096 block states in 432 saved chunks, plus biomes, structure starts and references, fluid ticks, pending post-processing, heightmaps, and light data. Do not use these fixture flags to claim production throughput.
+
+## Terrain sampler pooling
+
+`terrainreuse` compares a fresh `TerrainCell` with a sampler moved between origins. The full-pack run matched 3,726,592 block states and their aquifer fluid-update flags, and 7,680 height and preliminary-surface lookups across 160 positions on three seeds. With only `reuseTerrainNoise` enabled, the `pregenparity` candidate matched all 432 control chunks before decoration. The short parity run tests output, not sustained FULL throughput.
+
+## Chunk sampler pooling
+
+With `reuseTerrainNoise` and `reuseChunkNoise` enabled, the full-pack fixture matched all 432 saved control chunks and repeated the same block-state fingerprint. Chunk samplers remain attached to one chunk through biome fill, terrain fill, surface, and carvers. Only exact vanilla noise generators with an empty blender borrow from the pool.
+
+## Biome prefilter and parallel scheduling
+
+The prefilter scans quart positions lazily and shares the results across structure candidates in the same chunk. The exact allowlist covers only generators whose start-biome test stays within the chunk. BWG Arch uses the chunk center. Nyctophobia Mushroom and Malum Weeping Well use projected jigsaw centers, which can leave the chunk and cannot use this prefilter.
+
+Run `pregenparity` with `--java-arg=-Dauram.smoke.checkArchPrefilter=true` to exercise both paths for BWG Arch. It matched the unfiltered start position and rejected a disjoint biome predicate before terrain. The cumulative candidate matched 120,324,096 block states and all other saved data in the same 432 CARVERS chunks as the ordered control.
+
+The `ws6-guard` build matched all 432 saved control chunks with `prefilterStructureBiomes` enabled. Adding `parallelWorldgen` also matched, as did both runs with the surface biome cache, cached chunk bounds, and direct layer scan enabled. All four compared 120,324,096 block states, biomes, starts, references, fluid ticks, post-processing, heightmaps, and light data under the two fixture ordering flags. These runs predate the resumable biome scan, aquifer and material rebuild, and router lookup changes. They do not establish parity for those changes or a sustained FULL throughput result.
+
+Parallel scheduling preserves the chunk status dependencies. The center chunk's parent future finishes before a status starts, and structure references wait for the neighboring chunks' structure-start futures. Writes to a protochunk's starts and references stay on their respective chunk stages. Readers still see the original maps and reference order. `StructureManager` scopes its region and delegates to the chunk and `StructureCheck`; it keeps no mutable lookup map of its own. `StructureCheck` publishes loaded results and reference increments under a cache lock and leaves disk reads outside it. `StructureStart` protects its reference count, and vanilla already publishes the derived bounding box through a volatile field.
+
+### Concurrency audit
+
+Checked the installed Forge classes and mixin targets against C2ME's 1.20.1 threading-worldgen fixes (`9519f81`). Auram leaves features and structure placement on the original queue. It does not parallelize the writes to piece-local decoration flags, mineshaft entrances, or placement data covered by several C2ME patches. The added worker lanes only run on the Overworld's exact `NoiseBasedChunkGenerator`. The chunk priority sorter queues each task with its original holder ticket.
+
+| Paths audited | Treatment |
+| --- | --- |
+| Vanilla stronghold, fortress and end city; Lithostitched; Witchery; Integrated API | One monitor guards shared vanilla piece selectors and unaudited generation and placement callbacks. Lithostitched redirects even vanilla jigsaw starts and can delegate to other structures; a lock per namespace would not protect that path. The exact allowlist bypasses the monitor for audited generators only. |
+| YUNG's API and installed structure mods, Mowzie's Mobs, Ice and Fire, Malum, BWG, Embers, Nyctophobia, Ars Nouveau, Thaumaturge | Their modded generators use the same monitor unless explicitly audited for concurrent execution. Structure templates use a separate palette-cache guard; it is also active on the serial paths that share the templates. |
+| Blueprint, TerraBlender, Puffish, Tectonic, Environmental, BWG, Nature's Spirit | Blueprint structure repaletting stays on the decoration queue; TerraBlender and Puffish use the same biome lookups as before. Environmental and BWG store mutable scratch on the surface system, so each worker gets its own instance from the same inputs. Tectonic's carving hook reads the per-call context and configuration. |
+| Better Caves | The controller monitor covers lazy installation and its mutable processed-chunk set. Chunk-local carving state stays with the owning chunk; pooled aquifers restore the Better Caves liquid-region association. |
+| BioMeSpy and ModernFix | BioMeSpy clears the possibility cache at `checkStart` entry. ModernFix can reject an impossible position after disk lookup. The concurrent outer map allows the clear. Auram only takes over the vanilla fallback after both mod hooks have had a chance to run. |
+
+### Local optimization oracles
+
+The cumulative `ws6-composed-checks` jar matched the ordered control across 120,324,096 block states in 432 saved CARVERS chunks. Biomes, structure starts and references, fluid ticks, post-processing, heights, and light data also matched. The layer-placement oracle matched 106,827 returned positions and the next RNG state across 256 cases. The full-pack `surfacejitter` fixture verified raw biome corners, cache isolation across workers, and a generated FULL chunk. These are scoped checks, not a stress-test result.
+
+With the pack loaded, `terrainreuse` and `-Dauram.smoke.checkRouterInterning=true` matched 3,726,592 block states and fluid flags, 7,680 heights, and 7,680 preliminary surfaces across three seeds. The fixture reused the sampler from a distant origin in all 480 cases and observed 614,736 wired-router source entries across the `RandomState` instances. This compares reused and interned samplers to fresh samplers with interning disabled.

@@ -49,7 +49,7 @@ public final class PatchSmokeMod {
     @SubscribeEvent
     public static void onStarted(ServerStartedEvent event) {
         String smokeMode = System.getProperty("auram.smoke", "");
-        if (FieldNetworkSmoke.ENABLED || smokeMode.equals("voxy-priority")) return;
+        if (FieldNetworkSmoke.ENABLED || ChunkyBenchSmoke.ENABLED || smokeMode.equals("voxy-priority")) return;
         if ((smokeMode.equals("surfacemap-server") || smokeMode.equals("surfacemap-bench") || SurfaceMapBenchSmoke.WORLDGEN) || smokeMode.equals("book") || smokeMode.equals("ftbrtp") || smokeMode.equals("movementpacketreplay") || smokeMode.startsWith("memory-") || smokeMode.equals("tomehud")
                 || smokeMode.equals("world-startup") || smokeMode.equals("controls") || smokeMode.startsWith("forge-remote")
                 || DistantHorizonsSmoke.SERVER) return;
@@ -188,6 +188,17 @@ public final class PatchSmokeMod {
                     throw new IllegalStateException("Better Caves liquid table fixture failed", failure);
                 }
                 Files.writeString(Path.of("auram-bettercaves-lookup-pass.txt"), "PASS cache-hit identity and seeded tables\n");
+                return;
+            }
+            if (smokeMode.equals("pregenparity")) {
+                PregenParitySmoke.run(event.getServer());
+                Files.writeString(Path.of("auram-pregenparity-pass.txt"), "PASS pre-decoration grids saved\n");
+                return;
+            }
+            if (smokeMode.equals("terrainreuse")) {
+                if (Boolean.getBoolean("auram.smoke.checkFossilTag")) FossilSmoke.checkPackTag(event.getServer());
+                TerrainReuseSmoke.run(event.getServer().overworld());
+                Files.writeString(Path.of("auram-terrainreuse-pass.txt"), "PASS pooled terrain sampler parity\n");
                 return;
             }
             if (smokeMode.equals("boundedslice")) {

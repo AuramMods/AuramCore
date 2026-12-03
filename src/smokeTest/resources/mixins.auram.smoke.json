@@ -6,6 +6,9 @@
   "refmap": "auram-smoke.refmap.json",
   "mixins": [
     "ChunkCacheMixin",
+    "PregenChunkAccess",
+    "WorldgenMailboxProbeMixin",
+    "OverworldMailboxMixin",
     "SurfaceMapCaptureProbeMixin",
     "MovementWaitProbeMixin",
     "MovementChunkDelayMixin",
@@ -32,6 +35,7 @@
     "StructureStartParityProbeMixin",
     "StructureTemplateLoadProbeMixin",
     "BlueprintBiomeOrderSmokeMixin",
+    "TerraBlenderRegionOrderSmokeMixin",
     "SurfaceWorkProbeMixin",
     "SurfaceContextProbeMixin",
     "CapabilityComparisonProbeMixin",

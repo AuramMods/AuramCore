@@ -37,6 +37,7 @@ parser.add_argument('--world-template', type=Path, help='Copy a saved world for 
 parser.add_argument('--view-distance', type=int, default=2)
 parser.add_argument('--simulation-distance', type=int, default=2)
 parser.add_argument('--threadtweak-workers', type=int, help='Override main workers in this disposable fixture only')
+parser.add_argument('--timeout', type=int, default=1800, help='Server process timeout in seconds')
 parser.add_argument('--identity-candidate', action='store_true', help='Enable the experimental identity shortcut in the test mod only')
 args = parser.parse_args()
 properties = dict(line.split('=', 1) for line in (ROOT/'gradle.properties').read_text().splitlines()
@@ -162,7 +163,7 @@ ground = '{"block":"minecraft:stone","height":71},' if args.mode == 'ftbrtp' els
     '{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:plains"}\n'
     f'level-seed={args.seed}\nmax-tick-time=-1\nview-distance={args.view_distance}\n'
     f'simulation-distance={args.simulation_distance}\nspawn-protection=0\n')
-if args.mode in {'ring-search', 'worldgen-bench', 'voxy-priority', 'tuning', 'structureprobes', 'well', 'terrain', 'density', 'heightcache', 'mappingperf', 'wrought', 'sparse', 'terrainbatch', 'boundedslice', 'twigs', 'lithostarts', 'bronzeparity', 'scatterparity', 'regionparity', 'aquiferparity', 'surfacejitter', 'surfaceterrain'}:
+if args.mode in {'ring-search', 'worldgen-bench', 'voxy-priority', 'tuning', 'structureprobes', 'well', 'terrain', 'density', 'heightcache', 'mappingperf', 'wrought', 'sparse', 'terrainbatch', 'boundedslice', 'twigs', 'lithostarts', 'bronzeparity', 'scatterparity', 'regionparity', 'aquiferparity', 'surfacejitter', 'surfaceterrain', 'chunky-bench', 'terrainreuse', 'pregenparity'}:
     settings = (runtime/'server.properties').read_text().splitlines()
     (runtime/'server.properties').write_text('\n'.join(
         'level-type=minecraft:normal' if s.startswith('level-type=') else
@@ -177,15 +178,49 @@ command = [args.java, *([] if args.xms=='default' else [f'-Xms{args.xms}']), f'-
 print(f'Runtime: {runtime}', flush=True)
 start = time.monotonic()
 codes = []
+crash_reports = []
+
+def run_server(log):
+    deadline = time.monotonic() + args.timeout
+    with subprocess.Popen(command, cwd=runtime, stdout=log, stderr=subprocess.STDOUT) as server:
+        try:
+            while True:
+                remaining = deadline - time.monotonic()
+                try:
+                    code = server.wait(timeout=max(0, min(remaining, 1)))
+                except subprocess.TimeoutExpired:
+                    code = None
+                reports = sorted((runtime/'crash-reports').glob('crash-*-server.txt'))
+                if reports:
+                    print(f'Server crash: {reports[0]}', file=sys.stderr, flush=True)
+                    return code or 1, reports
+                if code is not None:
+                    return code, []
+                if time.monotonic() >= deadline:
+                    raise subprocess.TimeoutExpired(command, args.timeout)
+        finally:
+            if server.poll() is None:
+                server.terminate()
+                try:
+                    server.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
+
 for phase in range(2 if args.mode == 'chunks' else 1):
     with (runtime/f'console-{phase+1}.log').open('w') as log:
-        result = subprocess.run(command, cwd=runtime, stdout=log, stderr=subprocess.STDOUT, timeout=1800)
-    codes.append(result.returncode)
+        code, crash_reports = run_server(log)
+        codes.append(code)
+    if codes[-1] or crash_reports:
+        break
 marker = 'auram-smoke-pass.txt' if args.mode == 'chunks' else f'auram-{args.mode}-pass.txt'
 if args.mode == 'worldgen-bench':
     marker = 'worldgen-chunks.csv'
-passed = all(code == 0 for code in codes) and (runtime/marker).exists()
+if args.mode == 'chunky-bench':
+    marker = 'chunky-bench.json'
+passed = not crash_reports and all(code == 0 for code in codes) and (runtime/marker).exists()
 summary = {'mode': args.mode, 'runtime': str(runtime), 'passed': passed, 'exit_codes': codes,
+           'crash_reports': [str(path) for path in crash_reports],
            'elapsed_seconds': time.monotonic()-start, 'artifact_sha256': hashlib.sha256(artifact.read_bytes()).hexdigest(),
            'smoke_sha256': hashlib.sha256((runtime/'mods/auram-smoke.jar').read_bytes()).hexdigest(),
            'fixture': fixture, 'jvm_command': command,

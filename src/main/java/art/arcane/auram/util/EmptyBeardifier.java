@@ -20,7 +20,12 @@ public final class EmptyBeardifier {
     private EmptyBeardifier() {}
 
     public static boolean isEmpty(DensityFunctions.BeardifierOrMarker beardifier) {
+        if (beardifier instanceof BeardifierSlot slot) beardifier = slot.target();
         return beardifier == EMPTY;
+    }
+
+    public static DensityFunctions.BeardifierOrMarker empty() {
+        return EMPTY;
     }
 
     public static DensityFunctions.BeardifierOrMarker simplify(DensityFunctions.BeardifierOrMarker candidate) {

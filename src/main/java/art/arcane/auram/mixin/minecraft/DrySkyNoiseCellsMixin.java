@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.minecraft;
 
+import art.arcane.auram.util.BeardifierSlot;
 import art.arcane.auram.util.DensityCellMaximum;
 import art.arcane.auram.util.DrySkyAquifer;
 import art.arcane.auram.util.DrySkyCells;
@@ -54,7 +55,9 @@ abstract class DrySkyNoiseCellsMixin implements DrySkyCells {
     @ModifyExpressionValue(method = "<init>", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/levelgen/NoiseRouter;finalDensity()Lnet/minecraft/world/level/levelgen/DensityFunction;"))
     private DensityFunction auram$bindCellBound(DensityFunction density, @Local(argsOnly = true) RandomState random) {
-        if (aquifer instanceof DrySkyAquifer && blender == Blender.empty() && EmptyBeardifier.isEmpty(beardifier)
+        // A pooled sampler's slot changes owner, so its beardifier is checked again for each cell.
+        if (aquifer instanceof DrySkyAquifer && blender == Blender.empty()
+                && (EmptyBeardifier.isEmpty(beardifier) || beardifier instanceof BeardifierSlot)
                 && ((NoiseRouterCapabilities) (Object) random).auram$canLimitSliceRows(AURAM_BOUNDS_LOOKUP)) {
             auram$cellDensityMaximum = DensityCellMaximum.fromMappedDensity(density, AURAM_BOUNDS_LOOKUP);
         }
@@ -63,7 +66,8 @@ abstract class DrySkyNoiseCellsMixin implements DrySkyCells {
 
     @Override
     public boolean auram$skipDryCell(int cellY, int cellZ) {
-        if (auram$cellDensityMaximum == null || !(auram$cellDensityMaximum.upperBound(cellY, cellZ) <= 0)) return false;
+        if (auram$cellDensityMaximum == null || !EmptyBeardifier.isEmpty(beardifier)
+                || !(auram$cellDensityMaximum.upperBound(cellY, cellZ) <= 0)) return false;
         int y = (cellNoiseMinY + cellY) * cellHeight;
         int z = (firstCellZ + cellZ) * cellWidth;
         if (!((DrySkyAquifer) aquifer).auram$skipDrySky(cellStartBlockX + cellWidth - 1, y, z + cellWidth - 1)) {
