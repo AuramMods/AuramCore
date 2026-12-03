@@ -86,6 +86,7 @@ public class AuramConfig {
         public final ForgeConfigSpec.BooleanValue reuseTerrainNoise;
         public final ForgeConfigSpec.BooleanValue reuseChunkNoise;
         public final ForgeConfigSpec.BooleanValue prefilterStructureBiomes;
+        public final ForgeConfigSpec.BooleanValue parallelWorldgen;
 
         public Common(ForgeConfigSpec.Builder builder) {
             builder.push("Worldgen");
@@ -98,6 +99,9 @@ public class AuramConfig {
             prefilterStructureBiomes = builder
                     .comment("Skip terrain probes for audited structures when no legal biome is present in the chunk.")
                     .define("prefilterStructureBiomes", true);
+            parallelWorldgen = builder
+                    .comment("Run structure starts, structure references, surface and carvers on the worker pool instead of the single worldgen queue. Features stay serialized.")
+                    .define("parallelWorldgen", true);
             builder.pop();
 
             builder.push("LLM Config");
