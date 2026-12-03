@@ -49,6 +49,8 @@ java tools/WorldgenWindowProfile.java /path/to/profile.jfr \
   "$(jq -r .window_ended_at /path/to/chunky-bench.json)"
 ```
 
+Add `--hotspots` to print the ten most sampled leaf methods for each target to stderr. Stdout keeps the same summary CSV format.
+
 An instrument check on this M4 Max used the original 50-request cap and a 60-second command-based warmup. AuramCore 1.0.288 generated 1,026 FULL chunks in 300.041 seconds (3.420 chunks/s) at 99.03% occupancy. The first FULL chunk arrived after warmup, so this run is not a steady-state baseline.
 
 The unchanged full server export and AuramCore 1.0.288 gave the following two steady controls on the M4 Max with 16 available processors, 192 pending requests, and no parity-only ordering flags:
@@ -63,6 +65,10 @@ The controls differ by 0.227 FULL chunks/s. The first control's 26,594 worker JF
 With only the pack's fossil tag override, the same Core jar generated 2,031 FULL chunks in 300.003 seconds, or 6.770 FULL chunks/s, with 98.40% mailbox occupancy. This single arm was slower than both controls. Its profile still sampled `NetherFossilStructure` in 0.98% of worker stacks against 1.06% and 1.09% in the controls. Those profiles include all worker dimensions; they do not show which biome tags the Overworld actually used.
 
 The full-pack `terrainreuse` fixture with `-Dauram.smoke.checkFossilTag=true` verified the loaded registry rather than reading the override file. The tag contained `minecraft:soul_sand_valley`, `biomesoplenty:dryland`, both Incendium biomes, and both Astral Dimension biomes. Neither Nyctophobia biome remained. Pack commit: `a9b385d2`.
+
+The cumulative pooling arm (fossil override and `reuseTerrainNoise` only) generated 3,766 FULL chunks in 300.048 seconds: 12.551 FULL chunks/s at 98.09% mailbox occupancy. Density mapping accounted for 5,380 of 29,986 worker samples (17.94%), compared with 7,349 of 26,594 (27.63%) in Control 1. It still spent almost the entire window inside the serial queue.
+
+Adding `reuseChunkNoise` generated 3,335 FULL chunks in 300.005 seconds: 11.116 FULL chunks/s at 98.67% mailbox occupancy. Density mapping fell to 2,528 of 28,317 worker samples (8.93%), but throughput was lower in this single run. Each run reaches a different set of chunks in the same fixed time, so this does not isolate the cost of the toggle.
 
 ## Aquifer probe pilot
 
@@ -225,6 +231,8 @@ The prefilter scans quart positions lazily and shares the results across structu
 
 Run `pregenparity` with `--java-arg=-Dauram.smoke.checkArchPrefilter=true` to exercise both paths for BWG Arch. It matched the unfiltered start position and rejected a disjoint biome predicate before terrain. The cumulative candidate matched 120,324,096 block states and all other saved data in the same 432 CARVERS chunks as the ordered control.
 
+The `ws6-guard` build matched all 432 saved control chunks with `prefilterStructureBiomes` enabled. Adding `parallelWorldgen` also matched, as did both runs with the surface biome cache, cached chunk bounds, and direct layer scan enabled. All four compared 120,324,096 block states, biomes, starts, references, fluid ticks, post-processing, heightmaps, and light data under the two fixture ordering flags. These runs predate the resumable biome scan, aquifer and material rebuild, and router lookup changes. They do not establish parity for those changes or a sustained FULL throughput result.
+
 Parallel scheduling preserves the chunk status dependencies. The center chunk's parent future finishes before a status starts, and structure references wait for the neighboring chunks' structure-start futures. Writes to a protochunk's starts and references stay on their respective chunk stages. Readers still see the original maps and reference order. `StructureManager` scopes its region and delegates to the chunk and `StructureCheck`; it keeps no mutable lookup map of its own. `StructureCheck` publishes loaded results and reference increments under a cache lock and leaves disk reads outside it. `StructureStart` protects its reference count, and vanilla already publishes the derived bounding box through a volatile field.
 
 ### Concurrency audit
@@ -238,3 +246,9 @@ Checked the installed Forge classes and mixin targets against C2ME's 1.20.1 thre
 | Blueprint, TerraBlender, Puffish, Tectonic, Environmental, BWG, Nature's Spirit | Blueprint structure repaletting stays on the decoration queue; TerraBlender and Puffish use the same biome lookups as before. Environmental and BWG store mutable scratch on the surface system, so each worker gets its own instance from the same inputs. Tectonic's carving hook reads the per-call context and configuration. |
 | Better Caves | The controller monitor covers lazy installation and its mutable processed-chunk set. Chunk-local carving state stays with the owning chunk; pooled aquifers restore the Better Caves liquid-region association. |
 | BioMeSpy and ModernFix | BioMeSpy clears the possibility cache at `checkStart` entry. ModernFix can reject an impossible position after disk lookup. The concurrent outer map allows the clear. Auram only takes over the vanilla fallback after both mod hooks have had a chance to run. |
+
+### Local optimization oracles
+
+The cumulative `ws6-composed-checks` jar matched the ordered control across 120,324,096 block states in 432 saved CARVERS chunks. Biomes, structure starts and references, fluid ticks, post-processing, heights, and light data also matched. The layer-placement oracle matched 106,827 returned positions and the next RNG state across 256 cases. The full-pack `surfacejitter` fixture verified raw biome corners, cache isolation across workers, and a generated FULL chunk. These are scoped checks, not a stress-test result.
+
+With the pack loaded, `terrainreuse` and `-Dauram.smoke.checkRouterInterning=true` matched 3,726,592 block states and fluid flags, 7,680 heights, and 7,680 preliminary surfaces across three seeds. The fixture reused the sampler from a distant origin in all 480 cases and observed 614,736 wired-router source entries across the `RandomState` instances. This compares reused and interned samplers to fresh samplers with interning disabled.

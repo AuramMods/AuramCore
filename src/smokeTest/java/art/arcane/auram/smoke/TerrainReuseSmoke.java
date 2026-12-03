@@ -1,7 +1,7 @@
 package art.arcane.auram.smoke;
 
+import art.arcane.auram.util.NoiseRouterCapabilities;
 import art.arcane.auram.util.TerrainCell;
-import art.arcane.auram.util.TerrainNoiseProbe;
 import art.arcane.auram.util.WorldgenToggles;
 import com.google.gson.GsonBuilder;
 import net.minecraft.core.registries.Registries;
@@ -32,12 +32,22 @@ public final class TerrainReuseSmoke {
         Field noiseField = TerrainCell.class.getDeclaredField("noise");
         noiseField.setAccessible(true);
         boolean before = WorldgenToggles.reuseTerrainNoise;
-        long states = 0, flags = 0, heights = 0, surfaces = 0, bounded = 0;
-        long reusedBefore = TerrainNoiseProbe.REUSED.sum();
+        boolean routerBefore = WorldgenToggles.reuseRouterWrappers;
+        boolean compareRouter = Boolean.getBoolean("auram.smoke.checkRouterInterning");
+        int routerSources = 0;
+        long states = 0, flags = 0, heights = 0, surfaces = 0, bounded = 0, reused = 0;
         try {
             for (long seed : new long[]{104729, 17, -880_301_244_113L}) {
-                RandomState state = RandomState.create(generator.generatorSettings().value(),
-                        level.registryAccess().lookupOrThrow(Registries.NOISE), seed);
+                RandomState state = seed == level.getSeed() ? level.getChunkSource().randomState()
+                        : RandomState.create(generator.generatorSettings().value(),
+                                level.registryAccess().lookupOrThrow(Registries.NOISE), seed);
+                if (compareRouter) {
+                    var interning = ((NoiseRouterCapabilities) (Object) state).auram$routerInterning();
+                    if (interning == null || interning.sourceCount() == 0) {
+                        throw new AssertionError("Router interning did not cover the full graph");
+                    }
+                    routerSources += interning.sourceCount();
+                }
                 Random positions = new Random(seed ^ 0x5DEECE66DL);
                 int previousX = 0, previousZ = 0;
                 for (int i = 0; i < POSITIONS; i++) {
@@ -55,15 +65,20 @@ public final class TerrainReuseSmoke {
                     int bottom = i % 5 == 0 ? 30 : Integer.MIN_VALUE;
                     Sample fresh, pooled;
                     WorldgenToggles.reuseTerrainNoise = false;
-                    fresh = sample(generator, level, state, x, z, bottom, top, noiseField);
+                    if (compareRouter) WorldgenToggles.reuseRouterWrappers = false;
+                    fresh = sample(generator, level, state, x, z, bottom, top, noiseField, null);
                     WorldgenToggles.reuseTerrainNoise = true;
+                    if (compareRouter) WorldgenToggles.reuseRouterWrappers = true;
                     // Leave an idle sampler from a distant origin, then take it for this cell.
+                    NoiseChunk expectedSampler;
                     try (TerrainCell warm = TerrainCell.open(generator, x + 70_001, z - 9_999, level, state, bottom, top)) {
+                        expectedSampler = (NoiseChunk) noiseField.get(warm);
                         int warmY = Math.min(top, level.getMaxBuildHeight() - 1);
                         if (bottom != Integer.MIN_VALUE) warmY = Math.max(warmY, bottom);
                         warm.state(x + 70_001, warmY, z - 9_999);
                     }
-                    pooled = sample(generator, level, state, x, z, bottom, top, noiseField);
+                    pooled = sample(generator, level, state, x, z, bottom, top, noiseField, expectedSampler);
+                    reused++;
                     if (fresh.lowY != pooled.lowY || fresh.highY != pooled.highY) {
                         throw new AssertionError("Prepared range changed at " + x + "," + z);
                     }
@@ -89,10 +104,7 @@ public final class TerrainReuseSmoke {
             }
         } finally {
             WorldgenToggles.reuseTerrainNoise = before;
-        }
-        long reused = TerrainNoiseProbe.REUSED.sum() - reusedBefore;
-        if (TerrainNoiseProbe.ENABLED && reused < 3L * POSITIONS) {
-            throw new AssertionError("Pooled samplers were not reused: " + reused);
+            WorldgenToggles.reuseRouterWrappers = routerBefore;
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("seeds", 3);
@@ -103,14 +115,19 @@ public final class TerrainReuseSmoke {
         result.put("equivalent_preliminary_surfaces", surfaces);
         result.put("bounded_cells", bounded);
         result.put("reused_samplers", reused);
+        result.put("interned_router_sources", routerSources);
         Files.writeString(Path.of("terrain-reuse.json"), new GsonBuilder().setPrettyPrinting().create().toJson(result) + "\n");
     }
 
     private static Sample sample(NoiseBasedChunkGenerator generator, ServerLevel level, RandomState state,
-                                 int x, int z, int bottom, int top, Field noiseField) throws Exception {
+                                 int x, int z, int bottom, int top, Field noiseField, NoiseChunk expectedSampler)
+            throws Exception {
         try (TerrainCell cell = TerrainCell.open(generator, x, z, level, state, bottom, top)) {
             if (cell == null) throw new AssertionError("Fixture did not supply complete interpolation cells");
             NoiseChunk noise = (NoiseChunk) noiseField.get(cell);
+            if (expectedSampler != null && noise != expectedSampler) {
+                throw new AssertionError("Expected to reuse the sampler from the distant origin at " + x + "," + z);
+            }
             int originX = Math.floorDiv(x, cell.width()) * cell.width();
             int originZ = Math.floorDiv(z, cell.width()) * cell.width();
             int lowY = Math.max(cell.minY(), bottom == Integer.MIN_VALUE ? cell.minY() : bottom);

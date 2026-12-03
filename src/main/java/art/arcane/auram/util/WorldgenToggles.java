@@ -13,6 +13,10 @@ public final class WorldgenToggles {
     public static volatile boolean reuseChunkNoise = initial("reuseChunkNoise");
     public static volatile boolean prefilterStructureBiomes = initial("prefilterStructureBiomes");
     public static volatile boolean parallelWorldgen = initial("parallelWorldgen");
+    public static volatile boolean surfaceBiomeCache = initial("surfaceBiomeCache");
+    public static volatile boolean protoChunkBounds = initial("protoChunkBounds");
+    public static volatile boolean directLayerScan = initial("directLayerScan");
+    public static volatile boolean reuseRouterWrappers = initial("reuseRouterWrappers");
 
     private WorldgenToggles() {}
 
@@ -22,6 +26,10 @@ public final class WorldgenToggles {
         reuseChunkNoise = resolve("reuseChunkNoise", AuramConfig.COMMON.reuseChunkNoise);
         prefilterStructureBiomes = resolve("prefilterStructureBiomes", AuramConfig.COMMON.prefilterStructureBiomes);
         parallelWorldgen = resolve("parallelWorldgen", AuramConfig.COMMON.parallelWorldgen);
+        surfaceBiomeCache = resolve("surfaceBiomeCache", AuramConfig.COMMON.surfaceBiomeCache);
+        protoChunkBounds = resolve("protoChunkBounds", AuramConfig.COMMON.protoChunkBounds);
+        directLayerScan = resolve("directLayerScan", AuramConfig.COMMON.directLayerScan);
+        reuseRouterWrappers = resolve("reuseRouterWrappers", AuramConfig.COMMON.reuseRouterWrappers);
     }
 
     private static boolean initial(String key) {

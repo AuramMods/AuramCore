@@ -16,6 +16,7 @@ import net.minecraftforge.event.level.ChunkDataEvent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.locks.LockSupport;
@@ -47,8 +48,11 @@ public final class PregenParitySmoke {
             }
         }
         long started = System.nanoTime();
+        boolean checkLayerScan = Boolean.getBoolean("auram.smoke.checkLayerScan");
         boolean checkArchPrefilter = Boolean.getBoolean("auram.smoke.checkArchPrefilter");
         ChunkAccess archProbe = null;
+        var layerGrid = new HashMap<ChunkPos, ChunkAccess>();
+        List<ChunkPos> layerPositions = checkLayerScan ? firstThreeByThree(targets) : List.of();
         List<CompletableFuture<Either<ChunkAccess, ChunkHolder.ChunkLoadingFailure>>> pending = new ArrayList<>();
         int next = 0;
         try (var storage = new ChunkStorage(regionPath, server.getFixerUpper(), false)) {
@@ -71,6 +75,7 @@ public final class PregenParitySmoke {
                         throw new AssertionError("Expected " + STATUS + " at " + chunk.getPos() + ", got " + chunk.getStatus());
                     }
                     if (checkArchPrefilter && chunk.getPos().equals(targets.get(0))) archProbe = chunk;
+                    if (layerPositions.contains(chunk.getPos())) layerGrid.put(chunk.getPos(), chunk);
                     var tag = ChunkSerializer.write(level, chunk);
                     var chunkLevel = chunk.getWorldForge();
                     MinecraftForge.EVENT_BUS.post(new ChunkDataEvent.Save(chunk,
@@ -88,6 +93,7 @@ public final class PregenParitySmoke {
         }
         double seconds = (System.nanoTime() - started) / 1e9;
         if (checkArchPrefilter) StructurePrefilterSmoke.run(level, archProbe);
+        if (checkLayerScan) LayerScanSmoke.run(level, layerPositions.stream().map(layerGrid::get).toList());
         StringBuilder csv = new StringBuilder("chunk_x,chunk_z\n");
         for (ChunkPos target : targets) csv.append(target.x).append(',').append(target.z).append('\n');
         Files.writeString(Path.of("pregen-chunks.csv"), csv);
@@ -95,4 +101,10 @@ public final class PregenParitySmoke {
                 "{\n  \"status\": \"%s\",\n  \"chunks\": %d,\n  \"seconds\": %.3f\n}\n", STATUS.toString(), targets.size(), seconds));
     }
 
+    private static List<ChunkPos> firstThreeByThree(List<ChunkPos> targets) {
+        if (SIZE < 3) throw new IllegalArgumentException("Layer scan smoke requires a parity grid of at least 3×3");
+        List<ChunkPos> positions = new ArrayList<>(9);
+        for (int row = 0; row < 3; row++) positions.addAll(targets.subList(row * SIZE, row * SIZE + 3));
+        return positions;
+    }
 }

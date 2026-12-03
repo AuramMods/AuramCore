@@ -4,6 +4,7 @@ import art.arcane.auram.util.NoiseRouterCapabilities;
 import art.arcane.auram.util.PreliminaryDensity;
 import art.arcane.auram.util.PreliminarySurfaceCache;
 import art.arcane.auram.util.PreliminarySurfaceCacheAccess;
+import art.arcane.auram.util.RouterInterning;
 import net.minecraft.world.level.levelgen.NoiseSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,6 +14,22 @@ import java.lang.invoke.MethodHandles;
 
 @Mixin(RandomState.class)
 public abstract class RandomStateSurfaceCacheMixin implements PreliminarySurfaceCacheAccess, NoiseRouterCapabilities {
+    @Unique private volatile boolean auram$interningInitialized;
+    @Unique private RouterInterning auram$interning;
+
+    @Override
+    public RouterInterning auram$routerInterning() {
+        if (!auram$interningInitialized) auram$initializeInterning();
+        return auram$interning;
+    }
+
+    @Unique
+    private synchronized void auram$initializeInterning() {
+        if (auram$interningInitialized) return;
+        auram$interning = RouterInterning.prepare(((RandomState) (Object) this).router());
+        auram$interningInitialized = true;
+    }
+
     @Unique private volatile Boolean auram$climateMappingReusable;
 
     @Override

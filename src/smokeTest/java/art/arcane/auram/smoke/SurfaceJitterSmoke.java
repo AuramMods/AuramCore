@@ -1,12 +1,15 @@
 package art.arcane.auram.smoke;
 
 import art.arcane.auram.util.DitheringSurfaceAccess;
+import art.arcane.auram.util.SurfaceBiomeCache;
 import art.arcane.auram.util.SurfaceBiomeSampler;
 import com.google.gson.GsonBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.Biomes;
@@ -25,15 +28,54 @@ import java.util.function.Function;
 
 public final class SurfaceJitterSmoke {
     public static void run(MinecraftServer server) throws Exception {
-        Holder<Biome> biome = server.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.PLAINS);
+        var biomes = server.registryAccess().registryOrThrow(Registries.BIOME);
+        Holder<Biome> biome = biomes.getHolderOrThrow(Biomes.PLAINS);
+        Holder<Biome> other = biomes.getHolderOrThrow(Biomes.FOREST);
         Map<String, Measurements> measurements = new LinkedHashMap<>();
         measurements.put("vanilla", verifyAndMeasure(biome, false));
-        if (ModList.get().isLoaded("puffish_biome_dither")) measurements.put("puffish", verifyAndMeasure(biome, true));
+        Map<String, CacheParity> cacheParity = new LinkedHashMap<>();
+        cacheParity.put("vanilla", verifyUniformCache(biome, other, false));
+        if (ModList.get().isLoaded("puffish_biome_dither")) {
+            measurements.put("puffish", verifyAndMeasure(biome, true));
+            cacheParity.put("puffish", verifyUniformCache(biome, other, true));
+        }
 
         // Run the real constructor hook as well as direct numerical checks.
         var chunk = server.overworld().getChunk(-7, 12);
         Files.writeString(Path.of("surface-jitter.json"), new GsonBuilder().setPrettyPrinting().create()
-                .toJson(Map.of("modes", measurements, "chunk_status", chunk.getStatus().toString())) + "\n");
+                .toJson(Map.of("modes", measurements, "uniform_cache", cacheParity,
+                        "chunk_status", chunk.getStatus().toString())) + "\n");
+    }
+
+    private static CacheParity verifyUniformCache(Holder<Biome> plains, Holder<Biome> forest, boolean dither) throws Exception {
+        BiomeManager.NoiseBiomeSource source = (quartX, quartY, quartZ) ->
+                quartY < -4 || (quartY > 2 && Math.floorMod(quartX + quartZ, 2) == 1) ? plains : forest;
+        var bounds = LevelHeightAccessor.create(-64, 116);
+        var pos = new BlockPos.MutableBlockPos();
+        int compared = 0;
+        int[] fallbacks = {0};
+        for (long seed : new long[]{0L, 104729L, Long.MIN_VALUE, Long.MAX_VALUE}) {
+            var original = getter(seed, source, dither, false);
+            for (ChunkPos chunk : List.of(new ChunkPos(-11, 9), new ChunkPos(7, -3))) {
+                var cache = new SurfaceBiomeCache(chunk, bounds, source, block -> {
+                    fallbacks[0]++;
+                    return original.apply(block);
+                });
+                for (int localX = -1; localX <= 16; localX++) {
+                    for (int localZ = -1; localZ <= 16; localZ++) {
+                        for (int blockY = bounds.getMaxBuildHeight(); blockY >= bounds.getMinBuildHeight() - 1; blockY--) {
+                            pos.set(chunk.getMinBlockX() + localX, blockY, chunk.getMinBlockZ() + localZ);
+                            if (cache.apply(pos) != original.apply(pos)) {
+                                throw new AssertionError("Uniform surface biome differs at " + pos + " seed " + seed);
+                            }
+                            compared++;
+                        }
+                    }
+                }
+            }
+        }
+        if (fallbacks[0] == 0 || fallbacks[0] == compared) throw new AssertionError("Both cache paths must run");
+        return new CacheParity(compared, fallbacks[0]);
     }
 
     private static Measurements verifyAndMeasure(Holder<Biome> biome, boolean dither) throws Exception {
@@ -105,7 +147,8 @@ public final class SurfaceJitterSmoke {
                 sink.checksum);
     }
 
-    private static Function<BlockPos, Holder<Biome>> getter(long seed, Sink sink, boolean dither, boolean patched) throws Exception {
+    private static Function<BlockPos, Holder<Biome>> getter(long seed, BiomeManager.NoiseBiomeSource sink,
+                                                            boolean dither, boolean patched) throws Exception {
         if (!dither) return patched ? new SurfaceBiomeSampler(seed, sink) : new BiomeManager(sink, seed)::getBiome;
         var type = Class.forName("net.puffish.biomedithermod.DitheringBiomeAccess");
         var manager = (BiomeManager) type.getConstructor(BiomeManager.NoiseBiomeSource.class, long.class).newInstance(sink, seed);
@@ -141,5 +184,8 @@ public final class SurfaceJitterSmoke {
     }
 
     private record Sample(long cpuNanos, long allocatedBytes, long checksum) {
+    }
+
+    private record CacheParity(int compared, int fullLookups) {
     }
 }

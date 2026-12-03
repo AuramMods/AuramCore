@@ -87,6 +87,10 @@ public class AuramConfig {
         public final ForgeConfigSpec.BooleanValue reuseChunkNoise;
         public final ForgeConfigSpec.BooleanValue prefilterStructureBiomes;
         public final ForgeConfigSpec.BooleanValue parallelWorldgen;
+        public final ForgeConfigSpec.BooleanValue surfaceBiomeCache;
+        public final ForgeConfigSpec.BooleanValue protoChunkBounds;
+        public final ForgeConfigSpec.BooleanValue directLayerScan;
+        public final ForgeConfigSpec.BooleanValue reuseRouterWrappers;
 
         public Common(ForgeConfigSpec.Builder builder) {
             builder.push("Worldgen");
@@ -102,6 +106,18 @@ public class AuramConfig {
             parallelWorldgen = builder
                     .comment("Run structure starts, structure references, surface and carvers on the worker pool instead of the single worldgen queue. Features stay serialized.")
                     .define("parallelWorldgen", true);
+            surfaceBiomeCache = builder
+                    .comment("Skip surface-rule biome dithering only where every possible sampled biome agrees.")
+                    .define("surfaceBiomeCache", true);
+            protoChunkBounds = builder
+                    .comment("Cache the immutable build bounds of server ProtoChunks.")
+                    .define("protoChunkBounds", true);
+            directLayerScan = builder
+                    .comment("Resolve the chunk once per CountOnEveryLayer vertical scan.")
+                    .define("directLayerScan", true);
+            reuseRouterWrappers = builder
+                    .comment("Reuse mapped wrappers by wired router node identity within each NoiseChunk.")
+                    .define("reuseRouterWrappers", true);
             builder.pop();
 
             builder.push("LLM Config");
