@@ -110,12 +110,19 @@ def effective_lighting(sections, levels, skylight):
         yield block, sky
 
 
+def structure_references(chunk):
+    references = chunk.get('structures', {}).get('References', {})
+    return {name: sorted(positions) for name, positions in references.items()}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('first', type=Path, help='First world directory (only its region subdirectory is needed)')
     parser.add_argument('second', type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--skylight', action='store_true', help='Compare inherited skylight in a sky-lit dimension')
+    parser.add_argument('--before-decoration', action='store_true', help='Require both worlds to be saved at CARVERS')
+    parser.add_argument('--require-identical', action='store_true', help='Fail after writing the report if any compared output differs')
     parser.add_argument('--positions', type=Path, help='Worldgen benchmark CSV with chunk_x and chunk_z columns')
     args = parser.parse_args()
     if args.positions:
@@ -127,12 +134,19 @@ def main():
     differences, examples, differing_chunks = Counter(), [], 0
     compared = 0
     differing_biomes, differing_starts, differing_fluid_ticks = [], [], []
-    differing_heightmaps, differing_lighting = [], []
+    differing_references, differing_post_processing = [], []
+    differing_heightmaps, differing_lighting, differing_status = [], [], []
     for x, z in positions:
         chunks = [read_chunk(world, x, z) for world in (args.first, args.second)]
+        if args.before_decoration:
+            statuses = [str(chunk.get('Status', 'missing')).removeprefix('minecraft:') for chunk in chunks]
+            if statuses != ['carvers', 'carvers']:
+                parser.error(f'Chunk {x}, {z} must be at CARVERS in both worlds, found {statuses}')
         sections = [{section['Y']: section for section in chunk['sections']} for chunk in chunks]
         if chunks[0].get('structures', {}).get('starts') != chunks[1].get('structures', {}).get('starts'):
             differing_starts.append((x, z))
+        if structure_references(chunks[0]) != structure_references(chunks[1]):
+            differing_references.append((x, z))
         if chunks[0].get('Heightmaps') != chunks[1].get('Heightmaps'):
             differing_heightmaps.append((x, z))
         levels = sections[0].keys() | sections[1].keys()
@@ -140,8 +154,12 @@ def main():
                 left != right for left, right in zip(*(effective_lighting(side, levels, args.skylight)
                                                       for side in sections))):
             differing_lighting.append((x, z))
+        if chunks[0].get('Status') != chunks[1].get('Status'):
+            differing_status.append((x, z))
         if chunks[0].get('fluid_ticks') != chunks[1].get('fluid_ticks'):
             differing_fluid_ticks.append((x, z))
+        if chunks[0].get('PostProcessing') != chunks[1].get('PostProcessing'):
+            differing_post_processing.append((x, z))
         chunk_differences = 0
         biome_difference = False
         for y in sorted(set(sections[0]) | set(sections[1])):
@@ -151,8 +169,10 @@ def main():
             for digest, values in zip(digests, states):
                 digest.update(f'{x},{y},{z}\0'.encode())
                 digest.update(('\0'.join(values)+'\0').encode())
+            compared += len(states[0])
+            if states[0] == states[1]:
+                continue
             for position, (first, second) in enumerate(zip(*states)):
-                compared += 1
                 if first == second:
                     continue
                 differences[(first, second)] += 1
@@ -173,14 +193,22 @@ def main():
         'examples': examples,
         'compared_chunks': len(positions), 'chunks_with_biome_differences': differing_biomes,
         'chunks_with_structure_start_differences': differing_starts,
+        'chunks_with_structure_reference_differences': differing_references,
         'chunks_with_fluid_tick_differences': differing_fluid_ticks,
+        'chunks_with_post_processing_differences': differing_post_processing,
         'chunks_with_heightmap_differences': differing_heightmaps,
         'chunks_with_lighting_differences': differing_lighting,
-        'scope': 'Canonical blocks and biomes, saved structure starts, fluid ticks, heightmaps and light data.',
+        'chunks_with_status_differences': differing_status,
+        'before_decoration': args.before_decoration,
+        'scope': 'Canonical blocks and biomes, structure starts and references, fluid ticks, pending post-processing, heightmaps and light data.',
     }
     args.output.write_text(json.dumps(result, indent=2)+'\n')
     print(json.dumps({key: value for key, value in result.items()
                       if key not in {'largest_differences', 'examples'}}, indent=2))
+    if args.require_identical and (differing_chunks or differing_biomes or differing_starts or differing_references
+                                  or differing_fluid_ticks or differing_post_processing or differing_heightmaps
+                                  or differing_lighting or differing_status):
+        raise SystemExit(1)
 
 
 if __name__ == '__main__':

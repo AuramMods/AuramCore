@@ -163,7 +163,7 @@ ground = '{"block":"minecraft:stone","height":71},' if args.mode == 'ftbrtp' els
     '{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:plains"}\n'
     f'level-seed={args.seed}\nmax-tick-time=-1\nview-distance={args.view_distance}\n'
     f'simulation-distance={args.simulation_distance}\nspawn-protection=0\n')
-if args.mode in {'ring-search', 'worldgen-bench', 'voxy-priority', 'tuning', 'structureprobes', 'well', 'terrain', 'density', 'heightcache', 'mappingperf', 'wrought', 'sparse', 'terrainbatch', 'boundedslice', 'twigs', 'lithostarts', 'bronzeparity', 'scatterparity', 'regionparity', 'aquiferparity', 'surfacejitter', 'surfaceterrain', 'chunky-bench'}:
+if args.mode in {'ring-search', 'worldgen-bench', 'voxy-priority', 'tuning', 'structureprobes', 'well', 'terrain', 'density', 'heightcache', 'mappingperf', 'wrought', 'sparse', 'terrainbatch', 'boundedslice', 'twigs', 'lithostarts', 'bronzeparity', 'scatterparity', 'regionparity', 'aquiferparity', 'surfacejitter', 'surfaceterrain', 'chunky-bench', 'pregenparity'}:
     settings = (runtime/'server.properties').read_text().splitlines()
     (runtime/'server.properties').write_text('\n'.join(
         'level-type=minecraft:normal' if s.startswith('level-type=') else

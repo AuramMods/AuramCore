@@ -190,6 +190,11 @@ public final class PatchSmokeMod {
                 Files.writeString(Path.of("auram-bettercaves-lookup-pass.txt"), "PASS cache-hit identity and seeded tables\n");
                 return;
             }
+            if (smokeMode.equals("pregenparity")) {
+                PregenParitySmoke.run(event.getServer());
+                Files.writeString(Path.of("auram-pregenparity-pass.txt"), "PASS pre-decoration grids saved\n");
+                return;
+            }
             if (smokeMode.equals("boundedslice")) {
                 BoundedSliceSmoke.run(event.getServer().overworld());
                 Files.writeString(Path.of("auram-boundedslice-pass.txt"), "PASS bounded slice parity and paired timing\n");

@@ -35,6 +35,7 @@
     "StructureStartParityProbeMixin",
     "StructureTemplateLoadProbeMixin",
     "BlueprintBiomeOrderSmokeMixin",
+    "TerraBlenderRegionOrderSmokeMixin",
     "SurfaceWorkProbeMixin",
     "SurfaceContextProbeMixin",
     "CapabilityComparisonProbeMixin",
