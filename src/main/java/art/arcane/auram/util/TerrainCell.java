@@ -15,6 +15,8 @@ import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.blending.Blender;
 
+import java.util.function.Supplier;
+
 /** One owner, one horizontal noise cell, full original height/aquifer context. */
 public final class TerrainCell implements AutoCloseable {
     private static final DensityFunctions.BeardifierOrMarker ZERO = new DensityFunctions.BeardifierOrMarker() {
@@ -23,6 +25,10 @@ public final class TerrainCell implements AutoCloseable {
         @Override public double maxValue() { return 0; }
     };
     private final NoiseChunk noise;
+    private final NoiseBasedChunkGenerator generator;
+    private final RandomState randomState;
+    private final NoiseSettings settings;
+    private final boolean pooled;
     private final BlockState defaultBlock;
     private final int minY, maxY, width, cellHeight, baseCellY, originX, originZ;
     private final int preparedBottomY, preparedTopY;
@@ -67,8 +73,13 @@ public final class TerrainCell implements AutoCloseable {
         originX = Math.floorDiv(x,width)*width;
         originZ = Math.floorDiv(z,width)*width;
         defaultBlock = generatorSettings.defaultBlock();
-        noise = new NoiseChunk(1,state,originX,originZ,
-                settings,ZERO,generatorSettings,((NoiseGeneratorAccess)generator).auram$fluidPicker().get(),Blender.empty());
+        this.generator = generator;
+        this.randomState = state;
+        this.settings = settings;
+        pooled = WorldgenToggles.reuseTerrainNoise;
+        Supplier<NoiseChunk> create = () -> new NoiseChunk(1, state, originX, originZ, settings, ZERO,
+                generatorSettings, ((NoiseGeneratorAccess) generator).auram$fluidPicker().get(), Blender.empty());
+        noise = pooled ? TerrainNoisePool.acquire(generator, state, settings, originX, originZ, create) : create.get();
         int upperY = Math.min(maxY - 1, Math.max(minY, topY));
         int lowerY = Math.min(upperY, Math.max(minY, bottomY));
         int firstRow = Math.floorDiv(lowerY - minY, cellHeight);
@@ -185,6 +196,7 @@ public final class TerrainCell implements AutoCloseable {
         if (!closed) {
             closed = true;
             noise.stopInterpolation();
+            if (pooled) TerrainNoisePool.release(generator, randomState, settings, noise);
         }
     }
 }

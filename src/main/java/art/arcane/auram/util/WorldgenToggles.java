@@ -1,0 +1,30 @@
+package art.arcane.auram.util;
+
+import art.arcane.auram.AuramConfig;
+import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
+
+/**
+ * Worldgen optimizations read on hot worker paths. Each value mirrors the common config and can be
+ * forced with {@code -Dauram.worldgen.<key>=true|false} for A/B measurements.
+ */
+public final class WorldgenToggles {
+    public static volatile boolean reuseTerrainNoise = initial("reuseTerrainNoise");
+
+    private WorldgenToggles() {}
+
+    public static void onConfig(ModConfigEvent event) {
+        if (event.getConfig().getSpec() != AuramConfig.COMMON_SPEC) return;
+        reuseTerrainNoise = resolve("reuseTerrainNoise", AuramConfig.COMMON.reuseTerrainNoise);
+    }
+
+    private static boolean initial(String key) {
+        String forced = System.getProperty("auram.worldgen." + key);
+        return forced == null || Boolean.parseBoolean(forced);
+    }
+
+    private static boolean resolve(String key, ForgeConfigSpec.BooleanValue value) {
+        String forced = System.getProperty("auram.worldgen." + key);
+        return forced != null ? Boolean.parseBoolean(forced) : value.get();
+    }
+}

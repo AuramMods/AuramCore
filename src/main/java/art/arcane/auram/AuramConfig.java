@@ -83,8 +83,15 @@ public class AuramConfig {
         public final ForgeConfigSpec.BooleanValue debugMode;
         public final ForgeConfigSpec.BooleanValue questsUseLLM;
         public final ForgeConfigSpec.IntValue questThreads;
+        public final ForgeConfigSpec.BooleanValue reuseTerrainNoise;
 
         public Common(ForgeConfigSpec.Builder builder) {
+            builder.push("Worldgen");
+            reuseTerrainNoise = builder
+                    .comment("Reuse each worker's mapped terrain samplers for structure height probes instead of rebuilding the noise router per probe.")
+                    .define("reuseTerrainNoise", true);
+            builder.pop();
+
             builder.push("LLM Config");
             llmBaseUrl = builder
                     .comment("Base URL for OpenAI API requests. Change this if using a proxy or custom endpoint. For ollama use 'http://localhost:11434/v1/'. Or for openai use 'https://api.openai.com/v1/'.")

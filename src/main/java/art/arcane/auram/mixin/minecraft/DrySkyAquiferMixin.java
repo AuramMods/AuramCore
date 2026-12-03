@@ -47,6 +47,15 @@ abstract class DrySkyAquiferMixin implements DrySkyAquifer {
     }
 
     @Override
+    public void auram$resetSky(ChunkPos chunk) {
+        auram$skyFlagPending = false;
+        if (auram$skyChunk == null) return;
+        auram$skyChunk = chunk;
+        auram$dryFromY = Integer.MAX_VALUE;
+        auram$skyBoundPending = true;
+    }
+
+    @Override
     public boolean auram$skipDrySky(int x, int y, int z) {
         if (auram$skyBoundPending && y >= auram$seaLevel) {
             auram$skyBoundPending = false;

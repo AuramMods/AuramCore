@@ -195,6 +195,11 @@ public final class PatchSmokeMod {
                 Files.writeString(Path.of("auram-pregenparity-pass.txt"), "PASS pre-decoration grids saved\n");
                 return;
             }
+            if (smokeMode.equals("terrainreuse")) {
+                TerrainReuseSmoke.run(event.getServer().overworld());
+                Files.writeString(Path.of("auram-terrainreuse-pass.txt"), "PASS pooled terrain sampler parity\n");
+                return;
+            }
             if (smokeMode.equals("boundedslice")) {
                 BoundedSliceSmoke.run(event.getServer().overworld());
                 Files.writeString(Path.of("auram-boundedslice-pass.txt"), "PASS bounded slice parity and paired timing\n");
