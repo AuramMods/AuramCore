@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 
 /**
  * Idle one-cell terrain samplers, per worker thread. Mapping the noise router dominates a sampler's
- * construction, while moving one only refills its tiny flat caches and clears its aquifer grid.
+ * construction, while moving one refills its flat caches and rebuilds its material rules.
  * A sampler is never shared between threads and is only pooled while no interpolation is active.
  */
 public final class TerrainNoisePool {

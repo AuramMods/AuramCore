@@ -35,7 +35,8 @@ public abstract class NoiseChunkSliceRangeMixin implements NoiseSliceRange {
         if (!((NoiseRouterCapabilities) (Object) state).auram$canLimitSliceRows(AURAM_SLICE_LOOKUP)) return false;
         if (interpolating) throw new IllegalStateException("Starting interpolation twice");
         interpolating = true;
-        interpolationCounter = 0L;
+        interpolationCounter = ((art.arcane.auram.util.NoiseChunkReuse) this).auram$hasRepositioned()
+                ? interpolationCounter + 1 : 0L;
         var context = new SliceContext(index -> {
             var point = sliceFillingContextProvider.forIndex(firstRow + index);
             // CacheOnce indexes arrays by the current local index while the sampled Y is absolute.

@@ -63,6 +63,9 @@ public abstract class NoiseChunkMappingMixin {
         // their original traversal rather than adding memoization overhead.
         auram$sharedTerrainGraph = router.depth().minValue() != router.depth().maxValue();
         NoiseRouter mapped = auram$sharedTerrainGraph ? NoiseMappingScope.map(router,visitor) : router.mapAll(visitor);
+        if (blender == Blender.empty()) {
+            ((NoiseChunkReuse) this).auram$bindMappedRouter(mapped, random, generatorSettings, fluids);
+        }
         if (auram$sharedTerrainGraph && cellsXZ > 1 && blender == Blender.empty()
                 && ((NoiseRouterCapabilities) (Object) random).auram$canReuseClimateMapping(AURAM_NOISE_LOOKUP)) {
             auram$originalClimateRouter = router;
