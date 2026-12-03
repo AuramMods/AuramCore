@@ -6,6 +6,7 @@
   "refmap": "auram-smoke.refmap.json",
   "mixins": [
     "ChunkCacheMixin",
+    "WorldgenMailboxProbeMixin",
     "SurfaceMapCaptureProbeMixin",
     "MovementWaitProbeMixin",
     "MovementChunkDelayMixin",

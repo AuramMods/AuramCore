@@ -37,6 +37,7 @@ parser.add_argument('--world-template', type=Path, help='Copy a saved world for 
 parser.add_argument('--view-distance', type=int, default=2)
 parser.add_argument('--simulation-distance', type=int, default=2)
 parser.add_argument('--threadtweak-workers', type=int, help='Override main workers in this disposable fixture only')
+parser.add_argument('--timeout', type=int, default=1800, help='Server process timeout in seconds')
 parser.add_argument('--identity-candidate', action='store_true', help='Enable the experimental identity shortcut in the test mod only')
 args = parser.parse_args()
 properties = dict(line.split('=', 1) for line in (ROOT/'gradle.properties').read_text().splitlines()
@@ -162,7 +163,7 @@ ground = '{"block":"minecraft:stone","height":71},' if args.mode == 'ftbrtp' els
     '{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:plains"}\n'
     f'level-seed={args.seed}\nmax-tick-time=-1\nview-distance={args.view_distance}\n'
     f'simulation-distance={args.simulation_distance}\nspawn-protection=0\n')
-if args.mode in {'ring-search', 'worldgen-bench', 'voxy-priority', 'tuning', 'structureprobes', 'well', 'terrain', 'density', 'heightcache', 'mappingperf', 'wrought', 'sparse', 'terrainbatch', 'boundedslice', 'twigs', 'lithostarts', 'bronzeparity', 'scatterparity', 'regionparity', 'aquiferparity', 'surfacejitter', 'surfaceterrain'}:
+if args.mode in {'ring-search', 'worldgen-bench', 'voxy-priority', 'tuning', 'structureprobes', 'well', 'terrain', 'density', 'heightcache', 'mappingperf', 'wrought', 'sparse', 'terrainbatch', 'boundedslice', 'twigs', 'lithostarts', 'bronzeparity', 'scatterparity', 'regionparity', 'aquiferparity', 'surfacejitter', 'surfaceterrain', 'chunky-bench'}:
     settings = (runtime/'server.properties').read_text().splitlines()
     (runtime/'server.properties').write_text('\n'.join(
         'level-type=minecraft:normal' if s.startswith('level-type=') else
@@ -179,11 +180,13 @@ start = time.monotonic()
 codes = []
 for phase in range(2 if args.mode == 'chunks' else 1):
     with (runtime/f'console-{phase+1}.log').open('w') as log:
-        result = subprocess.run(command, cwd=runtime, stdout=log, stderr=subprocess.STDOUT, timeout=1800)
+        result = subprocess.run(command, cwd=runtime, stdout=log, stderr=subprocess.STDOUT, timeout=args.timeout)
     codes.append(result.returncode)
 marker = 'auram-smoke-pass.txt' if args.mode == 'chunks' else f'auram-{args.mode}-pass.txt'
 if args.mode == 'worldgen-bench':
     marker = 'worldgen-chunks.csv'
+if args.mode == 'chunky-bench':
+    marker = 'chunky-bench.json'
 passed = all(code == 0 for code in codes) and (runtime/marker).exists()
 summary = {'mode': args.mode, 'runtime': str(runtime), 'passed': passed, 'exit_codes': codes,
            'elapsed_seconds': time.monotonic()-start, 'artifact_sha256': hashlib.sha256(artifact.read_bytes()).hexdigest(),
