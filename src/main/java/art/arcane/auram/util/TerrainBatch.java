@@ -1,9 +1,12 @@
 package art.arcane.auram.util;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
+import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -11,6 +14,9 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
 
 import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /** Bounded interpolation setup shared only inside one structure operation. */
@@ -26,6 +32,8 @@ public final class TerrainBatch implements AutoCloseable {
     private boolean closed;
     // Most structure-start passes never project a jigsaw onto terrain.
     private Long2ObjectLinkedOpenHashMap<Cell> cells;
+    private Set<Holder<Biome>> possibleBiomes;
+    private int scannedBiomePositions;
 
     public TerrainBatch(NoiseBasedChunkGenerator generator,LevelHeightAccessor height,RandomState state,boolean dense) {
         this.generator=generator;this.height=height;this.state=state;this.dense=dense;
@@ -56,6 +64,30 @@ public final class TerrainBatch implements AutoCloseable {
     public static TerrainBatch current(ChunkGenerator generator,LevelHeightAccessor height,RandomState state) {
         TerrainBatch batch=ACTIVE.get();
         return batch!=null && batch.matches(generator,height,state) ? batch : null;
+    }
+
+    public boolean intersectsBiomes(ChunkPos pos, Predicate<Holder<Biome>> validBiome) {
+        if (possibleBiomes == null) possibleBiomes = new HashSet<>();
+        for (Holder<Biome> biome : possibleBiomes) {
+            if (validBiome.test(biome)) return true;
+        }
+        int minX = QuartPos.fromSection(pos.x);
+        int minZ = QuartPos.fromSection(pos.z);
+        int minY = QuartPos.fromBlock(minBuildHeight - 1);
+        int maxY = QuartPos.fromBlock(height.getMaxBuildHeight() - 1);
+        int quartHeight = maxY - minY + 1;
+        int startY = Math.max(minY, Math.min(maxY, QuartPos.fromBlock(generator.getSeaLevel())));
+        var biomeSource = generator.getBiomeSource();
+        var sampler = state.sampler();
+        while (scannedBiomePositions < 16 * quartHeight) {
+            int index = scannedBiomePositions++;
+            int quartX = minX + ((index + 2) & 3);
+            int quartZ = minZ + (((index / 4) + 2) & 3);
+            int quartY = minY + ((startY - minY + index / 16) % quartHeight);
+            Holder<Biome> biome = biomeSource.getNoiseBiome(quartX, quartY, quartZ, sampler);
+            if (possibleBiomes.add(biome) && validBiome.test(biome)) return true;
+        }
+        return false;
     }
 
     private Cell cell(int x,int z) {

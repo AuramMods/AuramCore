@@ -47,6 +47,8 @@ public final class PregenParitySmoke {
             }
         }
         long started = System.nanoTime();
+        boolean checkArchPrefilter = Boolean.getBoolean("auram.smoke.checkArchPrefilter");
+        ChunkAccess archProbe = null;
         List<CompletableFuture<Either<ChunkAccess, ChunkHolder.ChunkLoadingFailure>>> pending = new ArrayList<>();
         int next = 0;
         try (var storage = new ChunkStorage(regionPath, server.getFixerUpper(), false)) {
@@ -68,6 +70,7 @@ public final class PregenParitySmoke {
                     if (chunk.getStatus() != STATUS) {
                         throw new AssertionError("Expected " + STATUS + " at " + chunk.getPos() + ", got " + chunk.getStatus());
                     }
+                    if (checkArchPrefilter && chunk.getPos().equals(targets.get(0))) archProbe = chunk;
                     var tag = ChunkSerializer.write(level, chunk);
                     var chunkLevel = chunk.getWorldForge();
                     MinecraftForge.EVENT_BUS.post(new ChunkDataEvent.Save(chunk,
@@ -84,6 +87,7 @@ public final class PregenParitySmoke {
             }
         }
         double seconds = (System.nanoTime() - started) / 1e9;
+        if (checkArchPrefilter) StructurePrefilterSmoke.run(level, archProbe);
         StringBuilder csv = new StringBuilder("chunk_x,chunk_z\n");
         for (ChunkPos target : targets) csv.append(target.x).append(',').append(target.z).append('\n');
         Files.writeString(Path.of("pregen-chunks.csv"), csv);

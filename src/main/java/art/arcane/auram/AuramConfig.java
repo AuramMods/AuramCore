@@ -85,6 +85,7 @@ public class AuramConfig {
         public final ForgeConfigSpec.IntValue questThreads;
         public final ForgeConfigSpec.BooleanValue reuseTerrainNoise;
         public final ForgeConfigSpec.BooleanValue reuseChunkNoise;
+        public final ForgeConfigSpec.BooleanValue prefilterStructureBiomes;
 
         public Common(ForgeConfigSpec.Builder builder) {
             builder.push("Worldgen");
@@ -94,6 +95,9 @@ public class AuramConfig {
             reuseChunkNoise = builder
                     .comment("Reuse mapped noise samplers across chunks for biomes, terrain fill, surface and carvers.")
                     .define("reuseChunkNoise", true);
+            prefilterStructureBiomes = builder
+                    .comment("Skip terrain probes for audited structures when no legal biome is present in the chunk.")
+                    .define("prefilterStructureBiomes", true);
             builder.pop();
 
             builder.push("LLM Config");

@@ -635,6 +635,7 @@
     "minecraft.NoiseChunkMappingMixin",
     "minecraft.NoiseChunkReuseMixin",
     "minecraft.ChunkNoiseReuseMixin",
+    "minecraft.StructureBiomePrefilterMixin",
     "minecraft.ChunkNoiseAccess",
     "minecraft.NoiseFlatCacheAccess",
     "minecraft.NoiseCacheOnceAccess",

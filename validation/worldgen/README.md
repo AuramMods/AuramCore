@@ -216,3 +216,9 @@ Pass `--java-arg=-Dauram.smoke.orderBlueprintSlices=true` and `--java-arg=-Daura
 ## Chunk sampler pooling
 
 With `reuseTerrainNoise` and `reuseChunkNoise` enabled, the full-pack fixture matched all 432 saved control chunks and repeated the same block-state fingerprint. Chunk samplers remain attached to one chunk through biome fill, terrain fill, surface, and carvers. Only exact vanilla noise generators with an empty blender borrow from the pool.
+
+## Biome prefilter and parallel scheduling
+
+The prefilter scans quart positions lazily and shares the results across structure candidates in the same chunk. The exact allowlist covers only generators whose start-biome test stays within the chunk. BWG Arch uses the chunk center. Nyctophobia Mushroom and Malum Weeping Well use projected jigsaw centers, which can leave the chunk and cannot use this prefilter.
+
+Run `pregenparity` with `--java-arg=-Dauram.smoke.checkArchPrefilter=true` to exercise both paths for BWG Arch. It matched the unfiltered start position and rejected a disjoint biome predicate before terrain. The cumulative candidate matched 120,324,096 block states and all other saved data in the same 432 CARVERS chunks as the ordered control.
