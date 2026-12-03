@@ -1,11 +1,14 @@
 package art.arcane.auram.compat.adapt;
 
+import art.arcane.adapt.api.event.KnowledgeGrantedEvent;
+import art.arcane.adapt.platform.event.Handle;
 import art.arcane.auram.Auram;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
+import net.minecraftforge.server.ServerLifecycleHooks;
 
 import java.util.function.Consumer;
 
@@ -41,6 +44,17 @@ public final class AdaptKnowledgeNetwork {
 
     public static void setReceiver(Consumer<Gain> handler) {
         receiver = handler;
+    }
+
+    public static final class Listener {
+        @Handle
+        public void onKnowledgeGranted(KnowledgeGrantedEvent event) {
+            if (!event.player().isOnline()) return;
+            var server = ServerLifecycleHooks.getCurrentServer();
+            if (server == null) return;
+            var player = server.getPlayerList().getPlayer(event.player().uuid());
+            if (player != null) send(player, new Gain(event.lineKey(), event.amount(), event.level(), event.progress()));
+        }
     }
 
     public static void send(ServerPlayer player, Gain gain) {

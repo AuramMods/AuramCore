@@ -48,27 +48,16 @@ public final class FelledTreeXp {
         if (cut == null || cut.level() != level || cut.player() != player || cut.origin().equals(pos)) return null;
         BlockState state = level.getBlockState(pos);
         if (state.isAir()) return null;
-        BlockRef block = ModRefs.block(cut.level(), pos);
-        ((BlockSnapshot) block).auram$rememberFelledState(state);
+        BlockRef block = ModRefs.brokenBlock(cut.level(), pos, state);
         return new Break(cut.axes(), cut.playerRef(), block, cut.tool());
-    }
-
-    public interface BlockSnapshot {
-        void auram$rememberFelledState(BlockState state);
     }
 
     public static final class Break extends BlockBreakEvent {
         private final SkillAxes axes;
-        private final ItemRef tool;
 
         private Break(SkillAxes axes, PlayerRef player, BlockRef block, ItemRef tool) {
-            super(player, block, false, 0);
+            super(player, block, false, 0, tool);
             this.axes = axes;
-            this.tool = tool;
-        }
-
-        public ItemRef tool() {
-            return tool;
         }
 
         public void credit() {

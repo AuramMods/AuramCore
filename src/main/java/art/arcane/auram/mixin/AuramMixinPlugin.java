@@ -21,35 +21,24 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     // Adapt hooks that only change how Adapt looks or when it applies edits. One that no longer matches Adapt is
     // left out with a warning; every other Adapt hook stays required.
     private static final Set<String> SOFT_ADAPT_HOOKS = Set.of(
-            "art.arcane.auram.mixin.adapt.AdaptAbilityBadgeMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookBandMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookClipMixin",
-            "art.arcane.auram.mixin.adapt.AdaptBookDescriptionMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookDressingMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookLayoutMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookScreenMixin",
-            "art.arcane.auram.mixin.adapt.AdaptChromeMixin",
-            "art.arcane.auram.mixin.adapt.AdaptHudColorsMixin",
             "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin",
-            "art.arcane.auram.mixin.adapt.AdaptHudRendererMixin",
-            "art.arcane.auram.mixin.adapt.AdaptLanguageHotloadMixin",
-            "art.arcane.auram.mixin.adapt.AdaptLevelTextMixin",
             "art.arcane.auram.mixin.adapt.AdaptOverviewKitMixin",
             "art.arcane.auram.mixin.adapt.AdaptOverviewPopoverMixin",
             "art.arcane.auram.mixin.adapt.AdaptOverviewSearchMixin",
             "art.arcane.auram.mixin.adapt.AdaptProgressColorsMixin",
             "art.arcane.auram.mixin.adapt.AdaptSkillAccentMixin",
-            "art.arcane.auram.mixin.adapt.AdaptSkillGuideTextMixin",
-            "art.arcane.auram.mixin.adapt.AdaptSkillTrackerMixin",
-            "art.arcane.auram.mixin.adapt.AdaptTextColorsMixin",
+            "art.arcane.auram.mixin.adapt.AdaptTrackerTintMixin",
             "art.arcane.auram.mixin.adapt.AdaptThemedBookMixin",
             "art.arcane.auram.mixin.adapt.AdaptThemeKitMixin",
             "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin",
             "art.arcane.auram.mixin.adapt.AdaptTooltipPaletteMixin",
-            "art.arcane.auram.mixin.adapt.AdaptTomeMixin",
             "art.arcane.auram.mixin.adapt.AdaptUiRampMixin",
-            "art.arcane.auram.mixin.adapt.AdaptUiThemeMixin",
-            "art.arcane.auram.mixin.adapt.InsightFocusMixin");
+            "art.arcane.auram.mixin.adapt.AdaptUiThemeMixin");
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
@@ -343,8 +332,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.create.WindmillWeatherMixin" ->
                     "com.simibubi.create.content.contraptions.bearing.WindmillBearingBlockEntity";
             case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
-            case "art.arcane.auram.mixin.questadapt.AdaptPowerCapacityMixin" ->
-                    "dev.ftb.mods.ftbquests.quest.TeamData";
             case "art.arcane.auram.mixin.questadapt.QuestRewardClaimMixin" ->
                     "dev.ftb.mods.ftbquests.quest.TeamData";
             case "art.arcane.auram.mixin.questadapt.QuestRewardOwnershipMixin" ->
@@ -355,27 +342,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "art.arcane.adapt.content.skill.SkillAxes";
             case "art.arcane.auram.mixin.felling.BrimwoodTreeMixin" ->
                     "me.adda.enhanced_falling_trees.trees.DefaultTree";
-            case "art.arcane.auram.mixin.felling.AdaptBlockSnapshotMixin", "art.arcane.auram.mixin.felling.AdaptAxesCuttingToolMixin" ->
-                    "me.adda.enhanced_falling_trees.event.EventHandler";
             case "art.arcane.auram.mixin.adapt.DiscoveryInsightMixin" ->
                     "art.arcane.adapt.content.adaptation.discovery.DiscoveryInsight";
-            case "art.arcane.auram.mixin.adapt.AdaptFoodSaturationMixin" -> "art.arcane.adapt.mod.event.PlayerHooks";
-            case "art.arcane.auram.mixin.adapt.InsightFocusMixin" -> "art.arcane.adapt.client.insight.InsightFocus";
             case "art.arcane.auram.mixin.adapt.InsightHudMixin" -> "art.arcane.adapt.client.insight.InsightHud";
-            case "art.arcane.auram.mixin.adapt.AdaptOverlayControlsMixin" -> "art.arcane.adapt.client.screen.AdaptationScreen";
-            case "art.arcane.auram.mixin.adapt.AdaptLanguageHotloadMixin" -> "art.arcane.adapt.localization.AdaptLanguage";
-            case "art.arcane.auram.mixin.adapt.AdaptConfigWatchRootsMixin" -> "art.arcane.adapt.util.config.ConfigHotload";
-            case "art.arcane.auram.mixin.adapt.AdaptWorldPlayerDataMixin" -> "art.arcane.adapt.engine.world.AdaptPlayer";
-            case "art.arcane.auram.mixin.skillassign.AdaptGameplayXpAccessMixin" -> "art.arcane.adapt.engine.xp.XP";
-            case "art.arcane.auram.mixin.adapt.AdaptXpCurveMixin" -> "art.arcane.adapt.engine.xp.Curves";
-            case "art.arcane.auram.mixin.adapt.AdaptXpCurveCodecMixin" ->
-                    "art.arcane.adapt.shadow.gson.internal.bind.TypeAdapters$EnumTypeAdapter";
-            case "art.arcane.auram.mixin.adapt.AdaptXpProgressMixin",
-                    "art.arcane.auram.mixin.skillassign.AdaptSkillUnlockXpMixin" -> "art.arcane.adapt.engine.world.PlayerSkillLine";
-            case "art.arcane.auram.mixin.adapt.AdaptXpTickerProgressMixin" -> "art.arcane.adapt.engine.notification.Notifier";
-            case "art.arcane.auram.mixin.origin.ZeroAdaptTickMixin" -> "art.arcane.adapt.engine.world.AdaptPlayer";
-            case "art.arcane.auram.mixin.origin.ZeroAdaptAbilityMixin" -> "art.arcane.adapt.engine.adaptation.AdaptationRuntimeGuards";
-            case "art.arcane.auram.mixin.origin.ZeroAdaptXpMixin" -> "art.arcane.adapt.engine.xp.XP";
             case "art.arcane.auram.mixin.jade.AristocratToolHintMixin" -> "snownee.jade.impl.BlockAccessorClientHandler";
             case "art.arcane.auram.mixin.jade.JadeOverlayMixin" -> "snownee.jade.overlay.OverlayRenderer";
             case "art.arcane.auram.mixin.insight.JadeEntityTooltipMixin" -> "snownee.jade.impl.EntityAccessorClientHandler";
@@ -388,9 +357,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "art.arcane.auram.mixin.adapt.AdaptTooltipPaletteMixin" -> "art.arcane.adapt.client.ui.kit.KitScreen";
             case "art.arcane.auram.mixin.adapt.AdaptOverviewPopoverMixin" -> "art.arcane.adapt.client.ui.kit.Popover";
             case "art.arcane.auram.mixin.adapt.AdaptOverviewSearchMixin" -> "art.arcane.adapt.client.ui.kit.TextField";
-            case "art.arcane.auram.mixin.adapt.AdaptKnowledgeGrantMixin" -> "art.arcane.adapt.engine.world.PlayerSkillLine";
-            case "art.arcane.auram.mixin.adapt.AdaptKnowledgeRowMixin" -> "art.arcane.adapt.client.hud.HudXpLine";
-            case "art.arcane.auram.mixin.adapt.AdaptXpNotificationsMixin" -> "art.arcane.adapt.client.hud.HudModel";
             case "art.arcane.auram.mixin.adapt.AdaptUiThemeMixin" -> "art.arcane.adapt.client.ui.kit.UiTheme";
             case "art.arcane.auram.mixin.adapt.AdaptUiRampMixin" -> "art.arcane.adapt.client.ui.kit.UiRamp";
             case "art.arcane.auram.mixin.adapt.AdaptBookLayoutMixin" -> "art.arcane.adapt.client.screen.AdaptScreen";
@@ -398,23 +364,14 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.adapt.AdaptBookClipMixin" -> "art.arcane.adapt.client.ui.kit.KitScreen";
             case "art.arcane.auram.mixin.adapt.AdaptBookDressingMixin" -> "art.arcane.adapt.client.theme.Dressing";
             case "art.arcane.auram.mixin.adapt.AdaptBookBandMixin" -> "art.arcane.adapt.client.theme.BandStage";
-            case "art.arcane.auram.mixin.adapt.AdaptBookDescriptionMixin" -> "art.arcane.adapt.client.ui.kit.TextBox";
-            case "art.arcane.auram.mixin.adapt.AdaptSkillGuideTextMixin" -> "art.arcane.adapt.client.ui.kit.Label";
-            case "art.arcane.auram.mixin.adapt.AdaptLevelTextMixin" -> "art.arcane.adapt.client.screen.AdaptationScreen$StatsBox";
             case "art.arcane.auram.mixin.adapt.AdaptThemedBookMixin" -> "art.arcane.adapt.client.theme.ThemedBook";
             case "art.arcane.auram.mixin.adapt.AdaptThemeKitMixin" -> "art.arcane.adapt.client.theme.ThemeKit";
-            case "art.arcane.auram.mixin.adapt.AdaptChromeMixin" -> "art.arcane.adapt.client.ui.kit.UiChrome";
-            case "art.arcane.auram.mixin.adapt.AdaptTomeMixin" -> "art.arcane.adapt.client.ui.kit.UiTome";
-            case "art.arcane.auram.mixin.adapt.AdaptTextColorsMixin" -> "art.arcane.adapt.client.ui.MinecraftUiDraw";
             case "art.arcane.auram.mixin.adapt.AdaptSkillAccentMixin" -> "art.arcane.adapt.client.screen.Palette";
             case "art.arcane.auram.mixin.adapt.AdaptProgressColorsMixin" -> "art.arcane.adapt.client.ui.kit.ProgressBar";
             case "art.arcane.auram.mixin.adapt.AdaptToastLookMixin" -> "art.arcane.adapt.client.hud.ToastLook";
             case "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin" -> "art.arcane.adapt.client.hud.ToastWidget";
-            case "art.arcane.auram.mixin.adapt.AdaptSkillTrackerMixin" -> "art.arcane.adapt.client.hud.SkillTrackerWidget";
-            case "art.arcane.auram.mixin.adapt.AdaptAbilityBadgeMixin" -> "art.arcane.adapt.client.hud.AbilityWidget";
+            case "art.arcane.auram.mixin.adapt.AdaptTrackerTintMixin" -> "art.arcane.adapt.client.hud.SkillTrackerWidget";
             case "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin" -> "art.arcane.adapt.client.hud.HudPaint";
-            case "art.arcane.auram.mixin.adapt.AdaptHudColorsMixin" -> "art.arcane.adapt.client.hud.HudEditorScreen";
-            case "art.arcane.auram.mixin.adapt.AdaptHudRendererMixin" -> "art.arcane.adapt.client.hud.HudRenderer";
             case "art.arcane.auram.mixin.darkmodeeverywhere.AdaptOverviewContrastMixin" ->
                     "com.buuz135.darkmodeeverywhere.ClientProxy";
             case "art.arcane.auram.mixin.ftbessentials.HomeManagerAccess" ->

@@ -7,6 +7,8 @@ import art.arcane.adapt.api.content.SkillConfig;
 import art.arcane.adapt.api.event.KnowledgeEvent;
 import art.arcane.adapt.api.player.PlayerProfile;
 import art.arcane.adapt.api.player.PlayerSection;
+import art.arcane.adapt.api.policy.AdaptPolicies;
+import art.arcane.adapt.api.policy.SkillAccess;
 import art.arcane.adapt.api.text.MessageBundle;
 import art.arcane.adapt.platform.entity.PlayerRef;
 import art.arcane.adapt.platform.event.Handle;
@@ -21,12 +23,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BooleanSupplier;
 
 /** Declares opt-in Adapt skill lines and manages access for individual players. */
 public final class AuramSkills {
     private static final Map<String, Definition> LINES = new ConcurrentHashMap<>();
-    private static final ThreadLocal<XpPermission> XP_PERMISSION = new ThreadLocal<>();
     private static volatile PlayerSection<Assignments> section;
     private static boolean declarationsClosed;
 
@@ -119,6 +119,32 @@ public final class AuramSkills {
         registrar.listener(new ProgressGuard());
     }
 
+    /** Adapt asks this which players have a managed line, and lets play unlock lines that aren't discovery-only. */
+    static void installAccess() {
+        AdaptPolicies.skillAccess(new SkillAccess() {
+            @Override
+            public boolean canUse(PlayerRef player, Id skill) {
+                return permits(player, skill);
+            }
+
+            @Override
+            public boolean canEarn(PlayerRef player, Id skill) {
+                Definition definition = skill == null ? null : LINES.get(skill.toString());
+                return definition != null && !definition.discoveryOnly();
+            }
+
+            @Override
+            public boolean credits(PlayerRef player, Id skill) {
+                return unlockForXp(player, skill);
+            }
+
+            @Override
+            public boolean alwaysListed(Id skill) {
+                return isManaged(skill.toString());
+            }
+        });
+    }
+
     /** The same public-facing metadata used to register the Adapt line. */
     public static Optional<String> displayName(String id) {
         return Optional.ofNullable(LINES.get(id)).map(Definition::name);
@@ -151,27 +177,8 @@ public final class AuramSkills {
         return profile != null && active != null && profile.section(active).skills.contains(id);
     }
 
-    /** Allows Adapt to check native permissions for a gameplay award before the line has been assigned. */
-    public static boolean checkXpPermission(PlayerRef player, Id skill, BooleanSupplier check) {
-        Definition definition = LINES.get(skill.toString());
-        if (definition == null || definition.discoveryOnly()) return check.getAsBoolean();
-        XpPermission previous = XP_PERMISSION.get();
-        XP_PERMISSION.set(new XpPermission(player, skill));
-        try {
-            return check.getAsBoolean();
-        } finally {
-            if (previous == null) XP_PERMISSION.remove();
-            else XP_PERMISSION.set(previous);
-        }
-    }
-
-    public static boolean checkingXpPermission(PlayerRef player, Id skill) {
-        XpPermission permission = XP_PERMISSION.get();
-        return permission != null && permission.player() == player && permission.skill().equals(skill);
-    }
-
     /** Assigns the line at the point Adapt is about to credit eligible XP. */
-    public static boolean unlockForXp(PlayerRef player, Id skill) {
+    static boolean unlockForXp(PlayerRef player, Id skill) {
         if (player == null || skill == null) return true;
         String key = skill.toString();
         Definition definition = LINES.get(key);
@@ -180,8 +187,6 @@ public final class AuramSkills {
         if (definition.discoveryOnly()) return assigned(profile, key);
         return changeAssignment(profile, key, true) != Change.PLAYER_NOT_READY;
     }
-
-    private record XpPermission(PlayerRef player, Id skill) {}
 
     private record Definition(ResourceLocation id, String name, String description, ResourceLocation icon, int rgb,
                               boolean discoveryOnly) {}
@@ -192,6 +197,8 @@ public final class AuramSkills {
             registerConfiguration(SkillConfig.class);
             setColor(Rgb.of(definition.rgb()));
             setIcon(Id.parse(definition.icon().toString()));
+            // Managed lines take no part in mutations, so Adapt generates no kit for them.
+            omitMutationKit();
         }
     }
 

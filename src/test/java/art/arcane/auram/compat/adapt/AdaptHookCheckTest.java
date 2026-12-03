@@ -16,8 +16,12 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.jar.JarFile;
 
@@ -32,25 +36,48 @@ public class AdaptHookCheckTest {
     @Test
     public void everyAdaptHookMatchesItsTargetVersion() throws IOException {
         List<String> failures = new ArrayList<>();
-        int checked = 0;
         try (JarFile packJar = new JarFile(System.getProperty("auram.test.packAdaptJar"))) {
             for (String mixin : configuredMixins()) {
                 ClassNode node = load(PACKAGE + mixin.replace('.', '/'));
-                // The pack introduced the config watcher after the compile-time Adapt version.
-                Function<String, ClassNode> loadTarget = mixin.equals("adapt.AdaptConfigWatchRootsMixin")
-                        ? name -> loadFromJar(packJar, name)
-                        : AdaptHookCheckTest::load;
+                Function<String, ClassNode> loadTarget = name -> loadFromJar(packJar, name);
                 for (String target : targets(node)) {
                     if (!target.startsWith("art/arcane/adapt/")) continue;
                     ClassNode adapt = loadTarget.apply(target);
                     String mismatch = adapt == null ? "class is gone" : AdaptHookCheck.mismatch(node, adapt, loadTarget);
                     if (mismatch != null) failures.add(mixin + " -> " + target + ": " + mismatch);
-                    checked++;
                 }
             }
         }
-        assertTrue("Only " + checked + " Adapt hooks were found", checked > 50);
         assertEquals(String.join("\n", failures), 0, failures.size());
+    }
+
+    @Test
+    public void onlyDocumentedMixinsStillTargetAdapt() throws IOException {
+        Set<String> actual = new TreeSet<>();
+        for (String mixin : configuredMixins()) {
+            ClassNode node = load(PACKAGE + mixin.replace('.', '/'));
+            assertNotNull(mixin, node);
+            for (String target : targets(node)) {
+                if (target.startsWith("art/arcane/adapt/")) {
+                    actual.add(mixin.replace('.', '/') + " -> " + target.substring(target.lastIndexOf('/') + 1));
+                }
+            }
+        }
+
+        Set<String> kept = new TreeSet<>();
+        boolean inKept = false;
+        for (String line : Files.readAllLines(Path.of(System.getProperty("auram.test.adaptMigrationDoc")))) {
+            if (line.startsWith("## ") || line.startsWith("### ")) inKept = line.equals("### Kept");
+            if (!inKept || !line.startsWith("| `")) continue;
+            String[] cells = line.split("\\|", 5);
+            String mixin = cells[1].strip();
+            String target = cells[2].strip();
+            assertTrue("Missing reason for " + mixin, !cells[3].isBlank());
+            assertTrue(mixin.startsWith("`") && mixin.endsWith("`") && target.startsWith("`") && target.endsWith("`"));
+            assertTrue("Duplicate Kept entry for " + mixin,
+                    kept.add(mixin.substring(1, mixin.length() - 1) + " -> " + target.substring(1, target.length() - 1)));
+        }
+        assertEquals(kept, actual);
     }
 
     @Test
