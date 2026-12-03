@@ -70,6 +70,8 @@ The cumulative pooling arm (fossil override and `reuseTerrainNoise` only) genera
 
 Adding `reuseChunkNoise` generated 3,335 FULL chunks in 300.005 seconds: 11.116 FULL chunks/s at 98.67% mailbox occupancy. Density mapping fell to 2,528 of 28,317 worker samples (8.93%), but throughput was lower in this single run. Each run reaches a different set of chunks in the same fixed time, so this does not isolate the cost of the toggle.
 
+Adding the original `prefilterStructureBiomes` scan generated 721 FULL chunks in 300.048 seconds: 2.403 FULL chunks/s at 99.75% mailbox occupancy. Time to the first FULL chunk rose from 43.188 to 217.717 seconds. The scan was present in 15,207 of 22,352 worker samples (68.03%), with a Perlin noise leaf in 14,081 of those samples. Rejecting a structure could cost an entire chunk's climate sampling on the serial queue even after terrain probes became cheaper.
+
 ## Aquifer probe pilot
 
 The first production-mapped observer run completed all 48 cold FULL targets on the four-vCPU VM using AuramCore 1.0.20. Cold starts, noise fill and carving spent 36.85 s, 35.17 s and 9.39 s of thread CPU in the original preliminary scans respectively. Those scans accounted for 46%, 49% and 66% of their measured stage CPU. The observer found 3,722 repeat scans during starts, 2,324 during noise fill and 535 during carving. All observed repeat heights matched exactly.

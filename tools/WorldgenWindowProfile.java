@@ -8,17 +8,18 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class WorldgenWindowProfile {
-    private static final Map<String, String> TARGETS = Map.of(
-            "bwg_arch", ".arch.ArchStructure.",
-            "dreamtinker_scatter_ore", "ScatterReplaceOreFeature",
-            "lithostitched_jigsaw", "AlternateJigsawGenerator",
-            "nether_fossil", "NetherFossilStructure.",
-            "quark_deferred_feature", "DeferredFeature",
-            "sculk_patch", "SculkPatchFeature",
-            "count_on_every_layer", "CountOnEveryLayerPlacement",
-            "noise_chunk_constructor", "NoiseChunk.<init>",
-            "density_mapping", "NoiseMappingScope.",
-            "surface_biome_dither", "DitheringBiomeAccess");
+    private static final Map<String, String> TARGETS = Map.ofEntries(
+            Map.entry("bwg_arch", ".arch.ArchStructure."),
+            Map.entry("dreamtinker_scatter_ore", "ScatterReplaceOreFeature"),
+            Map.entry("lithostitched_jigsaw", "AlternateJigsawGenerator"),
+            Map.entry("nether_fossil", "NetherFossilStructure."),
+            Map.entry("quark_deferred_feature", "DeferredFeature"),
+            Map.entry("sculk_patch", "SculkPatchFeature"),
+            Map.entry("count_on_every_layer", "CountOnEveryLayerPlacement"),
+            Map.entry("noise_chunk_constructor", "NoiseChunk.<init>"),
+            Map.entry("density_mapping", "NoiseMappingScope."),
+            Map.entry("structure_biome_scan", "TerrainBatch.intersectsBiomes"),
+            Map.entry("surface_biome_dither", "DitheringBiomeAccess"));
 
     private record Samples(long inclusive, long self) {
         Samples add(boolean atTop) {
