@@ -2,6 +2,7 @@ package art.arcane.auram.client.adapt;
 
 import art.arcane.adapt.api.client.AdaptClientApi;
 import art.arcane.adapt.api.client.InsightFocusTiming;
+import art.arcane.adapt.api.client.UiAppearance;
 import art.arcane.auram.Auram;
 import art.arcane.auram.client.menu.AuramMenu;
 import art.arcane.auram.compat.adapt.AdaptKnowledgeNetwork;
@@ -11,14 +12,20 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
+import java.util.Set;
+
 @Mod.EventBusSubscriber(modid = Auram.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class AdaptKnowledgeHud {
+    private static final Set<String> FLAT_CHROME = Set.of("panel", "button", "button_primary", "button_destructive",
+            "tile", "tooltip", "field", "chip", "spine", "check");
+
     private AdaptKnowledgeHud() {}
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
         if (ModList.get().isLoaded("adapt")) {
             event.enqueueWork(() -> {
+                AdaptClientApi.appearance(new UiAppearance(name -> !FLAT_CHROME.contains(name), AdaptDarkPalette::text));
                 AdaptClientApi.insightFocusTiming(new InsightFocusTiming(65, 155));
                 var hud = AdaptClientApi.hud();
                 hud.holdNotificationsWhile(AuramMenu::holdsXpNotifications);

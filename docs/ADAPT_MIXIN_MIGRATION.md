@@ -162,28 +162,31 @@ The tracker tint moved to `AdaptTrackerTintMixin` for Group H review; it no long
 | `adapt/AdaptXpNotificationsMixin` | ☑ |
 
 ### H. Dark theme
-AuramAdapt: `AdaptClientApi.themes().palette(UiPalette)` (or a complete `PageTone.DARK`) plus
-`AdaptClientApi.rendering()`. AuramCore registers `AuramDarkPalette`.
+AuramCore registers `AdaptClientApi.appearance(UiAppearance)` to select flat kit chrome and map text ARGB.
+`AdaptClientApi.rendering()` identifies the HUD, HUD editor, and kit draw for Dark Mode Everywhere. It also
+covers Auram's offscreen book preview. The API defaults to stock chrome and text. `PageTone.DARK` uses
+Adapt's own palette and textures, so switching tones would not preserve the pack's skill-tinted pages or toasts.
 
 | Mixin | Status |
 |---|---|
-| `adapt/AdaptUiThemeMixin` | ☐ |
-| `adapt/AdaptUiRampMixin` | ☐ |
-| `adapt/AdaptThemeKitMixin` | ☐ |
-| `adapt/AdaptChromeMixin` | ☐ |
-| `adapt/AdaptTomeMixin` | ☐ |
-| `adapt/AdaptTextColorsMixin` | ☐ |
-| `adapt/AdaptTooltipPaletteMixin` | ☐ |
-| `adapt/AdaptProgressColorsMixin` | ☐ |
-| `adapt/AdaptHudPaintMixin` | ☐ |
-| `adapt/AdaptSkillAccentMixin` | ☐ |
-| `adapt/AdaptToastLookMixin` | ☐ |
-| `adapt/AdaptToastWidgetMixin` | ☐ |
-| `adapt/AdaptHudRendererMixin` | ☐ |
-| `adapt/AdaptHudColorsMixin` | ☐ |
-| `adapt/AdaptOverviewSearchMixin` | ☐ |
-| `adapt/AdaptThemedBookMixin` (paper tint) | ☐ |
-| `adapt/AdaptOverviewKitMixin` (dark rendering wrapper) | ☐ |
+| `adapt/AdaptUiThemeMixin` | Kept |
+| `adapt/AdaptUiRampMixin` | Kept |
+| `adapt/AdaptThemeKitMixin` | Kept |
+| `adapt/AdaptChromeMixin` | ☑ |
+| `adapt/AdaptTomeMixin` | ☑ |
+| `adapt/AdaptTextColorsMixin` | ☑ |
+| `adapt/AdaptTooltipPaletteMixin` | Kept |
+| `adapt/AdaptProgressColorsMixin` | Kept |
+| `adapt/AdaptHudPaintMixin` | Kept |
+| `adapt/AdaptSkillAccentMixin` | Kept |
+| `adapt/AdaptToastLookMixin` | Kept |
+| `adapt/AdaptToastWidgetMixin` | Kept |
+| `adapt/AdaptTrackerTintMixin` | Kept |
+| `adapt/AdaptHudRendererMixin` | ☑ |
+| `adapt/AdaptHudColorsMixin` | ☑ |
+| `adapt/AdaptOverviewSearchMixin` | Kept |
+| `adapt/AdaptThemedBookMixin` (paper tint) | Kept |
+| `adapt/AdaptOverviewKitMixin` (dark rendering wrapper) | ☑ (overview controls remain in I) |
 
 ### I. Full-bleed book layout
 AuramAdapt: `screens().viewport(...)`, `screens().transition(...)`, `screens().skillsLayout(...)` with a public
@@ -215,6 +218,18 @@ Mixins that still exist after the migration, with the reason each can't be an AP
 |---|---|---|
 | `adapt/InsightHudMixin` | `InsightHud` | Uses Minecraft's picked entity, draws Auram's world-space entity bars, and swaps in a local readout when the Auram focus channel is negotiated. A target callback alone cannot replace the render and state changes. |
 | `adapt/DiscoveryInsightMixin` | `DiscoveryInsight` | Pairs with the Auram focus channel to resolve a Forge entity, check server line of sight before XP credit, and redact target details by rank. Replacing it needs a coordinated targeting and trust model for both sides, not a server hook that exposes native entity handles. |
+| `adapt/AdaptUiThemeMixin` | `UiTheme` | Replaces the light-tone token set and changes how skill accents tint the panel. Publishing a palette shaped like `UiTheme` would tie the API to its 29-field widget record. |
+| `adapt/AdaptUiRampMixin` | `UiRamp` | Replaces the fallback page, ink, and leather ramps shared by widget painters. Its fixed array indices are private art recipe inputs, not semantic palette roles. |
+| `adapt/AdaptThemeKitMixin` | `ThemeKit` | Recolors the page wash from the owner's skill color. Exposing the raw `'4'` and `'p'` sprite roles would make the kit's art encoding part of the API. |
+| `adapt/AdaptTooltipPaletteMixin` | `KitScreen` | Temporarily replaces inline legacy colors for tooltip text, then restores the page's palette. The plain ARGB text hook cannot change these in-band colors without also recoloring the rest of the page. |
+| `adapt/AdaptProgressColorsMixin` | `ProgressBar` | Sets the framed track and border and computes the fill against that track. A callback for `UiTheme` tokens alone cannot represent these distinct paint layers and their contrast rules. |
+| `adapt/AdaptHudPaintMixin` | `HudPaint` | Replaces HUD-specific slips, ink, skill accents and tracks; those painters use separate color rules from the book. Keeping it avoids exposing low-level draw roles as public API. |
+| `adapt/AdaptSkillAccentMixin` | `Palette` | Uses Auram's accent contrast against its custom page wash. This would belong with a semantic book palette rather than globally remapping skill colors used by other renderers. |
+| `adapt/AdaptToastLookMixin` | `ToastLook` | Sets several cached paint fields together for a toast's lead and partner hues. The cache and mutable look fields are private renderer details. |
+| `adapt/AdaptToastWidgetMixin` | `ToastWidget` | Resolves lead/partner skill colors from the HUD frame for the toast look and adjusts independent flash and divider layers. A single text or paper-color override would miss these. |
+| `adapt/AdaptTrackerTintMixin` | `SkillTrackerWidget` | Tints both XP and pinned row backgrounds from the live skill catalog and the row's highlight. The shared HUD paper palette has neither the skill nor the highlight. |
+| `adapt/AdaptOverviewSearchMixin` | `TextField` | Applies overview-specific placeholder ink only while Auram redraws the native search control. A global placeholder override would affect unrelated forms. |
+| `adapt/AdaptThemedBookMixin` | `ThemedBook` | Tints each sheet by its owning skill and relocates three types of decoration for the full-bleed viewport. The sheet and decoration calls share private book geometry. |
 | `darkmodeeverywhere/AdaptOverviewContrastMixin` | Dark Mode Everywhere | Targets another mod; reads `AdaptClientApi.rendering()` |
 | `menu/AdaptBookScissorMixin` | vanilla `GuiGraphics` | Remove if AuramAdapt's scissor applies the current transform |
 
@@ -238,3 +253,6 @@ Record each landed step here: date, AuramAdapt commit, AuramCore commit, what wa
   `PlayerProfileTest` passed. Removed four mixins; retained the tracker tint separately for Group H.
 - 2026-12-03 · Group F (AuramAdapt 5e1615a71) · The Forge and AuramCore builds and tests passed,
   including the hook check. Removed two mixins and kept the paired Insight focus channel patches.
+- 2026-12-03 · Group H (AuramAdapt 1c61c2210) · The Forge and AuramCore builds and tests passed,
+  including the steady-state HUD allocation test and hook check. Removed five mixins and the dark-rendering
+  portion of the overview wrapper.

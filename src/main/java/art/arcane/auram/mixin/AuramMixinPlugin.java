@@ -27,10 +27,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             "art.arcane.auram.mixin.adapt.AdaptBookDressingMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookLayoutMixin",
             "art.arcane.auram.mixin.adapt.AdaptBookScreenMixin",
-            "art.arcane.auram.mixin.adapt.AdaptChromeMixin",
-            "art.arcane.auram.mixin.adapt.AdaptHudColorsMixin",
             "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin",
-            "art.arcane.auram.mixin.adapt.AdaptHudRendererMixin",
             "art.arcane.auram.mixin.adapt.AdaptLevelTextMixin",
             "art.arcane.auram.mixin.adapt.AdaptOverviewKitMixin",
             "art.arcane.auram.mixin.adapt.AdaptOverviewPopoverMixin",
@@ -39,12 +36,10 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             "art.arcane.auram.mixin.adapt.AdaptSkillAccentMixin",
             "art.arcane.auram.mixin.adapt.AdaptSkillGuideTextMixin",
             "art.arcane.auram.mixin.adapt.AdaptTrackerTintMixin",
-            "art.arcane.auram.mixin.adapt.AdaptTextColorsMixin",
             "art.arcane.auram.mixin.adapt.AdaptThemedBookMixin",
             "art.arcane.auram.mixin.adapt.AdaptThemeKitMixin",
             "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin",
             "art.arcane.auram.mixin.adapt.AdaptTooltipPaletteMixin",
-            "art.arcane.auram.mixin.adapt.AdaptTomeMixin",
             "art.arcane.auram.mixin.adapt.AdaptUiRampMixin",
             "art.arcane.auram.mixin.adapt.AdaptUiThemeMixin");
 
@@ -377,17 +372,12 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.adapt.AdaptLevelTextMixin" -> "art.arcane.adapt.client.screen.AdaptationScreen$StatsBox";
             case "art.arcane.auram.mixin.adapt.AdaptThemedBookMixin" -> "art.arcane.adapt.client.theme.ThemedBook";
             case "art.arcane.auram.mixin.adapt.AdaptThemeKitMixin" -> "art.arcane.adapt.client.theme.ThemeKit";
-            case "art.arcane.auram.mixin.adapt.AdaptChromeMixin" -> "art.arcane.adapt.client.ui.kit.UiChrome";
-            case "art.arcane.auram.mixin.adapt.AdaptTomeMixin" -> "art.arcane.adapt.client.ui.kit.UiTome";
-            case "art.arcane.auram.mixin.adapt.AdaptTextColorsMixin" -> "art.arcane.adapt.client.ui.MinecraftUiDraw";
             case "art.arcane.auram.mixin.adapt.AdaptSkillAccentMixin" -> "art.arcane.adapt.client.screen.Palette";
             case "art.arcane.auram.mixin.adapt.AdaptProgressColorsMixin" -> "art.arcane.adapt.client.ui.kit.ProgressBar";
             case "art.arcane.auram.mixin.adapt.AdaptToastLookMixin" -> "art.arcane.adapt.client.hud.ToastLook";
             case "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin" -> "art.arcane.adapt.client.hud.ToastWidget";
             case "art.arcane.auram.mixin.adapt.AdaptTrackerTintMixin" -> "art.arcane.adapt.client.hud.SkillTrackerWidget";
             case "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin" -> "art.arcane.adapt.client.hud.HudPaint";
-            case "art.arcane.auram.mixin.adapt.AdaptHudColorsMixin" -> "art.arcane.adapt.client.hud.HudEditorScreen";
-            case "art.arcane.auram.mixin.adapt.AdaptHudRendererMixin" -> "art.arcane.adapt.client.hud.HudRenderer";
             case "art.arcane.auram.mixin.darkmodeeverywhere.AdaptOverviewContrastMixin" ->
                     "com.buuz135.darkmodeeverywhere.ClientProxy";
             case "art.arcane.auram.mixin.ftbessentials.HomeManagerAccess" ->
