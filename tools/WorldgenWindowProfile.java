@@ -2,6 +2,7 @@ import jdk.jfr.consumer.RecordingFile;
 
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -26,13 +27,15 @@ public final class WorldgenWindowProfile {
     }
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 3) {
-            throw new IllegalArgumentException("Usage: java tools/WorldgenWindowProfile.java profile.jfr window-start-UTC window-end-UTC");
+        boolean hotspots = args.length == 4 && args[3].equals("--hotspots");
+        if (args.length != 3 && !hotspots) {
+            throw new IllegalArgumentException("Usage: java tools/WorldgenWindowProfile.java profile.jfr window-start-UTC window-end-UTC [--hotspots]");
         }
         var start = Instant.parse(args[1]);
         var end = Instant.parse(args[2]);
         if (!start.isBefore(end)) throw new IllegalArgumentException("End timestamp must be after start");
         var counts = new LinkedHashMap<String, Samples>();
+        var leaves = new LinkedHashMap<String, Map<String, Long>>();
         var targets = TARGETS.entrySet().stream().sorted(Map.Entry.comparingByKey()).toList();
         for (var target : targets) counts.put(target.getKey(), new Samples(0, 0));
         long workerSamples = 0, truncated = 0;
@@ -61,6 +64,11 @@ public final class WorldgenWindowProfile {
                                 && (method.getName().equals("mapAll") || method.getName().equals("m_207456_"));
                         if ((seen & bit) == 0 && matches) {
                             counts.put(target.getKey(), counts.get(target.getKey()).add(depth == 0));
+                            if (hotspots) {
+                                var leaf = frames.get(0).getMethod();
+                                leaves.computeIfAbsent(target.getKey(), ignored -> new HashMap<>())
+                                        .merge(leaf.getType().getName() + "." + leaf.getName(), 1L, Long::sum);
+                            }
                             seen |= bit;
                         }
                     }
@@ -73,6 +81,13 @@ public final class WorldgenWindowProfile {
             var samples = entry.getValue();
             System.out.printf(Locale.ROOT, "%d,%d,%s,%d,%d,%.3f%n", workerSamples, truncated, entry.getKey(),
                     samples.inclusive(), samples.self(), 100.0 * samples.inclusive() / workerSamples);
+        }
+        if (hotspots) {
+            System.err.println("target,leaf,samples");
+            leaves.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> entry.getValue()
+                    .entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()
+                            .thenComparing(Map.Entry.comparingByKey())).limit(10).forEach(leaf ->
+                            System.err.printf("%s,%s,%d%n", entry.getKey(), leaf.getKey(), leaf.getValue())));
         }
     }
 }
