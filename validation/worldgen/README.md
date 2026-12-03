@@ -41,6 +41,14 @@ python3 tools/performance_smoke.py --no-build --mode chunky-bench \
 
 The clock starts with the first new Overworld FULL chunk. Warmup is 60 seconds and the measurement window is at least 300 seconds. `chunky-bench.json` counts only new FULL chunks in the selected area and reports wall time, worker CPU and Overworld serial mailbox occupancy. Occupancy measures time inside each actual task, including the portion of an active task inside the window. It excludes other dimensions and empty queue polls. The earlier drain-boundary probe sometimes reported more than 100%; its occupancy figures are not comparable.
 
+Read the JFR for the same UTC window as the chunk counter. The output counts inclusive and self samples on `Worker-Main` threads and reports truncated stacks. Sample counts are not CPU durations.
+
+```sh
+java tools/WorldgenWindowProfile.java /path/to/profile.jfr \
+  "$(jq -r .window_started_at /path/to/chunky-bench.json)" \
+  "$(jq -r .window_ended_at /path/to/chunky-bench.json)"
+```
+
 An instrument check on this M4 Max used the original 50-request cap and a 60-second command-based warmup. AuramCore 1.0.288 generated 1,026 FULL chunks in 300.041 seconds (3.420 chunks/s) at 99.03% occupancy. The first FULL chunk arrived after warmup, so this run is not a steady-state baseline.
 
 ## Aquifer probe pilot
