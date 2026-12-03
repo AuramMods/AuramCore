@@ -13,6 +13,21 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class WeatherSimulationTest {
+    @Test
+    public void weatherDebugOmitsRedundantHealthyStats() {
+        var stats = new WeatherSimulation.Stats(37.98, 1000, 1, 16641, 16641, 16641, 0);
+        assertEquals("38.0/1000 ms", stats.debugValue());
+    }
+
+    @Test
+    public void weatherDebugKeepsCoverageGapsAndStaleAge() {
+        var stats = new WeatherSimulation.Stats(49.8, 500, 2, 100, 90, 80, 2400);
+        assertEquals("49.8/500 ms | 2.0x | updated 80/90 | climate 90/100 | oldest 2.4 s", stats.debugValue());
+
+        var startup = new WeatherSimulation.Stats(1, 1000, 1, 100, 0, 0, -1);
+        assertEquals("1.0/1000 ms | climate 0/100", startup.debugValue());
+    }
+
     @Rule
     public final TemporaryFolder world = new TemporaryFolder();
 

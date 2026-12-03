@@ -1,6 +1,7 @@
 package art.arcane.auram.mixin.weather;
 
 import art.arcane.auram.weather.OverworldWeather;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
 import net.minecraft.network.chat.Component;
@@ -18,23 +19,24 @@ import java.util.List;
 abstract class WeatherDebugMixin {
     @Inject(method = "getSystemInformation", at = @At("RETURN"))
     private void auram$weatherStatus(CallbackInfoReturnable<List<String>> callback) {
-        String line = auram$weatherLine();
+        var line = auram$weatherLine();
         if (line != null) {
-            callback.getReturnValue().add(0, line);
+            callback.getReturnValue().add(0, line.label() + ": " + line.value());
         }
     }
 
     @Dynamic("Right-hand system panel added by BetterF3")
     @Inject(method = "betterF3$newRightText", at = @At("RETURN"), remap = false, require = 0)
     private void auram$betterF3WeatherStatus(CallbackInfoReturnable<List<Component>> callback) {
-        String line = auram$weatherLine();
+        var line = auram$weatherLine();
         if (line != null) {
-            callback.getReturnValue().add(0, Component.literal(line));
+            callback.getReturnValue().add(0, Component.literal(line.label() + ": ").withStyle(ChatFormatting.GOLD)
+                    .append(Component.literal(line.value()).withStyle(ChatFormatting.AQUA)));
         }
     }
 
     @Unique
-    private static String auram$weatherLine() {
+    private static OverworldWeather.DebugLine auram$weatherLine() {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return null;
         return OverworldWeather.debugLine(client.getSingleplayerServer(), client.level.dimension());

@@ -305,14 +305,16 @@ public final class OverworldWeather {
         return session.simulation.writeField("field/" + field, chunkX, chunkZ, value, resting);
     }
 
-    public static String debugLine(MinecraftServer server, ResourceKey<Level> dimension) {
+    public record DebugLine(String label, String value) {}
+
+    public static DebugLine debugLine(MinecraftServer server, ResourceKey<Level> dimension) {
         var level = server == null ? null : server.getLevel(dimension);
         Session session = level == null ? null : simulatedSession(level);
         if (session == null || session.level != level) return null;
         var stats = session.simulation.stats();
         String prefix = dimension.equals(WeatherNetwork.ATUM) ? "Atum "
                 : dimension.equals(WeatherNetwork.TWILIGHT) ? "Twilight " : "";
-        return stats == null ? null : prefix + stats.debugLine();
+        return stats == null ? null : new DebugLine(prefix + "Weather", stats.debugValue());
     }
 
     @SubscribeEvent

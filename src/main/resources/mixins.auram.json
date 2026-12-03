@@ -833,6 +833,7 @@
     "weather.ClientWeatherRendererMixin",
     "weather.TwilightWeatherRendererMixin",
     "weather.IrisLocalWeatherUniformsMixin",
+    "weather.IrisRainAudioMixin",
     "weather.AtumStormFogMixin",
     "apotheosis.BossSpawnBeamMixin",
     "fastanim.AllayEntityModelMixin",

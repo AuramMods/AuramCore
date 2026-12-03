@@ -46,12 +46,15 @@ final class WeatherSimulation implements AutoCloseable {
 
     record Stats(double passMillis, int intervalMillis, float multiplier, int requested, int eligible, int refreshed,
                  long oldestMillis) {
-        String debugLine() {
-            return String.format(Locale.ROOT, "Weather %sx %.2f/%d ms | %d/%d updated (%s) | %d/%d climate | oldest %s",
-                    multiplier, passMillis, intervalMillis, refreshed, eligible,
-                    eligible == 0 ? "—" : String.format(Locale.ROOT, "%.1f%%", 100.0 * refreshed / eligible),
-                    eligible, requested,
-                    oldestMillis < 0 ? "—" : String.format(Locale.ROOT, "%.1f s", oldestMillis / 1000.0));
+        String debugValue() {
+            var line = new StringBuilder(String.format(Locale.ROOT, "%.1f/%d ms", passMillis, intervalMillis));
+            if (multiplier != 1) line.append(" | ").append(multiplier).append('x');
+            if (refreshed < eligible) line.append(" | updated ").append(refreshed).append('/').append(eligible);
+            if (eligible < requested) line.append(" | climate ").append(eligible).append('/').append(requested);
+            if (oldestMillis >= intervalMillis) {
+                line.append(String.format(Locale.ROOT, " | oldest %.1f s", oldestMillis / 1000.0));
+            }
+            return line.toString();
         }
     }
 
