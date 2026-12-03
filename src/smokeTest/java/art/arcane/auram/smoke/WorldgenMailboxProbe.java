@@ -1,32 +1,39 @@
 package art.arcane.auram.smoke;
 
-import java.util.concurrent.atomic.LongAdder;
+import net.minecraft.util.thread.ProcessorMailbox;
 
-/** Wall time spent draining vanilla's serial "worldgen" ProcessorMailbox. */
+/** Wall time spent executing tasks on the overworld's serial worldgen mailbox. */
 public final class WorldgenMailboxProbe {
     public static final boolean ENABLED = ChunkyBenchSmoke.ENABLED || Boolean.getBoolean("auram.smoke.mailboxTimings");
-    private static final LongAdder busy = new LongAdder();
-    private static final LongAdder tasks = new LongAdder();
+    private static volatile ProcessorMailbox<?> mailbox;
+    private static long busy;
+    private static long started;
+    private static long tasks;
 
     private WorldgenMailboxProbe() {}
 
-    public static void drained(long nanos) {
-        busy.add(nanos);
+    public static void observe(ProcessorMailbox<?> overworldMailbox) {
+        mailbox = overworldMailbox;
     }
 
-    public static void task() {
-        tasks.increment();
+    public static boolean observes(Object processor) {
+        return mailbox == processor;
     }
 
-    public static long busyNanos() {
-        return busy.sum();
+    public static synchronized void startTask() {
+        started = System.nanoTime();
     }
 
-    public static long tasks() {
-        return tasks.sum();
+    public static synchronized void finishTask() {
+        busy += System.nanoTime() - started;
+        started = 0;
+        tasks++;
     }
 
-    public static void resetTaskCounters() {
-        tasks.reset();
+    public static synchronized Snapshot snapshot() {
+        long now = System.nanoTime();
+        return new Snapshot(now, busy + (started == 0 ? 0 : now - started), tasks);
     }
+
+    public record Snapshot(long timeNanos, long busyNanos, long tasks) {}
 }

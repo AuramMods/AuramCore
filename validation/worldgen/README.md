@@ -25,6 +25,24 @@ python3 tools/compare_saved_chunks.py /path/to/run-1/world /path/to/run-2/world 
 
 Point the comparator to the corresponding dimension directory when measuring another dimension. It decodes canonical biome and block palettes, including fluid blocks and waterlogged states, and compares complete structure starts and saved fluid ticks. In full-pack comparisons, establish baseline repeatability before attributing differences to a patch.
 
+## Full-CPU Chunky pregen
+
+Use `chunky-bench` for sustained FULL throughput, rather than comparing it with the 48-chunk latency run above. Run one arm at a time with the same JVM, pack template, seed, heap and Chunky request limit. Leave `ActiveProcessorCount` unset. Keep a JFR recording for each arm.
+
+```sh
+python3 tools/performance_smoke.py --no-build --mode chunky-bench \
+  --java /path/to/java17 --libraries /path/to/forge-libraries \
+  --server-template /path/to/private/server-export --runtime-parent /path/to/runs \
+  --baseline-jar /path/to/core-variant.jar --smoke-jar /path/to/smoke.jar \
+  --seed 104729 --xms 10G --xmx 20G --no-mixin-export --timeout 2400 \
+  --java-arg=-Dchunky.maxWorkingCount=192 --java-arg=-Dauram.smoke.stageTimings=true \
+  --java-arg=-XX:StartFlightRecording=settings=profile
+```
+
+The clock starts with the first new Overworld FULL chunk. Warmup is 60 seconds and the measurement window is at least 300 seconds. `chunky-bench.json` counts only new FULL chunks in the selected area and reports wall time, worker CPU and Overworld serial mailbox occupancy. Occupancy measures time inside each actual task, including the portion of an active task inside the window. It excludes other dimensions and empty queue polls. The earlier drain-boundary probe sometimes reported more than 100%; its occupancy figures are not comparable.
+
+An instrument check on this M4 Max used the original 50-request cap and a 60-second command-based warmup. AuramCore 1.0.288 generated 1,026 FULL chunks in 300.041 seconds (3.420 chunks/s) at 99.03% occupancy. The first FULL chunk arrived after warmup, so this run is not a steady-state baseline.
+
 ## Aquifer probe pilot
 
 The first production-mapped observer run completed all 48 cold FULL targets on the four-vCPU VM using AuramCore 1.0.20. Cold starts, noise fill and carving spent 36.85 s, 35.17 s and 9.39 s of thread CPU in the original preliminary scans respectively. Those scans accounted for 46%, 49% and 66% of their measured stage CPU. The observer found 3,722 repeat scans during starts, 2,324 during noise fill and 535 during carving. All observed repeat heights matched exactly.

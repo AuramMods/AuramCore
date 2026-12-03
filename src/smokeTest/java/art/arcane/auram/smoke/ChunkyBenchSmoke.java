@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.LongAdder;
 
 /**
  * Drives a real Chunky pregen on a disposable full-pack server and measures sustained FULL throughput.
- * The first {@code auram.smoke.chunkyWarmupSeconds} after Chunky starts are excluded from the window.
+ * Warmup begins once a target chunk reaches FULL, not when the Chunky command returns.
  */
 @Mod.EventBusSubscriber(modid = "auram_patch_smoke")
 public final class ChunkyBenchSmoke {
@@ -40,9 +40,9 @@ public final class ChunkyBenchSmoke {
     private static MinecraftServer server;
     private static int ticks;
     private static long chunkyStarted;
-    private static long windowStart;
+    private static long warmupStarted;
+    private static WorldgenMailboxProbe.Snapshot windowStart;
     private static long windowChunks;
-    private static long windowMailboxNs;
     private static long windowProcessCpuNs;
     private static long windowWorkerCpuNs;
     private static long lastSampleSecond = -1;
@@ -82,25 +82,26 @@ public final class ChunkyBenchSmoke {
         }
         long now = System.nanoTime();
         long sinceStart = now - chunkyStarted;
-        if (windowStart == 0 && sinceStart >= WARMUP_SECONDS * 1_000_000_000L) {
-            windowStart = now;
-            windowChunks = newChunks.sum();
-            windowMailboxNs = WorldgenMailboxProbe.busyNanos();
+        long count = newChunks.sum();
+        if (warmupStarted == 0 && count > 0) warmupStarted = now;
+        var mailbox = WorldgenMailboxProbe.snapshot();
+        if (windowStart == null && warmupStarted != 0 && now - warmupStarted >= WARMUP_SECONDS * 1_000_000_000L) {
+            windowStart = mailbox;
+            windowChunks = count;
             windowProcessCpuNs = processCpu();
             windowWorkerCpuNs = workerCpu();
             AquiferReuseProbe.beginColdRun();
-            WorldgenMailboxProbe.resetTaskCounters();
         }
         long second = sinceStart / 1_000_000_000L;
         if (second != lastSampleSecond) {
             lastSampleSecond = second;
-            samples.add(second + "," + newChunks.sum() + "," + WorldgenMailboxProbe.busyNanos() + "," + processCpu());
+            samples.add(second + "," + count + "," + mailbox.busyNanos() + "," + processCpu());
             if (second % 15 == 0) {
-                System.out.println("Chunky bench " + second + "s new chunks " + newChunks.sum());
+                System.out.println("Chunky bench " + second + "s new chunks " + count);
             }
         }
-        if (windowStart != 0 && now - windowStart >= MEASURE_SECONDS * 1_000_000_000L) {
-            finish(now);
+        if (windowStart != null && mailbox.timeNanos() - windowStart.timeNanos() >= MEASURE_SECONDS * 1_000_000_000L) {
+            finish(mailbox);
         }
     }
 
@@ -119,11 +120,11 @@ public final class ChunkyBenchSmoke {
         return total;
     }
 
-    private static void finish(long now) throws IOException {
+    private static void finish(WorldgenMailboxProbe.Snapshot end) throws IOException {
         finished = true;
-        double seconds = (now - windowStart) / 1e9;
+        double seconds = (end.timeNanos() - windowStart.timeNanos()) / 1e9;
         long chunks = newChunks.sum() - windowChunks;
-        long mailbox = WorldgenMailboxProbe.busyNanos() - windowMailboxNs;
+        long mailbox = end.busyNanos() - windowStart.busyNanos();
         long process = processCpu() - windowProcessCpuNs;
         long workers = workerCpu() - windowWorkerCpuNs;
         String json = String.format(Locale.ROOT, """
@@ -137,18 +138,24 @@ public final class ChunkyBenchSmoke {
                   "process_cpu_cores": %.3f,
                   "worker_cpu_cores": %.3f,
                   "available_processors": %d,
+                  "seconds_until_first_full": %.3f,
                   "warmup_seconds": %d,
                   "center": [%d, %d],
                   "radius": %d
                 }
                 """, seconds, chunks, chunks / seconds, mailbox / 1e9, mailbox / 1e9 / seconds,
-                WorldgenMailboxProbe.tasks(), process / 1e9 / seconds, workers / 1e9 / seconds,
-                Runtime.getRuntime().availableProcessors(), WARMUP_SECONDS, CENTER_X, CENTER_Z, RADIUS);
+                end.tasks() - windowStart.tasks(), process / 1e9 / seconds, workers / 1e9 / seconds,
+                Runtime.getRuntime().availableProcessors(), (warmupStarted - chunkyStarted) / 1e9,
+                WARMUP_SECONDS, CENTER_X, CENTER_Z, RADIUS);
         samples.add(0, "second,new_chunks,mailbox_busy_ns,process_cpu_ns");
         Files.write(Path.of("chunky-bench-samples.csv"), samples);
         AquiferReuseProbe.write(Path.of("worldgen-stage-cpu.csv"));
         Files.writeString(Path.of("chunky-bench.json"), json);
         System.out.println("Chunky bench result " + json);
+        // The server halts without running the JVM's dump-on-exit, so save any active recording here.
+        for (var recording : jdk.jfr.FlightRecorder.getFlightRecorder().getRecordings()) {
+            recording.dump(Path.of("profile-" + recording.getId() + ".jfr"));
+        }
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "chunky cancel");
         server.halt(false);
     }
