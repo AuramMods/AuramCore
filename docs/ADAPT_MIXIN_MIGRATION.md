@@ -79,15 +79,29 @@ AuramCore: `AuramSkills.installAccess()` registers one policy; `ManagedSkill` ca
 | `skillassign/AdaptSkillKitMixin` | ☑ |
 
 ### C. XP curve
-AuramAdapt: curve registry (`registerCurve(Id, XpCurve)`, `xpCurve` setting accepts ids and old enum names).
-Bug fix: level progress on stepped curves (`SKYRIM`, `WOW`) is always 0; compute it from level thresholds.
+AuramAdapt: `XpCurves.register(String, XpCurve)` (`api/xp`) and an `addonXpCurve` setting that names the
+registered curve to use instead of `xpCurve`. Blank, or a name nobody registered, keeps `xpCurve`. `XP.curve()`
+resolves it, and the level caches key on the resolved curve. `XpCurve.levelForXp` gets the level cap, so a
+curve needs no Adapt config access. AuramCore: `AuramXpCurve.install()` registers `auram`.
+
+Bug fix: a curve that resolves whole levels (`SKYRIM`, `WOW`, or an addon curve) always reported 0 progress
+through the level. `XP.getLevelProgress` now measures it from the XP of this level and the next, for
+`PlayerSkillLine.getLevelProgress` and the XP ticker (`Notifier.sendXpEarned`).
+
+Design change from the plan: a separate `addonXpCurve` setting instead of letting `xpCurve` accept ids, since
+`xpCurve` is an enum field that Adapt's config parser can't extend without the old Gson codec mixin.
+**Pack config change:** `config/adapt/adapt.toml` needs `addonXpCurve = "auram"`. The old
+`xpCurve = "AURAM"` now reads as the default curve.
+
+The Bukkit `AdaptPlaceholders` edit (it uses `XP.curve()`) could not be compiled here, because the Bukkit
+module can't resolve `HiddenOre:master-SNAPSHOT`. That problem predates this change.
 
 | Mixin | Status |
 |---|---|
-| `adapt/AdaptXpCurveMixin` | ☐ |
-| `adapt/AdaptXpCurveCodecMixin` | ☐ |
-| `adapt/AdaptXpProgressMixin` | ☐ |
-| `adapt/AdaptXpTickerProgressMixin` | ☐ |
+| `adapt/AdaptXpCurveMixin` | ☑ |
+| `adapt/AdaptXpCurveCodecMixin` | ☑ |
+| `adapt/AdaptXpProgressMixin` | ☑ |
+| `adapt/AdaptXpTickerProgressMixin` | ☑ |
 
 ### D. Bug fixes in AuramAdapt (nothing replaces them in AuramCore)
 
@@ -193,3 +207,6 @@ Record each landed step here: date, AuramAdapt commit, AuramCore commit, what wa
 - 2026-12-03 · Groups A and B (AuramAdapt 8c6c690c9) · AuramAdapt api, core, content and Forge tests pass, as do AuramCore's build
   and tests. Removed 9 mixins (3 zero-dimension, 6 skill assignment) and AuramSkills' re-entrant XP
   permission check.
+- 2026-12-03 · Group C (AuramAdapt 922c1bb24) · AuramAdapt api and core tests (new `XpCurvesTest`,
+  `AddonXpCurveTest`) and the Forge build pass, as do AuramCore's build and tests (new `AuramXpCurveTest`).
+  Removed 4 mixins and `AdaptXpProgress`. Needs `addonXpCurve = "auram"` in the pack's `adapt.toml`.
