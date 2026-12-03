@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.minecraft;
 
+import art.arcane.auram.util.NoiseChunkReuse;
 import art.arcane.auram.util.NoiseRouterCapabilities;
 import art.arcane.auram.util.NoiseMappingScope;
 import art.arcane.auram.util.VanillaDensity;
@@ -78,8 +79,11 @@ public abstract class NoiseChunkMappingMixin {
         // These are the same wrappers owned by this NoiseChunk. The next
         // climate query can use the standard path without retaining the router.
         NoiseRouter mapped = auram$mappedClimateRouter;
-        auram$originalClimateRouter = null;
-        auram$mappedClimateRouter = null;
+        // A pooled chunk sampler fills biomes again for each owner, so it keeps the mapping.
+        if (((NoiseChunkReuse) this).auram$chunkPool() == null) {
+            auram$originalClimateRouter = null;
+            auram$mappedClimateRouter = null;
+        }
         result.setReturnValue(new Climate.Sampler(mapped.temperature(), mapped.vegetation(), mapped.continents(),
                 mapped.erosion(), mapped.depth(), mapped.ridges(), spawnTargets));
     }

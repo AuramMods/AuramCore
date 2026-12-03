@@ -84,12 +84,16 @@ public class AuramConfig {
         public final ForgeConfigSpec.BooleanValue questsUseLLM;
         public final ForgeConfigSpec.IntValue questThreads;
         public final ForgeConfigSpec.BooleanValue reuseTerrainNoise;
+        public final ForgeConfigSpec.BooleanValue reuseChunkNoise;
 
         public Common(ForgeConfigSpec.Builder builder) {
             builder.push("Worldgen");
             reuseTerrainNoise = builder
                     .comment("Reuse each worker's mapped terrain samplers for structure height probes instead of rebuilding the noise router per probe.")
                     .define("reuseTerrainNoise", true);
+            reuseChunkNoise = builder
+                    .comment("Reuse mapped noise samplers across chunks for biomes, terrain fill, surface and carvers.")
+                    .define("reuseChunkNoise", true);
             builder.pop();
 
             builder.push("LLM Config");

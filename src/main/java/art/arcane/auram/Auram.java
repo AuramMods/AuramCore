@@ -242,6 +242,7 @@ public class Auram {
         MinecraftForge.EVENT_BUS.register(new AuramCommands());
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppedEvent event) -> {
             art.arcane.auram.util.TerrainNoisePool.invalidate();
+            art.arcane.auram.util.ChunkNoisePool.invalidate();
         });
     } 
 

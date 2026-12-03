@@ -1,6 +1,8 @@
 package art.arcane.auram.mixin.minecraft;
 
 import art.arcane.auram.util.AquiferReposition;
+import art.arcane.auram.util.BeardifierSlot;
+import art.arcane.auram.util.ChunkNoisePool;
 import art.arcane.auram.util.NoiseChunkReuse;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import net.minecraft.core.QuartPos;
@@ -40,6 +42,25 @@ public abstract class NoiseChunkReuseMixin implements NoiseChunkReuse {
     @Shadow boolean interpolating;
     @Unique private final ArrayList<NoiseFlatCacheAccess> auram$flatCaches = new ArrayList<>();
     @Unique private final ArrayList<NoiseCacheOnceAccess> auram$cacheOnces = new ArrayList<>();
+    @Unique private ChunkNoisePool.Key auram$chunkPool;
+    @Unique private BeardifierSlot auram$beardifierSlot;
+
+    @Override
+    public ChunkNoisePool.Key auram$chunkPool() {
+        return auram$chunkPool;
+    }
+
+    @Override
+    public BeardifierSlot auram$beardifierSlot() {
+        return auram$beardifierSlot;
+    }
+
+    @Override
+    public void auram$bindChunkPool(ChunkNoisePool.Key key, BeardifierSlot slot) {
+        auram$chunkPool = key;
+        auram$beardifierSlot = slot;
+    }
+
     @Inject(method = "wrapNew", at = @At("RETURN"))
     private void auram$recordOriginCache(DensityFunction function, CallbackInfoReturnable<DensityFunction> cir) {
         // The blend caches are built directly in the constructor, never through wrapNew.

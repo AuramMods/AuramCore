@@ -193,3 +193,7 @@ Pass `--java-arg=-Dauram.smoke.orderBlueprintSlices=true` and `--java-arg=-Daura
 ## Terrain sampler pooling
 
 `terrainreuse` compares a fresh `TerrainCell` with a sampler moved between origins. The full-pack run matched 3,726,592 block states and their aquifer fluid-update flags, and 7,680 height and preliminary-surface lookups across 160 positions on three seeds. With only `reuseTerrainNoise` enabled, the `pregenparity` candidate matched all 432 control chunks before decoration. The short parity run tests output, not sustained FULL throughput.
+
+## Chunk sampler pooling
+
+With `reuseTerrainNoise` and `reuseChunkNoise` enabled, the full-pack fixture matched all 432 saved control chunks and repeated the same block-state fingerprint. Chunk samplers remain attached to one chunk through biome fill, terrain fill, surface, and carvers. Only exact vanilla noise generators with an empty blender borrow from the pool.

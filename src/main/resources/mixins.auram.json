@@ -634,6 +634,8 @@
     "minecraft.NetherFossilMixin",
     "minecraft.NoiseChunkMappingMixin",
     "minecraft.NoiseChunkReuseMixin",
+    "minecraft.ChunkNoiseReuseMixin",
+    "minecraft.ChunkNoiseAccess",
     "minecraft.NoiseFlatCacheAccess",
     "minecraft.NoiseCacheOnceAccess",
     "minecraft.AquiferRepositionMixin",

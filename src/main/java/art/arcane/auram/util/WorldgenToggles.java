@@ -10,12 +10,14 @@ import net.minecraftforge.fml.event.config.ModConfigEvent;
  */
 public final class WorldgenToggles {
     public static volatile boolean reuseTerrainNoise = initial("reuseTerrainNoise");
+    public static volatile boolean reuseChunkNoise = initial("reuseChunkNoise");
 
     private WorldgenToggles() {}
 
     public static void onConfig(ModConfigEvent event) {
         if (event.getConfig().getSpec() != AuramConfig.COMMON_SPEC) return;
         reuseTerrainNoise = resolve("reuseTerrainNoise", AuramConfig.COMMON.reuseTerrainNoise);
+        reuseChunkNoise = resolve("reuseChunkNoise", AuramConfig.COMMON.reuseChunkNoise);
     }
 
     private static boolean initial(String key) {
