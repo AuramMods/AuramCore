@@ -325,6 +325,9 @@ public final class AuramMenu {
             drawTab(graphics, client, slot, slot.tab() == selected, hovered);
             if (hovered && slot.needsTooltip()) tooltip = slot.tab().title;
         }
+        if (screen instanceof AuramSystemScreen system && system.hasSoundDialog()) {
+            graphics.fill(0, 0, screen.width, BAR_HEIGHT, 0xb0081018);
+        }
         if (screen instanceof AuramAdvancementsScreen advancements) {
             advancements.renderCategoryRail(graphics, event.getMouseX(), event.getMouseY());
         }
@@ -550,7 +553,7 @@ public final class AuramMenu {
 
     private static boolean nativeModal(Screen screen, Tab tab) {
         return switch (tab) {
-            case SYSTEM -> screen instanceof AuramSystemScreen system && !system.mayLeavePane();
+            case SYSTEM -> screen instanceof AuramSystemScreen system && (!system.mayLeavePane() || system.hasSoundDialog());
             case MAP, JOURNAL -> MenuIntegrations.nativeModal(screen);
             case SOCIAL -> FtbSocialMenu.hasDialog(screen) || MenuIntegrations.nativeModal(screen);
             default -> false;
@@ -622,6 +625,11 @@ public final class AuramMenu {
     private static void openTab(Minecraft client, Tab selected, Tab target) {
         if (!available(client, target)) return;
         if (selected == target && (target != Tab.SOCIAL || !FtbSocialMenu.canRetry(client.screen))) return;
+        if (client.screen instanceof AuramSystemScreen system) system.leavePane(() -> switchTab(client, target));
+        else switchTab(client, target);
+    }
+
+    private static void switchTab(Minecraft client, Tab target) {
         client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
         switch (target) {
             case SYSTEM -> client.setScreen(new PauseScreen(true));

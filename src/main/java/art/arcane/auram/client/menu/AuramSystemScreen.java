@@ -44,7 +44,7 @@ final class AuramSystemScreen extends Screen {
     private boolean initializingGraphicsEntry;
     private boolean paneAttached;
     private boolean paneFocused;
-    private boolean escapeReturnedToRoot;
+    private boolean escapeHandledUntilRelease;
     private int capturedButton = -1;
     private int railRowsEnd;
 
@@ -80,21 +80,21 @@ final class AuramSystemScreen extends Screen {
         }
 
         var advanced = new MenuButton(LABEL_INSET - 3, height - 21, 18, 18, ADVANCED,
-                ignored -> {
-                    if (mayLeavePane()) AuramMenu.openAdvancedPause(originalPause);
-                }, null);
+                ignored -> leavePane(() -> AuramMenu.openAdvancedPause(originalPause)), null);
         advanced.setTooltip(Tooltip.create(ADVANCED));
         addRenderableWidget(advanced);
         attachPane();
     }
 
     private void select(Section next) {
-        if (section == next || !mayLeavePane()) return;
-        detachPane();
-        pane = null;
-        section = next;
-        paneFocused = next.hasPane();
-        rebuildWidgets();
+        if (section == next) return;
+        leavePane(() -> {
+            detachPane();
+            pane = null;
+            section = next;
+            paneFocused = next.hasPane();
+            rebuildWidgets();
+        });
     }
 
     boolean dismissSection() {
@@ -104,11 +104,7 @@ final class AuramSystemScreen extends Screen {
     }
 
     void escapePressed() {
-        // A held key can repeat after the section has already returned to the root.
-        if (escapeReturnedToRoot) return;
-        if (backInput()) escapeReturnedToRoot = true;
-        else if (dismissSection()) escapeReturnedToRoot = section == Section.AURAM;
-        else onClose();
+        if (!escapeHandledUntilRelease) onClose();
     }
 
     boolean hasInputOverlay() {
@@ -152,6 +148,16 @@ final class AuramSystemScreen extends Screen {
         return pane == null || section != Section.GRAPHICS || pane.shouldCloseOnEsc();
     }
 
+    boolean hasSoundDialog() {
+        return pane instanceof SoundControlsScreen sound && sound.hasLeaveDialog();
+    }
+
+    void leavePane(Runnable next) {
+        if (!mayLeavePane()) return;
+        if (pane instanceof SoundControlsScreen sound) sound.leave(next);
+        else next.run();
+    }
+
     boolean ownsPane(Screen screen) {
         return pane != null && pane == screen;
     }
@@ -166,7 +172,7 @@ final class AuramSystemScreen extends Screen {
         if (!section.hasPane()) return;
         if (pane == null) {
             pane = switch (section) {
-                case SOUND -> new SoundControlsScreen(this::dismissSection);
+                case SOUND -> new SoundControlsScreen();
                 case GRAPHICS -> createGraphicsPane();
                 case INPUT -> new InputControlsScreen();
                 default -> throw new IllegalStateException(section.name());
@@ -212,13 +218,19 @@ final class AuramSystemScreen extends Screen {
 
     @Override
     public void removed() {
-        escapeReturnedToRoot = false;
+        escapeHandledUntilRelease = false;
         detachPane();
     }
 
     @Override
     public void onClose() {
-        if (!backInput() && !dismissSection() && !OriginClient.resumePicker(minecraft)) super.onClose();
+        if (pane instanceof SoundControlsScreen sound && sound.cancelLeave() || backInput()) {
+            escapeHandledUntilRelease = true;
+        } else if (dismissSection()) {
+            escapeHandledUntilRelease = section == Section.AURAM || hasSoundDialog();
+        } else if (!OriginClient.resumePicker(minecraft)) {
+            super.onClose();
+        }
     }
 
     @Override
@@ -254,11 +266,17 @@ final class AuramSystemScreen extends Screen {
                 y += font.lineHeight;
             }
         }
-        super.render(graphics, mouseX, mouseY, partialTick);
+        if (hasSoundDialog()) {
+            super.render(graphics, -1, -1, partialTick);
+            graphics.fill(0, top, railWidth, height, 0xb0081018);
+        } else {
+            super.render(graphics, mouseX, mouseY, partialTick);
+        }
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (hasSoundDialog() && !paneUnderMouse(mouseX, mouseY)) return true;
         if (hasInputOverlay() && !paneUnderMouse(mouseX, mouseY)) return backInput();
         if (paneUnderMouse(mouseX, mouseY)) {
             setFocused(null);
@@ -301,7 +319,11 @@ final class AuramSystemScreen extends Screen {
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
         if (key == GLFW.GLFW_KEY_ESCAPE) {
-            onClose();
+            escapePressed();
+            return true;
+        }
+        if (hasSoundDialog()) {
+            pane.keyPressed(key, scan, modifiers);
             return true;
         }
         return paneAttached && paneFocused && pane.keyPressed(key, scan, modifiers)
@@ -310,13 +332,14 @@ final class AuramSystemScreen extends Screen {
 
     @Override
     public boolean keyReleased(int key, int scan, int modifiers) {
-        if (key == GLFW.GLFW_KEY_ESCAPE) escapeReturnedToRoot = false;
+        if (key == GLFW.GLFW_KEY_ESCAPE) escapeHandledUntilRelease = false;
         return paneAttached && paneFocused && pane.keyReleased(key, scan, modifiers)
                 || super.keyReleased(key, scan, modifiers);
     }
 
     @Override
     public boolean charTyped(char character, int modifiers) {
+        if (hasSoundDialog()) return true;
         return paneAttached && paneFocused && pane.charTyped(character, modifiers)
                 || super.charTyped(character, modifiers);
     }

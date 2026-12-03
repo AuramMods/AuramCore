@@ -12,8 +12,10 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Supplier;
 
@@ -25,6 +27,7 @@ final class DynamicSoundSettings {
     private final Object library;
     private final Object player;
     private final Map<ResourceLocation, Rule> rules = new TreeMap<>();
+    private final Set<Rule> changed = new HashSet<>();
     private Rule previewed;
     private SoundInstance preview;
 
@@ -35,10 +38,7 @@ final class DynamicSoundSettings {
         final Component subtitle;
         final String mod;
         final String searchText;
-        final boolean startup;
-        int volume;
-        boolean cull;
-        boolean block;
+        private final SoundDraft<Values> draft;
 
         private Rule(ResourceLocation id, boolean registered, SoundSource category, Component title,
                      Component subtitle, int volume, boolean block, boolean cull, boolean startup) {
@@ -52,18 +52,22 @@ final class DynamicSoundSettings {
             String idText = id.toString();
             this.searchText = String.join(" ", idText, idText.replaceAll("[._:/-]", " "), mod,
                     category.getName(), title.getString(), subtitle.getString());
-            this.volume = volume;
-            this.block = block;
-            this.cull = cull;
-            this.startup = startup;
+            this.draft = new SoundDraft<>(new Values(volume, block, cull, startup));
         }
 
-        private boolean customized() { return volume != 100 || block || cull || startup; }
+        Values values() { return draft.value(); }
 
         List<Component> tooltip() {
             return List.of(Component.literal(mod).withStyle(style -> style.withColor(SettingsTabs.ACCENT & 0xffffff)),
                     Component.literal(id.toString()), Component.translatable("soundCategory." + category.getName()), subtitle);
         }
+    }
+
+    record Values(int volume, boolean block, boolean cull, boolean startup) {
+        Values withVolume(int volume) { return new Values(volume, block, cull, startup); }
+        Values withBlock(boolean block) { return new Values(volume, block, cull, startup); }
+        Values withCull(boolean cull) { return new Values(volume, block, cull, startup); }
+        boolean customized() { return volume != 100 || block || cull || startup; }
     }
 
     DynamicSoundSettings() throws ReflectiveOperationException {
@@ -94,12 +98,30 @@ final class DynamicSoundSettings {
 
     Collection<Rule> rules() { return rules.values(); }
 
+    boolean changed() { return !changed.isEmpty(); }
+
+    void edit(Rule rule, Values values) {
+        rule.draft.set(values);
+        if (rule.draft.changed()) changed.add(rule);
+        else changed.remove(rule);
+    }
+
+    void discard() {
+        changed.forEach(rule -> rule.draft.discard());
+        changed.clear();
+    }
+
     void save() throws ReflectiveOperationException {
         var changes = new ArrayList<>();
         for (Rule rule : rules.values()) {
-            if (rule.customized()) changes.add(access.rule().newInstance(rule.id, rule.volume, rule.block, rule.cull, rule.startup));
+            var values = rule.values();
+            if (values.customized()) {
+                changes.add(access.rule().newInstance(rule.id, values.volume(), values.block(), values.cull(), values.startup()));
+            }
         }
         access.save().invoke(library, changes);
+        changed.forEach(rule -> rule.draft.applied());
+        changed.clear();
     }
 
     Rule previewed() { return previewed; }
@@ -108,7 +130,7 @@ final class DynamicSoundSettings {
         boolean stop = previewed == rule;
         stopPreview();
         if (stop) return;
-        Supplier<Float> volume = () -> rule.volume / 100f;
+        Supplier<Float> volume = () -> rule.values().volume() / 100f;
         preview = (SoundInstance) access.createPreview().invoke(null, rule.id, rule.category, volume);
         access.play().invoke(player, preview);
         previewed = rule;
