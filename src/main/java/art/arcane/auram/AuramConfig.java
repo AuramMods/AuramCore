@@ -35,6 +35,7 @@ public class AuramConfig {
     }
 
     public static final class Server {
+        public final ForgeConfigSpec.BooleanValue backgroundRegionCompression;
         public final ForgeConfigSpec.ConfigValue<List<? extends String>> blockedMapDimensions;
         public final ForgeConfigSpec.BooleanValue surfaceMapEnabled;
         public final ForgeConfigSpec.IntValue nearbyTilesPerSecond;
@@ -45,6 +46,12 @@ public class AuramConfig {
         public final ForgeConfigSpec.IntValue weatherChasePercent;
 
         private Server(ForgeConfigSpec.Builder builder) {
+            backgroundRegionCompression = builder.comment(
+                            "Use fast packed writes for new terrain regions and recompress cold regions in the background.",
+                            "Back up the world before enabling this option.",
+                            "Packed regions require AuramCore; disabling this option stops maintenance, not packed reads.",
+                            "In singleplayer this also requires Voxy's singleplayerIdleGeneration option.")
+                    .define("backgroundRegionCompression", true);
             builder.push("dimensionMaps");
             blockedMapDimensions = builder
                     .comment("Dimensions where maps, new FTB Chunks claims and distant terrain generation are disabled.",

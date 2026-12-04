@@ -20,6 +20,16 @@ Source of truth: `gradle.properties` and `build.gradle`.
 
 ## What The Mod Does
 
+### Background terrain compression
+
+Background region compression is on by default. Set `backgroundRegionCompression = false` in the world's `serverconfig/auram-server.toml` to turn it off. In single-player, compression also requires Voxy's **Allow distant generation in single player**. Back up existing worlds before upgrading.
+
+New terrain regions use fast, per-chunk Zstd writes. A low-priority worker revisits cold regions once they have not been written for at least two minutes. It skips dimensions with players and regions with loaded or pending chunks. It replaces eligible `.mca` files with verified `.auram` files only when doing so saves space. Minecraft reads packed chunks into memory without expanding the region back to `.mca`. Entity and POI files are unchanged. Regions with external `.mcc` chunks stay in Anvil format.
+
+Voxy's progress report shows the total save size, the size of each dimension Voxy lists, and the global recompression rate in populated chunks per second and MB freed per second. Shared files such as Voxy's LOD database count toward the save total, not any one dimension.
+
+Disabling background compression stops new conversions but does not revert existing packed regions. Keep AuramCore installed for any save with `.auram` files. Tools that only read vanilla `.mca` files cannot see packed terrain; use Voxy's directory import for packed regions rather than ZIP import.
+
 ### 1. Dynamic Ore Rock System
 
 - Scans all registered ore blocks and generates matching `auram:*rock*` items at runtime.
