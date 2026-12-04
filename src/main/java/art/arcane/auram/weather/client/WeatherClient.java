@@ -81,6 +81,11 @@ public final class WeatherClient {
         return level != null && level.dimension().equals(WeatherNetwork.ASTRAL);
     }
 
+    static boolean inGlacioDimension() {
+        var level = Minecraft.getInstance().level;
+        return level != null && level.dimension().equals(WeatherNetwork.GLACIO);
+    }
+
     public static boolean hasField() {
         var level = Minecraft.getInstance().level;
         return window != null && window.radius() > 0 && level != null && level.dimension().equals(window.dimension());

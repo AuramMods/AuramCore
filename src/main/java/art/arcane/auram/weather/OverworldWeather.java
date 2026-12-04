@@ -73,12 +73,11 @@ public final class OverworldWeather {
                 // Reuse the existing per-dimension flux store so saved aura readings survive the upgrade.
                 var path = DimensionType.getStorageFolder(dimension, root.resolve("auram-weather").resolve("flux"));
                 long seed = level.getSeed() ^ (long) dimension.location().hashCode();
-                var simulation = precipitation
-                        ? new WeatherSimulation(path, seed, voxyClimate(level, root),
-                                dimension.equals(WeatherNetwork.TWILIGHT) ? WeatherSimulation.Mode.TWILIGHT
-                                        : WeatherSimulation.Mode.OVERWORLD)
-                        : new WeatherSimulation(path, seed, null, dimension.equals(WeatherNetwork.MARS)
-                                ? WeatherSimulation.Mode.MARS : WeatherSimulation.Mode.FLUX_ONLY);
+                var mode = dimension.equals(WeatherNetwork.GLACIO) ? WeatherSimulation.Mode.GLACIO
+                        : dimension.equals(WeatherNetwork.TWILIGHT) ? WeatherSimulation.Mode.TWILIGHT
+                        : dimension.equals(WeatherNetwork.MARS) ? WeatherSimulation.Mode.MARS
+                        : precipitation ? WeatherSimulation.Mode.OVERWORLD : WeatherSimulation.Mode.FLUX_ONLY;
+                var simulation = new WeatherSimulation(path, seed, precipitation ? voxyClimate(level, root) : null, mode);
                 return new Session(level, simulation, new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
             });
         }

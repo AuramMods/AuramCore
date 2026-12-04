@@ -28,7 +28,7 @@ final class WeatherSimulation implements AutoCloseable {
     private static final long FLUSH_NANOS = TimeUnit.SECONDS.toNanos(10);
     private static final long IDLE_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
     private static final int MAX_CAPTURES_PER_PASS = 4096;
-    enum Mode { OVERWORLD, TWILIGHT, ATUM, MARS, FLUX_ONLY }
+    enum Mode { OVERWORLD, TWILIGHT, GLACIO, ATUM, MARS, FLUX_ONLY }
 
     record Input(List<WeatherSweep.Center> players, long dayTime, long gameTime,
                  int radius, int intervalMillis, double chase, boolean enabled,
@@ -61,6 +61,7 @@ final class WeatherSimulation implements AutoCloseable {
     private final WeatherRegionStore regions;
     private final WeatherModel model;
     private final boolean dust;
+    private final boolean snowOnly;
     private final boolean fluxOnly;
     private final WeatherFlux flux = new WeatherFlux();
     private final WeatherRadiation radiation = new WeatherRadiation();
@@ -85,6 +86,7 @@ final class WeatherSimulation implements AutoCloseable {
     WeatherSimulation(Path directory, long seed, VoxyWeatherBaseline voxy, Mode mode) {
         this.voxy = voxy;
         this.dust = mode == Mode.ATUM || mode == Mode.MARS;
+        this.snowOnly = mode == Mode.GLACIO;
         this.fluxOnly = mode == Mode.FLUX_ONLY;
         regions = new WeatherRegionStore(directory, 144);
         model = new WeatherModel(seed, mode == Mode.TWILIGHT, mode == Mode.MARS ? 0.5 : 1.0);
@@ -407,7 +409,8 @@ final class WeatherSimulation implements AutoCloseable {
         if (dust) region.putFloat(HABOOB, slot, haboob, 0);
         else region.putFloat(PRECIPITATION, slot, precipitation, 0);
         region.put(UPDATED, slot, now, 0);
-        next.put(key, new Cell(value, precipitation, now, !dust && localClimate.warm() < 0.15f, haboob));
+        boolean snow = !dust && (snowOnly || localClimate.warm() < 0.15f);
+        next.put(key, new Cell(value, precipitation, now, snow, haboob));
         return true;
     }
 

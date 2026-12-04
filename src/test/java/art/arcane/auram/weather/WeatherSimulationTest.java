@@ -224,6 +224,22 @@ public class WeatherSimulationTest {
         }
     }
 
+    @Test(timeout = 10000)
+    public void glacioEncodesSnowEvenForWarmColumns() throws Exception {
+        long warm = WeatherClimate.pack(64, 0.9f, 0.7f, true, false, false);
+        var storm = new WeatherAnomaly(0, 0, 1, 1000, 1, -1, 0.5f, 0);
+        var input = new WeatherSimulation.Input(List.of(new WeatherSweep.Center(0, 0)), 13000, 1,
+                5, 250, 1, true, List.of(storm), WeatherSpeed.NORMAL);
+        try (var glacio = new WeatherSimulation(world.getRoot().toPath(), 3, null, WeatherSimulation.Mode.GLACIO)) {
+            glacio.capture(0, 0, new WeatherClimate(warm, warm, warm, warm));
+            glacio.input(input);
+            var cell = awaitCell(glacio, 0, 0);
+            assertTrue(cell.precipitation() > 0.25f);
+            assertTrue(cell.snow());
+            assertTrue(WeatherCellEncoding.snow(WeatherCellEncoding.encode(cell)));
+        }
+    }
+
     private static void awaitFlux(WeatherSimulation simulation, long source, float expected) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
         while (Math.abs(simulation.fluxSnapshot().intensity().get(source) - expected) > 1e-6f && System.nanoTime() < deadline) {

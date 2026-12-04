@@ -19,6 +19,8 @@ public final class WeatherNetwork {
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("atum", "atum"));
     public static final ResourceKey<Level> MARS =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("ad_astra", "mars"));
+    public static final ResourceKey<Level> GLACIO =
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("ad_astra", "glacio"));
     public static final ResourceKey<Level> TWILIGHT =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("twilightforest", "twilight_forest"));
     public static final ResourceKey<Level> ASTRAL =
@@ -34,7 +36,8 @@ public final class WeatherNetwork {
             .simpleChannel();
 
     public static boolean isPrecipitationDimension(ResourceKey<Level> dimension) {
-        return dimension.equals(Level.OVERWORLD) || dimension.equals(TWILIGHT) || dimension.equals(ASTRAL);
+        return dimension.equals(Level.OVERWORLD) || dimension.equals(TWILIGHT) || dimension.equals(ASTRAL)
+                || dimension.equals(GLACIO);
     }
 
     public static boolean isDustDimension(ResourceKey<Level> dimension) {

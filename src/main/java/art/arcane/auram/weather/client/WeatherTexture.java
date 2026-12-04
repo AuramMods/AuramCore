@@ -70,6 +70,7 @@ public final class WeatherTexture {
 
     public static void uniforms(UniformHolder uniforms) {
         uniforms.uniform1b(PER_FRAME, "auramAstralDimension", WeatherClient::inAstralDimension);
+        uniforms.uniform1b(PER_FRAME, "auramGlacioDimension", WeatherClient::inGlacioDimension);
         uniforms.uniform1b(PER_FRAME, "auramWeatherActive", () -> active);
         uniforms.uniform1b(PER_FRAME, "auramFluxActive", () -> !FLUX_TILES.isEmpty());
         uniforms.uniform1b(PER_FRAME, "auramRadiationActive", () -> !RADIATION_TILES.isEmpty());
