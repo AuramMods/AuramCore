@@ -28,7 +28,15 @@ final class WeatherSimulation implements AutoCloseable {
     private static final long FLUSH_NANOS = TimeUnit.SECONDS.toNanos(10);
     private static final long IDLE_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
     private static final int MAX_CAPTURES_PER_PASS = 4096;
-    enum Mode { OVERWORLD, TWILIGHT, GLACIO, ATUM, MARS, FLUX_ONLY }
+    enum Mode {
+        OVERWORLD, TWILIGHT, GLACIO, ATUM(1.0), MARS(0.5), VENUS(0.25), MERCURY(0.5), FLUX_ONLY;
+
+        final double dustScale;
+
+        Mode() { this(0.0); }
+
+        Mode(double dustScale) { this.dustScale = dustScale; }
+    }
 
     record Input(List<WeatherSweep.Center> players, long dayTime, long gameTime,
                  int radius, int intervalMillis, double chase, boolean enabled,
@@ -85,11 +93,11 @@ final class WeatherSimulation implements AutoCloseable {
 
     WeatherSimulation(Path directory, long seed, VoxyWeatherBaseline voxy, Mode mode) {
         this.voxy = voxy;
-        this.dust = mode == Mode.ATUM || mode == Mode.MARS;
+        this.dust = mode.dustScale > 0.0;
         this.snowOnly = mode == Mode.GLACIO;
         this.fluxOnly = mode == Mode.FLUX_ONLY;
         regions = new WeatherRegionStore(directory, 144);
-        model = new WeatherModel(seed, mode == Mode.TWILIGHT, mode == Mode.MARS ? 0.5 : 1.0);
+        model = new WeatherModel(seed, mode == Mode.TWILIGHT, dust ? mode.dustScale : 1.0);
         worker = new Thread(this::run, "Auram weather " + directory.getFileName());
         worker.start();
     }

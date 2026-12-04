@@ -17,8 +17,6 @@ import java.util.function.Consumer;
 public final class WeatherNetwork {
     public static final ResourceKey<Level> ATUM =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("atum", "atum"));
-    public static final ResourceKey<Level> MARS =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("ad_astra", "mars"));
     public static final ResourceKey<Level> GLACIO =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("ad_astra", "glacio"));
     public static final ResourceKey<Level> TWILIGHT =
@@ -41,7 +39,34 @@ public final class WeatherNetwork {
     }
 
     public static boolean isDustDimension(ResourceKey<Level> dimension) {
-        return dimension.equals(ATUM) || dimension.equals(MARS);
+        return dimension.equals(ATUM) || sandstormPlanet(dimension) != null;
+    }
+
+    public enum SandstormPlanet {
+        MARS("mars", "Mars", 0, WeatherSimulation.Mode.MARS),
+        VENUS("venus", "Venus", 1, WeatherSimulation.Mode.VENUS),
+        MERCURY("mercury", "Mercury", 2, WeatherSimulation.Mode.MERCURY);
+
+        private final ResourceKey<Level> dimension;
+        public final String label;
+        public final int shaderProfile;
+        final WeatherSimulation.Mode mode;
+
+        SandstormPlanet(String name, String label, int shaderProfile, WeatherSimulation.Mode mode) {
+            this.dimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("ad_astra", name));
+            this.label = label;
+            this.shaderProfile = shaderProfile;
+            this.mode = mode;
+        }
+    }
+
+    private static final SandstormPlanet[] SANDSTORM_PLANETS = SandstormPlanet.values();
+
+    public static SandstormPlanet sandstormPlanet(ResourceKey<Level> dimension) {
+        for (var planet : SANDSTORM_PLANETS) {
+            if (planet.dimension.equals(dimension)) return planet;
+        }
+        return null;
     }
 
     public record Window(long id, int x, int z, int radius, int interval, ResourceKey<Level> dimension,

@@ -100,7 +100,7 @@ public final class WeatherRadar extends Widget {
 
             @Override
             public void addMouseOverText(TooltipList list) {
-                String key = candidate == WeatherRadarLayer.HABOOB && map.currentDimension().equals(WeatherNetwork.MARS)
+                String key = candidate == WeatherRadarLayer.HABOOB && WeatherNetwork.sandstormPlanet(map.currentDimension()) != null
                         ? "auram.map.radar.sandstorm" : candidate.titleKey;
                 list.add(Component.translatable(key));
                 list.add(Component.translatable(key + ".legend"));

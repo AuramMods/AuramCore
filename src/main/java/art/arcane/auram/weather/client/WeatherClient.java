@@ -86,6 +86,12 @@ public final class WeatherClient {
         return level != null && level.dimension().equals(WeatherNetwork.GLACIO);
     }
 
+    static int rockyPlanetProfile() {
+        var level = Minecraft.getInstance().level;
+        var planet = level == null ? null : WeatherNetwork.sandstormPlanet(level.dimension());
+        return planet == null ? 0 : planet.shaderProfile;
+    }
+
     public static boolean hasField() {
         var level = Minecraft.getInstance().level;
         return window != null && window.radius() > 0 && level != null && level.dimension().equals(window.dimension());

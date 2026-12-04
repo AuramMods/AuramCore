@@ -120,7 +120,8 @@ public class WeatherSimulationTest {
                 5, 250, 0.15, true, List.of(), WeatherSpeed.NORMAL);
         long warm = WeatherClimate.pack(64, 0.9f, 0.7f, true, false, false);
         for (var mode : List.of(WeatherSimulation.Mode.OVERWORLD, WeatherSimulation.Mode.ATUM,
-                WeatherSimulation.Mode.MARS, WeatherSimulation.Mode.TWILIGHT)) {
+                WeatherSimulation.Mode.MARS, WeatherSimulation.Mode.VENUS, WeatherSimulation.Mode.MERCURY,
+                WeatherSimulation.Mode.TWILIGHT)) {
             try (var simulation = new WeatherSimulation(world.newFolder(mode.name()).toPath(), 0, null, mode)) {
                 assertFalse(simulation.pause());
                 simulation.capture(0, 0, new WeatherClimate(warm, warm, warm, warm));
@@ -143,25 +144,30 @@ public class WeatherSimulationTest {
     }
 
     @Test(timeout = 10000)
-    public void marsUsesWiderDryFieldsAndEmitsOnlyDust() throws Exception {
+    public void sandstormPlanetsUseDryFieldsAndEmitOnlyDust() throws Exception {
         var atum = new WeatherModel(42);
-        var mars = new WeatherModel(42, false, 0.5);
+        var mars = new WeatherModel(42, false, WeatherSimulation.Mode.MARS.dustScale);
+        var venus = new WeatherModel(42, false, WeatherSimulation.Mode.VENUS.dustScale);
         assertEquals(atum.wind(12.5, -17.5, 300), mars.wind(25.0, -35.0, 300));
+        assertEquals(mars.wind(25.0, -35.0, 300), venus.wind(50.0, -70.0, 300));
         assertTrue(Math.abs(atum.drySample(12, -18, 300).pressure()
                 - mars.drySample(25, -35, 300).pressure()) < 0.06f);
+        assertTrue(Math.abs(mars.drySample(25, -35, 300).pressure()
+                - venus.drySample(50, -70, 300).pressure()) < 0.06f);
 
         var forcing = new WeatherAnomaly(0, 0, 4, Long.MAX_VALUE, 1, 1, 2, 0);
         var input = new WeatherSimulation.Input(List.of(new WeatherSweep.Center(0, 0)), 0, 0,
                 5, 250, 1, true, List.of(forcing), WeatherSpeed.NORMAL);
-        try (var simulation = new WeatherSimulation(world.getRoot().toPath(), 42, null, WeatherSimulation.Mode.MARS)) {
-            simulation.input(input);
-            var cell = awaitCell(simulation, 0, 0);
-            assertEquals(0f, cell.sample().humidity(), 0f);
-            assertEquals(0f, cell.precipitation(), 0f);
-            assertFalse(cell.snow());
-            assertTrue(cell.haboob() > 0.9f);
-            int packet = WeatherCellEncoding.encode(cell);
-            assertTrue(WeatherCellEncoding.haboob(packet) > 0.9f);
+        for (var mode : List.of(WeatherSimulation.Mode.MARS, WeatherSimulation.Mode.VENUS, WeatherSimulation.Mode.MERCURY)) {
+            try (var simulation = new WeatherSimulation(world.newFolder(mode.name()).toPath(), 42, null, mode)) {
+                simulation.input(input);
+                var cell = awaitCell(simulation, 0, 0);
+                assertEquals(0f, cell.sample().humidity(), 0f);
+                assertEquals(0f, cell.precipitation(), 0f);
+                assertFalse(cell.snow());
+                assertTrue(cell.haboob() > 0.9f);
+                assertTrue(WeatherCellEncoding.haboob(WeatherCellEncoding.encode(cell)) > 0.9f);
+            }
         }
     }
 

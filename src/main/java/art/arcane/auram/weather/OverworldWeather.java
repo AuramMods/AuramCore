@@ -59,6 +59,7 @@ public final class OverworldWeather {
         var root = level.getServer().getWorldPath(LevelResource.ROOT);
         var dimension = level.dimension();
         boolean precipitation = WeatherNetwork.isPrecipitationDimension(dimension);
+        var sandstormPlanet = WeatherNetwork.sandstormPlanet(dimension);
         if (dimension.equals(WeatherNetwork.ATUM)) {
             var path = root.resolve("auram-weather").resolve("atum");
             activeAtum = new Session(level, new WeatherSimulation(path, level.getSeed() ^ 0x3b21a943ec270f72L,
@@ -68,14 +69,14 @@ public final class OverworldWeather {
             var path = root.resolve("auram-weather").resolve("overworld");
             active = new Session(level, new WeatherSimulation(path, level.getSeed() ^ 0x1d5aedbbcf12af1dL,
                     voxyClimate(level, root)), new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
-        } else if (precipitation || dimension.equals(WeatherNetwork.MARS) || ModList.get().isLoaded("thaumaturge") || ModList.get().isLoaded("nuclearcraft")) {
+        } else if (precipitation || sandstormPlanet != null || ModList.get().isLoaded("thaumaturge") || ModList.get().isLoaded("nuclearcraft")) {
             DIMENSION_SESSIONS.computeIfAbsent(level, ignored -> {
                 // Reuse the existing per-dimension flux store so saved aura readings survive the upgrade.
                 var path = DimensionType.getStorageFolder(dimension, root.resolve("auram-weather").resolve("flux"));
                 long seed = level.getSeed() ^ (long) dimension.location().hashCode();
                 var mode = dimension.equals(WeatherNetwork.GLACIO) ? WeatherSimulation.Mode.GLACIO
                         : dimension.equals(WeatherNetwork.TWILIGHT) ? WeatherSimulation.Mode.TWILIGHT
-                        : dimension.equals(WeatherNetwork.MARS) ? WeatherSimulation.Mode.MARS
+                        : sandstormPlanet != null ? sandstormPlanet.mode
                         : precipitation ? WeatherSimulation.Mode.OVERWORLD : WeatherSimulation.Mode.FLUX_ONLY;
                 var simulation = new WeatherSimulation(path, seed, precipitation ? voxyClimate(level, root) : null, mode);
                 return new Session(level, simulation, new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
@@ -320,8 +321,9 @@ public final class OverworldWeather {
         Session session = level == null ? null : simulatedSession(level);
         if (session == null || session.level != level) return null;
         var stats = session.simulation.stats();
+        var sandstormPlanet = WeatherNetwork.sandstormPlanet(dimension);
         String prefix = dimension.equals(WeatherNetwork.ATUM) ? "Atum "
-                : dimension.equals(WeatherNetwork.MARS) ? "Mars "
+                : sandstormPlanet != null ? sandstormPlanet.label + " "
                 : dimension.equals(WeatherNetwork.ASTRAL) ? "Astral "
                 : dimension.equals(WeatherNetwork.TWILIGHT) ? "Twilight " : "";
         return stats == null ? null : new DebugLine(prefix + "Weather", stats.debugValue());
