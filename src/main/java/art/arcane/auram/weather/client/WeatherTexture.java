@@ -293,7 +293,7 @@ public final class WeatherTexture {
             TILE_BUFFER.flip();
             glTexSubImage2D(GL_TEXTURE_2D, 0, x, z + side * 2, TILE, TILE, GL_RGBA, GL_FLOAT, TILE_BUFFER);
             CLOCK_BUFFER.clear();
-            CLOCK_BUFFER.put(frame.arrived()).put(1 / frame.duration()).put(0.0f).put(0.0f).flip();
+            CLOCK_BUFFER.put(frame.arrived()).put(frame.linearRate()).put(frame.dustHalfLifeRate()).put(0.0f).flip();
             glTexSubImage2D(GL_TEXTURE_2D, 0, x / TILE, clockStart() + z / TILE, 1, 1, GL_RGBA, GL_FLOAT, CLOCK_BUFFER);
             // Either snapshot can still contribute precipitation while it blends.
             if (precipitating) PRECIPITATING_TILES.add(key);

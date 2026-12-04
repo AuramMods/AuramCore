@@ -32,9 +32,20 @@ public final class WeatherClient {
     static boolean clear;
     static int revision;
 
-    record Frame(int x, int z, float[] previous, float arrived, float duration, float[] values, int[] packedCells, byte[] flux, byte[] radiation) {
+    record Frame(int x, int z, float[] previous, float arrived, float duration, boolean dust,
+                 float[] values, int[] packedCells, byte[] flux, byte[] radiation) {
+        float linearRate() {
+            return 1 / duration;
+        }
+
+        float dustHalfLifeRate() {
+            return dust ? 0.5f * linearRate() : 0;
+        }
+
         float fraction(float time) {
-            return Math.max(0, Math.min(1, (time - arrived) / duration));
+            float age = Math.max(0, time - arrived);
+            return dust ? (float) (1 - Math.pow(2, -age * dustHalfLifeRate()))
+                    : Math.min(1, age * linearRate());
         }
 
         void copyAt(float time, float[] destination) {
@@ -206,7 +217,8 @@ public final class WeatherClient {
 
         float[] previous = new float[values.length];
         if (current != null) current.copyAt(now, previous);
-        FRAMES.put(key, new Frame(tile.x(), tile.z(), previous, now, window.interval() / 1000f, values, tile.cells(), tile.flux(), tile.radiation()));
+        FRAMES.put(key, new Frame(tile.x(), tile.z(), previous, now, window.interval() / 1000f, window.dust(),
+                values, tile.cells(), tile.flux(), tile.radiation()));
         revision++;
     }
 
