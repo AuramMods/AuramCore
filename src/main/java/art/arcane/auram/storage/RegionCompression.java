@@ -1,6 +1,5 @@
 package art.arcane.auram.storage;
 
-import art.arcane.auram.AuramConfig;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -218,7 +217,7 @@ public final class RegionCompression {
     }
 
     private boolean enabled() {
-        return AuramConfig.SERVER.backgroundRegionCompression.get() && (server.isDedicatedServer() || singleplayerEnabled);
+        return server.isDedicatedServer() || singleplayerEnabled;
     }
 
     private boolean eligible(Candidate candidate) {
