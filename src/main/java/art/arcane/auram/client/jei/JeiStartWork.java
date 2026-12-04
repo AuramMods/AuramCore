@@ -14,6 +14,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -30,6 +31,7 @@ public final class JeiStartWork {
     private static final long SIXTY_FPS_FRAME_NANOS = 1_000_000_000L / 60;
     private static final boolean TRACE = Boolean.getBoolean("auram.join.traceJeiWork");
     private static final boolean ENABLED = !Boolean.getBoolean("auram.join.disableJeiScheduling");
+    private static WeakReference<ClientPacketListener> boostedJoin = new WeakReference<>(null);
     private static Job pending;
     private static Job executing;
 
@@ -39,12 +41,20 @@ public final class JeiStartWork {
         Minecraft client = Minecraft.getInstance();
         ClientPacketListener connection = client.getConnection();
         if (!ENABLED || connection == null) return false;
-        pending = new Job(connection, start, stop);
+        pending = new Job(connection, start, stop, client.screen instanceof ReceivingLevelScreen);
         return true;
     }
 
     public static void cancel() {
         pending = null;
+    }
+
+    static boolean canRequestFastMode() {
+        return pending != null && !pending.fastRequested;
+    }
+
+    static void requestFastMode() {
+        if (pending != null) pending.fastRequested = true;
     }
 
     public static boolean isExecuting() {
@@ -68,8 +78,13 @@ public final class JeiStartWork {
         executing.beforePublication.clear();
     }
 
-    public static boolean hasTime() {
-        return System.nanoTime() < executing.deadline;
+    private static boolean hasTime() {
+        Job job = executing;
+        return pending == job && job.budget.canContinue(System.nanoTime(), job.fastRequested, JeiStartWork::idle);
+    }
+
+    private static boolean idle() {
+        return !Minecraft.getInstance().isWindowActive() || JeiDynamicFps.isIdle();
     }
 
     public static void enqueueBatchedRecipeRegistration(Runnable register) {
@@ -141,15 +156,23 @@ public final class JeiStartWork {
             cancel();
             return;
         }
+        boolean receiving = client.screen instanceof ReceivingLevelScreen;
+        boolean joining = !job.started && (receiving || job.joinCandidate)
+                && boostedJoin.get() != job.connection;
+        if (!receiving) job.joinCandidate = false;
         if (RecipeReloadNetwork.isReloading(job.connection.getConnection())
                 || client.level == null || client.player == null || client.getOverlay() != null
-                || client.screen instanceof ReceivingLevelScreen) return;
+                || (receiving && !joining)) return;
         if (!job.started) {
             ChunkPos chunk = client.player.chunkPosition();
-            if (client.screen != null || !client.level.getChunkSource().hasChunk(chunk.x, chunk.z)) return;
-            if (!job.sawPlayableFrame) {
+            if (!client.level.getChunkSource().hasChunk(chunk.x, chunk.z)) return;
+            if (!joining && !job.fastRequested && !idle() && !job.sawPlayableFrame) {
                 job.sawPlayableFrame = true;
                 return;
+            }
+            if (joining) {
+                boostedJoin = new WeakReference<>(job.connection);
+                if (TRACE) LOGGER.info("JEI starting with a 10-second world join budget");
             }
             job.started = true;
         }
@@ -163,7 +186,7 @@ public final class JeiStartWork {
         long headroom = targetFrameTime - renderTime;
         job.averageRenderTime += (renderTime - job.averageRenderTime) / 16;
         long budget = Math.max(MIN_FRAME_BUDGET_NANOS, Math.min(MAX_FRAME_BUDGET_NANOS, headroom));
-        job.deadline = now + budget;
+        job.budget = new JeiWorkBudget(now, budget, joining);
         executing = job;
         try {
             do {
@@ -173,7 +196,7 @@ public final class JeiStartWork {
                 // Nested work belongs immediately after the phase that produced it, ahead of
                 // the next plugin or the publication of the runtime.
                 while (!job.next.isEmpty()) job.queue.addFirst(job.next.removeLast());
-            } while (pending == job && !job.queue.isEmpty() && hasTime());
+            } while (!job.queue.isEmpty() && hasTime());
             if (pending == job && job.queue.isEmpty()) cancel();
         } catch (LinkageError | RuntimeException e) {
             LOGGER.error("Incremental JEI startup failed, retrying normal startup", e);
@@ -204,15 +227,18 @@ public final class JeiStartWork {
         final Deque<Runnable> beforePublication = new ArrayDeque<>();
         long frameStart;
         long averageRenderTime;
-        long deadline;
+        JeiWorkBudget budget;
         boolean batchRecipes;
         boolean sawPlayableFrame;
         boolean started;
+        boolean joinCandidate;
+        boolean fastRequested;
 
-        Job(ClientPacketListener connection, Runnable start, Runnable stop) {
+        Job(ClientPacketListener connection, Runnable start, Runnable stop, boolean joinCandidate) {
             this.connection = connection;
             this.start = start;
             this.stop = stop;
+            this.joinCandidate = joinCandidate;
             queue.add(start);
         }
     }
