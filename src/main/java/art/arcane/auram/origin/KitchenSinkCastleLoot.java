@@ -7,11 +7,15 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.ftb.mods.ftbquests.quest.ServerQuestFile;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
@@ -20,6 +24,8 @@ import net.minecraftforge.common.loot.LootModifier;
 import net.minecraftforge.fml.ModList;
 
 public final class KitchenSinkCastleLoot extends LootModifier {
+    private static final ResourceKey<Structure> CASTLE = ResourceKey.create(Registries.STRUCTURE,
+            ResourceLocation.parse("trek:overworld/rare/villager_castle"));
     public static final Supplier<Codec<KitchenSinkCastleLoot>> CODEC = Suppliers.memoize(() ->
             RecordCodecBuilder.create(instance -> codecStart(instance).apply(instance, KitchenSinkCastleLoot::new)));
 
@@ -37,7 +43,7 @@ public final class KitchenSinkCastleLoot extends LootModifier {
         var block = level.getBlockState(pos);
         if (!block.is(Blocks.BARREL)
                 && (!(block.getBlock() instanceof ChestBlock) || block.getValue(ChestBlock.TYPE) == ChestType.RIGHT)) return loot;
-        if (level.structureManager().getStructureWithPieceAt(pos, StructureSpawn.CASTLE.key).isValid()) {
+        if (level.structureManager().getStructureWithPieceAt(pos, CASTLE).isValid()) {
             QuestRewards.addTo(loot, context.getRandom());
         }
         return loot;

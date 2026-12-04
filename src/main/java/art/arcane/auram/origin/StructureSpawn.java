@@ -22,7 +22,6 @@ import java.util.Iterator;
 
 enum StructureSpawn {
     MANOR("trek:overworld/rare/wooden_manor", 8, 12, OriginStart.SPAWN_RADIUS),
-    CASTLE("trek:overworld/rare/villager_castle", 5, 31, 2),
     CITADEL("aether_villages:olympic_citadel", 40, 15, OriginStart.SPAWN_RADIUS);
 
     private static final int SEARCH_REGIONS = 32;
@@ -41,7 +40,7 @@ enum StructureSpawn {
     static StructureSpawn forOrigin(ResourceLocation id) {
         if (OriginApi.ARISTOCRAT.equals(id)) return MANOR;
         if (OriginApi.CLOUD.equals(id)) return CITADEL;
-        return OriginApi.KITCHEN_SINK.equals(id) ? CASTLE : null;
+        return null;
     }
 
     boolean available(ServerLevel level) {
@@ -133,8 +132,6 @@ enum StructureSpawn {
                 var floor = level.getBlockState(pos.below());
                 boolean builtFloor = floor.is(BlockTags.PLANKS) || floor.is(BlockTags.WOODEN_SLABS)
                         || floor.is(Blocks.STONE_BRICKS) || floor.is(Blocks.POLISHED_ANDESITE)
-                        || this == CASTLE && (floor.is(Blocks.MOSSY_STONE_BRICKS) || floor.is(Blocks.CRACKED_STONE_BRICKS)
-                        || floor.is(Blocks.COBBLESTONE) || floor.is(Blocks.POLISHED_BLACKSTONE_BRICKS))
                         || this == CITADEL && (floor.is(Blocks.WHITE_TERRACOTTA) || floor.is(Blocks.SMOOTH_QUARTZ)
                         || floor.is(Blocks.BRICKS));
                 if (!builtFloor || !hasRoof(level, bounds, pos)) continue;

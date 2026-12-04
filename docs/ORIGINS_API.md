@@ -30,6 +30,10 @@ Equipment goes into the specified slots. Inventory grants put tools and food in 
 - `OriginApi.updatePlayerData(serverPlayer, tag -> tag.putBoolean("example:quest_started", true))` stores quest-specific data on the server thread.
 - Subscribe to `OriginSelectedEvent` on the Forge event bus to act once after the player reaches the origin’s destination and receives the starting kit. Its `player()` and `origin()` methods expose the player and the applied definition.
 
+## Kitchen Sink
+
+Kitchen Sink starts on safe ground near the Overworld spawn without searching for a structure. It adds a stone axe to the shared kit and has unrestricted realm travel from selection.
+
 ## Dune
 
 Dune sends the player directly from Zero to the deck of a cargo airship in Atum. The ship is placed once per world with its crew, loot chests, and lower-deck workshop. Its deck is also the Dune death respawn point, with safe ground nearby as a fallback. Dune inherits the shared inventory and adds slimeballs, super glue, andesite alloy, and a waystone. It grants guides and starts the discovery quests and skill lines for Create, Tinkers’ Construct, Immersive Engineering, Satiscraftory, and Tom’s Simple Storage.

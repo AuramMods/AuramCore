@@ -135,14 +135,12 @@ public final class OriginPreparation extends SavedData {
                 ready.size(), total);
     }
 
-    private static OriginPreparation load(CompoundTag tag) {
+    static OriginPreparation load(CompoundTag tag) {
         var preparation = new OriginPreparation();
         for (var key : tag.getAllKeys()) {
             var id = switch (key) {
-                case CASTLE_LANDING -> OriginApi.KITCHEN_SINK;
+                case CASTLE_LANDING, "auram:cloud" -> null;
                 case CITADEL_LANDING -> OriginApi.CLOUD;
-                // Legacy entries refer to terrain spawns from before these origins used structures.
-                case "auram:kitchen_sink", "auram:cloud" -> null;
                 default -> ResourceLocation.tryParse(key);
             };
             if (id != null && tag.contains(key, net.minecraft.nbt.Tag.TAG_LONG)) {
@@ -155,8 +153,7 @@ public final class OriginPreparation extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag) {
         ready.forEach((id, landing) -> {
-            var key = OriginApi.KITCHEN_SINK.equals(id) ? CASTLE_LANDING
-                    : OriginApi.CLOUD.equals(id) ? CITADEL_LANDING : id.toString();
+            var key = OriginApi.CLOUD.equals(id) ? CITADEL_LANDING : id.toString();
             tag.putLong(key, landing.asLong());
         });
         return tag;
