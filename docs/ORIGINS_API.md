@@ -2,6 +2,8 @@
 
 `auram:zero` gives a player an origin on their first join to a world, including when they create a new singleplayer world. A player who leaves during selection resumes it on their next join. Existing player saves keep their current progression. The origin selection is saved separately from the current origin definition, so changing a definition does not change anyone’s selection.
 
+On a dedicated server, the selected ID is stored in `<world>/playerdata/<uuid>.dat` at `ForgeData.PlayerPersisted["auram:origin"].Id`. The integrated singleplayer host also saves this profile in `level.dat` under `Data.Player`. Deleting only region files leaves the player's origin intact.
+
 Dedicated servers find the available origins' safe landing points at world startup and generate a five-chunk radius around each one. The selector shows how many origins are prepared, then offers the finished landings. Completed locations are saved with the world. Preparation retries unfinished origins on a later world startup. Singleplayer shows the choices immediately and prepares the selected landing on demand.
 
 Register an `OriginDefinition` from common mod setup before players connect. Use a stable resource ID and a translatable label. The icon should be a 32 × 32 GUI texture. The RGB color controls the card border, glow, and detail dialog. Add a translation for the label key with `.description` appended for the dialog description. A landscape PNG at `assets/<namespace>/textures/gui/origins/<origin path>_art.png` fills the dialog. Use a 3:2 image and keep detail along the lower edge subdued for the title and controls. Origins without artwork use their icon and theme color.
@@ -32,7 +34,7 @@ Equipment goes into the specified slots. Inventory grants put tools and food in 
 
 ## Kitchen Sink
 
-Kitchen Sink starts on safe ground near the Overworld spawn without searching for a structure. It adds a stone axe to the shared kit and has unrestricted realm travel from selection.
+Kitchen Sink stays selectable even if the server could not prepare a landing. It starts on safe ground near the Overworld spawn when available, or at the world spawn itself, without searching for a structure. It adds a stone axe to the shared kit and has unrestricted realm travel from selection.
 
 ## Dune
 

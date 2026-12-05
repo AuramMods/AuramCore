@@ -46,12 +46,9 @@ abstract class ZeroFirstJoinMixin {
         return home == null ? vanilla : home;
     }
 
-    @WrapOperation(method = "placeNewPlayer", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/server/players/PlayerList;load(Lnet/minecraft/server/level/ServerPlayer;)Lnet/minecraft/nbt/CompoundTag;"))
-    private CompoundTag auram$rememberFirstJoin(PlayerList list, ServerPlayer player, Operation<CompoundTag> load) {
-        CompoundTag saved = load.call(list, player);
-        OriginStart.prepareLogin(player, saved);
-        return saved;
+    @Inject(method = "load", at = @At("RETURN"))
+    private void auram$rememberFirstJoin(ServerPlayer player, CallbackInfoReturnable<CompoundTag> cir) {
+        OriginStart.prepareLogin(player, cir.getReturnValue());
     }
 
     @WrapOperation(method = "placeNewPlayer", at = @At(value = "INVOKE",

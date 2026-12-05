@@ -85,6 +85,10 @@ public final class OriginPreparation extends SavedData {
         return ready.get(id);
     }
 
+    boolean offersAfterPreparation(ResourceLocation id, boolean canUseWorldSpawn) {
+        return canUseWorldSpawn || ready.containsKey(id);
+    }
+
     private void advance(MinecraftServer server) {
         if (active == null) {
             var id = pending.removeFirst();

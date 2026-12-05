@@ -261,7 +261,9 @@ public final class OriginStart {
         if (preparation != null) {
             if (preparation.running()) return List.of();
             if (preparation.preparedCount() > 0) {
-                return OriginApi.definitions().stream().filter(origin -> preparation.landing(origin.id()) != null).toList();
+                return OriginApi.definitions().stream()
+                        .filter(origin -> preparation.offersAfterPreparation(origin.id(), OriginApi.KITCHEN_SINK.equals(origin.id())))
+                        .toList();
             }
         }
         return availableChoices(server);
@@ -432,6 +434,7 @@ public final class OriginStart {
             }
         } else {
             spawn = findLanding(id, departure.level(), departure.spawn(), search);
+            if (spawn == null && OriginApi.KITCHEN_SINK.equals(id)) spawn = departure.spawn();
         }
         if (spawn == null) {
             clear(player);
