@@ -94,6 +94,7 @@ public final class WeatherNetwork {
     private WeatherNetwork() {}
 
     public static void register() {
+        StormFlashNetwork.register();
         CHANNEL.messageBuilder(Window.class, 0, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((window, buf) -> {
                     buf.writeLong(window.id);
@@ -172,10 +173,11 @@ public final class WeatherNetwork {
     }
 
     public static void receivers(Consumer<Window> windowReceiver, Consumer<Tile> tileReceiver,
-                                 Consumer<Boolean> overrideReceiver) {
+                                 Consumer<Boolean> overrideReceiver, Consumer<StormFlash> flashReceiver) {
         windowConsumer = windowReceiver;
         tileConsumer = tileReceiver;
         overrideConsumer = overrideReceiver;
+        StormFlashNetwork.receiver(flashReceiver);
     }
 
     static boolean supported(ServerPlayer player) {

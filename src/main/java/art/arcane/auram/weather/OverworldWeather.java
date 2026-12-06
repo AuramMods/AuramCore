@@ -127,7 +127,7 @@ public final class OverworldWeather {
                 radius, interval, config.chase(), enabled, anomalies, session.speed, harmfulRate));
         if (enabled) {
             int streamInterval = session.speed.intervalMillis(interval, System.nanoTime());
-            session.streaming.tick(players, session.simulation, radius, streamInterval, level.dimension());
+            session.streaming.tick(players, session.simulation, radius, streamInterval, level);
         } else {
             session.streaming.reset(players, level.dimension());
         }

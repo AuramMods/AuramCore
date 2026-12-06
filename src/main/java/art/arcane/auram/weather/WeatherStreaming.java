@@ -2,6 +2,7 @@ package art.arcane.auram.weather;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 
@@ -19,6 +20,7 @@ final class WeatherStreaming {
     private static final int MAX_TILES_SENT = 3;
     private final java.util.Map<UUID, View> views = new java.util.HashMap<>();
     private final HaboobFront haboobFront = new HaboobFront();
+    private final StormFlashScheduler flashes = new StormFlashScheduler();
 
     private static final class View {
         private WeatherNetwork.Window window;
@@ -54,7 +56,8 @@ final class WeatherStreaming {
         }
     }
 
-    void tick(List<ServerPlayer> players, WeatherSimulation simulation, int radius, int interval, ResourceKey<Level> dimension) {
+    void tick(List<ServerPlayer> players, WeatherSimulation simulation, int radius, int interval, ServerLevel level) {
+        var dimension = level.dimension();
         views.keySet().removeIf(id -> players.stream().noneMatch(player -> player.getUUID().equals(id)));
         for (ServerPlayer player : players) {
             if (!WeatherNetwork.supported(player)) {
@@ -68,6 +71,7 @@ final class WeatherStreaming {
             }
             sendTiles(player, simulation, view);
         }
+        flashes.tick(level, simulation, players, radius);
     }
 
     void reset(List<ServerPlayer> players, ResourceKey<Level> dimension) {

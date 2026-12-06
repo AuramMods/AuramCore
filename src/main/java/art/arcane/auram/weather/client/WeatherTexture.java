@@ -85,6 +85,7 @@ public final class WeatherTexture {
         uniforms.uniform4f(PER_FRAME, "auramWeatherBounds", () -> BOUNDS);
         uniforms.uniform1f(PER_FRAME, "auramWeatherTime", () -> time);
         uniforms.uniform3f(PER_FRAME, "auramWeatherRoof", () -> ROOF);
+        StormFlashAtlas.uniforms(uniforms);
     }
 
     public static int texture() {
@@ -110,6 +111,7 @@ public final class WeatherTexture {
         hasField = hasDimensionField && !WeatherClient.window.fluxOnly();
         active = hasField && !WeatherClient.clear;
         if (!hasDimensionField) {
+            StormFlashAtlas.reset();
             if (texture != 0) {
                 GlStateManager._deleteTexture(texture);
                 if (fluxTexture != 0) GlStateManager._deleteTexture(fluxTexture);
@@ -142,12 +144,13 @@ public final class WeatherTexture {
         boolean changed = uploadedRevision != WeatherClient.revision;
         boolean allocate = texture == 0 || side != nextSide || originX != nextX || originZ != nextZ
                 || windowId != window.id();
+        boolean uploadFlashes = StormFlashAtlas.needsUpload(allocate, time);
         GRID.set(nextX, nextZ, nextSide);
         BOUNDS.set(minX, minZ, window.x() + window.radius() + 1, window.z() + window.radius() + 1);
         if (camera == null) {
             ROOF.zero();
         }
-        if (!allocate && !changed && !needsRoof) {
+        if (!allocate && !changed && !needsRoof && !uploadFlashes) {
             return;
         }
 
@@ -187,6 +190,7 @@ public final class WeatherTexture {
             if (camera != null && (allocate || needsRoof)) {
                 updateRoof(roofX, roofZ);
             }
+            if (uploadFlashes) StormFlashAtlas.upload(originX, originZ, side, Math.max(ROOF_SIDE, side), clockStart());
         } finally {
             for (int i = 0; i < UNPACK_PARAMETERS.length; i++) {
                 glPixelStorei(UNPACK_PARAMETERS[i], PRIOR_UNPACK[i]);

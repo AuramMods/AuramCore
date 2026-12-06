@@ -3,6 +3,7 @@ package art.arcane.auram.weather.client;
 import art.arcane.auram.Auram;
 import art.arcane.auram.weather.FluxVisual;
 import art.arcane.auram.weather.OverworldWeather;
+import art.arcane.auram.weather.StormFlash;
 import art.arcane.auram.weather.WeatherCellEncoding;
 import art.arcane.auram.weather.WeatherNetwork;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -11,12 +12,15 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 @Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT)
 public final class WeatherClient {
@@ -28,9 +32,13 @@ public final class WeatherClient {
     static final int CELL_STRIDE = 6;
     private static final long START = System.nanoTime();
     static final Long2ObjectOpenHashMap<Frame> FRAMES = new Long2ObjectOpenHashMap<>();
+    static final List<ReceivedFlash> FLASHES = new ArrayList<>();
     static WeatherNetwork.Window window;
     static boolean clear;
     static int revision;
+    static int flashRevision;
+
+    record ReceivedFlash(StormFlash flash, float arrived) {}
 
     record Frame(int x, int z, float[] previous, float arrived, float duration, boolean dust,
                  float[] values, int[] packedCells, byte[] flux, byte[] radiation) {
@@ -163,6 +171,32 @@ public final class WeatherClient {
         return frame.precipitation(offset, seconds());
     }
 
+    record AudioWeather(float rain, float snow, float wind, float dust) {
+        static final AudioWeather CLEAR = new AudioWeather(0f, 0f, 0f, 0f);
+    }
+
+    static AudioWeather audioWeather(int blockX, int blockZ) {
+        if (!hasWeather() && !hasDustWeather()) return AudioWeather.CLEAR;
+        int chunkX = blockX >> 4;
+        int chunkZ = blockZ >> 4;
+        int tileX = Math.floorDiv(chunkX, TILE);
+        int tileZ = Math.floorDiv(chunkZ, TILE);
+        Frame frame = FRAMES.get(key(tileX, tileZ));
+        if (frame == null) return AudioWeather.CLEAR;
+        int slot = (Math.floorMod(chunkZ, TILE) * TILE + Math.floorMod(chunkX, TILE)) * CELL_STRIDE;
+        float blend = frame.fraction(seconds());
+        float windX = audioField(frame, slot, blend);
+        float windZ = audioField(frame, slot + 1, blend);
+        float wind = (float) Math.hypot(windX, windZ);
+        float amount = audioField(frame, slot + RAIN, blend);
+        return frame.dust() ? new AudioWeather(0f, 0f, wind, amount)
+                : new AudioWeather(amount, audioField(frame, slot + SNOW, blend), wind, 0f);
+    }
+
+    private static float audioField(Frame frame, int slot, float blend) {
+        return frame.previous()[slot] + (frame.values()[slot] - frame.previous()[slot]) * blend;
+    }
+
     /** Sample the shared wind at chunk centers using the same snapshot timing as the weather texture. */
     public static float[] sampleWindCenters(int minChunkX, int minChunkZ, int side) {
         float[] wind = new float[side * side * 2];
@@ -196,9 +230,35 @@ public final class WeatherClient {
         if (window == null || window.id() != next.id()) {
             FRAMES.clear();
         }
+        if (next.radius() == 0 || (window != null && !window.dimension().equals(next.dimension()))) {
+            clearFlashes();
+        }
         window = next;
         FRAMES.values().removeIf(frame -> !overlaps(frame.x, frame.z));
         revision++;
+    }
+
+    private static void receive(StormFlash flash) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || !level.dimension().location().equals(flash.dimension())) return;
+        float now = seconds();
+        expireFlashes(now);
+        FLASHES.add(new ReceivedFlash(flash, now));
+        flashRevision++;
+        MinecraftForge.EVENT_BUS.post(new StormFlash.Received(flash));
+    }
+
+    static void expireFlashes(float now) {
+        if (!FLASHES.isEmpty() && FLASHES.removeIf(entry -> now - entry.arrived() >= StormFlash.DURATION_SECONDS)) {
+            flashRevision++;
+        }
+    }
+
+    private static void clearFlashes() {
+        if (!FLASHES.isEmpty()) {
+            FLASHES.clear();
+            flashRevision++;
+        }
     }
 
     private static void receive(WeatherNetwork.Tile tile) {
@@ -260,14 +320,16 @@ public final class WeatherClient {
 
     @SubscribeEvent
     public static void unload(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ClientLevel level && window != null && level.dimension().equals(window.dimension())) {
-            resetWindow();
+        if (event.getLevel() instanceof ClientLevel level) {
+            if (window != null && level.dimension().equals(window.dimension())) resetWindow();
+            else clearFlashes();
         }
     }
 
     private static void resetWindow() {
         window = null;
         FRAMES.clear();
+        clearFlashes();
         WeatherRadarTexture.release();
         revision++;
     }
@@ -277,7 +339,7 @@ public final class WeatherClient {
         @SubscribeEvent
         public static void setup(FMLClientSetupEvent event) {
             event.enqueueWork(() -> WeatherNetwork.receivers(WeatherClient::receive, WeatherClient::receive,
-                    enabled -> clear = enabled));
+                    enabled -> clear = enabled, WeatherClient::receive));
         }
     }
 }
