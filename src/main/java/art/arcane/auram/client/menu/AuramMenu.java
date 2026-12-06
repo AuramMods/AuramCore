@@ -506,9 +506,7 @@ public final class AuramMenu {
             }
             if (books.editingText() && !cycle) return;
         }
-        if (nativeModal(event.getScreen(), selected)
-                || selected == Tab.SKILLS && AdaptSkillTree.editingText(event.getScreen())
-                || selected == Tab.SOCIAL && FtbSocialMenu.editingText(event.getScreen())) return;
+        if (tabShortcutsBlocked(event.getScreen(), selected)) return;
         var target = boundTab(client, key -> key.matches(event.getKeyCode(), event.getScanCode())
                 && matchesModifier(key, event.getModifiers()));
         if (target != null) {
@@ -520,11 +518,34 @@ public final class AuramMenu {
             return;
         }
         if (!cycle) return;
-        var visible = visibleTabs(client);
         int direction = (event.getModifiers() & GLFW.GLFW_MOD_SHIFT) == 0 ? 1 : -1;
-        int index = Math.floorMod(visible.indexOf(selected) + direction, visible.size());
         event.setCanceled(true);
-        openTab(client, selected, visible.get(index));
+        cycleTab(client, selected, direction);
+    }
+
+    public static boolean cycleControllerTabs(int direction) {
+        var client = Minecraft.getInstance();
+        var screen = client.screen;
+        if (screen == null || !active(screen)) return false;
+        var selected = tab(screen);
+        if (selected == null || tabShortcutsBlocked(screen, selected)) return false;
+        if (screen instanceof AuramSystemScreen system && (system.hasInputOverlay() || system.editingText())) return false;
+        return cycleTab(client, selected, direction);
+    }
+
+    private static boolean cycleTab(Minecraft client, Tab selected, int direction) {
+        var visible = visibleTabs(client);
+        if (visible.size() < 2) return false;
+        int current = visible.indexOf(selected);
+        if (current < 0 && direction < 0) current = 0;
+        openTab(client, selected, visible.get(Math.floorMod(current + direction, visible.size())));
+        return true;
+    }
+
+    private static boolean tabShortcutsBlocked(Screen screen, Tab selected) {
+        return nativeModal(screen, selected)
+                || selected == Tab.SKILLS && AdaptSkillTree.editingText(screen)
+                || selected == Tab.SOCIAL && FtbSocialMenu.editingText(screen);
     }
 
     private static Tab boundTab(Minecraft client, Predicate<KeyMapping> pressed) {

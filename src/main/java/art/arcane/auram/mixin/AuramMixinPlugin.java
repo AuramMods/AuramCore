@@ -79,7 +79,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                 : (theurgy || thermodynamics) ? targetClassName : adventuring ? "net.mcreator.terramity.TerramityMod" : extremism ? "it.zerono.mods.extremereactors.ExtremeReactors" : druid ? "elucent.rootsclassic.Roots" : naturist ? "de.ellpeck.naturesaura.NaturesAura" : fishing ? "com.teammetallurgy.aquaculture.Aquaculture" : optimization ? "art.arcane.satiscraftory.Satiscraftory" : equivalence ? "moze_intel.projecte.PECore" : occult ? "com.klikli_dev.occultism.Occultism" : nomadic ? "nomadictents.NomadicTents" : drugs ? "ivorius.psychedelicraft.Psychedelicraft" : quantum ? "com.acikek.qcraft.QCraft" : engineer ? targetClassName : arcane ? "com.stal111.forbidden_arcanus.ForbiddenArcanus" : networking ? "appeng.core.AppEng" : wicken ? "net.joefoxe.hexerei.Hexerei" : storagous ? "com.refinedmods.refinedstorage.RS" : chef ? "vectorwing.farmersdelight.FarmersDelight" : trinkster ? "com.mcjty.fancytrinkets.FancyTrinkets" : nuclear ? "nc.NuclearCraft" : pneumatics ? "me.desht.pneumaticcraft.PneumaticCraftRepressurized" : integrator ? "org.cyclops.integrateddynamics.IntegratedDynamics" : psionic ? "vazkii.psi.common.Psi" : mysticism ? "com.blakebr0.mysticalagriculture.MysticalAgriculture" : electrician
                 ? mixinClassName.endsWith(".MenuClickMixin") ? "mrtjp.projectred.core.ProjectRedCore" : targetClassName
                 : optionalTarget(mixinClassName);
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.imperium.")) optionalTarget = targetClassName;
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.imperium.")
+                || mixinClassName.startsWith("art.arcane.auram.mixin.controllable.")) optionalTarget = targetClassName;
         if (optionalTarget == null) return true;
         try {
             var provider = MixinService.getService().getBytecodeProvider();
@@ -211,9 +212,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String optionalTarget(String mixinClassName) {
-        if (mixinClassName.equals("art.arcane.auram.mixin.controllable.SdlControllerManagerMixin")) {
-            return "com.mrcrayfish.controllable.client.input.sdl2.SDL2ControllerManager";
-        }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.astraldimension.")) {
             return "net.mcreator.astraldimension.world.features.StructureFeature";
         }
