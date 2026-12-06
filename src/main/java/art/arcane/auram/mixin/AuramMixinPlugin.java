@@ -211,6 +211,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String optionalTarget(String mixinClassName) {
+        if (mixinClassName.equals("art.arcane.auram.mixin.controllable.SdlControllerManagerMixin")) {
+            return "com.mrcrayfish.controllable.client.input.sdl2.SDL2ControllerManager";
+        }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.astraldimension.")) {
             return "net.mcreator.astraldimension.world.features.StructureFeature";
         }

@@ -802,6 +802,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "controllable.SdlControllerManagerMixin",
     "voxy.VoxyPackedRegionImporterMixin",
     "minecraft.StartupAssetRepairMixin",
     "clientmodel.ParallelAtlasMipmapsMixin",

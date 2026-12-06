@@ -66,6 +66,20 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 repositories {
     ivy {
+        name = 'Controllable Forge releases'
+        url = 'https://github.com/MrCrayfish/Controllable/releases/download'
+        patternLayout { artifact 'v1.20.1-[revision]/controllable-forge-1.20.1-[revision]-release.[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'mrcrayfish.releases', 'controllable-forge' }
+    }
+    ivy {
+        name = 'Controllable SDL releases'
+        url = 'https://github.com/MrCrayfish/ControllableSDL/releases/download'
+        patternLayout { artifact 'v[revision]/controllable-sdl-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'mrcrayfish.releases', 'controllable-sdl' }
+    }
+    ivy {
         name = 'NuclearCraft Overhauled Forge releases'
         url = 'https://github.com/AuramMods/NuclearCraft/releases/download'
         patternLayout {
@@ -233,6 +247,8 @@ tasks.named('test', Test) {
 }
 
 dependencies {
+    compileOnly 'mrcrayfish.releases:controllable-forge:0.21.9'
+    compileOnly 'mrcrayfish.releases:controllable-sdl:2.30.12-1.1.0'
     implementation(jarJar('com.github.luben:zstd-jni:1.5.7-7')) {
         jarJar.ranged(it, '[1.5.7-7,1.7)')
     }
