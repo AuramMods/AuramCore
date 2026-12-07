@@ -205,10 +205,8 @@ public final class OriginStart {
                     OriginHome.returnToOrigin(player);
                     return;
                 }
-                if (player.getY() < player.level().getMinBuildHeight() && OriginSpawnProtection.active(player)) {
-                    OriginHome.returnToOrigin(player);
-                    return;
-                }
+                if (player.getY() < player.level().getMinBuildHeight() && OriginSpawnProtection.active(player)
+                        && OriginHome.returnToOrigin(player)) return;
             }
             if (player.tickCount % 20 == 0) enforceOriginGameMode(player);
             CloudFall.tick(player);
@@ -423,22 +421,12 @@ public final class OriginStart {
         boolean dune = OriginApi.DUNE.equals(id);
         boolean arcane = OriginApi.ARCANE.equals(id);
         var search = departure.search();
-        BlockPos spawn;
-        if (departure.prepared()) {
-            spawn = departure.spawn();
-            if (!OriginHome.safeGround(departure.level(), spawn)
-                    || !departure.level().getWorldBorder().isWithinBounds(spawn)) {
-                clear(player);
-                stage(player, departure.origin(), departure.reveal(), null);
-                return;
-            }
-        } else {
-            spawn = findLanding(id, departure.level(), departure.spawn(), search);
-            if (spawn == null && OriginApi.KITCHEN_SINK.equals(id)) spawn = departure.spawn();
-        }
-        if (spawn == null) {
+        BlockPos spawn = departure.prepared() ? departure.spawn()
+                : findLanding(id, departure.level(), departure.spawn(), search);
+        if (spawn == null || !OriginHome.canLand(player, departure.level(), spawn)) {
             clear(player);
-            if (search != null && !search.exhausted()) DEPARTURES.put(player, departure.at(null));
+            if (departure.prepared()) stage(player, departure.origin(), departure.reveal(), null);
+            else if (search != null && !search.exhausted()) DEPARTURES.put(player, departure.at(null));
             else OriginNetwork.sync(player, OriginNetwork.Status.TRY_AGAIN);
             return;
         }

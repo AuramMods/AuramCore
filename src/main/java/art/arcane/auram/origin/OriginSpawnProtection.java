@@ -2,6 +2,7 @@ package art.arcane.auram.origin;
 
 import art.arcane.auram.Auram;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -42,19 +43,26 @@ public final class OriginSpawnProtection {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void preventDamage(LivingAttackEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && active(player)) {
-            event.setCanceled(true);
-            if (event.getSource().is(DamageTypes.IN_WALL) && player.level() == OriginHome.deathFallbackLevel(player)) {
-                OriginHome.returnToOrigin(player);
-            }
+        var source = event.getSource();
+        if (!(event.getEntity() instanceof ServerPlayer player) || !active(player) || bypassesProtection(source)) return;
+        if (source.is(DamageTypes.IN_WALL)
+                && (player.level() != OriginHome.deathFallbackLevel(player) || !OriginHome.escapeObstruction(player))) {
+            return;
         }
+        event.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void preventDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && active(player)) {
+        var source = event.getSource();
+        if (event.getEntity() instanceof ServerPlayer player && active(player)
+                && !bypassesProtection(source) && !source.is(DamageTypes.IN_WALL)) {
             event.setCanceled(true);
             if (player.getHealth() <= 0) player.setHealth(player.getMaxHealth());
         }
+    }
+
+    private static boolean bypassesProtection(DamageSource source) {
+        return source.is(DamageTypes.GENERIC_KILL) || source.is(DamageTypes.FELL_OUT_OF_WORLD);
     }
 }

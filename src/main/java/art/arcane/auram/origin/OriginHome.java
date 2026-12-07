@@ -46,6 +46,28 @@ public final class OriginHome {
                 && !hazard(floor) && floor.isFaceSturdy(level, ground, Direction.UP);
     }
 
+    static boolean canLand(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        if (level.isOutsideBuildHeight(pos.above()) || !level.getWorldBorder().isWithinBounds(pos)
+                || !safeGround(level, pos)) return false;
+        var target = Vec3.atBottomCenterOf(pos);
+        return level.noCollision(player, player.getBoundingBox().move(target.subtract(player.position())));
+    }
+
+    static boolean escapeObstruction(ServerPlayer player) {
+        if (!player.isInWall()) return false;
+        var level = player.serverLevel();
+        var chunks = level.getChunkSource();
+        for (var pos : BlockPos.withinManhattan(player.blockPosition(), 3, 2, 3)) {
+            if (chunks.getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null || !canLand(player, level, pos)) continue;
+            var target = Vec3.atBottomCenterOf(pos);
+            player.setDeltaMovement(Vec3.ZERO);
+            player.resetFallDistance();
+            player.teleportTo(level, target.x, target.y, target.z, player.getYRot(), player.getXRot());
+            return player.position().equals(target);
+        }
+        return false;
+    }
+
     static boolean hazard(BlockState state) {
         return !state.getFluidState().isEmpty() || state.is(BlockTags.FIRE) || state.is(Blocks.MAGMA_BLOCK)
                 || state.is(Blocks.CACTUS) || state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE);
@@ -88,6 +110,7 @@ public final class OriginHome {
         boolean dune = OriginApi.DUNE.equals(origin);
         var home = dune ? DuneAirship.home(level) : fallbackPosition(player, origin, level);
         if (home == null) home = level.getSharedSpawnPos();
+        if (!canLand(player, level, home)) return false;
         player.setDeltaMovement(Vec3.ZERO);
         player.resetFallDistance();
         player.teleportTo(level, home.getX() + 0.5, home.getY(), home.getZ() + 0.5,

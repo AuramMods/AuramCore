@@ -83,6 +83,10 @@ public final class PatchSmokeMod {
                 event.getServer().halt(false);
                 return;
             }
+            if (smokeMode.equals("origin-landing")) {
+                OriginLandingSmoke.run(event.getServer());
+                return;
+            }
             if (smokeMode.equals("movementpacket")) {
                 PacketMovementSmoke.run(event.getServer());
                 Files.writeString(Path.of("auram-movementpacket-pass.txt"), "PASS Forge packet border crossings with pending FULL chunks\n");
