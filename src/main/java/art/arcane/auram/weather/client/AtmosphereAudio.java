@@ -49,14 +49,16 @@ public final class AtmosphereAudio {
     private static final int STORM_SCAN_INTERVAL = 20;
     private static final int MAX_ACTIVE_THUNDER = 3;
     private static final int STORM_STEP = 64;
-    private static final Layer OUTSIDE_RAIN = new Layer(SoundSource.WEATHER, false);
+    private static final Layer SUBTLE_RAIN = new Layer(SoundSource.WEATHER, false);
+    private static final Layer HEAVY_RAIN = new Layer(SoundSource.WEATHER, false);
     private static final Layer INSIDE_RAIN = new Layer(SoundSource.WEATHER, false);
     private static final Layer AIRBORNE_RAIN = new Layer(SoundSource.WEATHER, false);
     private static final Layer WIND = new Layer(SoundSource.WEATHER, false);
     private static final Layer BIOME = new Layer(SoundSource.AMBIENT, false);
     private static final Layer STORM_FIRST = new Layer(SoundSource.WEATHER, true);
     private static final Layer STORM_SECOND = new Layer(SoundSource.WEATHER, true);
-    private static final Layer[] LAYERS = {OUTSIDE_RAIN, INSIDE_RAIN, AIRBORNE_RAIN, WIND, BIOME, STORM_FIRST, STORM_SECOND};
+    private static final Layer[] LAYERS = {SUBTLE_RAIN, HEAVY_RAIN, INSIDE_RAIN, AIRBORNE_RAIN,
+            WIND, BIOME, STORM_FIRST, STORM_SECOND};
     private static final PriorityQueue<PendingThunder> PENDING = new PriorityQueue<>(
             Comparator.comparingLong(PendingThunder::arrives));
     private static final ArrayList<PlayingThunder> THUNDER = new ArrayList<>();
@@ -179,12 +181,8 @@ public final class AtmosphereAudio {
             var weather = WeatherClient.audioWeather(block.getX(), block.getZ());
             rainMix = rain(weather.rain(), shelter, RainAudio.aboveRain(listener.getEyeY()));
         }
-        Track rainTrack = switch (rainMix.ground()) {
-            case NONE -> null;
-            case SUBTLE -> Track.RAIN_SUBTLE;
-            case HEAVY -> Track.RAIN_HEAVY;
-        };
-        OUTSIDE_RAIN.mix(sounds, rainTrack, Vec3.ZERO, rainMix.outside());
+        SUBTLE_RAIN.mix(sounds, Track.RAIN_SUBTLE, Vec3.ZERO, rainMix.subtle());
+        HEAVY_RAIN.mix(sounds, Track.RAIN_HEAVY, Vec3.ZERO, rainMix.heavy());
         INSIDE_RAIN.mix(sounds, Track.RAIN_INSIDE, Vec3.ZERO, rainMix.inside());
         AIRBORNE_RAIN.mix(sounds, Track.VANILLA_RAIN, Vec3.ZERO, rainMix.airborne());
     }
@@ -432,8 +430,8 @@ public final class AtmosphereAudio {
                 active = null;
             }
             if (active != null) {
-                if (active.track == track) active.mix(position, voice);
-                if (active.track != track || voice.gain() <= 0f) active.fadeOut();
+                if (active.track == track && voice.gain() > 0f) active.mix(position, voice);
+                else active.fadeOut();
                 return;
             }
             if (track == null || voice.gain() <= 0f || !available(sounds, track)) return;

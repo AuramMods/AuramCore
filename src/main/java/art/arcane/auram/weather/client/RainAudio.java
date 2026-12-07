@@ -6,7 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.sound.PlaySoundEvent;
-import net.minecraftforge.client.event.sound.PlaySoundSourceEvent;
+import net.minecraftforge.client.event.sound.PlayStreamingSourceEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -78,7 +78,7 @@ public final class RainAudio {
     }
 
     @SubscribeEvent
-    public static void onRainSourceReady(PlaySoundSourceEvent event) {
+    public static void onRainSourceReady(PlayStreamingSourceEvent event) {
         if (event.getSound() instanceof AtmosphereSound sound && sound.track == AtmosphereSound.Track.VANILLA_RAIN) {
             sound.startFade();
         }

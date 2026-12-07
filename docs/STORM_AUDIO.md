@@ -22,6 +22,8 @@ All ambient streams start at a random position, fade in when ready, and loop. Th
 
 Outside, subtle rain fades out by five blocks above the surface. Heavy rain uses the half-gain custom recording near the ground and crossfades into Minecraft's normal rain recording between five and eight blocks up. Both are silent above the cloud rain ceiling. Near a roof edge, Auram blends the outside and indoor recordings over three blocks. Moving under cover dims and muffles outside rain and brings the indoor recording forward. Fully covered areas use only the indoor recording, which fades out by seven blocks below the surface. Thunder can still reach 50 blocks below the surface.
 
+Rain fades in as precipitation rises from 0.20 to 0.24. Light and heavy recordings crossfade from 0.50 to 0.55, and the rain loops stay available through brief drops in intensity. Airborne rain loops the steady middle of the vanilla recording with a short overlap at the seam.
+
 Forest, coast, Nether, Midnight, and wind beds replace the corresponding Dynamic Surroundings beds when active without disabling its unrelated effects.
 
 Use `/auramaudio` to list the active recordings and estimated roof cover. `/auramaudio mute` and `/auramaudio unmute` turn only the custom atmosphere layers off and back on for troubleshooting.

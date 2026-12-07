@@ -28,16 +28,12 @@ final class AtmosphereMix {
         static final Voice SILENT = new Voice(0f, Acoustics.CLEAR);
     }
 
-    enum Rain {
-        NONE, SUBTLE, HEAVY
-    }
-
     enum Wind {
         MEDIUM, HIGH, SNOW
     }
 
-    record RainMix(Rain ground, Voice outside, Voice inside, Voice airborne) {
-        static final RainMix SILENT = new RainMix(Rain.NONE, Voice.SILENT, Voice.SILENT, Voice.SILENT);
+    record RainMix(Voice subtle, Voice heavy, Voice inside, Voice airborne) {
+        static final RainMix SILENT = new RainMix(Voice.SILENT, Voice.SILENT, Voice.SILENT, Voice.SILENT);
     }
     record WindMix(Wind track, Voice voice) {}
     record ThunderPlan(boolean close, long travelNanos) {}
@@ -87,18 +83,20 @@ final class AtmosphereMix {
     }
 
     static RainMix rain(float precipitation, WeatherShelter shelter, boolean aboveRain) {
-        if (aboveRain || precipitation < 0.2f) return RainMix.SILENT;
-        boolean heavy = precipitation > 0.5f;
-        float gain = heavy ? lerp(0.48f, 0.8f, unit((precipitation - 0.5f) / 0.5f))
-                : lerp(0.17f, 0.41f, unit((precipitation - 0.2f) / 0.3f));
+        if (aboveRain || precipitation <= 0.2f) return RainMix.SILENT;
+        float onset = smoothstep((precipitation - 0.2f) / 0.04f);
+        float heavyMix = smoothstep((precipitation - 0.5f) / 0.05f);
+        float subtleGain = onset * lerp(0.17f, 0.41f, unit((precipitation - 0.2f) / 0.3f));
+        float heavyGain = lerp(0.48f, 0.8f, unit((precipitation - 0.5f) / 0.5f));
         float cover = shelter.cover();
         float open = 1f - cover;
-        float groundGain = heavy ? 0.5f * gain * shelter.heavyGround() : gain * shelter.subtleGround();
-        var outside = new Voice(groundGain, new Acoustics(lerp(0.18f, 1f, open * open), 0.29f * cover));
-        var inside = new Voice(gain * 0.95f * shelter.indoorRain(),
+        var outdoors = new Acoustics(lerp(0.18f, 1f, open * open), 0.29f * cover);
+        var subtle = new Voice(subtleGain * (1f - heavyMix) * shelter.subtleGround(), outdoors);
+        var heavy = new Voice(0.5f * heavyGain * heavyMix * shelter.heavyGround(), outdoors);
+        var inside = new Voice(lerp(subtleGain, heavyGain, heavyMix) * 0.95f * shelter.indoorRain(),
                 new Acoustics(lerp(0.36f, 0.86f, cover), lerp(0.30f, 0.18f, cover)));
-        float airGain = heavy ? 0.2f * shelter.heavyAir() * open * open : 0f;
-        return new RainMix(heavy ? Rain.HEAVY : Rain.SUBTLE, outside, inside, new Voice(airGain, Acoustics.CLEAR));
+        float airGain = 0.2f * heavyMix * shelter.heavyAir() * open * open;
+        return new RainMix(subtle, heavy, inside, new Voice(airGain, Acoustics.CLEAR));
     }
 
     static WindMix wind(boolean atum, float windSpeed, float dust, float snow, double height,

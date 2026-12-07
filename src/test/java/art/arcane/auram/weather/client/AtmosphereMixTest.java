@@ -56,13 +56,29 @@ public final class AtmosphereMixTest {
     }
 
     @Test
-    public void rainStartsSubtleAndSwitchesAfterHalfIntensity() {
+    public void rainStartsSubtleAndCrossfadesAboveHalfIntensity() {
         var ground = uniformShelter(0);
-        assertEquals(RainMix.SILENT, rain(0.199f, ground, false));
-        assertEquals(Rain.SUBTLE, rain(0.2f, ground, false).ground());
-        assertEquals(Rain.SUBTLE, rain(0.5f, ground, false).ground());
-        assertEquals(Rain.HEAVY, rain(0.501f, ground, false).ground());
+        assertEquals(RainMix.SILENT, rain(0.2f, ground, false));
+        var subtle = rain(0.5f, ground, false);
+        var blend = rain(0.525f, ground, false);
+        var heavy = rain(0.55f, ground, false);
+        assertTrue(subtle.subtle().gain() > 0f);
+        assertEquals(0f, subtle.heavy().gain(), 0f);
+        assertTrue(blend.subtle().gain() > 0f && blend.heavy().gain() > 0f);
+        assertEquals(0f, heavy.subtle().gain(), 0f);
+        assertTrue(heavy.heavy().gain() > 0f);
         assertEquals(RainMix.SILENT, rain(1f, uniformShelter(50), true));
+    }
+
+    @Test
+    public void rainThresholdNoiseDoesNotPulseAtAFixedPosition() {
+        var ground = uniformShelter(0);
+        for (float threshold : new float[]{0.2f, 0.5f}) {
+            var below = rain(threshold - 0.001f, ground, false);
+            var above = rain(threshold + 0.001f, ground, false);
+            assertEquals("Rain gain jumped across " + threshold, below.subtle().gain() + below.heavy().gain(),
+                    above.subtle().gain() + above.heavy().gain(), 0.01f);
+        }
     }
 
     @Test
@@ -71,7 +87,7 @@ public final class AtmosphereMixTest {
         var shallow = rain(0.9f, uniformShelter(-4), false);
         var deep = rain(0.9f, uniformShelter(-6), false);
         assertEquals(0f, outdoors.inside().gain(), 0f);
-        assertEquals(0f, shallow.outside().gain(), 0f);
+        assertEquals(0f, shallow.heavy().gain(), 0f);
         assertEquals(Voice.SILENT, shallow.airborne());
         assertTrue(shallow.inside().gain() > 0f);
         assertTrue(deep.inside().gain() > 0f && deep.inside().gain() < shallow.inside().gain());
@@ -86,17 +102,18 @@ public final class AtmosphereMixTest {
         var middle = rain(0.75f, uniformShelter(6.5), false);
         var airborne = rain(0.75f, uniformShelter(8), false);
         assertEquals(Voice.SILENT, ground.airborne());
-        assertEquals(ground.outside().gain() * 0.5f, middle.outside().gain(), 0.00001f);
+        assertEquals(ground.heavy().gain() * 0.5f, middle.heavy().gain(), 0.00001f);
         assertEquals(airborne.airborne().gain() * 0.5f, middle.airborne().gain(), 0.00001f);
-        assertEquals(Voice.SILENT, airborne.outside());
+        assertEquals(0f, airborne.heavy().gain(), 0f);
         assertEquals(0.2f, airborne.airborne().gain(), 0.00001f);
+        assertEquals(0.1f, rain(0.525f, uniformShelter(8), false).airborne().gain(), 0.00001f);
     }
 
     @Test
     public void subtleRainFadesOutWithoutEverHandingOffToVanilla() {
         var ground = rain(0.5f, uniformShelter(3), false);
         var middle = rain(0.5f, uniformShelter(4), false);
-        assertEquals(ground.outside().gain() * 0.5f, middle.outside().gain(), 0.00001f);
+        assertEquals(ground.subtle().gain() * 0.5f, middle.subtle().gain(), 0.00001f);
         assertEquals(Voice.SILENT, middle.airborne());
         assertSilent(rain(0.5f, uniformShelter(5), false));
         assertSilent(rain(0.5f, uniformShelter(40), false));
@@ -104,11 +121,11 @@ public final class AtmosphereMixTest {
 
     @Test
     public void heavyRainTrackIsHalvedWithoutTurningDownTheIndoorRecording() {
-        assertEquals(0.32f, rain(0.75f, uniformShelter(0), false).outside().gain(), 0.00001f);
+        assertEquals(0.32f, rain(0.75f, uniformShelter(0), false).heavy().gain(), 0.00001f);
         var indoors = rain(0.75f, uniformShelter(-3), false);
-        assertEquals(0f, indoors.outside().gain(), 0f);
+        assertEquals(0f, indoors.heavy().gain(), 0f);
         assertEquals(0.608f, indoors.inside().gain(), 0.00001f);
-        assertEquals(0.41f, rain(0.5f, uniformShelter(0), false).outside().gain(), 0.00001f);
+        assertEquals(0.41f, rain(0.5f, uniformShelter(0), false).subtle().gain(), 0.00001f);
     }
 
     @Test
@@ -117,10 +134,10 @@ public final class AtmosphereMixTest {
         var outside = rain(0.8f, WeatherShelter.sample(-1d, 0.5d, 64, 65.62, roof), false);
         var edge = rain(0.8f, WeatherShelter.sample(0d, 0.5d, 64, 65.62, roof), false);
         var inside = rain(0.8f, WeatherShelter.sample(1d, 0.5d, 64, 65.62, roof), false);
-        assertTrue(edge.outside().gain() > 0f && edge.inside().gain() > 0f);
-        assertTrue(edge.outside().gain() < outside.outside().gain());
+        assertTrue(edge.heavy().gain() > 0f && edge.inside().gain() > 0f);
+        assertTrue(edge.heavy().gain() < outside.heavy().gain());
         assertTrue(inside.inside().gain() > edge.inside().gain());
-        assertTrue(inside.outside().acoustics().highFrequencies() < edge.outside().acoustics().highFrequencies());
+        assertTrue(inside.heavy().acoustics().highFrequencies() < edge.heavy().acoustics().highFrequencies());
         assertTrue(inside.inside().acoustics().highFrequencies() > edge.inside().acoustics().highFrequencies());
     }
 
@@ -164,7 +181,8 @@ public final class AtmosphereMixTest {
     }
 
     private static void assertSilent(RainMix mix) {
-        assertEquals(0f, mix.outside().gain(), 0f);
+        assertEquals(0f, mix.subtle().gain(), 0f);
+        assertEquals(0f, mix.heavy().gain(), 0f);
         assertEquals(0f, mix.inside().gain(), 0f);
         assertEquals(0f, mix.airborne().gain(), 0f);
     }

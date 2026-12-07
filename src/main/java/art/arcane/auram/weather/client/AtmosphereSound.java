@@ -9,6 +9,8 @@ import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.AudioStream;
 import net.minecraft.client.sounds.SoundBufferLibrary;
+import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -22,6 +24,7 @@ import java.util.concurrent.CompletableFuture;
 final class AtmosphereSound extends AbstractTickableSoundInstance {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final float MIX_STEP = 0.12f;
+    private static final int RAIN_FADE_TICKS = 40;
 
     enum Track {
         DISTANT_THUNDER, THUNDER, STORM_BED, RAIN_HEAVY, RAIN_SUBTLE, RAIN_INSIDE,
@@ -44,7 +47,7 @@ final class AtmosphereSound extends AbstractTickableSoundInstance {
     private final double offset;
     private Vec3 position;
     private float targetGain;
-    private boolean fadingOut;
+    private int fadeTicks = -1;
     private volatile AtmosphereMix.Acoustics acoustics;
     private AtmosphereMix.Acoustics targetAcoustics;
     private volatile boolean failed;
@@ -76,12 +79,17 @@ final class AtmosphereSound extends AbstractTickableSoundInstance {
         this.position = position;
         targetGain = voice.gain();
         targetAcoustics = voice.acoustics();
-        fadingOut = false;
+        fadeTicks = -1;
     }
 
     void fadeOut() {
         targetGain = 0f;
-        fadingOut = true;
+        if (fadeTicks < 0) {
+            fadeTicks = switch (track) {
+                case RAIN_SUBTLE, RAIN_HEAVY, RAIN_INSIDE, VANILLA_RAIN -> RAIN_FADE_TICKS;
+                default -> 0;
+            };
+        }
     }
 
     AtmosphereMix.Acoustics acoustics() {
@@ -104,7 +112,8 @@ final class AtmosphereSound extends AbstractTickableSoundInstance {
         x += (position.x - x) * 0.24d;
         y += (position.y - y) * 0.24d;
         z += (position.z - z) * 0.24d;
-        if (failed || (fadingOut && volume < 0.003f)) halt();
+        if (fadeTicks > 0) fadeTicks--;
+        if (failed || (fadeTicks == 0 && volume < 0.003f)) halt();
     }
 
     @Override
@@ -113,10 +122,22 @@ final class AtmosphereSound extends AbstractTickableSoundInstance {
     }
 
     @Override
+    public WeighedSoundEvents resolve(SoundManager manager) {
+        var event = super.resolve(manager);
+        if (track == Track.VANILLA_RAIN && sound != SoundManager.EMPTY_SOUND
+                && sound != SoundManager.INTENTIONALLY_EMPTY_SOUND && !sound.shouldStream()) {
+            sound = new Sound(sound.getLocation().toString(), sound.getVolume(), sound.getPitch(), sound.getWeight(),
+                    sound.getType(), true, sound.shouldPreload(), sound.getAttenuationDistance());
+        }
+        return event;
+    }
+
+    @Override
     public CompletableFuture<AudioStream> getStream(SoundBufferLibrary library, Sound sound, boolean loop) {
         var resources = Minecraft.getInstance().getResourceManager();
         return CompletableFuture.supplyAsync(() -> {
             try (var input = resources.open(sound.getPath())) {
+                if (track == Track.VANILLA_RAIN) return RainLoopStream.open(input, offset);
                 var stream = AtmosphereStream.open(input, this, directional, loop, offset);
                 synchronized (this) {
                     if (cancelled) stream.close();
