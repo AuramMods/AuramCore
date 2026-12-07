@@ -100,7 +100,7 @@ final class AtmosphereMix {
     }
 
     static WindMix wind(boolean atum, float windSpeed, float dust, float snow, double height,
-                        float cover, double depth) {
+                        WeatherShelter shelter) {
         float strength = unit(Math.max((windSpeed - 0.34f) / 0.58f, (dust - 0.25f) / 0.6f));
         Wind track = Wind.MEDIUM;
         float gain = strength * 0.58f;
@@ -110,9 +110,9 @@ final class AtmosphereMix {
         } else if (snow > 0.18f && windSpeed > 0.44f && height >= 115d) {
             track = Wind.SNOW;
         }
+        float cover = shelter.cover();
         var acoustics = new Acoustics(lerp(1f, 0.27f, cover), cover * 0.22f);
-        gain *= lerp(1f, 0.36f * (1f - unit(depth / SURFACE_MUFFLE_DEPTH)), cover);
-        return new WindMix(track, new Voice(gain, acoustics));
+        return new WindMix(track, new Voice(gain * shelter.windExposure(), acoustics));
     }
 
     static float unit(double value) {

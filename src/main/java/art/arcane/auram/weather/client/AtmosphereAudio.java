@@ -110,7 +110,7 @@ public final class AtmosphereAudio {
         var camera = client.gameRenderer.getMainCamera();
         if (!camera.isInitialized()) return;
         var ear = ear(level, camera);
-        currentShelter = ear.shelter();
+        updateShelter(sounds, ear.shelter());
         mixRain(sounds, camera.getEntity(), ear.shelter());
         if (tick % MIX_INTERVAL == 0) mixBeds(sounds, level, ear);
         long now = System.nanoTime();
@@ -129,6 +129,16 @@ public final class AtmosphereAudio {
         var shelter = WeatherShelter.sample(feet.x, feet.z, feet.y, eye,
                 (columnX, columnZ) -> surfaceHeight(level, columnX, columnZ));
         return new Ear(position, BlockPos.containing(position), shelter);
+    }
+
+    private static void updateShelter(SoundManager sounds, WeatherShelter shelter) {
+        if (shelter != currentShelter && shelter.windExposure() == 0f
+                && (currentShelter == WeatherShelter.UNAVAILABLE || currentShelter.windExposure() > 0f)) {
+            for (String wind : WIND_BEDS) {
+                sounds.stop(ResourceLocation.fromNamespaceAndPath("dsurround", wind), null);
+            }
+        }
+        currentShelter = shelter;
     }
 
     private static OptionalInt surfaceHeight(ClientLevel level, int blockX, int blockZ) {
@@ -207,8 +217,7 @@ public final class AtmosphereAudio {
             }
         }
 
-        var windMix = wind(atum, weather.wind(), dust, weather.snow(), ear.position().y,
-                ear.shelter().cover(), ear.shelter().depth());
+        var windMix = wind(atum, weather.wind(), dust, weather.snow(), ear.position().y, ear.shelter());
         Track track = switch (windMix.track()) {
             case MEDIUM -> Track.WIND_MEDIUM;
             case HIGH -> Track.WIND_HIGH;
@@ -370,12 +379,17 @@ public final class AtmosphereAudio {
     public static void avoidDuplicateSurroundings(PlaySoundEvent event) {
         var id = event.getOriginalSound().getLocation();
         if (!id.getNamespace().equals("dsurround")) return;
-        var biome = BIOME.track();
         String sound = id.getPath();
+        if (WIND_BEDS.contains(sound)) {
+            if (WIND.track() != null || (!muted && world != null && currentShelter.windExposure() == 0f)) {
+                event.setSound(null);
+            }
+            return;
+        }
+        var biome = BIOME.track();
         if ((biome == Track.EVIL && sound.equals("dimension.nether"))
                 || (biome == Track.SHORE && SHORE_BEDS.contains(sound))
-                || ((biome == Track.FOREST || biome == Track.FOREST_NIGHT || biome == Track.DARK_FOREST) && FOREST_BEDS.contains(sound))
-                || (WIND.track() != null && WIND_BEDS.contains(sound))) {
+                || ((biome == Track.FOREST || biome == Track.FOREST_NIGHT || biome == Track.DARK_FOREST) && FOREST_BEDS.contains(sound))) {
             event.setSound(null);
         }
     }

@@ -7,6 +7,7 @@ import static art.arcane.auram.weather.client.AtmosphereMix.smoothstep;
 record WeatherShelter(float cover, double depth, float subtleGround, float heavyGround,
                       float heavyAir, float indoorRain) {
     private static final double ROOF_SAMPLE_RADIUS = 1.5;
+    private static final float MIN_WIND_OPEN_SKY = 0.2f;
     static final WeatherShelter UNAVAILABLE = new WeatherShelter(0f, 0d, 0f, 0f, 0f, 0f);
 
     @FunctionalInterface
@@ -49,6 +50,12 @@ record WeatherShelter(float cover, double depth, float subtleGround, float heavy
         return new WeatherShelter((float) (roof / weight), roof == 0d ? 0d : depth / roof,
                 (float) (subtleGround / weight), (float) (heavyGround / weight),
                 (float) (heavyAir / weight), (float) (indoorRain / weight));
+    }
+
+    float windExposure() {
+        if (this == UNAVAILABLE) return 0f;
+        float open = 1f - cover;
+        return smoothstep((open - MIN_WIND_OPEN_SKY) / (1f - MIN_WIND_OPEN_SKY));
     }
 
     private static double overlap(double center, int column) {

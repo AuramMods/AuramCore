@@ -164,14 +164,42 @@ public final class AtmosphereMixTest {
 
     @Test
     public void heavyWindRequiresPeakAtumDustAndSnowWindRequiresAltitudeAndWind() {
-        var peak = wind(true, 1f, 0.9f, 0f, 64, 0f, 0d);
+        var outdoors = uniformShelter(0);
+        var peak = wind(true, 1f, 0.9f, 0f, 64, outdoors);
         assertEquals(Wind.HIGH, peak.track());
         assertEquals(0.5f, peak.voice().gain(), 0f);
-        assertEquals(Wind.MEDIUM, wind(true, 1f, 0.85f, 0f, 64, 0f, 0d).track());
-        assertEquals(Wind.MEDIUM, wind(false, 1f, 0.9f, 0f, 64, 0f, 0d).track());
-        assertEquals(Wind.SNOW, wind(false, 0.5f, 0f, 0.3f, 115, 0f, 0d).track());
-        assertEquals(Wind.MEDIUM, wind(false, 0.5f, 0f, 0.3f, 114, 0f, 0d).track());
-        assertEquals(0f, wind(false, 0.2f, 0f, 0f, 64, 0f, 0d).voice().gain(), 0f);
+        assertEquals(Wind.MEDIUM, wind(true, 1f, 0.85f, 0f, 64, outdoors).track());
+        assertEquals(Wind.MEDIUM, wind(false, 1f, 0.9f, 0f, 64, outdoors).track());
+        assertEquals(Wind.SNOW, wind(false, 0.5f, 0f, 0.3f, 115, outdoors).track());
+        assertEquals(Wind.MEDIUM, wind(false, 0.5f, 0f, 0.3f, 114, outdoors).track());
+        assertEquals(0f, wind(false, 0.2f, 0f, 0f, 64, outdoors).voice().gain(), 0f);
+    }
+
+    @Test
+    public void weatherWindIsSilentUnderARoofAndInCaves() {
+        var roof = uniformShelter(-3);
+        var cave = uniformShelter(-30);
+        assertEquals(0f, wind(false, 1f, 0f, 0f, 61, roof).voice().gain(), 0f);
+        assertEquals(0f, wind(false, 1f, 0f, 0f, 34, cave).voice().gain(), 0f);
+    }
+
+    @Test
+    public void windFadesAcrossAnEntranceAndIgnoresNarrowOpenings() {
+        WeatherShelter.SurfaceHeight roof = (x, z) -> OptionalInt.of(x >= 0 ? 67 : 64);
+        var outside = WeatherShelter.sample(-1.5d, 0.5d, 64, 65.62, roof);
+        var entrance = WeatherShelter.sample(0d, 0.5d, 64, 65.62, roof);
+        var inside = WeatherShelter.sample(1.5d, 0.5d, 64, 65.62, roof);
+        var shaft = WeatherShelter.sample(0.5d, 0.5d, 64, 65.62,
+                (x, z) -> OptionalInt.of(x == 0 && z == 0 ? 64 : 95));
+
+        var outdoors = wind(false, 1f, 0f, 0f, 64, outside).voice();
+        var edge = wind(false, 1f, 0f, 0f, 64, entrance).voice();
+        assertEquals(0.58f, outdoors.gain(), 0f);
+        assertTrue(edge.gain() > 0f && edge.gain() < outdoors.gain());
+        assertTrue(edge.acoustics().highFrequencies() < outdoors.acoustics().highFrequencies());
+        assertEquals(0f, wind(false, 1f, 0f, 0f, 64, inside).voice().gain(), 0f);
+        assertEquals(0f, wind(false, 1f, 0f, 0f, 64, shaft).voice().gain(), 0f);
+        assertEquals(0f, wind(false, 1f, 0f, 0f, 64, WeatherShelter.UNAVAILABLE).voice().gain(), 0f);
     }
 
     private static WeatherShelter uniformShelter(double heightAboveSurface) {
