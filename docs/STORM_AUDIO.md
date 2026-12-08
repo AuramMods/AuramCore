@@ -14,7 +14,7 @@ Use the updated AuramCore on the server and client and the updated AuramBliss on
 
 The pack's KubeJS client assets provide the recordings and their `sounds.json`. AuramCore uses the Weather slider for thunder, rain, and wind and the Ambient slider for biome beds. Without the pack sound definitions, the vanilla rain fallback remains available.
 
-The flash supplies thunder's bearing and a horizontal distance. The client plays the near recordings below 500 blocks and the distant recordings up to 1,000 blocks, after `distance / 343` seconds. The distant recordings get a 20% gain boost before the weather volume slider. The most audible three active reports take priority if storms are dense. Vanilla strike entities and their audio are unchanged.
+The flash supplies thunder's bearing and a horizontal distance. The client plays the near recordings below 360 blocks and the distant recordings up to 1,000 blocks, after `distance / 343` seconds. The distant recordings get a 20% gain boost before the weather volume slider. The most audible three active reports take priority if storms are dense. Vanilla strike entities and their audio are unchanged.
 
 Thunder and both storm beds play from the correct bearing with an OpenAL source no more than 24 blocks away. The real horizontal distance still controls delay, gain, low-pass, and reverb. Sound Physics uses those settings without adding its own air absorption or raytracing. Its ordinary processing still handles unrelated sounds.
 

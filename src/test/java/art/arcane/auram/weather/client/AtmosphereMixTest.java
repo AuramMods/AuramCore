@@ -14,8 +14,8 @@ public final class AtmosphereMixTest {
         assertEquals(500d, distance(-300, -400, 0, 0), 0d);
         assertEquals(1_000_000_000L, planThunder(343d).travelNanos());
         assertEquals(2_915_451_895L, planThunder(1000d).travelNanos());
-        assertTrue(planThunder(499.999d).close());
-        assertFalse(planThunder(500d).close());
+        assertTrue(planThunder(359.999d).close());
+        assertFalse(planThunder(360d).close());
         assertNull(planThunder(1000.001d));
     }
 

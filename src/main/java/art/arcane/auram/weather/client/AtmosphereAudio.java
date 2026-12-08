@@ -231,7 +231,7 @@ public final class AtmosphereAudio {
         Track track = biomeTrack(level, ear);
         float gain = track == null ? 0f : switch (track) {
             case EVIL, DARK_FOREST -> 0.45f;
-            case SHORE -> 0.168f;
+            case SHORE -> 0.1008f;
             case FOREST, FOREST_NIGHT -> 0.52f;
             default -> 0f;
         };

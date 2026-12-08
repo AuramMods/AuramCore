@@ -80,7 +80,7 @@ final class StormFlashScheduler {
                                 int cellX, int cellZ, Precipitation field) {
         long cellSeed = mix(seed ^ WeatherSweep.key(cellX, cellZ));
         float profile = unit(cellSeed);
-        int period = Math.round((20f + 14f * profile) * 20f / (2.10f * frequency));
+        int period = Math.round((20f + 14f * profile) * 20f / (1.26f * frequency));
         long clock = tick + (int) (profile * period);
         if (Math.floorMod(clock, period) != 0) return null;
 

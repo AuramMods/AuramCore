@@ -4,7 +4,7 @@ import net.minecraft.world.phys.Vec3;
 
 final class AtmosphereMix {
     static final double THUNDER_RANGE = 1000;
-    static final double CLOSE_THUNDER = 500;
+    static final double CLOSE_THUNDER = 360;
     static final double SURFACE_MUFFLE_DEPTH = 20;
     static final double THUNDER_DEPTH = 50;
     private static final double THUNDER_PAN_RANGE = 24;
