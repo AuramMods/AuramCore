@@ -63,6 +63,8 @@ final class VaporCompute implements AutoCloseable {
     private int workingCapacity;
     private int inputCapacity;
     private int additionCount;
+    private int[] uploadedAdditions = new int[0];
+    private int validAdditionWords;
 
     private IntBuffer upload = MemoryUtil.memAllocInt(OPEN_WORDS + WIND_WORDS);
     private Program windProgram;
@@ -355,7 +357,21 @@ final class VaporCompute implements AutoCloseable {
         additions.clear();
         fluxAdditions.clear();
         upload.flip();
+        int words = upload.remaining();
+        // The shader only searches the current count. Extra records after a matching prefix are invisible.
+        if (matchesUploadedAdditions(words)) return;
         upload(vaporInput, ADDITIONS_OFFSET * Integer.BYTES, upload);
+        if (uploadedAdditions.length < words) uploadedAdditions = new int[words];
+        upload.get(0, uploadedAdditions, 0, words);
+        validAdditionWords = words;
+    }
+
+    private boolean matchesUploadedAdditions(int words) {
+        if (words > validAdditionWords) return false;
+        for (int i = 0; i < words; i++) {
+            if (upload.get(i) != uploadedAdditions[i]) return false;
+        }
+        return true;
     }
 
     private void ensureInputCapacity() {
@@ -364,6 +380,7 @@ final class VaporCompute implements AutoCloseable {
         inputCapacity = grownCapacity(words);
         allocate(vaporInput, inputCapacity * Integer.BYTES, GL_DYNAMIC_DRAW);
         if (upload.capacity() < inputCapacity) upload = MemoryUtil.memRealloc(upload, inputCapacity);
+        validAdditionWords = 0;
         weather = null;
         weatherRoof = null;
         weatherVectors = null;
