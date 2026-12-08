@@ -17,16 +17,18 @@ public final class SurfaceBiomeSampler implements Function<BlockPos, Holder<Biom
     private final int widthMask;
     private final int heightMask;
     private final int[] entries;
+    private final int[] sampleCorners;
 
     public SurfaceBiomeSampler(long seed, BiomeManager.NoiseBiomeSource source) {
-        this(seed, source, 8, 4);
+        this(seed, source, 8, 4, null);
     }
 
     public static SurfaceBiomeSampler forVapor(long seed, BiomeManager.NoiseBiomeSource source) {
-        return new SurfaceBiomeSampler(seed, source, 64, 64);
+        return new SurfaceBiomeSampler(seed, source, 64, 64, new int[32 * 32 * 64 * 4]);
     }
 
-    private SurfaceBiomeSampler(long seed, BiomeManager.NoiseBiomeSource source, int width, int height) {
+    private SurfaceBiomeSampler(long seed, BiomeManager.NoiseBiomeSource source, int width, int height, int[] sampleCorners) {
+        this.sampleCorners = sampleCorners;
         this.widthMask = width - 1;
         this.heightMask = height - 1;
         this.entries = new int[width * width * height * 4];
@@ -39,6 +41,28 @@ public final class SurfaceBiomeSampler implements Function<BlockPos, Holder<Biom
         int x = pos.getX() - 2;
         int y = pos.getY() - 2;
         int z = pos.getZ() - 2;
+        int corner = sampleCorners == null ? nearestCorner(x, y, z) : cachedCorner(x, y, z);
+        return source.getNoiseBiome((x >> 2) + (corner >> 2), (y >> 2) + ((corner >> 1) & 1),
+                (z >> 2) + (corner & 1));
+    }
+
+    private int cachedCorner(int x, int y, int z) {
+        // The Vapor grid advances eight blocks per sample. Coordinates distinguish collisions and surface heights.
+        int column = ((x >> 3) & 31) * 32 + ((z >> 3) & 31);
+        int slot = (column * 64 + ((y >> 3) & 63)) * 4;
+        int encoded = sampleCorners[slot + 3];
+        if (encoded != 0 && sampleCorners[slot] == x && sampleCorners[slot + 1] == y && sampleCorners[slot + 2] == z) {
+            return encoded - 1;
+        }
+        int corner = nearestCorner(x, y, z);
+        sampleCorners[slot] = x;
+        sampleCorners[slot + 1] = y;
+        sampleCorners[slot + 2] = z;
+        sampleCorners[slot + 3] = corner + 1;
+        return corner;
+    }
+
+    private int nearestCorner(int x, int y, int z) {
         int quartX = x >> 2;
         int quartY = y >> 2;
         int quartZ = z >> 2;
@@ -63,7 +87,7 @@ public final class SurfaceBiomeSampler implements Function<BlockPos, Holder<Biom
             }
         }
 
-        return source.getNoiseBiome(quartX + ((winner >> 2) & 1), quartY + ((winner >> 1) & 1), quartZ + (winner & 1));
+        return winner;
     }
 
     private int jitter(int x, int y, int z) {
