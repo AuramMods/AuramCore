@@ -15,7 +15,12 @@ public final class FrameActivity {
         VAPOR("Vapor · host", 0xff8edef2), WEATHER("Weather · host", 0xff629bff),
         PARTICLES("Particles · host", 0xffe9a1df), LIGHT("Lighting · GPU", 0xffffdf83),
         FOG("Fog + vapor · GPU", 0xffa5c8fa), RAIN("Rain + post · GPU", 0xff77dca8),
-        FLOOD_GPU("Flood fill · GPU", 0xffeda566);
+        FLOOD_GPU("Flood fill · GPU", 0xffeda566),
+        WORLD("World render · host", 0xff9ed7b5), TICK("Client tick · host", 0xffe6d69c),
+        SHADOW("Shadows · host", 0xffbea5f7), TERRAIN("Near terrain · host", 0xffa8c47d),
+        UPLOAD("Chunk upload · host", 0xffe29390), LOD("Voxy opaque · host", 0xff63c4ac),
+        ATLAS("Texture tick · host", 0xffdfbc93), PRESENT("Swap + events · host", 0xff96bad7),
+        LIMIT("FPS limiter · host", 0xffc2a9a1);
         final String label;
         final int color;
         Lane(String label, int color) { this.label = label; this.color = color; }
@@ -24,6 +29,7 @@ public final class FrameActivity {
     static final long BIN = 100_000_000L;
     static final Frame[] history = new Frame[100];
     static final long[][] maxima = new long[history.length][LANES.length];
+    static final SecondPeaks second = new SecondPeaks();
     static final class Frame {
         final long start;
         long bin = Long.MIN_VALUE;
@@ -50,6 +56,7 @@ public final class FrameActivity {
     }
     private static void clear() {
         frame = null;
+        second.reset();
         java.util.Arrays.fill(history, null);
         while (!pending.isEmpty()) glDeleteQueries(pending.remove().id);
         while (!idle.isEmpty()) glDeleteQueries(idle.remove());
@@ -79,6 +86,7 @@ public final class FrameActivity {
         }
         x = pos.x; y = pos.y; z = pos.z;
         yaw = camera.getYRot(); pitch = camera.getXRot();
+        second.update(now / BIN, history, maxima);
         frame = new Frame(now);
     }
     public static long start() { return frame == null ? 0 : System.nanoTime(); }

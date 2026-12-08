@@ -17,7 +17,14 @@ public final class ActivityHud {
     public static void render(RenderGuiEvent.Post event) {
         if (!enabled() || Minecraft.getInstance().level == null) return;
         GuiGraphics g = event.getGuiGraphics();
-        g.drawManaged(() -> draw(g));
+        g.pose().pushPose();
+        float fit = Math.min(1f, g.guiHeight() / (float) (48 + 10 * LANES.length));
+        g.pose().scale(fit, fit, 1);
+        try {
+            g.drawManaged(() -> draw(g));
+        } finally {
+            g.pose().popPose();
+        }
     }
     private static void draw(GuiGraphics g) {
         var font = Minecraft.getInstance().font;
@@ -30,8 +37,8 @@ public final class ActivityHud {
             for (long value : maxima[Math.floorMod(f.bin, history.length)]) scale = Math.max(scale, value);
         }
         int right = Math.min(g.guiWidth() - 3, 323);
-        int left = 109, end = right - 52;
-        int rowHeight = 12;
+        int left = 109, end = right - 65;
+        int rowHeight = Math.max(10, Math.min(12, (g.guiHeight() - 48) / LANES.length));
         int top = 31;
         int bottom = top + rowHeight * LANES.length;
         g.fill(3, 3, right, bottom + 13, 0xde11151b);
@@ -52,27 +59,34 @@ public final class ActivityHud {
             int x0 = left + i * (end - left) / history.length;
             int x1 = left + (i + 1) * (end - left) / history.length;
             if (f == worst) g.fill(x0, top, Math.max(x0 + 1, x1), bottom, 0xff62646c);
-            for (Lane lane : LANES) {
+            for (int row = 0; row < LANES.length; row++) {
+                Lane lane = second.order[row];
                 long value = maxima[index][lane.ordinal()];
                 if (value <= 0) continue;
-                int base = top + (lane.ordinal() + 1) * rowHeight - 1;
+                int base = top + (row + 1) * rowHeight - 1;
                 int h = Math.max(1, (int) Math.round(Math.log1p(value / 100_000.0) * heightScale));
                 g.fill(x0, base - h, Math.max(x0 + 1, x1), base, lane.color);
             }
         }
-        for (Lane lane : LANES) {
-            int y = top + lane.ordinal() * rowHeight + 2;
+        for (int row = 0; row < LANES.length; row++) {
+            Lane lane = second.order[row];
+            int y = top + row * rowHeight + 1;
             g.drawString(font, lane.label, 8, y, lane.color);
-            long value = worst.ns[lane.ordinal()];
-            String label = value == 0 && (lane == Lane.LIGHT || lane == Lane.FOG || lane == Lane.RAIN || lane == Lane.FLOOD_GPU)
-                    ? "—" : tenths(value);
+            long value = second.ns[lane.ordinal()];
+            String label = !second.ready() ? "…" : value == 0 && (lane == Lane.LIGHT || lane == Lane.FOG || lane == Lane.RAIN || lane == Lane.FLOOD_GPU)
+                    ? "—" : milliseconds(value);
             g.drawString(font, label, right - 5 - font.width(label), y, lane.color);
         }
         g.drawString(font, "−10 s", left, bottom + 1, 0xb7c0ca);
         g.drawString(font, "now", end - font.width("now"), bottom + 1, 0xb7c0ca);
-        g.drawString(font, "peak ms", right - 5 - font.width("peak ms"), bottom + 1, 0xb7c0ca);
+        g.drawString(font, "1s max ms", right - 5 - font.width("1s max ms"), bottom + 1, 0xb7c0ca);
     }
-    private static String tenths(long ns) {
+    private static String milliseconds(long ns) {
+        if (ns > 0 && ns < 995_000L) {
+            long hundredths = Math.round(ns / 10_000.0);
+            if (hundredths == 0) return "<0.01";
+            return "0." + (hundredths < 10 ? "0" : "") + hundredths;
+        }
         long value = Math.round(ns / 100_000.0);
         return value / 10 + "." + value % 10;
     }

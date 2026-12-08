@@ -803,6 +803,13 @@
   ],
   "client": [
     "performance.FrameStartMixin",
+    "performance.WorldTimeMixin",
+    "performance.ClientTickTimeMixin",
+    "performance.DisplayTimeMixin",
+    "performance.AtlasTimeMixin",
+    "performance.ShadowsTimeMixin",
+    "performance.TerrainTimeMixin",
+    "performance.VoxyTimeMixin",
     "performance.FrameKeyMixin",
     "performance.ParticleTimeMixin",
     "performance.FloodTimeMixin",
