@@ -12,8 +12,11 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.BufferOverflowException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.IntBuffer;
+import java.nio.ReadOnlyBufferException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -169,11 +172,7 @@ final class VaporCompute implements AutoCloseable {
     private void uploadTerrain(Inputs input) {
         labelIndex ^= 1;
         upload.clear();
-        long[] words = input.open.toLongArray();
-        for (int i = 0; i < OPEN_WORDS; i++) {
-            long word = i / 2 < words.length ? words[i / 2] : 0L;
-            upload.put((int) (word >>> ((i & 1) * 32)));
-        }
+        writeOpenBlocks(upload, input.open.toLongArray());
         if (input.topology != null) input.topology.writeLabels(upload);
         upload.flip();
         upload(labels[labelIndex], 0, upload);
@@ -183,6 +182,32 @@ final class VaporCompute implements AutoCloseable {
             upload.flip();
             upload(links, 0, upload);
         }
+    }
+
+    static void writeOpenBlocks(IntBuffer target, long[] words) {
+        if (target.remaining() < OPEN_WORDS) throw new BufferOverflowException();
+        if (target.isReadOnly()) throw new ReadOnlyBufferException();
+        if (!target.isDirect() || ByteOrder.nativeOrder() != ByteOrder.LITTLE_ENDIAN
+                || target.order() != ByteOrder.LITTLE_ENDIAN) {
+            for (int i = 0; i < OPEN_WORDS; i++) {
+                long word = i / 2 < words.length ? words[i / 2] : 0L;
+                target.put((int) (word >>> ((i & 1) * 32)));
+            }
+            return;
+        }
+
+        // The compute shader reads low/high uint pairs. Their native layout matches BitSet's longs on this path.
+        int start = target.position();
+        int pairs = Math.min(words.length, OPEN_WORDS / 2);
+        long address = MemoryUtil.memAddress(target);
+        MemoryUtil.memLongBuffer(address, pairs).put(words, 0, pairs);
+        int copied = pairs * 2;
+        if (copied < OPEN_WORDS && pairs < words.length) {
+            target.put(start + copied, (int) words[pairs]);
+            copied++;
+        }
+        MemoryUtil.memSet(address + (long) copied * Integer.BYTES, 0, (long) (OPEN_WORDS - copied) * Integer.BYTES);
+        target.position(start + OPEN_WORDS);
     }
 
     private void advanceWind(Inputs input, boolean changed, int sx, int sy, int sz) {
