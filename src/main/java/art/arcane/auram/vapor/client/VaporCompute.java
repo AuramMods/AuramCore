@@ -427,17 +427,24 @@ final class VaporCompute implements AutoCloseable {
     private void updateWeatherWind(VaporWeatherWind updated) {
         if (!updated.active()) return;
         if (updated.roof() != weatherRoof) {
-            upload.clear();
-            upload.put(updated.roof().firstExposedY()).flip();
-            upload(vaporInput, ROOF_OFFSET * Integer.BYTES, upload);
+            var heights = updated.roof().firstExposedY();
+            // The origin is a separate uniform. Only the column heights live in this buffer.
+            if (weatherRoof == null || !Arrays.equals(weatherRoof.firstExposedY(), heights)) {
+                upload.clear();
+                upload.put(heights).flip();
+                upload(vaporInput, ROOF_OFFSET * Integer.BYTES, upload);
+            }
             weatherRoof = updated.roof();
         }
         if (updated.vectors() != weatherVectors) {
-            upload.clear();
-            for (float component : updated.vectors()) upload.put(Float.floatToRawIntBits(component));
-            upload.flip();
-            upload(vaporInput, WIND_OFFSET * Integer.BYTES, upload);
-            weatherVectors = updated.vectors();
+            var vectors = updated.vectors();
+            if (!Arrays.equals(weatherVectors, vectors)) {
+                upload.clear();
+                for (float component : vectors) upload.put(Float.floatToRawIntBits(component));
+                upload.flip();
+                upload(vaporInput, WIND_OFFSET * Integer.BYTES, upload);
+            }
+            weatherVectors = vectors;
         }
     }
 
