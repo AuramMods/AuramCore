@@ -9,14 +9,27 @@ import net.minecraft.world.level.biome.BiomeManager;
 
 import java.util.function.Function;
 
-/** Biome corner offsets owned by one surface rule context. */
+/** Seeded biome corner offsets for one sampler. Each lookup reads the current winning biome. */
 public final class SurfaceBiomeSampler implements Function<BlockPos, Holder<Biome>> {
     private static final double[] OFFSETS = makeOffsets();
     private final long seed;
     private final BiomeManager.NoiseBiomeSource source;
-    private final int[] entries = new int[8 * 8 * 4 * 4];
+    private final int widthMask;
+    private final int heightMask;
+    private final int[] entries;
 
     public SurfaceBiomeSampler(long seed, BiomeManager.NoiseBiomeSource source) {
+        this(seed, source, 8, 4);
+    }
+
+    public static SurfaceBiomeSampler forVapor(long seed, BiomeManager.NoiseBiomeSource source) {
+        return new SurfaceBiomeSampler(seed, source, 64, 64);
+    }
+
+    private SurfaceBiomeSampler(long seed, BiomeManager.NoiseBiomeSource source, int width, int height) {
+        this.widthMask = width - 1;
+        this.heightMask = height - 1;
+        this.entries = new int[width * width * height * 4];
         this.seed = seed;
         this.source = source;
     }
@@ -56,7 +69,8 @@ public final class SurfaceBiomeSampler implements Function<BlockPos, Holder<Biom
     private int jitter(int x, int y, int z) {
         // Adjacent corners occupy distinct slots. Full coordinates avoid
         // aliasing even if a mod queries outside the surface chunk.
-        int slot = ((x & 7) << 7) | ((z & 7) << 4) | ((y & 3) << 2);
+        int column = (x & widthMask) * (widthMask + 1) + (z & widthMask);
+        int slot = (column * (heightMask + 1) + (y & heightMask)) * 4;
         int encoded = entries[slot + 3];
         if (encoded != 0 && entries[slot] == x && entries[slot + 1] == y && entries[slot + 2] == z) {
             return encoded - 1;

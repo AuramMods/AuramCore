@@ -12,6 +12,8 @@ import art.arcane.auram.field.VoxelOccupancy.SectionOccupancy;
 import art.arcane.auram.field.WindField;
 import art.arcane.auram.field.client.FieldInterestClient;
 import art.arcane.auram.light.LightClient;
+import art.arcane.auram.mixin.minecraft.BiomeManagerAccess;
+import art.arcane.auram.util.SurfaceBiomeSampler;
 import art.arcane.auram.vapor.VaporDemonstrators;
 import art.arcane.auram.vapor.VaporNetwork;
 import art.arcane.auram.vapor.VaporObstacles;
@@ -23,6 +25,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -287,6 +290,8 @@ public final class VaporClient {
         private Position lastSection;
         private VoxelOccupancy input;
         private VaporErosionSnapshot erosion;
+        private BiomeManager sampledManager;
+        private SurfaceBiomeSampler rainSampler;
         private VaporAtmosphere atmosphere;
         private VaporWeatherWind.Roof weatherRoof;
         private int nextRoofSample;
@@ -416,9 +421,23 @@ public final class VaporClient {
             if (!refreshWeather && atmosphere == configured && Objects.equals(weather, local)) return;
 
             BlockPos.MutableBlockPos sample = new BlockPos.MutableBlockPos();
+            var manager = level.getBiomeManager();
+            if (local != null && local.rain() > 0 && sampledManager != manager) {
+                sampledManager = manager;
+                if (manager.getClass() == BiomeManager.class) {
+                    var access = (BiomeManagerAccess) manager;
+                    rainSampler = SurfaceBiomeSampler.forVapor(access.auram$biomeZoomSeed(), access.auram$noiseBiomeSource());
+                } else {
+                    rainSampler = null;
+                }
+            }
             erosion = VaporErosionSnapshot.capture(configured, local, origin, sections::containsKey,
                     (x, z) -> level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z),
-                    (x, y, z) -> level.getBiome(sample.set(x, y, z)).value().hasPrecipitation());
+                    (x, y, z) -> {
+                        sample.set(x, y, z);
+                        return (rainSampler == null ? level.getBiome(sample) : rainSampler.apply(sample))
+                                .value().hasPrecipitation();
+                    });
             atmosphere = configured;
             weather = local;
             refreshWeather = false;
