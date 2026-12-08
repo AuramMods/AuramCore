@@ -858,6 +858,7 @@
     "weather.IrisLocalWeatherUniformsMixin",
     "weather.IrisRainAudioMixin",
     "weather.AtmosphereChannelMixin",
+    "weather.PlanetBiomeSoundsMixin",
     "weather.AtumStormFogMixin",
     "apotheosis.BossSpawnBeamMixin",
     "fastanim.AllayEntityModelMixin",
