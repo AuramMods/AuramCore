@@ -108,12 +108,21 @@ public final class AtmosphereStream implements AudioStream {
     private int decode(ShortBuffer output, int channels) {
         decoded.clear().limit(output.remaining() / channels * inputChannels);
         int frames = stb_vorbis_get_samples_float_interleaved(decoder, inputChannels, decoded);
-        decoded.limit(frames * inputChannels);
+        // Use independent positions for decoded floats and the packed PCM destination.
+        int start = output.position();
+        int end = frames * inputChannels;
         if (channels == inputChannels) {
-            while (decoded.hasRemaining()) output.put(quantize(decoded.get()));
+            for (int i = 0; i < end; i++) {
+                output.put(start + i, quantize(decoded.get(i)));
+            }
         } else {
-            while (decoded.hasRemaining()) output.put(quantize((decoded.get() + decoded.get()) * 0.5f));
+            for (int i = 0; i < frames; i++) {
+                float left = decoded.get(2 * i);
+                float right = decoded.get(2 * i + 1);
+                output.put(start + i, quantize((left + right) * 0.5f));
+            }
         }
+        output.position(start + frames * channels);
         return frames;
     }
 
