@@ -2,6 +2,7 @@ package art.arcane.auram.vapor;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.field.ClientFieldSources.Key;
+import art.arcane.auram.field.FieldCoordinates;
 import art.arcane.auram.field.FieldNetwork;
 import art.arcane.auram.field.VoxelGrid;
 import net.minecraft.core.BlockPos;
@@ -9,6 +10,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
+import java.util.function.UnaryOperator;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -101,11 +104,27 @@ public final class VaporSources {
         if (sources.emitters.isEmpty() && sources.pulses.isEmpty() && sources.sent.isEmpty() && sources.modern.isEmpty()) LEVELS.remove(level);
     }
 
-    private static boolean withinRange(ServerPlayer player, BlockPos pos, int range) {
-        return Math.abs(pos.getX() + 0.5 - player.getX()) <= range
-                && Math.abs(pos.getY() + 0.5 - player.getEyeY()) <= range
-                && Math.abs(pos.getZ() + 0.5 - player.getZ()) <= range;
+    private record Observer(UnaryOperator<Vec3> frame, Vec3 eye, Vec3 feet) {
+        static Observer of(ServerLevel level, ServerPlayer player) {
+            var frame = FieldCoordinates.frame(level);
+            Vec3 eye = player.getEyePosition();
+            Vec3 feet = player.position();
+            return frame == null ? new Observer(null, eye, feet)
+                    : new Observer(frame, frame.apply(eye), frame.apply(feet));
+        }
+
+        Vec3 center(BlockPos pos) {
+            Vec3 center = Vec3.atCenterOf(pos);
+            return frame == null ? center : frame.apply(center);
+        }
+
+        boolean includes(Vec3 center, int range) {
+            return center != null && eye != null && Math.abs(center.x - eye.x) <= range
+                    && Math.abs(center.y - eye.y) <= range && Math.abs(center.z - eye.z) <= range;
+        }
     }
+
+    private record Candidate(Key key, VaporNetwork.Emitter emitter, double distance) {}
 
     private static final class LevelSources {
         private final Map<Key, ActiveEmitter> emitters = new HashMap<>();
@@ -128,25 +147,31 @@ public final class VaporSources {
 
         private void sendTo(ServerLevel level, ServerPlayer player) {
             boolean ownsVisuals = FieldNetwork.supportsLocalSources(player);
-            var selected = emitters.entrySet().stream()
-                    .filter(entry -> !ownsVisuals || !VaporDemonstrators.clientOwned(level, entry.getKey()))
-                    .filter(entry -> visible(level, player, entry.getValue().emitter.position()))
-                    .sorted(Comparator.<Map.Entry<Key, ActiveEmitter>>comparingDouble(entry ->
-                                    entry.getValue().emitter.position().distToCenterSqr(player.position()))
-                            .thenComparing(entry -> entry.getValue().emitter, EMITTER_ORDER)
-                            .thenComparing(entry -> entry.getKey().anchor()))
+            var observer = Observer.of(level, player);
+            var visible = new ArrayList<Candidate>();
+            emitters.forEach((key, active) -> {
+                if (ownsVisuals && VaporDemonstrators.clientOwned(level, key)) return;
+                var pos = active.emitter.position();
+                var center = observer.center(pos);
+                if (observer.includes(center, RANGE) && level.hasChunkAt(pos)) {
+                    visible.add(new Candidate(key, active.emitter, center.distanceToSqr(observer.feet)));
+                }
+            });
+            var selected = visible.stream().sorted(Comparator.comparingDouble(Candidate::distance)
+                            .thenComparing(Candidate::emitter, EMITTER_ORDER)
+                            .thenComparing(candidate -> candidate.key.anchor()))
                     .limit(VaporNetwork.MAX_EMITTERS_PER_CLIENT)
                     .toList();
             List<VaporNetwork.Pulse> nearbyPulses = pulses.stream()
-                    .filter(pulse -> withinRange(player, pulse.position(), RANGE + pulse.radius()))
+                    .filter(pulse -> observer.includes(observer.center(pulse.position()), RANGE + pulse.radius()))
                     .limit(VaporNetwork.MAX_PULSES_PER_TICK)
                     .toList();
             if (ownsVisuals) {
                 var current = new LinkedHashMap<Key, VaporNetwork.Emitter>();
-                for (var entry : selected) current.put(entry.getKey(), entry.getValue().emitter);
+                for (var entry : selected) current.put(entry.key, entry.emitter);
                 sendChanges(level, player, current, nearbyPulses);
             } else {
-                var nearby = selected.stream().map(entry -> entry.getValue().emitter).sorted(EMITTER_ORDER).toList();
+                var nearby = selected.stream().map(Candidate::emitter).sorted(EMITTER_ORDER).toList();
                 sendLegacy(level, player, nearby, nearbyPulses);
             }
         }
@@ -181,8 +206,5 @@ public final class VaporSources {
             }
         }
 
-        private static boolean visible(ServerLevel level, ServerPlayer observer, BlockPos pos) {
-            return withinRange(observer, pos, RANGE) && level.hasChunkAt(pos);
-        }
     }
 }
