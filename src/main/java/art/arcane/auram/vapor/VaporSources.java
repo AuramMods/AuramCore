@@ -10,8 +10,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.phys.Vec3;
-import java.util.function.UnaryOperator;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -104,26 +102,6 @@ public final class VaporSources {
         if (sources.emitters.isEmpty() && sources.pulses.isEmpty() && sources.sent.isEmpty() && sources.modern.isEmpty()) LEVELS.remove(level);
     }
 
-    private record Observer(UnaryOperator<Vec3> frame, Vec3 eye, Vec3 feet) {
-        static Observer of(ServerLevel level, ServerPlayer player) {
-            var frame = FieldCoordinates.frame(level);
-            Vec3 eye = player.getEyePosition();
-            Vec3 feet = player.position();
-            return frame == null ? new Observer(null, eye, feet)
-                    : new Observer(frame, frame.apply(eye), frame.apply(feet));
-        }
-
-        Vec3 center(BlockPos pos) {
-            Vec3 center = Vec3.atCenterOf(pos);
-            return frame == null ? center : frame.apply(center);
-        }
-
-        boolean includes(Vec3 center, int range) {
-            return center != null && eye != null && Math.abs(center.x - eye.x) <= range
-                    && Math.abs(center.y - eye.y) <= range && Math.abs(center.z - eye.z) <= range;
-        }
-    }
-
     private record Candidate(Key key, VaporNetwork.Emitter emitter, double distance) {}
 
     private static final class LevelSources {
@@ -147,14 +125,14 @@ public final class VaporSources {
 
         private void sendTo(ServerLevel level, ServerPlayer player) {
             boolean ownsVisuals = FieldNetwork.supportsLocalSources(player);
-            var observer = Observer.of(level, player);
+            var observer = FieldCoordinates.Observer.of(player, player.getEyePosition());
             var visible = new ArrayList<Candidate>();
             emitters.forEach((key, active) -> {
                 if (ownsVisuals && VaporDemonstrators.clientOwned(level, key)) return;
                 var pos = active.emitter.position();
                 var center = observer.center(pos);
                 if (observer.includes(center, RANGE) && level.hasChunkAt(pos)) {
-                    visible.add(new Candidate(key, active.emitter, center.distanceToSqr(observer.feet)));
+                    visible.add(new Candidate(key, active.emitter, center.distanceToSqr(observer.feet())));
                 }
             });
             var selected = visible.stream().sorted(Comparator.comparingDouble(Candidate::distance)
