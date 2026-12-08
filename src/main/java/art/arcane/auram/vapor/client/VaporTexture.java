@@ -1,5 +1,6 @@
 package art.arcane.auram.vapor.client;
 
+import art.arcane.auram.client.performance.FrameActivity;
 import art.arcane.auram.field.FieldFrames;
 import art.arcane.auram.field.FieldTicker;
 import art.arcane.auram.field.client.VoxelTextureUpload;
@@ -106,6 +107,15 @@ public final class VaporTexture {
     }
 
     public static void prepareFrame() {
+        long start = FrameActivity.start();
+        try {
+            prepareFrameMeasured();
+        } finally {
+            FrameActivity.finish(FrameActivity.Lane.VAPOR, start);
+        }
+    }
+
+    private static void prepareFrameMeasured() {
         pumpCompute();
         var worker = VaporClient.worker();
         if (worker != null && worker.usesCompute()) {

@@ -802,6 +802,14 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "performance.FrameStartMixin",
+    "performance.FrameKeyMixin",
+    "performance.ParticleTimeMixin",
+    "performance.FloodTimeMixin",
+    "performance.ProgramNameMixin",
+    "performance.ProgramCleanupMixin",
+    "performance.QuadTimeMixin",
+    "performance.ComputeTimeMixin",
     "controllable.ControllerMenuTabsMixin",
     "controllable.SdlControllerManagerMixin",
     "voxy.VoxyPackedRegionImporterMixin",

@@ -1,5 +1,6 @@
 package art.arcane.auram.weather.client;
 
+import art.arcane.auram.client.performance.FrameActivity;
 import art.arcane.auram.Auram;
 import art.arcane.auram.weather.StormFlash;
 import art.arcane.auram.weather.WeatherNetwork;
@@ -101,6 +102,15 @@ public final class AtmosphereAudio {
 
     @SubscribeEvent
     public static void clientTick(TickEvent.ClientTickEvent event) {
+        long start = FrameActivity.start();
+        try {
+            clientTickMeasured(event);
+        } finally {
+            FrameActivity.finish(FrameActivity.Lane.WEATHER, start);
+        }
+    }
+
+    private static void clientTickMeasured(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         var client = Minecraft.getInstance();
         var level = client.level;

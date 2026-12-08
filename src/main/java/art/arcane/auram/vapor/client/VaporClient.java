@@ -1,5 +1,6 @@
 package art.arcane.auram.vapor.client;
 
+import art.arcane.auram.client.performance.FrameActivity;
 import art.arcane.auram.Auram;
 import art.arcane.auram.field.ClientFieldSources;
 import art.arcane.auram.field.ClientFieldSources.Key;
@@ -190,6 +191,15 @@ public final class VaporClient {
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
+        long start = FrameActivity.start();
+        try {
+            tickMeasured(event);
+        } finally {
+            FrameActivity.finish(FrameActivity.Lane.VAPOR, start);
+        }
+    }
+
+    private static void tickMeasured(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft client = Minecraft.getInstance();
         ClientLevel level = client.level;

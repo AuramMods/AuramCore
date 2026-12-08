@@ -1,5 +1,6 @@
 package art.arcane.auram.weather.client;
 
+import art.arcane.auram.client.performance.FrameActivity;
 import com.mojang.blaze3d.platform.GlStateManager;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -96,6 +97,8 @@ public final class WeatherTexture {
         return fluxTexture;
     }
 
+    public static boolean isAuramBliss() { return auramBliss; }
+
     public static boolean marksVanillaRain() {
         return auramBliss && !RADIATION_TILES.isEmpty();
     }
@@ -105,6 +108,15 @@ public final class WeatherTexture {
     }
 
     public static void prepareFrame() {
+        long start = FrameActivity.start();
+        try {
+            prepareFrameMeasured();
+        } finally {
+            FrameActivity.finish(FrameActivity.Lane.WEATHER, start);
+        }
+    }
+
+    private static void prepareFrameMeasured() {
         String pack = Iris.getCurrentPackName();
         auramBliss = "AuramBliss".equalsIgnoreCase(pack) || "AuramBliss.zip".equalsIgnoreCase(pack);
         boolean hasDimensionField = WeatherClient.hasField();
