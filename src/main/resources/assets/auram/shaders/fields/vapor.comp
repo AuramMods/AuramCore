@@ -229,6 +229,10 @@ void apply(ivec3 pos, int index, int cell, bool open) {
 
 void main() {
     ivec3 pos = regionMin + ivec3(gl_GlobalInvocationID);
+    if (phase == 3) {
+        imageStore(volume, pos, vec4(0));
+        return;
+    }
     int index = workIndex(pos);
     int cell = indexOf(pos);
     bool open = openCell(cell);

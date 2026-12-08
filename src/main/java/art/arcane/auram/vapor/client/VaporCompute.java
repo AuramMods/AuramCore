@@ -153,6 +153,8 @@ final class VaporCompute implements AutoCloseable {
             if (hasWind && input.topology != null) {
                 advanceWind(input, changed, sx, sy, sz);
             }
+            // A recenter moves the solver buffers into new texture coordinates. Erase the previous display footprint.
+            if ((sx != 0 || sy != 0 || sz != 0) && !stored.empty()) clearDisplay(volumeTexture);
             origin = nextOrigin;
             topology = input.topology;
             occupancy = input.occupancy;
@@ -268,6 +270,16 @@ final class VaporCompute implements AutoCloseable {
         upload.flip();
         if (upload.hasRemaining()) upload(windInput, 0, upload);
         return merged.size();
+    }
+
+    private void clearDisplay(int volumeTexture) {
+        glUseProgram(vaporProgram.id);
+        glBindImageTexture(0, volumeTexture, 0, true, 0, GL_WRITE_ONLY, GL_RGBA8);
+        glUniform3i(vaporProgram.regionMin, stored.minX(), stored.minY(), stored.minZ());
+        glUniform1i(vaporProgram.phase, 3);
+        glDispatchCompute((stored.maxX() - stored.minX()) / 4, (stored.maxY() - stored.minY()) / 4,
+                (stored.maxZ() - stored.minZ()) / 4);
+        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
     }
 
     private void advanceVapor(Inputs input, int volumeTexture, int sx, int sy, int sz) {
