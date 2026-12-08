@@ -162,6 +162,10 @@ public final class VaporClient {
         return sessionFor(client).queueGust(windSource(gust));
     }
 
+    static VaporPlanet planet() {
+        return session != null && session.level == Minecraft.getInstance().level ? session.planet : null;
+    }
+
     static VaporWorker worker() {
         Session current = session;
         return current == null || current.level != Minecraft.getInstance().level ? null : current.worker;
@@ -209,15 +213,27 @@ public final class VaporClient {
 
         boolean paused = client.isPaused();
         BlockPos center = BlockPos.containing(camera.getEyePosition());
-        var origin = VoxelGrid.vaporOriginAround(center.getX(), center.getY(), center.getZ());
+        var planet = VaporPlanet.forLevel(level, session == null ? null : session.planet);
+        if (session != null && session.origin != null && session.planet != planet) reset();
+        var physical = planet == null ? position(center) : planet.cameraCell(camera.getEyePosition());
+        var origin = VoxelGrid.vaporOriginAround(physical.x(), physical.y(), physical.z());
+        var localOrigin = VoxelGrid.vaporOriginAround(center.getX(), center.getY(), center.getZ());
         VaporAmbient.Sources local = paused || VaporAtmosphere.current() == null
-                ? VaporAmbient.Sources.EMPTY : VaporAmbient.sample(level, camera.blockPosition(), origin);
-        Map<Key, VaporNetwork.Emitter> machines = paused || VaporAtmosphere.current() == null ? Map.of()
-                : LocalMachineVapor.collect(level, origin);
+                ? VaporAmbient.Sources.EMPTY : VaporAmbient.sample(level, camera.blockPosition(), localOrigin);
+        Map<Key, VaporNetwork.Emitter> machines = Map.of();
+        if (!paused && VaporAtmosphere.current() != null) {
+            if (planet == null) machines = LocalMachineVapor.collect(level, localOrigin);
+            else {
+                machines = new LinkedHashMap<>();
+                for (var storage : planet.storageOrigins(origin)) machines.putAll(LocalMachineVapor.collect(level, storage));
+            }
+        }
         Object lodWorld = paused ? null : VoxyVaporSections.world();
         if (session != null || !local.empty() || !machines.isEmpty() || lodWorld != null
                 || ClientFieldSources.VAPOR.has(level) || ClientFieldSources.WIND.has(level)) {
-            sessionFor(level).tick(origin, center, paused, local, machines, lodWorld);
+            var current = sessionFor(level);
+            current.planet = planet;
+            current.tick(origin, center, paused, local, machines, lodWorld);
             VaporTexture.pumpCompute();
         }
     }
@@ -295,6 +311,9 @@ public final class VaporClient {
         private List<WindField.Source> wind = List.of();
         private List<VaporVolume.Source> vapor = List.of();
         private boolean sourcesChanged;
+        private VaporPlanet planet;
+        private final Set<Position> storageWindow = new HashSet<>();
+        private List<Position> storageOrigins = List.of();
         private Position origin;
         private Position firstSection;
         private Position lastSection;
@@ -339,7 +358,7 @@ public final class VaporClient {
             if (hasSimulationWork() || !local.empty()) readSections();
             readLodSections(lodWorld);
             if (changed) {
-                input = new VoxelOccupancy(origin, sections);
+                input = new VoxelOccupancy(origin, planet == null ? sections : planet.assemble(sections), planet != null);
                 changed = false;
             }
             for (var pulse : local.puffs()) queuePulse(pulse);
@@ -350,14 +369,15 @@ public final class VaporClient {
                 if (ticks - pulse.expiresAt >= 0 || !inWindow(pulse.source.position().section())) {
                     pending.remove();
                 } else if (pulseReady(pulse.source)) {
-                    ready.add(pulse.source);
+                    ready.add(planet == null ? pulse.source : planet.project(pulse.source));
                     pending.remove();
                 }
             }
             List<VaporVolume.Source> continuous = vapor;
             if (!local.burning().isEmpty()) {
                 continuous = new ArrayList<>(continuous);
-                continuous.addAll(local.burning());
+                if (planet == null) continuous.addAll(local.burning());
+                else for (var source : local.burning()) continuous.add(planet.project(source));
             }
             boolean movingVapor = !continuous.isEmpty() || !ready.isEmpty()
                     || worker.frames().current() != null || VaporTexture.computeActive();
@@ -382,7 +402,7 @@ public final class VaporClient {
                     if (ticks - gust.expiresAt >= 0 || !inWindow(section)) {
                         iterator.remove();
                     } else if (sections.containsKey(section)) {
-                        readyGusts.add(gust.source);
+                        readyGusts.add(planet == null ? gust.source : planet.project(gust.source));
                         iterator.remove();
                     }
                 }
@@ -393,8 +413,10 @@ public final class VaporClient {
         private void mergeSources(Map<Key, VaporNetwork.Emitter> machines) {
             ownedVapor.clear();
             ownedWind.clear();
-            ClientFieldSources.VAPOR.collect(level, origin, ownedVapor);
-            ClientFieldSources.WIND.collect(level, origin, ownedWind);
+            for (var storage : storageOrigins) {
+                ClientFieldSources.VAPOR.collect(level, storage, ownedVapor);
+                ClientFieldSources.WIND.collect(level, storage, ownedWind);
+            }
             ownedVapor.addAll(machines.values());
             for (var entry : lodEmitters.values()) {
                 entry.forEach((key, source) -> {
@@ -412,12 +434,14 @@ public final class VaporClient {
                         if (!ClientFieldSources.VAPOR.contains(level, key) && !machines.containsKey(key)) vapor.add(vaporSource(source));
                     });
                 }
+                if (planet != null) vapor = vapor.stream().map(planet::project).toList();
                 previousVapor = List.copyOf(ownedVapor);
                 previousMachines = machines;
             }
             if (sourcesChanged || !previousWind.equals(ownedWind)) {
                 wind = ClientFieldSources.mergeLegacy(windEmitters, ownedWind,
                         source -> new Key(source.id(), source.flow().position()), source -> windSource(source.flow()));
+                if (planet != null) wind = wind.stream().map(planet::project).toList();
                 previousWind = List.copyOf(ownedWind);
             }
             sourcesChanged = false;
@@ -441,7 +465,7 @@ public final class VaporClient {
                     rainSampler = null;
                 }
             }
-            erosion = VaporErosionSnapshot.capture(configured, local, origin, sections::containsKey,
+            erosion = VaporErosionSnapshot.capture(configured, local, origin, planet, sections::containsKey,
                     (x, z) -> level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z),
                     (x, y, z) -> {
                         sample.set(x, y, z);
@@ -457,21 +481,36 @@ public final class VaporClient {
             origin = next;
             refreshWeather = true;
             changed = true;
+            var previousOrigins = storageOrigins;
+            storageOrigins = planet == null ? List.of(next) : planet.storageOrigins(next);
             var first = next.section();
             var last = VAPOR.lastSection(next);
-            if (first.equals(firstSection) && last.equals(lastSection)) return;
+            if (planet == null && first.equals(firstSection) && last.equals(lastSection)) return;
+            if (planet != null && sameSections(previousOrigins, storageOrigins)) return;
             firstSection = first;
             lastSection = last;
             window.clear();
-            for (int x = first.x(); x <= last.x(); x++) {
-                for (int y = first.y(); y <= last.y(); y++) {
-                    for (int z = first.z(); z <= last.z(); z++) {
-                        window.add(new Position(x, y, z));
+            storageWindow.clear();
+            var cubeCenter = planet == null ? position(camera).section() : planet.cell(position(camera)).section();
+            for (var storage : storageOrigins) {
+                var low = storage.section();
+                var high = VAPOR.lastSection(storage);
+                for (int x = low.x(); x <= high.x(); x++) {
+                    for (int y = low.y(); y <= high.y(); y++) {
+                        for (int z = low.z(); z <= high.z(); z++) {
+                            var pos = new Position(x, y, z);
+                            if (planet != null && (!planet.intersectsSurface(pos) || !storageWindow.add(pos))) continue;
+                            window.add(pos);
+                        }
                     }
                 }
             }
-            Position center = position(camera).section();
-            window.sort(Comparator.comparingInt(pos -> distance(pos, center)));
+            Map<Position, Integer> distances = new HashMap<>();
+            for (var pos : window) {
+                var physical = planet == null ? pos : planet.cell(new Position(pos.x()*16+8, pos.y()*16+8, pos.z()*16+8)).section();
+                distances.put(pos, distance(physical, cubeCenter));
+            }
+            window.sort(Comparator.comparingInt(distances::get));
             sections.keySet().removeIf(section -> !inWindow(section));
             knownChunks.keySet().removeIf(section -> !inWindow(section));
             lodEmitters.keySet().removeIf(section -> !inWindow(section));
@@ -489,6 +528,16 @@ public final class VaporClient {
             }
         }
 
+        private static boolean sameSections(List<Position> before, List<Position> after) {
+            if (before.isEmpty() || before.size() != after.size()) return false;
+            for (int i = 0; i < before.size(); i++) {
+                var a = before.get(i);
+                var b = after.get(i);
+                if (!a.section().equals(b.section()) || !VAPOR.lastSection(a).equals(VAPOR.lastSection(b))) return false;
+            }
+            return true;
+        }
+
         private boolean hasSimulationWork() {
             return !vapor.isEmpty() || !wind.isEmpty() || !pulses.isEmpty() || !gusts.isEmpty()
                     || worker.frames().current() != null || VaporTexture.computeActive();
@@ -497,7 +546,15 @@ public final class VaporClient {
         private void readSections() {
             int reads = 0;
             // A distant source should start as soon as its chunk arrives.
-            for (VaporVolume.Source source : vapor) {
+            if (planet != null) {
+                for (var pulse : pulses) {
+                    if (readVanillaSection(pulse.source.position().section()) && ++reads == SECTION_READS_PER_TICK) return;
+                }
+                for (var source : remoteVapor.values()) {
+                    if (readVanillaSection(position(source.position()).section()) && ++reads == SECTION_READS_PER_TICK) return;
+                }
+            }
+            if (planet == null) for (VaporVolume.Source source : vapor) {
                 if (readVanillaSection(source.position().section()) && ++reads == SECTION_READS_PER_TICK) return;
             }
             var pending = pendingVanilla.iterator();
@@ -674,6 +731,7 @@ public final class VaporClient {
         }
 
         private boolean inWindow(Position section) {
+            if (planet != null) return storageWindow.contains(section);
             // The sorted window contains every section in these inclusive bounds.
             return firstSection != null
                     && section.x() >= firstSection.x() && section.x() <= lastSection.x()

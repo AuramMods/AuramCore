@@ -266,12 +266,21 @@ final class VaporVolume {
     }
 
     private void offer(int from, int x, int y, int z, float amount, float east, float up, float south, FlowMeter meter) {
-        if (y + 1 < SIDE) transfer(from, from + SIDE, amount * UP + Math.max(0, up), meter);
-        if (y > 0) transfer(from, from - SIDE, amount * DOWN + Math.max(0, -up), meter);
-        if (x + 1 < SIDE) transfer(from, from + 1, amount * SIDEWAYS + Math.max(0, east), meter);
-        if (x > 0) transfer(from, from - 1, amount * SIDEWAYS + Math.max(0, -east), meter);
-        if (z + 1 < SIDE) transfer(from, from + PLANE, amount * SIDEWAYS + Math.max(0, south), meter);
-        if (z > 0) transfer(from, from - PLANE, amount * SIDEWAYS + Math.max(0, -south), meter);
+        int face = 0;
+        if (occupancy.planet()) {
+            var origin = occupancy.origin();
+            face = VaporPlanet.owner(origin.x() + x, origin.y() + y, origin.z() + z);
+        }
+        if (y + 1 < SIDE) transfer(from, from + SIDE, amount * buoyancy(face, 0, 2) + Math.max(0, up), meter);
+        if (y > 0) transfer(from, from - SIDE, amount * buoyancy(face, 2, 0) + Math.max(0, -up), meter);
+        if (x + 1 < SIDE) transfer(from, from + 1, amount * buoyancy(face, 1, 3) + Math.max(0, east), meter);
+        if (x > 0) transfer(from, from - 1, amount * buoyancy(face, 3, 1) + Math.max(0, -east), meter);
+        if (z + 1 < SIDE) transfer(from, from + PLANE, amount * buoyancy(face, 4, 5) + Math.max(0, south), meter);
+        if (z > 0) transfer(from, from - PLANE, amount * buoyancy(face, 5, 4) + Math.max(0, -south), meter);
+    }
+
+    private static float buoyancy(int face, int outward, int inward) {
+        return face == outward ? UP : face == inward ? DOWN : SIDEWAYS;
     }
 
     private void transfer(int from, int to, float offered, FlowMeter meter) {

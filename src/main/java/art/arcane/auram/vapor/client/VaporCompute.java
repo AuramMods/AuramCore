@@ -290,6 +290,7 @@ final class VaporCompute implements AutoCloseable {
         bind(6, vaporInput);
         bind(7, report.buffer);
         glUniform1i(vaporProgram.additionCount, additionCount);
+        glUniform4i(vaporProgram.planetGrid, origin.x(), origin.y(), origin.z(), input.occupancy.planet() ? 1 : 0);
         glUniform1i(vaporProgram.hasWind, windTail > 0 ? 1 : 0);
         boolean outdoors = input.weatherWind.active();
         glUniform1i(vaporProgram.hasWeatherWind, outdoors ? 1 : 0);
@@ -543,6 +544,7 @@ final class VaporCompute implements AutoCloseable {
         final int additionCount;
         final int hasWind;
         final int hasWeatherWind;
+        final int planetGrid;
         final int weatherOrigin;
         final int regionMin;
         final int regionMax;
@@ -559,6 +561,7 @@ final class VaporCompute implements AutoCloseable {
             additionCount = glGetUniformLocation(id, "additionCount");
             hasWind = glGetUniformLocation(id, "hasWind");
             hasWeatherWind = glGetUniformLocation(id, "hasWeatherWind");
+            planetGrid = glGetUniformLocation(id, "planetGrid");
             weatherOrigin = glGetUniformLocation(id, "weatherOrigin");
             regionMin = glGetUniformLocation(id, "regionMin");
             regionMax = glGetUniformLocation(id, "regionMax");
