@@ -113,9 +113,13 @@ public final class VaporPlanet {
 
     // The inverse image of a cubic field is an equal-sized axis-aligned window on each strip.
     List<Position> storageOrigins(Position origin) {
+        return storageOrigins(origin, false);
+    }
+
+    List<Position> storageOrigins(Position origin, boolean includeSpace) {
         var result = new ArrayList<Position>();
         int last = VAPOR.side() - 1;
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < (includeSpace ? frames.size() : 6); i++) {
             var matrix = inverse.get(i);
             var low = matrix.transformPosition(new Vector3d(origin.x(), origin.y(), origin.z()));
             var high = matrix.transformPosition(new Vector3d(origin.x() + last, origin.y() + last, origin.z() + last));

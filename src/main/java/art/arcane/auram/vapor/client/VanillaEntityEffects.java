@@ -43,10 +43,10 @@ public final class VanillaEntityEffects {
 
     private VanillaEntityEffects() {}
 
-    static void addVapor(ClientLevel level, AABB window, List<VaporVolume.Source> puffs,
+    static void addVapor(ClientLevel level, List<AABB> windows, List<VaporVolume.Source> puffs,
                          List<VaporVolume.Source> continuous) {
-        var entities = nearby(level, window, entity -> PASSIVE.containsKey(entity.getType())
-                || entity instanceof FireworkRocketEntity || activeDragonBreath(entity));
+        var entities = VaporAmbient.entities(level, ALL, windows, entity -> entity.isAlive() && (PASSIVE.containsKey(entity.getType())
+                || entity instanceof FireworkRocketEntity || activeDragonBreath(entity)), MAX_ENTITIES);
         for (Entity entity : entities) {
             if (entity instanceof FireworkRocketEntity rocket) {
                 addTrail(rocket, puffs, continuous);
