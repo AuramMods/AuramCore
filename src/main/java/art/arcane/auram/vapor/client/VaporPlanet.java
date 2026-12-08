@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -85,6 +86,21 @@ public final class VaporPlanet {
 
     Position storage(int x, int y, int z) {
         return floor(inverse.get(owner(x, y, z)).transformPosition(new Vector3d(x, y, z)));
+    }
+
+    BlockPos sampleBlock(BlockPos camera, BlockPos sample) {
+        int frame = face(camera.getX(), camera.getZ());
+        if (frame < 0) return sample;
+        var point = frames.get(frame).getSecond().transformPosition(
+                new Vector3d(sample.getX() + 0.5, sample.getY() + 0.5, sample.getZ() + 0.5));
+        int x = (int) Math.round(point.x), y = (int) Math.round(point.y), z = (int) Math.round(point.z);
+        // Keep orbit samples in space when their surface image lies above the face's build limit.
+        int owner = owner(x, y, z);
+        if (owner == frame) return sample;
+        var source = storage(x, y, z);
+        var bounds = frames.get(owner).getFirst();
+        return bounds.contains(source.x() + 0.5, source.y() + 0.5, source.z() + 0.5)
+                ? new BlockPos(source.x(), source.y(), source.z()) : sample;
     }
 
     Position cameraCell(net.minecraft.world.phys.Vec3 eye) {

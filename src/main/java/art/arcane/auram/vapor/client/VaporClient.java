@@ -219,7 +219,7 @@ public final class VaporClient {
         var origin = VoxelGrid.vaporOriginAround(physical.x(), physical.y(), physical.z());
         var localOrigin = VoxelGrid.vaporOriginAround(center.getX(), center.getY(), center.getZ());
         VaporAmbient.Sources local = paused || VaporAtmosphere.current() == null
-                ? VaporAmbient.Sources.EMPTY : VaporAmbient.sample(level, camera.blockPosition(), localOrigin);
+                ? VaporAmbient.Sources.EMPTY : VaporAmbient.sample(level, camera.blockPosition(), localOrigin, planet);
         Map<Key, VaporNetwork.Emitter> machines = Map.of();
         if (!paused && VaporAtmosphere.current() != null) {
             if (planet == null) machines = LocalMachineVapor.collect(level, localOrigin);

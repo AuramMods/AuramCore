@@ -44,19 +44,19 @@ final class VaporAmbient {
     private VaporAmbient() {
     }
 
-    static Sources sample(ClientLevel level, BlockPos camera, VoxelGrid.Position origin) {
+    static Sources sample(ClientLevel level, BlockPos camera, VoxelGrid.Position origin, VaporPlanet planet) {
         List<VaporVolume.Source> puffs = new ArrayList<>();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 0; i < NEAR_SAMPLES_PER_TICK; i++) {
             sampleBlock(level, pos.setWithOffset(camera, offset(HORIZONTAL_RANGE), offset(VERTICAL_RANGE),
-                    offset(HORIZONTAL_RANGE)), puffs, true);
+                    offset(HORIZONTAL_RANGE)), puffs, true, planet, camera);
         }
         // Preserve the density of nearby puffs while extending the sample area.
         for (int i = 0; i < FAR_SAMPLES_PER_TICK; i++) {
             int x = offset(BLOCK_RADIUS), y = offset(BLOCK_RADIUS), z = offset(BLOCK_RADIUS);
             if (x * x + y * y + z * z > BLOCK_RADIUS * BLOCK_RADIUS || (Math.abs(y) <= VERTICAL_RANGE
                     && Math.abs(x) <= HORIZONTAL_RANGE && Math.abs(z) <= HORIZONTAL_RANGE)) continue;
-            sampleBlock(level, pos.setWithOffset(camera, x, y, z), puffs, false);
+            sampleBlock(level, pos.setWithOffset(camera, x, y, z), puffs, false, planet, camera);
         }
 
         int side = VaporVolume.SIDE;
@@ -75,7 +75,8 @@ final class VaporAmbient {
         return puffs.isEmpty() && burning.isEmpty() ? Sources.EMPTY : new Sources(puffs, burning);
     }
 
-    private static void sampleBlock(ClientLevel level, BlockPos pos, List<VaporVolume.Source> puffs, boolean sampleMagma) {
+    private static void sampleBlock(ClientLevel level, BlockPos pos, List<VaporVolume.Source> puffs, boolean sampleMagma, VaporPlanet planet, BlockPos camera) {
+        if (planet != null) pos = planet.sampleBlock(camera, pos);
         if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos)) return;
         var state = level.getBlockState(pos);
         boolean lava = state.getFluidState().is(FluidTags.LAVA);
