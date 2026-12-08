@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = {"net.irisshaders.iris.gl.program.Program", "net.irisshaders.iris.gl.program.ComputeProgram"}, remap = false)
 abstract class ProgramCleanupMixin {
-    @Shadow public abstract int getProgramId();
+    @Shadow(remap = false) public abstract int getProgramId();
 
     @Inject(method = "destroyInternal", at = @At("HEAD"))
     private void auram$forget(CallbackInfo ci) {
