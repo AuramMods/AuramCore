@@ -584,6 +584,8 @@
     "minecraft.ReadTimeoutTraceMixin",
     "minecraft.ServerKeepAliveMixin",
     "minecraft.ChunkWaitTraceMixin",
+    "minecraft.BlockEntityWorldgenMixin",
+    "minecraft.StructureBlockEntityMixin",
     "customnetherportals.EntityPortalSearchMixin",
     "customnetherportals.PortalCandidateMixin",
     "customnetherportals.PortalChunkReadMixin",
