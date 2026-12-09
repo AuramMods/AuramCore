@@ -5,15 +5,21 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
+import net.irisshaders.iris.pipeline.WorldRenderingPhase;
+import net.irisshaders.iris.pipeline.programs.ShaderKey;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.gl.uniform.UniformHolder;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.system.MemoryUtil;
 
+import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.util.Arrays;
@@ -30,6 +36,7 @@ import static org.lwjgl.opengl.GL15C.glBindBuffer;
 import static org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER;
 import static org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER_BINDING;
 import static org.lwjgl.opengl.GL30C.GL_RGBA32F;
+import static org.lwjgl.opengl.GL20C.glGetUniformLocation;
 
 public final class WeatherTexture {
     public static final String SAMPLER = "auramWeather";
@@ -66,6 +73,9 @@ public final class WeatherTexture {
     private static float time;
     private static float fluxTime;
     private static boolean auramBliss;
+    private static final String DISCARD_VANILLA_WEATHER = "auramDiscardVanillaWeather";
+    private static WeakReference<ShaderInstance> checkedWeatherShader = new WeakReference<>(null);
+    private static boolean discardsVanillaWeather;
 
     private WeatherTexture() {}
 
@@ -81,6 +91,7 @@ public final class WeatherTexture {
         uniforms.uniform1b(PER_FRAME, "auramFluxOverworld", WeatherClient::hasOverworldWeather);
         uniforms.uniform1f(PER_FRAME, "auramFluxTime", () -> fluxTime);
         uniforms.uniform1b(PER_FRAME, "auramWeatherHasField", () -> hasField);
+        uniforms.uniform1b(PER_FRAME, DISCARD_VANILLA_WEATHER, () -> hasField);
         uniforms.uniform1b(PER_FRAME, "auramWeatherDry", PRECIPITATING_TILES::isEmpty);
         uniforms.uniform3f(PER_FRAME, "auramWeatherGrid", () -> GRID);
         uniforms.uniform4f(PER_FRAME, "auramWeatherBounds", () -> BOUNDS);
@@ -98,6 +109,22 @@ public final class WeatherTexture {
     }
 
     public static boolean isAuramBliss() { return auramBliss; }
+
+    public static boolean discardsVanillaWeather() {
+        if (!hasField || !auramBliss || !WeatherClient.hasOverworldWeather()) return false;
+        var pipeline = Iris.getPipelineManager().getPipelineNullable();
+        if (!(pipeline instanceof IrisRenderingPipeline iris) || iris.getPhase() != WorldRenderingPhase.RAIN_SNOW) {
+            return false;
+        }
+        var shader = iris.getShaderMap().getShader(ShaderKey.WEATHER);
+        if (shader == null || GameRenderer.getParticleShader() != shader) return false;
+        if (shader != checkedWeatherShader.get()) {
+            // Only a linked weather program which explicitly discards this draw can opt in.
+            discardsVanillaWeather = glGetUniformLocation(shader.getId(), DISCARD_VANILLA_WEATHER) >= 0;
+            checkedWeatherShader = new WeakReference<>(shader);
+        }
+        return discardsVanillaWeather;
+    }
 
     public static boolean marksVanillaRain() {
         return auramBliss && !RADIATION_TILES.isEmpty();

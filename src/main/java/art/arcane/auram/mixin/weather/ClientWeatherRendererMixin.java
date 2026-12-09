@@ -30,6 +30,7 @@ abstract class ClientWeatherRendererMixin {
             target = "Lnet/minecraft/client/multiplayer/ClientLevel;getRainLevel(F)F"))
     private float auram$localPrecipitationVisual(ClientLevel level, float partialTick, Operation<Float> vanilla,
                                                 LightTexture light, float tickFraction, double x, double y, double z) {
+        if (WeatherTexture.discardsVanillaWeather()) return 0.0f;
         return auram$samplePrecipitation(level, partialTick, vanilla, x, z);
     }
 

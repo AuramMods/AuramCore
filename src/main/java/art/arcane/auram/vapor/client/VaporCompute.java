@@ -63,6 +63,8 @@ final class VaporCompute implements AutoCloseable {
     private int workingCapacity;
     private int inputCapacity;
     private int additionCount;
+    private int[] uploadedAdditions = new int[0];
+    private int validAdditionWords;
 
     private IntBuffer upload = MemoryUtil.memAllocInt(OPEN_WORDS + WIND_WORDS);
     private Program windProgram;
@@ -355,7 +357,21 @@ final class VaporCompute implements AutoCloseable {
         additions.clear();
         fluxAdditions.clear();
         upload.flip();
+        int words = upload.remaining();
+        // The shader only searches the current count. Extra records after a matching prefix are invisible.
+        if (matchesUploadedAdditions(words)) return;
         upload(vaporInput, ADDITIONS_OFFSET * Integer.BYTES, upload);
+        if (uploadedAdditions.length < words) uploadedAdditions = new int[words];
+        upload.get(0, uploadedAdditions, 0, words);
+        validAdditionWords = words;
+    }
+
+    private boolean matchesUploadedAdditions(int words) {
+        if (words > validAdditionWords) return false;
+        for (int i = 0; i < words; i++) {
+            if (upload.get(i) != uploadedAdditions[i]) return false;
+        }
+        return true;
     }
 
     private void ensureInputCapacity() {
@@ -364,6 +380,7 @@ final class VaporCompute implements AutoCloseable {
         inputCapacity = grownCapacity(words);
         allocate(vaporInput, inputCapacity * Integer.BYTES, GL_DYNAMIC_DRAW);
         if (upload.capacity() < inputCapacity) upload = MemoryUtil.memRealloc(upload, inputCapacity);
+        validAdditionWords = 0;
         weather = null;
         weatherRoof = null;
         weatherVectors = null;
@@ -410,17 +427,24 @@ final class VaporCompute implements AutoCloseable {
     private void updateWeatherWind(VaporWeatherWind updated) {
         if (!updated.active()) return;
         if (updated.roof() != weatherRoof) {
-            upload.clear();
-            upload.put(updated.roof().firstExposedY()).flip();
-            upload(vaporInput, ROOF_OFFSET * Integer.BYTES, upload);
+            var heights = updated.roof().firstExposedY();
+            // The origin is a separate uniform. Only the column heights live in this buffer.
+            if (weatherRoof == null || !Arrays.equals(weatherRoof.firstExposedY(), heights)) {
+                upload.clear();
+                upload.put(heights).flip();
+                upload(vaporInput, ROOF_OFFSET * Integer.BYTES, upload);
+            }
             weatherRoof = updated.roof();
         }
         if (updated.vectors() != weatherVectors) {
-            upload.clear();
-            for (float component : updated.vectors()) upload.put(Float.floatToRawIntBits(component));
-            upload.flip();
-            upload(vaporInput, WIND_OFFSET * Integer.BYTES, upload);
-            weatherVectors = updated.vectors();
+            var vectors = updated.vectors();
+            if (!Arrays.equals(weatherVectors, vectors)) {
+                upload.clear();
+                for (float component : vectors) upload.put(Float.floatToRawIntBits(component));
+                upload.flip();
+                upload(vaporInput, WIND_OFFSET * Integer.BYTES, upload);
+            }
+            weatherVectors = vectors;
         }
     }
 
