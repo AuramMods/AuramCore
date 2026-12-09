@@ -807,6 +807,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "terramity.ChthonianVoidRendererMixin",
     "performance.FrameStartMixin",
     "performance.WorldTimeMixin",
     "performance.ClientTickTimeMixin",
