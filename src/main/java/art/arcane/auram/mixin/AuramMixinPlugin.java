@@ -81,9 +81,11 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                 : optionalTarget(mixinClassName);
         if (mixinClassName.startsWith("art.arcane.auram.mixin.imperium.")
                 || mixinClassName.startsWith("art.arcane.auram.mixin.controllable.")) optionalTarget = targetClassName;
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.reactors.")) optionalTarget = targetClassName;
         if (optionalTarget == null) return true;
         try {
             var provider = MixinService.getService().getBytecodeProvider();
+            if (mixinClassName.endsWith(".FuelRodRadiationMixin")) provider.getClassNode("nc.radiation.ChunkRadiationSource");
             if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")
                     || mixinClassName.startsWith("art.arcane.auram.mixin.astral.")
                     || mixinClassName.equals("art.arcane.auram.mixin.insight.JadeEntityTooltipMixin")

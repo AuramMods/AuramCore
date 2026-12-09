@@ -27,6 +27,8 @@ and transfer rates as air.
 | Furnace, blast furnace, or smoker while cooking | 0.14 per tick |
 | Modded furnace blocks using the vanilla burn ticker, Ender IO Stirling generator and primitive alloy smelter, Thermal Stirling dynamo, Extra Utilities furnace-fuel generators, and Titanium generators actively burning Forge furnace fuel | 0.12 per burning tick |
 | Machine accepting energy through an observed RF route or shared Ender IO, Thermal, or Titanium energy storage | 0.05 per tick at half the logarithmic scale (about 10,000 RF/t), rising to 0.15 at 100,000,000 RF/t |
+| Extreme Reactors fuel-rod block in a fueled, active column with less than 100% insertion | 1.0 per tick through its control rod’s outer face |
+| NuclearCraft burning solid or pebble fuel cell or molten-salt vessel | 1.0 per tick through the nearest open output vent, falling back to the controller’s outer face |
 | Fire | 0.32 per tick |
 | Lit campfire or soul campfire | 0.65 per tick |
 | Lava cauldron | 0.07 per tick above the cauldron |
