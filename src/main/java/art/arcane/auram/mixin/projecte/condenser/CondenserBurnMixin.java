@@ -1,6 +1,5 @@
 package art.arcane.auram.mixin.projecte.condenser;
 
-import art.arcane.auram.AuramConfig;
 import art.arcane.auram.compat.projecte.ThermalCondenser;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -17,7 +16,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
 
-import java.math.BigDecimal;
 import java.math.BigInteger;
 
 @Mixin(value = {CondenserBlockEntity.class, CondenserMK2BlockEntity.class}, remap = false)
@@ -29,7 +27,7 @@ abstract class CondenserBurnMixin {
                                     @Share("grossBurn") LocalRef<BigInteger> grossBurn) {
         var machine = (CondenserBlockEntity) (Object) this;
         var thermal = (ThermalCondenser) machine;
-        if (considered.get() || thermal.auram$condenserThermals().overheated()) return ItemStack.EMPTY;
+        if (considered.get() || thermal.auram$machineHeat().thermals().overheated()) return ItemStack.EMPTY;
         ItemStack stack = original.call(handler, slot);
         boolean batch = machine instanceof CondenserMK2BlockEntity;
         if (stack.isEmpty() || (!batch && machine.isStackEqualToLock(stack))) return ItemStack.EMPTY;
@@ -39,10 +37,10 @@ abstract class CondenserBurnMixin {
         if (sell <= 0) return ItemStack.EMPTY;
         BigInteger gross = BigInteger.valueOf(sell).multiply(BigInteger.valueOf(batch ? stack.getCount() : 1));
         long room = machine.getNeededEmc();
-        BigDecimal yield = BigDecimal.valueOf(AuramConfig.SERVER.condenserYield.get());
+        var yield = thermal.auram$condenserYield();
         if (thermal.auram$condenserIntake().quote(gross, room, yield) == null) return ItemStack.EMPTY;
         considered.set(true);
-        if (!thermal.auram$condenserThermals().tryBurn()) return ItemStack.EMPTY;
+        if (!thermal.auram$machineHeat().thermals().tryBurn()) return ItemStack.EMPTY;
         grossBurn.set(gross);
         return stack;
     }
@@ -57,11 +55,11 @@ abstract class CondenserBurnMixin {
         var thermal = (ThermalCondenser) machine;
         var intake = thermal.auram$condenserIntake();
         var gross = grossBurn.get();
-        var yield = BigDecimal.valueOf(AuramConfig.SERVER.condenserYield.get());
+        var yield = thermal.auram$condenserYield();
         var credit = intake.quote(gross, machine.getNeededEmc(), yield);
         long received = original.call(machine, credit.net(), action);
         intake.commit(credit);
-        thermal.auram$condenserThermals().burned(gross);
+        thermal.auram$heatFromIntake(gross);
         return received;
     }
 }

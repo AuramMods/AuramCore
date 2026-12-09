@@ -321,6 +321,8 @@
     "projecte.condenser.CondenserHeatMixin",
     "projecte.condenser.CondenserBurnMixin",
     "projecte.condenser.CondenserTransferMixin",
+    "projecte.heat.CollectorHeatMixin",
+    "projecte.heat.EmcHeatRadiationMixin",
     "extremism.ChargingPortMixin",
     "extremism.CondensateMixin",
     "extremism.EnergizerOperationMixin",

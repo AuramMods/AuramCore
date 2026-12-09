@@ -1,6 +1,8 @@
 package art.arcane.auram.compat.projecte;
 
+import moze_intel.projecte.gameObjs.block_entities.CollectorMK1BlockEntity;
 import moze_intel.projecte.gameObjs.block_entities.CondenserBlockEntity;
+import moze_intel.projecte.gameObjs.blocks.Collector;
 import moze_intel.projecte.gameObjs.blocks.Condenser;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -20,7 +22,7 @@ import snownee.jade.api.ui.BoxStyle;
 import java.math.BigInteger;
 
 @WailaPlugin
-public final class CondenserJadePlugin implements IWailaPlugin {
+public final class EmcHeatJadePlugin implements IWailaPlugin {
     @Override
     public void register(IWailaCommonRegistration registration) {
         if (ModList.get().isLoaded("projecte")) registerServer(registration);
@@ -28,6 +30,7 @@ public final class CondenserJadePlugin implements IWailaPlugin {
 
     private static void registerServer(IWailaCommonRegistration registration) {
         registration.registerBlockDataProvider(HeatProvider.INSTANCE, CondenserBlockEntity.class);
+        registration.registerBlockDataProvider(HeatProvider.INSTANCE, CollectorMK1BlockEntity.class);
     }
 
     @Override
@@ -37,6 +40,7 @@ public final class CondenserJadePlugin implements IWailaPlugin {
 
     private static void registerTooltip(IWailaClientRegistration registration) {
         registration.registerBlockComponent(HeatProvider.INSTANCE, Condenser.class);
+        registration.registerBlockComponent(HeatProvider.INSTANCE, Collector.class);
     }
 
     private enum HeatProvider implements IServerDataProvider<BlockAccessor>, IBlockComponentProvider {
@@ -53,9 +57,9 @@ public final class CondenserJadePlugin implements IWailaPlugin {
 
         @Override
         public void appendServerData(CompoundTag data, BlockAccessor accessor) {
-            if (accessor.getBlockEntity() instanceof ThermalCondenser condenser) {
-                var thermals = condenser.auram$condenserThermals();
-                data.putString(LABEL, thermals.heat().divide(BigInteger.valueOf(1_000)).toString());
+            if (accessor.getBlockEntity() instanceof ThermalEmcMachine machine) {
+                var thermals = machine.auram$machineHeat().thermals();
+                data.putString(LABEL, thermals.wholeHeat().divide(BigInteger.valueOf(10_000)).toString());
                 data.putFloat(FILL, thermals.warmth());
             }
         }

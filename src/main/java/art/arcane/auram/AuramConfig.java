@@ -36,7 +36,8 @@ public class AuramConfig {
 
     public static final class Server {
         public final ForgeConfigSpec.ConfigValue<List<? extends String>> blockedMapDimensions;
-        public final ForgeConfigSpec.DoubleValue condenserYield;
+        public final ForgeConfigSpec.DoubleValue condenserMk1Yield;
+        public final ForgeConfigSpec.DoubleValue condenserMk2Yield;
         public final ForgeConfigSpec.BooleanValue surfaceMapEnabled;
         public final ForgeConfigSpec.IntValue nearbyTilesPerSecond;
         public final ForgeConfigSpec.DoubleValue backgroundTilesPerSecond;
@@ -46,8 +47,10 @@ public class AuramConfig {
         public final ForgeConfigSpec.IntValue weatherChasePercent;
 
         private Server(ForgeConfigSpec.Builder builder) {
-            condenserYield = builder.comment("Fraction of incoming EMC retained by Energy Condensers.")
-                    .defineInRange("projecte.condenserYield", 0.75, 0.05, 1.0);
+            condenserMk1Yield = builder.comment("Fraction of incoming EMC retained by Energy Condensers MK1.")
+                    .defineInRange("projecte.condenserMk1Yield", 0.60, 0.05, 1.0);
+            condenserMk2Yield = builder.comment("Fraction of incoming EMC retained by Energy Condensers MK2.")
+                    .defineInRange("projecte.condenserMk2Yield", 0.85, 0.05, 1.0);
             builder.push("dimensionMaps");
             blockedMapDimensions = builder
                     .comment("Dimensions where maps, new FTB Chunks claims and distant terrain generation are disabled.",
