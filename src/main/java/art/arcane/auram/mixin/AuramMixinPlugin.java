@@ -70,7 +70,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         boolean naturist = mixinClassName.startsWith("art.arcane.auram.mixin.naturist.");
         boolean fishing = mixinClassName.startsWith("art.arcane.auram.mixin.fishing.");
         boolean optimization = mixinClassName.startsWith("art.arcane.auram.mixin.optimization.");
-        boolean equivalence = mixinClassName.startsWith("art.arcane.auram.mixin.projecte.progression.");
+        boolean equivalence = mixinClassName.startsWith("art.arcane.auram.mixin.projecte.");
         boolean occult = mixinClassName.startsWith("art.arcane.auram.mixin.occult.");
         boolean nomadic = mixinClassName.startsWith("art.arcane.auram.mixin.nomadic.");
         boolean drugs = mixinClassName.startsWith("art.arcane.auram.mixin.drugs.");
