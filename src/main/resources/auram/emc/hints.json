@@ -39,6 +39,8 @@
   "renewableBlockTags": ["minecraft:crops", "minecraft:saplings", "minecraft:flowers", "minecraft:leaves", "minecraft:logs",
     "minecraft:small_flowers", "minecraft:tall_flowers", "minecraft:replaceable_by_trees", "forge:mushrooms", "minecraft:cave_vines"],
   "renewableFactor": 0.5,
+  "surfaceScan": 0.0625,
+  "surfaceShare": 0.15,
   "pins": {
     "f:minecraft:water": 0,
     "f:minecraft:flowing_water": 0
@@ -51,6 +53,7 @@
     "minecraft:written_book", "minecraft:filled_map", "minecraft:enchanted_book", "minecraft:potion", "minecraft:splash_potion",
     "minecraft:lingering_potion", "minecraft:tipped_arrow", "minecraft:suspicious_stew", "minecraft:firework_rocket", "minecraft:firework_star"
   ],
+  "generatorTypes": ["^createoreexcavation:(drilling|extracting)$", "^industrialforegoing:laser_drill_(ore|fluid)$", "^occultism:miner$", "^embers:excavation$", "^immersiveengineering:mineral_mix$", "^create_mechanical_spawner:spawner$", "^mysticalagriculture:soulium_spawner$", "^naturesaura:animal_spawner$", "^thermal:tree_extractor$"],
   "exchangeRecipes": ["^projecte:conversions/", "^type:pneumaticcraft:amadron$"],
   "unpublishedPatterns": ["_spawn_egg$", "^[a-z_]+:creative_", "^projecte:.*klein_star", "^.*:debug_"],
   "energy": {

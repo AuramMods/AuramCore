@@ -21,7 +21,14 @@ import java.util.TreeMap;
  * only removes the hints it would have produced, and the report says so.
  */
 public final class CensusData {
-    public record Dimension(int chunks, Map<String, Long> counts) {
+    /**
+     * @param surface per block, how many lie on the open surface (the first solid block under open air in each
+     *                column and the same block beneath it, a few deep); empty in a census taken before it was recorded
+     */
+    public record Dimension(int chunks, Map<String, Long> counts, Map<String, Long> surface) {
+        public Dimension(int chunks, Map<String, Long> counts) {
+            this(chunks, counts, Map.of());
+        }
     }
 
     public record Variant(String tool, Map<String, Double> drops) {
@@ -62,7 +69,9 @@ public final class CensusData {
                 JsonObject d = e.getValue().getAsJsonObject();
                 Map<String, Long> counts = new LinkedHashMap<>();
                 for (var c : d.getAsJsonObject("counts").entrySet()) counts.put(c.getKey(), c.getValue().getAsLong());
-                data.worldgen.put(e.getKey(), new Dimension(d.get("chunks").getAsInt(), counts));
+                Map<String, Long> surface = new LinkedHashMap<>();
+                if (d.has("surface")) for (var c : d.getAsJsonObject("surface").entrySet()) surface.put(c.getKey(), c.getValue().getAsLong());
+                data.worldgen.put(e.getKey(), new Dimension(d.get("chunks").getAsInt(), counts, surface));
             }
         } else data.missing.add("worldgen.json");
         lines(dir.resolve("block-drops.jsonl"), data, o -> {

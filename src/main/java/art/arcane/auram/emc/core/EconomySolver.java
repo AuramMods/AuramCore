@@ -75,6 +75,20 @@ public final class EconomySolver {
     /** Skip loot conversions entirely (the integer pass takes loot-priced values as given). */
     public boolean noLoot;
     /**
+     * With {@link #lootBlocked}: a conversion with any input outside phase 1 may not lower a phase-1 node. The model's
+     * phase 2 freezes phase-1 values; the publisher's integer pass re-derives everything and needs the same rule.
+     */
+    public boolean guardPhase;
+    /** Diagnostics: -Dauram.emc.watchLower=node,node logs the conversion that first takes each node 10% under its start. */
+    private static final Set<String> WATCH_LOWER = new HashSet<>(Arrays.asList(System.getProperty("auram.emc.watchLower", "").split(",")).stream().filter(x -> !x.isBlank()).toList());
+    /** Conversions deferred to phase 2 (generators, guessed kills, chests): late however phase-1 their inputs are. */
+    public boolean[] deferred;
+    /**
+     * Nodes the fixpoint may not price: the model withdrew them as contradicted guesses. The integer pass re-derives
+     * every unbounded node, and would otherwise price them again from their cheap sources and carry the guess on.
+     */
+    public boolean[] unpriceable;
+    /**
      * Publishing solves (integer pass, shadow prices) run on the exclusions the pricing solve settled: a node that
      * keeps falling is left where it is instead of cutting a recipe, and the publisher's own repair judges it.
      */
@@ -211,6 +225,8 @@ public final class EconomySolver {
         });
         int total = conversions.size();
         refreshActive();
+        double[] start = WATCH_LOWER.isEmpty() ? null : v.clone();
+        boolean[] reported = start == null ? null : new boolean[nodes];
         stuck = new boolean[nodes];
         CostQueue queue = new CostQueue(total);
         int cuts = 0;
@@ -224,9 +240,11 @@ public final class EconomySolver {
             double[] a = outAmt[c];
             boolean loot = kinds[c] == Conversion.Kind.LOOT;
             if (loot && noLoot) continue;
+            boolean late = guardPhase && deferred != null && deferred[c];
+            if (guardPhase && lootBlocked != null) for (int i : in[c]) late |= !lootBlocked[i];
             for (int k = 0; k < o.length; k++) {
                 int node = o[k];
-                if (pinned[node] || stuck[node] || loot && lootBlocked != null && lootBlocked[node]) continue;
+                if (pinned[node] || stuck[node] || unpriceable != null && unpriceable[node] || (loot || late) && lootBlocked != null && lootBlocked[node]) continue;
                 if (leftoverVia != null && o.length > 1 && !loot && leftoverVia[node] != c) continue;
                 // Credit byproducts priced by another route; never ones this conversion priced itself, or the
                 // leftover for a late output can shrink to nothing. Loot outputs are bounded independently.
@@ -242,6 +260,12 @@ public final class EconomySolver {
                 if (remaining <= 0 || remaining < cost * MIN_SHARE) continue;
                 double candidate = quantize(node, remaining / a[k]);
                 if (candidate < v[node] * (1 - SETTLE) || Double.isInfinite(v[node])) {
+                    if (start != null && !reported[node] && !Double.isInfinite(start[node]) && candidate < 0.9 * start[node] && WATCH_LOWER.contains(graph.name(node))) {
+                        reported[node] = true;
+                        StringBuilder sb = new StringBuilder(String.format("lowered %s %.6g -> %.6g by %s:", graph.name(node), start[node], candidate, conversions.get(c).id()));
+                        for (int i = 0; i < in[c].length; i++) sb.append(String.format(" %s x%.4g = %.6g (start %.6g)", graph.name(in[c][i]), inAmt[c][i], v[in[c][i]], start[in[c][i]]));
+                        System.err.println(sb);
+                    }
                     v[node] = candidate;
                     via[node] = c;
                     if (++updates[node] > limit() && frozen) stuck[node] = true;
@@ -289,6 +313,8 @@ public final class EconomySolver {
     public void settle(double[] v, int[] via, boolean[] fixed, boolean[] energy) {
         int total = conversions.size();
         refreshActive();
+        double[] start = WATCH_LOWER.isEmpty() ? null : v.clone();
+        boolean[] reported = start == null ? null : new boolean[nodes];
         boolean[] queued = new boolean[total];
         int[] lowered = new int[nodes];
         ArrayDeque<Integer> queue = new ArrayDeque<>();
@@ -400,6 +426,11 @@ public final class EconomySolver {
                 int node = out[c][k];
                 if (pinned[node] || stuck[node] || Double.isInfinite(v[node]) || v[node] == 0) continue;
                 if (ownOnly && via[node] != c || smoothOnly && itemNode[node]) continue;
+                if (!WATCH_LOWER.isEmpty() && WATCH_LOWER.contains(graph.name(node))) {
+                    StringBuilder sb = new StringBuilder(String.format("repair%s lowered %s %.6g -> %.6g by %s (gain %.4g):", guardPhase ? "[pass]" : "", graph.name(node), v[node], v[node] * factor, conversions.get(c).id(), made / cost));
+                    for (int i = 0; i < in[c].length; i++) sb.append(String.format(" %s x%.4g = %.6g", graph.name(in[c][i]), inAmt[c][i], v[in[c][i]]));
+                    System.err.println(sb);
+                }
                 v[node] = quantize(node, v[node] * factor);
                 via[node] = c;
                 if (++repairOps > 50L * nodes) {

@@ -28,6 +28,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.loot.LootDataType;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -67,6 +68,10 @@ public final class EmcCensus {
     private final ArrayDeque<ChunkTask> chunks = new ArrayDeque<>();
     private final Map<ResourceKey<?>, Map<String, Long>> counts = new HashMap<>();
     private final Map<ResourceKey<?>, Integer> sampled = new HashMap<>();
+    /** Blocks a player reaches from the open surface without searching underground, per dimension. */
+    private final Map<ResourceKey<?>, Map<String, Long>> surface = new HashMap<>();
+    /** How deep a surface deposit is counted: what you dig from the top before you are mining, not gathering. */
+    static final int SURFACE_DEPTH = 8;
     private final long started = System.currentTimeMillis();
     private ResourceKey<?> current;
     private long dimensionStarted = System.currentTimeMillis();
@@ -133,12 +138,44 @@ public final class EmcCensus {
                         if (!state.isAir()) dim.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), (long) n, Long::sum);
                     });
                 }
+                surface(task.level(), chunk, surface.computeIfAbsent(task.level().dimension(), k -> new HashMap<>()));
                 sampled.merge(task.level().dimension(), 1, Integer::sum);
             } catch (RuntimeException e) {
                 sampled.merge(task.level().dimension(), 0, Integer::sum);
             }
         }
         if (chunks.isEmpty()) finish();
+    }
+
+    /**
+     * Counts, per column, the first solid block under open air and the run of the same block beneath it (up to
+     * {@link #SURFACE_DEPTH}). In a dimension with a ceiling the roof is skipped and the first floor under it counts.
+     * Volume share alone prices a desert's sand like a rare ore; this is what lets the model see it lying on top.
+     */
+    private static void surface(ServerLevel level, ChunkAccess chunk, Map<String, Long> out) {
+        boolean ceiling = level.dimensionType().hasCeiling();
+        int min = level.getMinBuildHeight();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                int y = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                int baseX = chunk.getPos().getMinBlockX() + x, baseZ = chunk.getPos().getMinBlockZ() + z;
+                if (ceiling) {
+                    while (y >= min && solid(chunk.getBlockState(pos.set(baseX, y, baseZ)))) y--;
+                }
+                while (y >= min && !solid(chunk.getBlockState(pos.set(baseX, y, baseZ)))) y--;
+                if (y < min) continue;
+                BlockState top = chunk.getBlockState(pos.set(baseX, y, baseZ));
+                int run = 0;
+                while (run < SURFACE_DEPTH && y - run >= min && chunk.getBlockState(pos.set(baseX, y - run, baseZ)).getBlock() == top.getBlock()) run++;
+                out.merge(BuiltInRegistries.BLOCK.getKey(top.getBlock()).toString(), (long) run, Long::sum);
+            }
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean solid(BlockState state) {
+        return !state.isAir() && state.getFluidState().isEmpty() && state.blocksMotion();
     }
 
     /** Logs the dimension just finished and saves the counts so far, so a long census can be read mid-run. */
@@ -179,6 +216,10 @@ public final class EmcCensus {
                 JsonObject c = new JsonObject();
                 new TreeMap<>(counts.getOrDefault(e.getKey(), Map.of())).forEach(c::addProperty);
                 dim.add("counts", c);
+                JsonObject top = new JsonObject();
+                new TreeMap<>(surface.getOrDefault(e.getKey(), Map.of())).forEach(top::addProperty);
+                dim.add("surface", top);
+                dim.addProperty("surfaceDepth", SURFACE_DEPTH);
                 root.add(e.getKey().location().toString(), dim);
             }
             Files.writeString(dir.resolve("worldgen.json"), GSON.toJson(root), StandardCharsets.UTF_8);

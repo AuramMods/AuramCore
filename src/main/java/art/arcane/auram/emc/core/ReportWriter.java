@@ -62,18 +62,36 @@ public final class ReportWriter {
 
     /** Follows the conversions that priced a node back to its gathering hints. */
     public List<String> chain(String node, int depth) {
+        return chain(node, depth, via(), shownValues());
+    }
+
+    /** The route the solve itself found (before the publisher's integer pass re-derived it). */
+    public List<String> solvedChain(String node, int depth) {
+        return chain(node, depth, model.result.via, model.result.value);
+    }
+
+    private List<String> chain(String node, int depth, int[] routes, double[] values) {
         List<String> out = new ArrayList<>();
         Integer n = model.graph.find(node);
         java.util.Set<Integer> seen = new java.util.HashSet<>();
         while (n != null && depth-- > 0 && seen.add(n)) {
-            out.add(model.graph.name(n) + " = " + num(shownValues()[n]) + " <- " + provenance(model.graph.name(n)));
-            int via = via()[n];
+            String name = model.graph.name(n);
+            int via = routes[n];
+            String why;
+            if (via >= 0) {
+                Conversion c = model.graph.conversions().get(via);
+                why = c.type() + " " + c.id();
+            } else {
+                String hint = model.hintSource.get(name);
+                why = hint != null ? "hint: " + hint : model.pins.containsKey(name) ? "pin" : "";
+            }
+            out.add(name + " = " + num(values[n]) + " <- " + why);
             if (via < 0) break;
             int next = -1;
             double best = -1;
             int[] in = model.solver.inputs(via);
             for (int k = 0; k < in.length; k++) {
-                double contribution = model.solver.inputAmounts(via)[k] * shownValues()[in[k]];
+                double contribution = model.solver.inputAmounts(via)[k] * values[in[k]];
                 if (contribution > best) {
                     best = contribution;
                     next = in[k];
@@ -94,8 +112,8 @@ public final class ReportWriter {
                 model.graph.conversions().size(), publisher.rounds, publisher.lowered);
         p.printf("precision %d units per EMC; published %d items%n", publisher.precision, publisher.units.size());
         p.printf("coverage %d / %d obtainable items = %.1f%%%n", audit.priced, audit.obtainable, audit.coverage() * 100);
-        p.printf("strict exploits %d; near misses (gain 0.999-1) %d; pack dupe cycles %d%n", audit.exploits.size(), audit.nearMisses.size(),
-                model.solver.dupeReports.size());
+        p.printf("strict exploits %d; near misses (gain 0.999-1) %d; pack dupe cycles %d; multiplier loops %d%n", audit.exploits.size(),
+                audit.nearMisses.size(), model.solver.dupeReports.size(), model.multiplierLoops.size());
         p.println();
         p.println("Reference values");
         p.println("----------------");
@@ -127,10 +145,20 @@ public final class ReportWriter {
         p.println();
         p.println("Value chains");
         p.println("------------");
-        for (String item : List.of("i:minecraft:diamond", "i:minecraft:iron_ingot", "i:minecraft:coal", "i:minecraft:glass_pane")) {
+        List<String> chained = new ArrayList<>(List.of("i:minecraft:diamond", "i:minecraft:iron_ingot", "i:minecraft:coal", "i:minecraft:glass_pane"));
+        // Diagnostics: -Dauram.emc.chains=node,node adds chains to this section.
+        String extra = System.getProperty("auram.emc.chains");
+        if (extra != null) for (String node : extra.split(",")) if (!node.isBlank()) chained.add(node.trim());
+        for (String item : chained) {
             for (String line : chain(item, 8)) p.println("  " + line);
+            List<String> solved = solvedChain(item, 8);
+            if (!solved.isEmpty() && !solved.get(0).equals(chain(item, 1).get(0))) {
+                p.println("  solved route:");
+                for (String line : solved) p.println("    " + line);
+            }
             p.println();
         }
+        sanity(p, diamond);
         p.println("Census");
         p.println("------");
         if (!model.census.missing.isEmpty()) p.println("  missing census files: " + model.census.missing);
@@ -148,6 +176,16 @@ public final class ReportWriter {
         p.println("------------------------------------------------------------------------------------------------");
         for (String d : model.energyLoops) p.println("  " + d);
         if (model.energyLoops.isEmpty()) p.println("  none");
+        p.println();
+        p.println("Free generators (cut: machines making items from energy alone for over 1/0.85 of the energy's worth)");
+        p.println("---------------------------------------------------------------------------------------------------");
+        for (String d : model.freeGenerators) p.println("  " + d);
+        if (model.freeGenerators.isEmpty()) p.println("  none");
+        p.println();
+        p.println("Multiplier loops (cut: an item's cheapest route consumed the item itself; free generation in the pack)");
+        p.println("-------------------------------------------------------------------------------------------------");
+        for (String d : model.multiplierLoops) p.println("  " + d);
+        if (model.multiplierLoops.isEmpty()) p.println("  none");
         p.println();
         p.println("Pack dupe cycles (excluded from pricing; fix in the pack)");
         p.println("---------------------------------------------------------");
@@ -187,6 +225,97 @@ public final class ReportWriter {
         model.inferred.entrySet().stream().limit(50).forEach(e -> p.println("  " + e.getKey() + " <- " + e.getValue()));
         p.flush();
         return sw.toString();
+    }
+
+    /** Published value of an item, or the solved one when it was not published. */
+    private double shown(String node) {
+        return publisher.units.containsKey(node) ? publisher.published(node) : model.value(node);
+    }
+
+    /** Ore products priced this many times under what their ore's gathering value gives are listed with their chain. */
+    static final double UNDERCUT = 10;
+
+    /**
+     * Checks a player would do by hand: is surface dirt priced like stone, how many diamonds does a stack of the
+     * dearest bulk surface block buy, and which ore products are priced far under their ore, by what route.
+     */
+    /** What a player banks for a block: its item's published value, else the census hint for the block itself. */
+    private Double gathered(String block) {
+        String item = model.registry.blockItems.get(block);
+        if (item != null && publisher.units.containsKey("i:" + item)) return publisher.published("i:" + item);
+        return model.hints.get("b:" + block);
+    }
+
+    private void sanity(PrintWriter p, double diamond) {
+        p.println("Sanity checks");
+        p.println("-------------");
+        p.println("  Surface blocks vs the dimension's main stone, as published items (top 5 by surface cover; '!' over 2x):");
+        record Bulk(String dim, String block, String item, double perChunk, double stack) {
+        }
+        List<Bulk> bulk = new ArrayList<>();
+        for (Map.Entry<String, CensusData.Dimension> e : model.census.worldgen.entrySet()) {
+            String dim = e.getKey();
+            CensusData.Dimension d = e.getValue();
+            Object summary = model.facts.get("dimensions") instanceof Map<?, ?> m ? m.get(dim) : null;
+            if (!(summary instanceof Map<?, ?> sm) || sm.containsKey("skipped") || sm.get("reference") == null || d.surface().isEmpty()) continue;
+            String reference = (String) sm.get("reference");
+            Double ref = gathered(reference);
+            if (ref == null || ref <= 0) continue;
+            StringBuilder line = new StringBuilder();
+            d.surface().entrySet().stream().sorted((a, b) -> Long.compare(b.getValue(), a.getValue())).limit(5).forEach(t -> {
+                Double v = gathered(t.getKey());
+                if (v == null) return;
+                line.append(String.format(" %s %.2gx%s", t.getKey(), v / ref, v / ref > 2 ? "!" : ""));
+            });
+            p.printf("    %-34s %s = %s:%s%n", dim, reference, num(ref), line);
+            for (Map.Entry<String, Long> t : d.surface().entrySet()) {
+                double perChunk = t.getValue() / (double) d.chunks();
+                String item = model.registry.blockItems.get(t.getKey());
+                if (perChunk < 64 || item == null || !publisher.units.containsKey("i:" + item)) continue;
+                bulk.add(new Bulk(dim, t.getKey(), item, perChunk, 64 * shown("i:" + item)));
+            }
+        }
+        p.println("  A stack of the dearest bulk surface blocks (64+ on top per chunk), in diamonds:");
+        bulk.stream().sorted((a, b) -> Double.compare(b.stack(), a.stack())).limit(10).forEach(b ->
+                p.printf("    64 x %-40s = %10s EMC = %8.4f diamonds  (%s, %.0f per chunk on top)%n", b.item(), num(b.stack()),
+                        diamond > 0 ? b.stack() / diamond : Double.NaN, b.dim(), b.perChunk()));
+        if (bulk.isEmpty()) p.println("    no surface counts in the census");
+        // Ore products: an ore block (named *_ore_*) the census prices at 50x stone or more, and each item its non-silk
+        // tool drops. The ore's gathering value per item is what a player pays by hand; far under it means another
+        // route (a machine, a mob, a guess) sets the price, and the chain shows which.
+        p.printf("  Ore products priced under 1/%s of their ore's gathering value:%n", num(UNDERCUT));
+        record Undercut(String item, String block, double fromOre, double value) {
+        }
+        Map<String, Undercut> worst = new LinkedHashMap<>();
+        for (CensusData.BlockDrops block : model.census.blocks) {
+            Double ore = model.hints.get("b:" + block.block());
+            if (ore == null) continue;
+            String why = model.hintSource.getOrDefault("b:" + block.block(), "");
+            String path = block.block().substring(block.block().indexOf(':') + 1);
+            if (why.contains("surface") || !why.startsWith("census") || !java.util.Arrays.asList(path.split("_")).contains("ore")) continue;
+            double stone = model.config.baseUnit;
+            if (ore < 50 * stone) continue;
+            for (CensusData.Variant variant : block.variants()) {
+                if (variant.tool().endsWith("+silk")) continue;
+                for (Map.Entry<String, Double> drop : variant.drops().entrySet()) {
+                    String item = "i:" + drop.getKey();
+                    if (drop.getValue() <= 0 || drop.getKey().equals(block.item()) || !publisher.units.containsKey(item)) continue;
+                    double fromOre = ore / drop.getValue();
+                    double value = shown(item);
+                    Undercut u = worst.get(item);
+                    if (value * UNDERCUT < fromOre && (u == null || fromOre > u.fromOre())) worst.put(item, new Undercut(item, block.block(), fromOre, value));
+                }
+            }
+        }
+        List<Undercut> undercuts = new ArrayList<>(worst.values());
+        undercuts.sort((a, b) -> Double.compare(b.fromOre() / b.value(), a.fromOre() / a.value()));
+        p.printf("    %d items%n", undercuts.size());
+        for (Undercut u : undercuts.subList(0, Math.min(25, undercuts.size()))) {
+            p.printf("    %-40s %10s, ore %s gives %s each (%.0fx)%n", u.item().substring(2), num(u.value()), u.block(), num(u.fromOre()), u.fromOre() / u.value());
+            List<String> chain = chain(u.item(), 6);
+            for (int i = 0; i < chain.size(); i++) p.println("        " + (i == 0 ? "" : "<- ") + chain.get(i));
+        }
+        p.println();
     }
 
     public String html(String text) {
