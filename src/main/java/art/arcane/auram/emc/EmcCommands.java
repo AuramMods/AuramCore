@@ -38,9 +38,13 @@ public final class EmcCommands {
                             return 1;
                         }))
                         .then(Commands.literal("audit").executes(context -> {
-                            var run = EmcEconomy.lastRun();
-                            if (run == null) {
-                                context.getSource().sendFailure(Component.literal("No EMC economy solve has run yet"));
+                            art.arcane.auram.emc.core.EconomyRun run;
+                            try {
+                                var server = context.getSource().getServer();
+                                // Re-extract live recipes (after a KubeJS reload too) and solve without the cache.
+                                run = EmcEconomy.solve(server.getRecipeManager(), server.registryAccess());
+                            } catch (Exception e) {
+                                context.getSource().sendFailure(Component.literal("EMC solve failed: " + e));
                                 return 0;
                             }
                             try {

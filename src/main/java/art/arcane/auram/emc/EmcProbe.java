@@ -56,7 +56,7 @@ import java.util.function.Consumer;
  * and measures collector output and heat in diamonds. Receipts go to auram/emc/probe/receipts.txt.
  */
 public final class EmcProbe {
-    private static final double STRICT = 1 + 1e-6;
+    private static final double STRICT = 1 + art.arcane.auram.emc.core.Publisher.TOLERANCE;
     private static EmcProbe running;
 
     private final MinecraftServer server;
@@ -81,12 +81,22 @@ public final class EmcProbe {
 
     public static synchronized String start(MinecraftServer server, Consumer<String> report) {
         if (running != null) return "EMC probe already running";
+        if (EmcEconomy.lastRun() == null) {
+            // Values came from the cache; the probe needs the full model, so solve once (same inputs, same values).
+            try {
+                EmcEconomy.solve(server.getRecipeManager(), server.registryAccess());
+            } catch (Exception e) {
+                return "EMC probe could not solve: " + e;
+            }
+        }
         EmcProbe probe = new EmcProbe(server, report);
         probe.immediate();
         BlockPos base = server.overworld().getSharedSpawnPos().atY(250);
-        probe.steps.add(probe.machine("mekanism:enrichment_chamber", Items.IRON_ORE, base.offset(0, 0, 0), 1600));
-        probe.steps.add(probe.machine("thermal:machine_pulverizer", Items.IRON_ORE, base.offset(4, 0, 0), 1600));
-        probe.steps.add(probe.collector(base.offset(8, 0, 0), 600));
+        probe.steps.add(probe.machine("mekanism:enrichment_chamber", probe.recipeInput("mekanism:enriching", Items.REDSTONE), base.offset(0, 0, 0), 1600));
+        probe.steps.add(probe.machine("thermal:machine_pulverizer", probe.recipeInput("thermal:pulverizer", Items.IRON_ORE), base.offset(4, 0, 0), 1600));
+        // The Nether is ultra-warm: a collector there always sees sun level 16, without waiting on sky light.
+        ServerLevel nether = server.getLevel(net.minecraft.world.level.Level.NETHER);
+        probe.steps.add(probe.collector(nether != null ? nether : server.overworld(), new BlockPos(0, 120, 0), 2400));
         running = probe;
         return "EMC probe started";
     }
@@ -325,17 +335,25 @@ public final class EmcProbe {
             if (perType.getOrDefault(c.type(), 0) >= 15) continue;
             double cost = 0, made = 0;
             boolean anyPublished = false;
-            for (Term t : c.inputs()) cost += t.amount() * nodeUnits(run, t.node());
+            StringBuilder detail = new StringBuilder("in:");
+            for (Term t : c.inputs()) {
+                double v = nodeUnits(run, t.node());
+                cost += t.amount() * v;
+                detail.append(String.format(" %s x%.4g @%.4g", t.node(), t.amount(), v));
+            }
             if (Double.isInfinite(cost)) continue;
+            detail.append(" out:");
             for (Term t : c.outputs()) {
                 double v = nodeUnits(run, t.node());
                 if (Double.isInfinite(v)) continue;
                 if (EconomyGraph.isItem(t.node())) anyPublished = true;
                 made += t.amount() * v;
+                Long published = run.publisher.units.get(t.node());
+                detail.append(String.format(" %s x%.4g @%.4g (published %s)", t.node(), t.amount(), v, published));
             }
             if (!anyPublished || made <= 0) continue;
             perType.merge(c.type(), 1, Integer::sum);
-            gain("model", c.id() + " [" + c.type() + "]", cost, made, "");
+            gain("model", c.id() + " [" + c.type() + "]", cost, made, detail.toString());
         }
         receipts.add("MODEL_FAMILIES " + perType.size());
     }
@@ -416,7 +434,20 @@ public final class EmcProbe {
         };
     }
 
-    private Step collector(BlockPos pos, int duration) {
+    /** The first priced item a loaded recipe of this type takes as its first input. */
+    private Item recipeInput(String type, Item fallback) {
+        for (Recipe<?> recipe : server.getRecipeManager().getRecipes()) {
+            if (!type.equals(BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType()) + "")) continue;
+            for (Ingredient ingredient : recipe.getIngredients()) {
+                for (ItemStack stack : ingredient.getItems()) if (value(stack) > 0) return stack.getItem();
+                break;
+            }
+        }
+        receipts.add("NOTE no priced " + type + " input; using " + BuiltInRegistries.ITEM.getKey(fallback));
+        return fallback;
+    }
+
+    private Step collector(ServerLevel level, BlockPos pos, int duration) {
         return new Step() {
             int ticks;
             CollectorMK1BlockEntity be;

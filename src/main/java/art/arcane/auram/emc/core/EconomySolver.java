@@ -37,6 +37,16 @@ public final class EconomySolver {
     /** Loops cut before an attempt gives up its tainted values and restarts. */
     private static final int CUTS_PER_ATTEMPT = 50;
     private int quietRunaways;
+    /**
+     * Gain above which repair lowers outputs: the fixpoint only accepts improvements beyond {@link #SETTLE}, so loops
+     * within that are settled routes, not value (the audit uses the same tolerance). A tighter repair threshold
+     * ratchets such loops down step by step and drags everything downstream with them.
+     */
+    static final double REPAIR_GAIN = 1 + 2 * SETTLE;
+    /** When set, a multi-output conversion only lowers outputs this array says it priced (the model's routes). */
+    public int[] leftoverVia;
+    /** Least gain a traced loop needs before one of its conversions is cut. */
+    private double cycleGain = DUPE_GAIN;
     /** A conversion whose outputs must drop below this fraction to stop gaining makes value from nothing. */
     private static final double FREE = 0.1;
     /** An output priced from what is left after crediting byproducts must carry at least this share of the cost. */
@@ -158,6 +168,11 @@ public final class EconomySolver {
     /** Per-conversion copy of {@link #excluded}, refreshed at the start of each attempt (string lookups are hot). */
     private boolean[] active;
 
+    /** Re-reads {@link #excluded} and {@link #only} into the per-conversion flags. */
+    public void resetActive() {
+        refreshActive();
+    }
+
     private void refreshActive() {
         if (active == null) active = new boolean[conversions.size()];
         for (int c = 0; c < active.length; c++) active[c] = !excluded.contains(conversions.get(c).id());
@@ -212,6 +227,7 @@ public final class EconomySolver {
             for (int k = 0; k < o.length; k++) {
                 int node = o[k];
                 if (pinned[node] || stuck[node] || loot && lootBlocked != null && lootBlocked[node]) continue;
+                if (leftoverVia != null && o.length > 1 && !loot && leftoverVia[node] != c) continue;
                 // Credit byproducts priced by another route; never ones this conversion priced itself, or the
                 // leftover for a late output can shrink to nothing. Loot outputs are bounded independently.
                 double others = 0;
@@ -349,7 +365,7 @@ public final class EconomySolver {
             double made = produced(c, v);
             // On the integer grid a lowering costs a whole unit, so only gains beyond the settle slack are repaired:
             // smaller ones are routes the fixpoint left within SETTLE of their inputs, not value.
-            if (made <= cost * (1 + (quantum > 0 ? 2 * SETTLE : EPS))) continue;
+            if (made <= cost * REPAIR_GAIN) continue;
             double excess = made - cost;
             double own = 0, free = 0, smooth = 0;
             for (int k = 0; k < out[c].length; k++) {
@@ -392,15 +408,15 @@ public final class EconomySolver {
                 }
                 if (++lowered[node] > limit() && frozen) stuck[node] = true;
                 else if (lowered[node] > limit()) {
-                    if (breakCycles(node, lowered, v, via)) freeCut = true;
-                    else if (!conversions.get(c).isChoice() && !protectedEnergy(c)) {
-                        // Repair keeps lowering through a loop whose gain is too small to trace: cut this conversion.
-                        active[c] = false;
-                        if (excluded.add(conversions.get(c).id())) {
-                            dupeReports.add("excluded " + conversions.get(c).id() + " [" + conversions.get(c).type()
-                                    + "]: repair lowered " + graph.name(node) + " " + lowered[node] + " times through it");
-                            freeCut = true;
-                        }
+                    // A node lowered again and again sits on, or downstream of, a loop that gains just above the
+                    // repair threshold. Trace it at that threshold, so the loop itself is cut; a downstream recipe
+                    // that is only passing the lowering on is never cut (that once cut 5,911 innocent recipes).
+                    double saved = cycleGain;
+                    cycleGain = REPAIR_GAIN;
+                    try {
+                        if (breakCycles(node, lowered, v, via)) freeCut = true;
+                    } finally {
+                        cycleGain = saved;
                     }
                     lowered[node] = 0;
                 }
@@ -473,7 +489,7 @@ public final class EconomySolver {
                 if (conversions.get(c).isChoice() || excluded.contains(conversions.get(c).id()) || protectedEnergy(c)) continue;
                 double cost = cost(c, v);
                 double gain = cost > 0 ? produced(c, v) / cost : Double.POSITIVE_INFINITY;
-                if (!force && gain < DUPE_GAIN) continue;
+                if (!force && gain < cycleGain) continue;
                 // Fuel burns go first, as in breakCycle.
                 if (fuelBurn(c)) gain = Double.MAX_VALUE;
                 if (gain > worstGain.getOrDefault(comp[i], -1.0)) {
@@ -585,7 +601,7 @@ public final class EconomySolver {
             if (!chain.isEmpty()) chain.append(" -> ");
             chain.append(conv.id()).append(" [").append(conv.type()).append(']');
         }
-        if (worst < 0 || worstGain < DUPE_GAIN) return;
+        if (worst < 0 || worstGain < cycleGain) return;
         // A loop through a fuel burn is perpetual energy: drop that fuel from pricing time, which costs no item a
         // route. The reference energy derivations (coal to FE, mana, source) are never cut.
         int fuel = -1, fallback = -1;

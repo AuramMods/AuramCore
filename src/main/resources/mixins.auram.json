@@ -328,6 +328,7 @@
     "projecte.economy.KleinStarCapacityMixin",
     "projecte.economy.ItemCostMixin",
     "projecte.economy.MobRandomizerCostMixin",
+    "projecte.economy.DamageProcessorMixin",
     "projecte.condenser.CondenserHeatMixin",
     "projecte.condenser.CondenserBurnMixin",
     "projecte.condenser.CondenserTransferMixin",

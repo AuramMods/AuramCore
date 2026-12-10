@@ -13,7 +13,15 @@ public final class OfflineSolve {
         HintConfig config = HintConfig.load(args.length > 3 ? Path.of(args[3]) : null);
         EconomyRun run = new EconomyRun(registry, census, config).run(sink -> {
             try {
-                DumpLoader.recipes(dump, sink);
+                String order = System.getProperty("auram.emc.order", "dump");
+                if (order.equals("dump")) DumpLoader.recipes(dump, sink);
+                else {
+                    java.util.List<RecipeRecord> all = new java.util.ArrayList<>();
+                    DumpLoader.recipes(dump, all::add);
+                    if (order.equals("sorted")) all.sort(java.util.Comparator.comparing(RecipeRecord::id));
+                    else java.util.Collections.shuffle(all, new java.util.Random(Long.parseLong(order)));
+                    all.forEach(sink);
+                }
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }

@@ -1,7 +1,6 @@
 package art.arcane.auram.emc.projecte;
 
 import art.arcane.auram.emc.EmcEconomy;
-import art.arcane.auram.emc.core.EconomyRun;
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.mojang.logging.LogUtils;
 import moze_intel.projecte.api.mapper.EMCMapper;
@@ -14,6 +13,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.ReloadableServerResources;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.slf4j.Logger;
+
+import java.util.Map;
 
 /**
  * Hands ProjectE the computed economy as fixed values. With every other mapper disabled in the pack's
@@ -37,15 +38,15 @@ public final class AuramEconomyMapper implements IEMCMapper<NormalizedSimpleStac
     @Override
     public void addMappings(IMappingCollector<NormalizedSimpleStack, Long> mapper, CommentedFileConfig config,
                             ReloadableServerResources serverResources, RegistryAccess registryAccess, ResourceManager resourceManager) {
-        EconomyRun run;
+        Map<String, Long> values;
         try {
-            run = EmcEconomy.solve(serverResources.getRecipeManager(), registryAccess);
+            values = EmcEconomy.values(serverResources.getRecipeManager(), registryAccess);
         } catch (Exception | LinkageError e) {
             LOGGER.error("Auram EMC economy failed to solve; ProjectE gets no values this reload", e);
             return;
         }
         int set = 0;
-        for (var entry : run.values().entrySet()) {
+        for (var entry : values.entrySet()) {
             ResourceLocation id = ResourceLocation.tryParse(entry.getKey().substring(2));
             if (id == null) continue;
             mapper.setValueBefore(NSSItem.createItem(id), entry.getValue());

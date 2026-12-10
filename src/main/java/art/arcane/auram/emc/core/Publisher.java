@@ -19,7 +19,7 @@ public final class Publisher {
      * price can sit that far above its cheapest route. Without it a 1432 EMC hydrogen bucket emptying into fluid
      * priced 1e-6 high shaves the empty bucket it hands back by a unit every round.
      */
-    static final double TOLERANCE = 2 * EconomySolver.SETTLE;
+    public static final double TOLERANCE = 2 * EconomySolver.SETTLE;
     private static final int MAX_ROUNDS = 60;
     private static final String WATCH = System.getProperty("auram.emc.watch");
     private static final String WATCH_SHADOW = System.getProperty("auram.emc.watchShadow");
@@ -114,8 +114,12 @@ public final class Publisher {
             String name = model.graph.name(n);
             if (!Double.isInfinite(v[n]) && EconomyGraph.isItem(name)) bounds.put(name, v[n]);
         }
+        // A multi-output recipe may only price, on the grid, the outputs the model priced through it. Leftover
+        // pricing would otherwise find byproduct routes the model never used (a blood cake returning a bucket priced
+        // the bucket at 0.0007 EMC, then molten iron and iron through bucket emptying).
         solver.quantum = 1.0 / precision;
         solver.noLoot = true;
+        solver.leftoverVia = model.result.via;
         try {
             EconomySolver.Result r = solver.solve(bounds, model.pins);
             passVia = r.via;
@@ -123,6 +127,7 @@ public final class Publisher {
         } finally {
             solver.quantum = 0;
             solver.noLoot = false;
+            solver.leftoverVia = null;
         }
     }
 
