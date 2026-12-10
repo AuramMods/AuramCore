@@ -3,6 +3,7 @@ package art.arcane.auram.vapor;
 import art.arcane.auram.Auram;
 import art.arcane.auram.field.ClientFieldSources.Key;
 import art.arcane.auram.field.FieldNetwork;
+import art.arcane.auram.field.PortalFieldNetwork;
 import art.arcane.auram.mixin.minecraft.ExplosionRadiusAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -78,6 +79,7 @@ public final class VaporDemonstrators {
     }
 
     public static boolean legacyViewers(ServerLevel level) {
+        if (PortalFieldNetwork.needsVaporSources(level)) return true;
         for (var player : level.players()) {
             if (VaporNetwork.available(player) && !FieldNetwork.supportsLocalSources(player)) return true;
         }

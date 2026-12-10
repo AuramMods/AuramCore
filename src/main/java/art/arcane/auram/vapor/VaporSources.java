@@ -3,6 +3,7 @@ package art.arcane.auram.vapor;
 import art.arcane.auram.Auram;
 import art.arcane.auram.field.ClientFieldSources.Key;
 import art.arcane.auram.field.FieldNetwork;
+import art.arcane.auram.field.PortalFieldNetwork;
 import art.arcane.auram.field.VoxelGrid;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -115,6 +116,11 @@ public final class VaporSources {
 
         private void dispatch(ServerLevel level) {
             if (pulses.isEmpty() && (level.getGameTime() & 3) != 0) return;
+            if (PortalFieldNetwork.hasViews(level)) {
+                var sources = emitters.entrySet().stream()
+                        .map(entry -> new VaporState.Source(entry.getKey(), entry.getValue().emitter())).toList();
+                PortalFieldNetwork.publishVapor(level, sources, pulses);
+            }
             Set<ServerPlayer> present = new HashSet<>();
             for (ServerPlayer player : level.players()) {
                 if (!VaporNetwork.available(player) || !FieldNetwork.interested(player, FieldNetwork.VAPOR)) continue;
