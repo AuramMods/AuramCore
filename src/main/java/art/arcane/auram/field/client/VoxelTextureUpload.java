@@ -10,13 +10,21 @@ public final class VoxelTextureUpload {
     private VoxelTextureUpload() {}
 
     public static void withUnpackState(int texture, Runnable upload) {
-        int bound = glGetInteger(GL_TEXTURE_BINDING_3D);
+        withUnpackState(GL_TEXTURE_3D, GL_TEXTURE_BINDING_3D, texture, upload);
+    }
+
+    public static void withUnpackState2D(int texture, Runnable upload) {
+        withUnpackState(GL_TEXTURE_2D, GL_TEXTURE_BINDING_2D, texture, upload);
+    }
+
+    private static void withUnpackState(int target, int binding, int texture, Runnable upload) {
+        int bound = glGetInteger(binding);
         int buffer = glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING);
         int[] parameters = {GL_UNPACK_ALIGNMENT, GL_UNPACK_ROW_LENGTH, GL_UNPACK_IMAGE_HEIGHT,
                 GL_UNPACK_SKIP_PIXELS, GL_UNPACK_SKIP_ROWS, GL_UNPACK_SKIP_IMAGES};
         int[] previous = new int[parameters.length];
         try {
-            glBindTexture(GL_TEXTURE_3D, texture);
+            glBindTexture(target, texture);
             glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
             for (int i = 0; i < parameters.length; i++) {
                 previous[i] = glGetInteger(parameters[i]);
@@ -26,7 +34,7 @@ public final class VoxelTextureUpload {
         } finally {
             for (int i = 0; i < parameters.length; i++) glPixelStorei(parameters[i], previous[i]);
             glBindBuffer(GL_PIXEL_UNPACK_BUFFER, buffer);
-            glBindTexture(GL_TEXTURE_3D, bound);
+            glBindTexture(target, bound);
         }
     }
 }

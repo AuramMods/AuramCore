@@ -15,8 +15,8 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 public final class VaporNetwork {
-    static final int MAX_EMITTERS_PER_CLIENT = 128;
-    static final int MAX_PULSES_PER_TICK = 32;
+    public static final int MAX_EMITTERS_PER_CLIENT = 128;
+    public static final int MAX_PULSES_PER_TICK = 32;
     private static final String VERSION = "1";
     private static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(ResourceLocation.fromNamespaceAndPath(Auram.MODID, "vapor"))

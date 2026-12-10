@@ -26,11 +26,13 @@ final class VaporVolume {
 
     static final class Erosion {
         static final int SHIFT = 3;
-        static final int SIDE_SAMPLES = ((SIDE - 1) >> SHIFT) + 1;
-        static final Erosion CLEAR = new Erosion(null);
+        static final int SIDE_SAMPLES = samplesAcross(SIDE);
+        static final Erosion CLEAR = new Erosion(0, null);
+        private final int samplesAcross;
         private final float[] retention;
 
-        private Erosion(float[] retention) {
+        private Erosion(int samplesAcross, float[] retention) {
+            this.samplesAcross = samplesAcross;
             this.retention = retention;
         }
 
@@ -40,20 +42,34 @@ final class VaporVolume {
         }
 
         static Erosion sample(Lingering lingering) {
-            float[] retention = new float[SIDE_SAMPLES * SIDE_SAMPLES * SIDE_SAMPLES];
-            for (int z = 0; z < SIDE_SAMPLES; z++) {
-                for (int y = 0; y < SIDE_SAMPLES; y++) {
-                    for (int x = 0; x < SIDE_SAMPLES; x++) {
-                        float value = lingering.at(sampleOffset(x), sampleOffset(y), sampleOffset(z));
-                        retention[index(x, y, z)] = retentionFor(value);
+            return sample(SIDE, lingering);
+        }
+
+        static Erosion sample(int side, Lingering lingering) {
+            int samples = samplesAcross(side);
+            float[] retention = new float[samples * samples * samples];
+            int index = 0;
+            for (int z = 0; z < samples; z++) {
+                for (int y = 0; y < samples; y++) {
+                    for (int x = 0; x < samples; x++) {
+                        float value = lingering.at(sampleOffset(x, side), sampleOffset(y, side), sampleOffset(z, side));
+                        retention[index++] = retentionFor(value);
                     }
                 }
             }
-            return new Erosion(retention);
+            return new Erosion(samples, retention);
+        }
+
+        static int samplesAcross(int side) {
+            return ((side - 1) >> SHIFT) + 1;
         }
 
         static int sampleOffset(int index) {
-            return Math.min(SIDE - 1, (index << SHIFT) + (1 << (SHIFT - 1)));
+            return sampleOffset(index, SIDE);
+        }
+
+        private static int sampleOffset(int index, int side) {
+            return Math.min(side - 1, (index << SHIFT) + (1 << (SHIFT - 1)));
         }
 
         static float retentionFor(float lingering) {
@@ -63,11 +79,8 @@ final class VaporVolume {
         }
 
         float at(int x, int y, int z) {
-            return retention == null ? RETENTION : retention[index(x >> SHIFT, y >> SHIFT, z >> SHIFT)];
-        }
-
-        private static int index(int x, int y, int z) {
-            return x + SIDE_SAMPLES * (y + SIDE_SAMPLES * z);
+            return retention == null ? RETENTION :
+                    retention[(x >> SHIFT) + samplesAcross * ((y >> SHIFT) + samplesAcross * (z >> SHIFT))];
         }
     }
 

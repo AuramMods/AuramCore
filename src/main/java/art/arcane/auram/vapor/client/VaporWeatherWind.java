@@ -12,15 +12,26 @@ import static art.arcane.auram.field.VoxelGrid.VAPOR;
 
 /** A tick snapshot of the chunk-center weather vectors and the columns that can receive them. */
 record VaporWeatherWind(Roof roof, float[] vectors) {
-    private static final int ROOF_CHUNKS = (VAPOR.side() + 2 * SECTION - 2) / SECTION;
-    static final int ROOF_SIDE = ROOF_CHUNKS * SECTION;
-    static final int WIND_SIDE = ROOF_CHUNKS + 1;
+    static final int ROOF_SIDE = roofSide(VAPOR.side());
+    static final int WIND_SIDE = windSide(ROOF_SIDE);
     static final int WIND_WORDS = 2 * WIND_SIDE * WIND_SIDE;
     static final int ROOF_WORDS = ROOF_SIDE * ROOF_SIDE;
     static final float FORCE = 0.12f;
     static final VaporWeatherWind CALM = new VaporWeatherWind(null, null);
 
-    record Roof(int x, int z, int[] firstExposedY) {
+    static int roofSide(int volumeSide) {
+        return ((volumeSide + 2 * SECTION - 2) / SECTION) * SECTION;
+    }
+
+    static int windSide(int roofSide) {
+        return roofSide / SECTION + 1;
+    }
+
+    record Roof(int x, int z, int side, int[] firstExposedY) {
+        Roof(int x, int z, int[] firstExposedY) {
+            this(x, z, ROOF_SIDE, firstExposedY);
+        }
+
         boolean covers(Position origin) {
             return x == (origin.x() & -SECTION) && z == (origin.z() & -SECTION);
         }
@@ -50,7 +61,7 @@ record VaporWeatherWind(Roof roof, float[] vectors) {
     }
 
     static VaporWeatherWind sample(Roof roof) {
-        float[] vectors = WeatherClient.sampleWindCenters((roof.x() >> 4) - 1, (roof.z() >> 4) - 1, WIND_SIDE);
+        float[] vectors = WeatherClient.sampleWindCenters((roof.x() >> 4) - 1, (roof.z() >> 4) - 1, windSide(roof.side()));
         return new VaporWeatherWind(roof, vectors);
     }
 
@@ -61,14 +72,15 @@ record VaporWeatherWind(Roof roof, float[] vectors) {
     void addForce(Position origin, int x, int y, int z, float[] wind) {
         int columnX = origin.x() - roof.x() + x;
         int columnZ = origin.z() - roof.z() + z;
-        if (origin.y() + y < roof.firstExposedY()[columnX + ROOF_SIDE * columnZ]) return;
+        if (origin.y() + y < roof.firstExposedY()[columnX + roof.side() * columnZ]) return;
         // The first wind knot is eight blocks before the first roof column.
         float gridX = (columnX + 8.5f) / SECTION;
         float gridZ = (columnZ + 8.5f) / SECTION;
         int ix = (int) gridX, iz = (int) gridZ;
         float dx = gridX - ix, dz = gridZ - iz;
-        int near = 2 * (ix + WIND_SIDE * iz);
-        int far = near + 2 * WIND_SIDE;
+        int side = windSide(roof.side());
+        int near = 2 * (ix + side * iz);
+        int far = near + 2 * side;
         wind[0] += FORCE * mix(mix(vectors[near], vectors[near + 2], dx),
                 mix(vectors[far], vectors[far + 2], dx), dz);
         wind[2] += FORCE * mix(mix(vectors[near + 1], vectors[near + 3], dx),

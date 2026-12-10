@@ -3,6 +3,7 @@ package art.arcane.auram.vapor;
 import art.arcane.auram.Auram;
 import art.arcane.auram.field.ClientFieldSources.Key;
 import art.arcane.auram.field.FieldNetwork;
+import art.arcane.auram.field.PortalFieldNetwork;
 import art.arcane.auram.mixin.minecraft.ExplosionRadiusAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -78,6 +79,7 @@ public final class VaporDemonstrators {
     }
 
     public static boolean legacyViewers(ServerLevel level) {
+        if (PortalFieldNetwork.needsVaporSources(level)) return true;
         for (var player : level.players()) {
             if (VaporNetwork.available(player) && !FieldNetwork.supportsLocalSources(player)) return true;
         }
@@ -93,14 +95,16 @@ public final class VaporDemonstrators {
     }
 
     public static void blockChanged(Level level, BlockPos pos, BlockState before, BlockState after) {
-        if (level.isClientSide() || level instanceof ServerLevel server && legacyViewers(server)) {
+        if (before != after) {
             BlockEmitter previous = blockEmitter(before);
             BlockEmitter current = blockEmitter(after);
             if (previous != current) {
                 if (previous != null && (current == null || !previous.id().equals(current.id()))) {
                     Vapor.stopEmitter(level, previous.id(), pos);
                 }
-                if (current != null) current.start(level, pos);
+                if (current != null && (level.isClientSide() || level instanceof ServerLevel server && legacyViewers(server))) {
+                    current.start(level, pos);
+                }
             }
         }
         if (level.isClientSide() && before.getBlock() != after.getBlock()) {
@@ -155,8 +159,18 @@ public final class VaporDemonstrators {
         // Read the provided sections directly. Looking up neighboring chunks in a load event can block promotion.
         var pos = chunk.getPos();
         if (level.isClientSide() && level.getChunkSource().getChunkNow(pos.x, pos.z) != chunk) return;
+        readEmitters(level, chunk, 0, chunk.getSections().length);
+    }
+
+    public static void readPortalEmitters(ServerLevel level, LevelChunk chunk, int startingSection) {
+        int first = startingSection - chunk.getMinSection();
+        readEmitters(level, chunk, Math.max(first, 0), Math.min(first + 3, chunk.getSections().length));
+    }
+
+    private static void readEmitters(Level level, LevelChunk chunk, int firstSection, int lastSection) {
+        var pos = chunk.getPos();
         var sections = chunk.getSections();
-        for (int sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
+        for (int sectionIndex = firstSection; sectionIndex < lastSection; sectionIndex++) {
             var section = sections[sectionIndex];
             if (!section.maybeHas(state -> blockEmitter(state) != null)) continue;
             int baseY = (chunk.getMinSection() + sectionIndex) << 4;

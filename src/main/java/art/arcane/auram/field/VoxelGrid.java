@@ -10,6 +10,7 @@ public record VoxelGrid(int side, int blocksPerCell) {
     public static final VoxelGrid WIND_BLOCKS = new VoxelGrid(68, 1);
     // Two guard blocks on each face cover the wind alignment and the texture filter.
     public static final VoxelGrid VAPOR = new VoxelGrid(2 * VAPOR_RADIUS + 4, 1);
+    public static final VoxelGrid PORTAL_VAPOR = new VoxelGrid(SECTION * 3, 1);
 
     public int cells() {
         return side * side * side;
@@ -40,6 +41,10 @@ public record VoxelGrid(int side, int blocksPerCell) {
     public static Position originAround(int x, int y, int z) {
         return new Position(sectionOrigin(x) - WINDOW_BLOCKS / 2, sectionOrigin(y) - WINDOW_BLOCKS / 2,
                 sectionOrigin(z) - WINDOW_BLOCKS / 2);
+    }
+
+    public static Position portalVaporOrigin(int sectionX, int sectionY, int sectionZ) {
+        return new Position((sectionX - 1) * SECTION, (sectionY - 1) * SECTION, (sectionZ - 1) * SECTION);
     }
 
     private static int sectionOrigin(int block) {

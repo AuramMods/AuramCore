@@ -132,11 +132,11 @@ public final class VaporClient {
         }
     }
 
-    private static VaporVolume.Source vaporSource(VaporNetwork.Emitter source) {
+    static VaporVolume.Source vaporSource(VaporNetwork.Emitter source) {
         return new VaporVolume.Source(position(source.position()), source.rate(), 0, VaporDemonstrators.isFluxVapor(source));
     }
 
-    private static VaporVolume.Source vaporSource(VaporNetwork.Pulse pulse) {
+    static VaporVolume.Source vaporSource(VaporNetwork.Pulse pulse) {
         return new VaporVolume.Source(position(pulse.position()), pulse.density(), pulse.radius());
     }
 

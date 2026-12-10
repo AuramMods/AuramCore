@@ -6,10 +6,8 @@ import art.arcane.auram.field.VoxelGrid.Position;
 import art.arcane.auram.field.client.VoxelTextureUpload;
 import net.irisshaders.iris.gl.uniform.UniformHolder;
 import net.irisshaders.iris.uniforms.CameraUniforms;
-import net.minecraft.core.BlockPos;
 import org.joml.Vector3f;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
@@ -91,7 +89,7 @@ public final class RfFieldTexture {
         boolean uploadVolume = changed || !nextBase.equals(base);
         if (uploadVolume) {
             base = nextBase;
-            bounds = calculateBounds(tracks);
+            bounds = RfVolumePacking.bounds(base, tracks);
         }
         if (!bounds.empty()) {
             VoxelTextureUpload.withUnpackState(texture, () -> {
@@ -107,60 +105,18 @@ public final class RfFieldTexture {
         phaseOrigin.set(base.x() & 255, base.y() & 255, base.z() & 255);
     }
 
-    private static Bounds calculateBounds(Collection<RfPresentation.Track> tracks) {
-        Bounds region = Bounds.EMPTY;
-        for (var track : tracks) {
-            BlockPos pos = BlockPos.of(track.edge.position());
-            int x = pos.getX() - base.x(), y = pos.getY() - base.y(), z = pos.getZ() - base.z();
-            if (BLOCKS.contains(x, y, z)) region = region.include(x, y, z);
-            int axis = track.edge.axis();
-            x += axis == 0 ? 1 : 0;
-            y += axis == 1 ? 1 : 0;
-            z += axis == 2 ? 1 : 0;
-            if (BLOCKS.contains(x, y, z)) region = region.include(x, y, z);
-        }
-        return region;
-    }
-
     private static void upload(Collection<RfPresentation.Track> tracks) {
         if (staging == null) staging = BufferUtils.createIntBuffer(BLOCKS.cells() * 4);
-        int width = bounds.maxX() - bounds.minX();
-        int height = bounds.maxY() - bounds.minY();
-        int depth = bounds.maxZ() - bounds.minZ();
-        staging.clear();
-        staging.limit(width * height * depth * 4);
-        MemoryUtil.memSet(MemoryUtil.memAddress(staging), 0, (long) staging.remaining() * Integer.BYTES);
-
-        for (var track : tracks) {
-            BlockPos pos = BlockPos.of(track.edge.position());
-            int axis = track.edge.axis();
-            int x = pos.getX() - base.x(), y = pos.getY() - base.y(), z = pos.getZ() - base.z();
-            int rates = track.packedRates();
-            int clock = track.clock.slot + 1;
-            put(x, y, z, axis, rates, clock, width, height);
-            put(x + (axis == 0 ? 1 : 0), y + (axis == 1 ? 1 : 0), z + (axis == 2 ? 1 : 0),
-                    axis, rates << 16, clock, width, height);
-        }
-
+        RfVolumePacking.pack(base, bounds, tracks, staging);
         glTexSubImage3D(GL_TEXTURE_3D, 0, bounds.minX(), bounds.minY(), bounds.minZ(),
-                width, height, depth, GL_RGBA_INTEGER, GL_UNSIGNED_INT, staging);
-    }
-
-    private static void put(int x, int y, int z, int axis, int packed, int clock, int width, int height) {
-        if (!BLOCKS.contains(x, y, z)) return;
-        int offset = (x - bounds.minX() + width * (y - bounds.minY() + height * (z - bounds.minZ()))) * 4;
-        staging.put(offset + axis, staging.get(offset + axis) | packed);
-        staging.put(offset + 3, clock);
+                bounds.maxX() - bounds.minX(), bounds.maxY() - bounds.minY(), bounds.maxZ() - bounds.minZ(),
+                GL_RGBA_INTEGER, GL_UNSIGNED_INT, staging);
     }
 
     /** The extra Z slice stores circuit phases. Upload it separately to avoid rewriting the field every frame. */
     private static void uploadClocks() {
         if (clockStaging == null) clockStaging = BufferUtils.createIntBuffer(SIDE * SIDE * 4);
-        var clocks = presentation.clocks();
-        int rows = (clocks.size() + SIDE - 1) / SIDE;
-        clockStaging.clear();
-        clockStaging.limit(rows * SIDE * 4);
-        for (var clock : clocks) clockStaging.put(clock.slot * 4, clock.encodedPhase());
+        int rows = RfVolumePacking.clocks(presentation, clockStaging);
         glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, SIDE, SIDE, rows, 1,
                 GL_RGBA_INTEGER, GL_UNSIGNED_INT, clockStaging);
     }

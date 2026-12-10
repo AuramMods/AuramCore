@@ -4,6 +4,7 @@ import art.arcane.auram.compat.nomadictents.TentDimensions;
 import art.arcane.auram.Auram;
 import art.arcane.auram.compat.nuclear.NuclearcraftWeather;
 import art.arcane.auram.compat.thaumcraft.ThaumcraftFlux;
+import art.arcane.auram.field.PortalFieldNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -28,8 +29,11 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Map;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -41,6 +45,7 @@ public final class OverworldWeather {
     private static volatile Session active;
     private static volatile Session activeAtum;
     private static final Map<ServerLevel, Session> DIMENSION_SESSIONS = new ConcurrentHashMap<>();
+    private static final Map<ServerPlayer, Map<ResourceLocation, Set<ChunkPos>>> PORTAL_VIEWS = new IdentityHashMap<>();
 
     private record Session(ServerLevel level, WeatherSimulation simulation, WeatherStreaming streaming,
                            List<OwnedAnomaly> anomalies, WeatherSpeed speed) {}
@@ -109,7 +114,9 @@ public final class OverworldWeather {
         if (session == null || session.level.getServer() != server) return;
         var level = session.level;
         var players = level.players();
-        if (players.isEmpty()) {
+        var portals = !PORTAL_VIEWS.isEmpty() && simulatedSession(level) == session
+                ? portalCenters(level) : List.<WeatherSweep.Center>of();
+        if (players.isEmpty() && portals.isEmpty()) {
             if (session.simulation.pause()) session.streaming.reset(players, level.dimension());
             return;
         }
@@ -124,13 +131,43 @@ public final class OverworldWeather {
         double harmfulRate = enabled && ModList.get().isLoaded("nuclearcraft")
                 ? NuclearcraftWeather.minimumHarmfulRate() : 0;
         session.simulation.input(new WeatherSimulation.Input(centers, level.getDayTime(), level.getGameTime(),
-                radius, interval, config.chase(), enabled, anomalies, session.speed, harmfulRate));
+                radius, interval, config.chase(), enabled, anomalies, session.speed, harmfulRate,
+                enabled ? portals : List.of()));
+        if (!portals.isEmpty() && level.getGameTime() % 5 == 0) {
+            boolean dust = WeatherNetwork.isDustDimension(level.dimension());
+            var snapshot = session.simulation.snapshot();
+            PortalFieldNetwork.publishWeather(level, dust,
+                    (x, z) -> enabled ? WeatherCellEncoding.encode(snapshot.get(WeatherSweep.key(x, z))) : 0);
+        }
         if (enabled) {
             int streamInterval = session.speed.intervalMillis(interval, System.nanoTime());
             session.streaming.tick(players, session.simulation, radius, streamInterval, level);
         } else {
             session.streaming.reset(players, level.dimension());
         }
+    }
+
+    /** Replace the weather demand for an observer's authorized portal destinations on the server thread. */
+    public static void setPortalViews(ServerPlayer player, Map<ResourceLocation, Set<ChunkPos>> destinations) {
+        if (destinations.isEmpty()) {
+            PORTAL_VIEWS.remove(player);
+            return;
+        }
+        Map<ResourceLocation, Set<ChunkPos>> copy = new HashMap<>();
+        destinations.forEach((dimension, centers) -> copy.put(dimension, Set.copyOf(centers)));
+        PORTAL_VIEWS.put(player, copy);
+    }
+
+    private static List<WeatherSweep.Center> portalCenters(ServerLevel level) {
+        var dimension = level.dimension().location();
+        var centers = new LinkedHashSet<WeatherSweep.Center>();
+        PORTAL_VIEWS.forEach((observer, destinations) -> {
+            if (observer.serverLevel().getServer() != level.getServer()) return;
+            for (ChunkPos chunk : destinations.getOrDefault(dimension, Set.of())) {
+                centers.add(new WeatherSweep.Center(chunk.x, chunk.z));
+            }
+        });
+        return List.copyOf(centers);
     }
 
     @SubscribeEvent
@@ -223,6 +260,14 @@ public final class OverworldWeather {
     public static boolean precipitating(ServerLevel level, BlockPos position) {
         WeatherSimulation.Cell cell = cell(level, position.getX() >> 4, position.getZ() >> 4);
         return cell != null && countsAsVanillaPrecipitation(cell.precipitation());
+    }
+
+    /** Published precipitation at a remote aperture. NaN identifies an unavailable weather field. */
+    public static float portalPrecipitation(ServerLevel level, BlockPos position) {
+        Session session = precipitationSession(level);
+        if (!sessionEnabled(session, level)) return Float.NaN;
+        var cell = session.simulation.cell(position.getX() >> 4, position.getZ() >> 4);
+        return cell == null ? Float.NaN : cell.precipitation();
     }
 
     public static boolean countsAsVanillaPrecipitation(float precipitation) {
@@ -339,6 +384,7 @@ public final class OverworldWeather {
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        PORTAL_VIEWS.keySet().removeIf(player -> player.serverLevel().getServer() == event.getServer());
         WeatherSettings.stop(event.getServer());
         Session session = active;
         if (session != null && session.level.getServer() == event.getServer()) {

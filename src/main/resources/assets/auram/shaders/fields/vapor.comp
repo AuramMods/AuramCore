@@ -31,6 +31,7 @@ layout(std430, binding = 7) buffer Telemetry { int minimum[3]; int maximum[3]; i
 layout(rgba8, binding = 0) writeonly uniform image3D volume;
 
 uniform int phase;
+uniform int atlasLayer;
 uniform int additionCount;
 uniform bool hasWind;
 uniform bool hasWeatherWind;
@@ -175,7 +176,7 @@ void apply(ivec3 pos, int index, int cell, bool open) {
 
     if (!open) {
         nextVapor[index] = vec4(0);
-        imageStore(volume, pos, vec4(0));
+        imageStore(volume, pos + ivec3(0, 0, atlasLayer), vec4(0));
     } else {
         Proposal proposed = proposals[index];
         float amount = proposed.positive.x;
@@ -214,7 +215,7 @@ void apply(ivec3 pos, int index, int cell, bool open) {
         if (shown < MIN_DENSITY) shown = 0.0;
         float shownFlux = min(shown, mix(proposed.flux.y, flux, blend));
         nextVapor[index] = vec4(amount, shown, flux, shownFlux);
-        imageStore(volume, pos, vec4(previous, shown, 1, shownFlux));
+        imageStore(volume, pos + ivec3(0, 0, atlasLayer), vec4(previous, shown, 1, shownFlux));
         if (shown > 0 || previous > 0 || amount >= MIN_DENSITY) atomicOr(groupVisible, 1u);
     }
     barrier();
@@ -230,7 +231,7 @@ void apply(ivec3 pos, int index, int cell, bool open) {
 void main() {
     ivec3 pos = regionMin + ivec3(gl_GlobalInvocationID);
     if (phase == 3) {
-        imageStore(volume, pos, vec4(0));
+        imageStore(volume, pos + ivec3(0, 0, atlasLayer), vec4(0));
         return;
     }
     int index = workIndex(pos);

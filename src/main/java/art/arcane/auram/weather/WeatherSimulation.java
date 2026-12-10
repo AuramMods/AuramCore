@@ -1,5 +1,6 @@
 package art.arcane.auram.weather;
 
+import art.arcane.auram.field.PortalFieldNetwork.WeatherFrame;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -40,10 +41,16 @@ final class WeatherSimulation implements AutoCloseable {
 
     record Input(List<WeatherSweep.Center> players, long dayTime, long gameTime,
                  int radius, int intervalMillis, double chase, boolean enabled,
-                 List<WeatherAnomaly> anomalies, WeatherSpeed speed, double harmfulRadiationRate) {
+                 List<WeatherAnomaly> anomalies, WeatherSpeed speed, double harmfulRadiationRate,
+                 List<WeatherSweep.Center> portals) {
         Input(List<WeatherSweep.Center> players, long dayTime, long gameTime, int radius, int intervalMillis,
               double chase, boolean enabled, List<WeatherAnomaly> anomalies, WeatherSpeed speed) {
-            this(players, dayTime, gameTime, radius, intervalMillis, chase, enabled, anomalies, speed, 0);
+            this(players, dayTime, gameTime, radius, intervalMillis, chase, enabled, anomalies, speed, 0, List.of());
+        }
+
+        Input(List<WeatherSweep.Center> players, long dayTime, long gameTime, int radius, int intervalMillis,
+              double chase, boolean enabled, List<WeatherAnomaly> anomalies, WeatherSpeed speed, double harmfulRadiationRate) {
+            this(players, dayTime, gameTime, radius, intervalMillis, chase, enabled, anomalies, speed, harmfulRadiationRate, List.of());
         }
     }
     record Cell(WeatherModel.Sample sample, float precipitation, long updated, boolean snow, float haboob) {
@@ -83,6 +90,7 @@ final class WeatherSimulation implements AutoCloseable {
     private volatile Stats stats;
     private volatile boolean stopping;
     private List<WeatherSweep.Center> previousPlayers = List.of();
+    private List<WeatherSweep.Center> previousPortals = List.of();
     private int previousRadius;
     private WeatherSweep.Coverage coverage = WeatherSweep.coverage(List.of(), 0);
     private long nextErrorLog;
@@ -313,10 +321,14 @@ final class WeatherSimulation implements AutoCloseable {
 
         // Published snapshots are read-only. A separate map keeps propagation independent of sweep order.
         var next = visible.clone();
-        if (moved) {
-            coverage = WeatherSweep.coverage(frame.players, frame.radius);
-            next.keySet().removeIf((long key) -> !inRange(key, frame.players, frame.radius));
+        if (moved || !frame.portals.equals(previousPortals)) {
+            int portalRadius = frame.portals.isEmpty() ? 0
+                    : Math.min(frame.radius, WeatherFrame.RADIUS);
+            coverage = WeatherSweep.coverage(frame.players, frame.radius, frame.portals, portalRadius);
+            next.keySet().removeIf((long key) -> !inRange(key, frame.players, frame.radius)
+                    && !inRange(key, frame.portals, portalRadius));
             previousPlayers = frame.players;
+            previousPortals = frame.portals;
             previousRadius = frame.radius;
             voxyCursor = 0;
         }

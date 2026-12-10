@@ -33,6 +33,30 @@ public class WeatherSimulationTest {
     public final TemporaryFolder world = new TemporaryFolder();
 
     @Test(timeout = 10000)
+    public void portalViewKeepsWeatherActiveInAnUnoccupiedDimension() throws Exception {
+        var destination = new WeatherSweep.Center(211, -75);
+        long wet = WeatherClimate.pack(64, 0.9f, 0.7f, true, false, false);
+        var climate = new WeatherClimate(wet, wet, wet, wet);
+        var storm = new WeatherAnomaly(destination.x(), destination.z(), 1, 1000, 1, -1, 0, 0);
+        try (var simulation = new WeatherSimulation(world.getRoot().toPath(), 3, null)) {
+            simulation.capture(destination.x(), destination.z(), climate);
+            simulation.capture(destination.x() + 5, destination.z(), climate);
+            simulation.input(new WeatherSimulation.Input(List.of(), 13000, 1, 32, 250, 1, true,
+                    List.of(storm), WeatherSpeed.NORMAL, 0, List.of(destination)));
+            assertEquals(1, awaitCell(simulation, destination.x(), destination.z()).precipitation(), 0);
+            assertEquals(81, simulation.stats().requested());
+            assertNull(simulation.cell(destination.x() + 5, destination.z()));
+
+            assertTrue(simulation.pause());
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            while (simulation.cell(destination.x(), destination.z()) != null && System.nanoTime() < deadline) {
+                Thread.sleep(5);
+            }
+            assertNull(simulation.cell(destination.x(), destination.z()));
+        }
+    }
+
+    @Test(timeout = 10000)
     public void restoresAChasedCellAndAnIndependentFieldFromDisk() throws Exception {
         var directory = world.getRoot().toPath();
         int x = -1;
