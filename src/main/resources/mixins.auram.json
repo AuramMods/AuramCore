@@ -838,6 +838,8 @@
     "clientmodel.LeafPileAssetMixin",
     "clientmodel.DeferTitleShaderPipelineMixin",
     "clientmodel.LegacySignMaterialsMixin",
+    "weather.TwilightCloudBlockMixin",
+    "weather.TwilightCloudScanMixin",
     "weather.AmbientCuboidMixin",
     "weather.AmbientMovementMixin",
     "weather.AmbientSteamMixin",
