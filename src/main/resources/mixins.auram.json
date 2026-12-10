@@ -7,6 +7,9 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "auram.refmap.json",
   "mixins": [
+    "chunky.ImmediateCommandMixin",
+    "chunky.ReplaceGenerationMixin",
+    "chunky.GenerationCleanupMixin",
     "minecraft.NeutralPhantomMixin",
     "astraldimension.TreeStructureFeatureMixin",
     "iceandfire.HiveRegionAccess",
