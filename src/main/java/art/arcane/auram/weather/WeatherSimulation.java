@@ -1,5 +1,6 @@
 package art.arcane.auram.weather;
 
+import art.arcane.auram.field.PortalFieldNetwork.WeatherFrame;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -17,7 +18,6 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.LongFunction;
 
 final class WeatherSimulation implements AutoCloseable {
-    private static final int PORTAL_RADIUS = 4;
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String HUMIDITY = "auram:humidity";
     private static final String PRESSURE = "auram:pressure";
@@ -322,7 +322,8 @@ final class WeatherSimulation implements AutoCloseable {
         // Published snapshots are read-only. A separate map keeps propagation independent of sweep order.
         var next = visible.clone();
         if (moved || !frame.portals.equals(previousPortals)) {
-            int portalRadius = frame.portals.isEmpty() ? 0 : Math.min(frame.radius, PORTAL_RADIUS);
+            int portalRadius = frame.portals.isEmpty() ? 0
+                    : Math.min(frame.radius, WeatherFrame.RADIUS);
             coverage = WeatherSweep.coverage(frame.players, frame.radius, frame.portals, portalRadius);
             next.keySet().removeIf((long key) -> !inRange(key, frame.players, frame.radius)
                     && !inRange(key, frame.portals, portalRadius));

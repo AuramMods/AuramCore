@@ -21,14 +21,17 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.IntBinaryOperator;
 
 /** Delivers independently addressable field snapshots for server-authorized Optics destinations. */
 @Mod.EventBusSubscriber(modid = Auram.MODID)
@@ -42,8 +45,10 @@ public final class PortalFieldNetwork {
             .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(VERSION))
             .simpleChannel();
     private static final Map<ServerPlayer, Map<Region, Watch>> WATCHERS = new IdentityHashMap<>();
+    private static final Map<ServerPlayer, Map<WeatherRegion, WeatherFrame>> WEATHER_SENT = new IdentityHashMap<>();
     private static Consumer<RfFrame> rfReceiver = frame -> {};
     private static Consumer<VaporFrame> vaporReceiver = frame -> {};
+    private static Consumer<WeatherFrame> weatherReceiver = frame -> {};
 
     private PortalFieldNetwork() {}
 
@@ -58,6 +63,11 @@ public final class PortalFieldNetwork {
                 .decoder(VaporFrame::read)
                 .consumerMainThread((frame, context) -> vaporReceiver.accept(frame))
                 .add();
+        CHANNEL.messageBuilder(WeatherFrame.class, 2, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(WeatherFrame::write)
+                .decoder(WeatherFrame::read)
+                .consumerMainThread((frame, context) -> weatherReceiver.accept(frame))
+                .add();
     }
 
     public static void setRfReceiver(Consumer<RfFrame> listener) {
@@ -66,6 +76,10 @@ public final class PortalFieldNetwork {
 
     public static void setVaporReceiver(Consumer<VaporFrame> listener) {
         vaporReceiver = listener;
+    }
+
+    public static void setWeatherReceiver(Consumer<WeatherFrame> listener) {
+        weatherReceiver = listener;
     }
 
     public static void setPortalViews(ServerPlayer player, Map<ResourceLocation, Set<BlockPos>> destinations) {
@@ -89,6 +103,17 @@ public final class PortalFieldNetwork {
         }
         if (current.isEmpty()) WATCHERS.remove(player);
         else WATCHERS.put(player, current);
+        var delivered = WEATHER_SENT.get(player);
+        if (delivered != null) {
+            var retained = new HashSet<WeatherRegion>();
+            for (var region : current.keySet()) retained.add(WeatherRegion.at(region));
+            delivered.keySet().removeIf(region -> {
+                if (retained.contains(region)) return false;
+                sendWeather(player, new WeatherFrame(region, false, new int[0]));
+                return true;
+            });
+            if (delivered.isEmpty()) WEATHER_SENT.remove(player);
+        }
     }
 
     public static boolean hasViews(ServerLevel level) {
@@ -209,14 +234,45 @@ public final class PortalFieldNetwork {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new VaporFrame(region.section(), state));
     }
 
+    public static void publishWeather(ServerLevel level, boolean dust, IntBinaryOperator cell) {
+        if (WATCHERS.isEmpty()) return;
+        var current = new HashMap<WeatherRegion, WeatherFrame>();
+        var dimension = level.dimension().location();
+        for (var observer : WATCHERS.entrySet()) {
+            var player = observer.getKey();
+            if (player.serverLevel().getServer() != level.getServer()) continue;
+            var delivered = WEATHER_SENT.computeIfAbsent(player, ignored -> new HashMap<>());
+            for (var region : observer.getValue().keySet()) {
+                if (!region.dimension().equals(dimension)) continue;
+                var key = WeatherRegion.at(region);
+                var frame = current.computeIfAbsent(key, column -> WeatherFrame.sample(column, dust, cell));
+                var previous = delivered.get(key);
+                if (previous == null ? frame.cells.length == 0
+                        : previous.dust == frame.dust && Arrays.equals(previous.cells, frame.cells)) continue;
+                sendWeather(player, frame);
+                if (frame.cells.length == 0) delivered.remove(key);
+                else delivered.put(key, frame);
+            }
+            if (delivered.isEmpty()) WEATHER_SENT.remove(player);
+        }
+    }
+
+    private static void sendWeather(ServerPlayer player, WeatherFrame frame) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), frame);
+    }
+
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) WATCHERS.remove(player);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            WATCHERS.remove(player);
+            WEATHER_SENT.remove(player);
+        }
     }
 
     @SubscribeEvent
     public static void stop(ServerStoppedEvent event) {
         WATCHERS.keySet().removeIf(player -> player.serverLevel().getServer() == event.getServer());
+        WEATHER_SENT.keySet().removeIf(player -> player.serverLevel().getServer() == event.getServer());
     }
 
     public record Region(ResourceLocation dimension, long section) {
@@ -252,6 +308,51 @@ public final class PortalFieldNetwork {
 
         public Region region() {
             return new Region(state.dimension(), section);
+        }
+    }
+
+    public record WeatherRegion(ResourceLocation dimension, int x, int z) {
+        private static WeatherRegion at(Region region) {
+            return new WeatherRegion(region.dimension(), SectionPos.x(region.section()), SectionPos.z(region.section()));
+        }
+
+        public static WeatherRegion at(ResourceLocation dimension, BlockPos position) {
+            return new WeatherRegion(dimension, position.getX() >> 4, position.getZ() >> 4);
+        }
+    }
+
+    public record WeatherFrame(WeatherRegion region, boolean dust, int[] cells) {
+        public static final int RADIUS = 4;
+        public static final int SIDE = RADIUS * 2 + 1;
+
+        private static WeatherFrame sample(WeatherRegion region, boolean dust, IntBinaryOperator source) {
+            int[] cells = new int[SIDE * SIDE];
+            boolean present = false;
+            for (int z = 0; z < SIDE; z++) {
+                for (int x = 0; x < SIDE; x++) {
+                    int cell = source.applyAsInt(region.x + x - RADIUS, region.z + z - RADIUS);
+                    cells[z * SIDE + x] = cell;
+                    present |= cell != 0;
+                }
+            }
+            return new WeatherFrame(region, dust, present ? cells : new int[0]);
+        }
+
+        private void write(FriendlyByteBuf out) {
+            out.writeResourceLocation(region.dimension);
+            out.writeInt(region.x);
+            out.writeInt(region.z);
+            out.writeBoolean(dust);
+            out.writeBoolean(cells.length != 0);
+            for (int cell : cells) out.writeInt(cell);
+        }
+
+        private static WeatherFrame read(FriendlyByteBuf in) {
+            var region = new WeatherRegion(in.readResourceLocation(), in.readInt(), in.readInt());
+            boolean dust = in.readBoolean();
+            int[] cells = in.readBoolean() ? new int[SIDE * SIDE] : new int[0];
+            for (int i = 0; i < cells.length; i++) cells[i] = in.readInt();
+            return new WeatherFrame(region, dust, cells);
         }
     }
 

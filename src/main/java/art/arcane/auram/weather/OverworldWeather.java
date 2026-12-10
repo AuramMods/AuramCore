@@ -4,6 +4,7 @@ import art.arcane.auram.compat.nomadictents.TentDimensions;
 import art.arcane.auram.Auram;
 import art.arcane.auram.compat.nuclear.NuclearcraftWeather;
 import art.arcane.auram.compat.thaumcraft.ThaumcraftFlux;
+import art.arcane.auram.field.PortalFieldNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -113,7 +114,7 @@ public final class OverworldWeather {
         if (session == null || session.level.getServer() != server) return;
         var level = session.level;
         var players = level.players();
-        var portals = config.enabled() && !PORTAL_VIEWS.isEmpty() && simulatedSession(level) == session
+        var portals = !PORTAL_VIEWS.isEmpty() && simulatedSession(level) == session
                 ? portalCenters(level) : List.<WeatherSweep.Center>of();
         if (players.isEmpty() && portals.isEmpty()) {
             if (session.simulation.pause()) session.streaming.reset(players, level.dimension());
@@ -130,7 +131,14 @@ public final class OverworldWeather {
         double harmfulRate = enabled && ModList.get().isLoaded("nuclearcraft")
                 ? NuclearcraftWeather.minimumHarmfulRate() : 0;
         session.simulation.input(new WeatherSimulation.Input(centers, level.getDayTime(), level.getGameTime(),
-                radius, interval, config.chase(), enabled, anomalies, session.speed, harmfulRate, portals));
+                radius, interval, config.chase(), enabled, anomalies, session.speed, harmfulRate,
+                enabled ? portals : List.of()));
+        if (!portals.isEmpty() && level.getGameTime() % 5 == 0) {
+            boolean dust = WeatherNetwork.isDustDimension(level.dimension());
+            var snapshot = session.simulation.snapshot();
+            PortalFieldNetwork.publishWeather(level, dust,
+                    (x, z) -> enabled ? WeatherCellEncoding.encode(snapshot.get(WeatherSweep.key(x, z))) : 0);
+        }
         if (enabled) {
             int streamInterval = session.speed.intervalMillis(interval, System.nanoTime());
             session.streaming.tick(players, session.simulation, radius, streamInterval, level);
