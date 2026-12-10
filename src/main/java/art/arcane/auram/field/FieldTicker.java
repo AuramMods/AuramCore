@@ -17,6 +17,7 @@ public final class FieldTicker implements AutoCloseable {
         scheduler = Executors.newSingleThreadScheduledExecutor(task -> {
             Thread thread = new Thread(task, name);
             thread.setDaemon(true);
+            thread.setPriority(Thread.MIN_PRIORITY);
             return thread;
         });
     }
@@ -37,7 +38,7 @@ public final class FieldTicker implements AutoCloseable {
         if (closed) return;
         long now = System.nanoTime();
         nextTick += TICK_NANOS;
-        if (nextTick <= now) nextTick = now + TICK_NANOS;
+        if (nextTick <= now) nextTick = now;
         scheduler.schedule(this::run, nextTick - now, TimeUnit.NANOSECONDS);
     }
 

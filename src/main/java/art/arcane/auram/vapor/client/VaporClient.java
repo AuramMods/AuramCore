@@ -1,5 +1,6 @@
 package art.arcane.auram.vapor.client;
 
+import art.arcane.auram.client.performance.ClientTickBudget;
 import art.arcane.auram.client.performance.FrameActivity;
 import art.arcane.auram.Auram;
 import art.arcane.auram.field.ClientFieldSources;
@@ -8,7 +9,6 @@ import art.arcane.auram.field.FieldFrames;
 import art.arcane.auram.field.FieldNetwork;
 import art.arcane.auram.field.VoxelGrid;
 import art.arcane.auram.field.VoxelGrid.Position;
-import art.arcane.auram.field.VoxelOccupancy;
 import art.arcane.auram.field.VoxelOccupancy.SectionOccupancy;
 import art.arcane.auram.field.WindField;
 import art.arcane.auram.field.client.FieldInterestClient;
@@ -298,7 +298,8 @@ public final class VaporClient {
         private Position origin;
         private Position firstSection;
         private Position lastSection;
-        private VoxelOccupancy input;
+        // Consumed synchronously by submit; null means a removed section.
+        private final Map<Position, SectionOccupancy> sectionEdits = new HashMap<>();
         private VaporErosionSnapshot erosion;
         private BiomeManager sampledManager;
         private SurfaceBiomeSampler rainSampler;
@@ -307,7 +308,6 @@ public final class VaporClient {
         private int nextRoofSample;
         private VaporAtmosphere.Sample weather;
         private boolean refreshWeather = true;
-        private boolean changed;
         private int ticks;
 
         private Session(ClientLevel level) {
@@ -330,7 +330,7 @@ public final class VaporClient {
         private void tick(Position next, BlockPos camera, boolean paused, VaporAmbient.Sources local,
                           Map<Key, VaporNetwork.Emitter> machines, Object lodWorld) {
             if (paused) {
-                worker.submit(input, erosion, VaporWeatherWind.CALM, List.of(), true, List.of(), List.of(), List.of());
+                worker.submit(origin, sectionEdits, erosion, VaporWeatherWind.CALM, List.of(), true, List.of(), List.of(), List.of());
                 return;
             }
             ticks++;
@@ -338,10 +338,6 @@ public final class VaporClient {
             mergeSources(machines);
             if (hasSimulationWork() || !local.empty()) readSections();
             readLodSections(lodWorld);
-            if (changed) {
-                input = new VoxelOccupancy(origin, sections);
-                changed = false;
-            }
             for (var pulse : local.puffs()) queuePulse(pulse);
             List<VaporVolume.Source> ready = new ArrayList<>();
             var pending = pulses.iterator();
@@ -387,7 +383,7 @@ public final class VaporClient {
                     }
                 }
             }
-            worker.submit(input, erosion, weatherWind, continuous, false, ready, wind, readyGusts);
+            worker.submit(origin, sectionEdits, erosion, weatherWind, continuous, false, ready, wind, readyGusts);
         }
 
         private void mergeSources(Map<Key, VaporNetwork.Emitter> machines) {
@@ -456,7 +452,6 @@ public final class VaporClient {
         private void moveWindow(Position next, BlockPos camera) {
             origin = next;
             refreshWeather = true;
-            changed = true;
             var first = next.section();
             var last = VAPOR.lastSection(next);
             if (first.equals(firstSection) && last.equals(lastSection)) return;
@@ -472,7 +467,11 @@ public final class VaporClient {
             }
             Position center = position(camera).section();
             window.sort(Comparator.comparingInt(pos -> distance(pos, center)));
-            sections.keySet().removeIf(section -> !inWindow(section));
+            sections.keySet().removeIf(section -> {
+                if (inWindow(section)) return false;
+                sectionEdits.put(section, null);
+                return true;
+            });
             knownChunks.keySet().removeIf(section -> !inWindow(section));
             lodEmitters.keySet().removeIf(section -> !inWindow(section));
             lodWindow.clear();
@@ -495,13 +494,15 @@ public final class VaporClient {
         }
 
         private void readSections() {
+            if (!ClientTickBudget.INSTANCE.timeLeft()) return;
             int reads = 0;
             // A distant source should start as soon as its chunk arrives.
             for (VaporVolume.Source source : vapor) {
                 if (readVanillaSection(source.position().section()) && ++reads == SECTION_READS_PER_TICK) return;
+                if (!ClientTickBudget.INSTANCE.timeLeft()) return;
             }
             var pending = pendingVanilla.iterator();
-            while (pending.hasNext()) {
+            while (pending.hasNext() && ClientTickBudget.INSTANCE.timeLeft()) {
                 Position section = pending.next();
                 pending.remove();
                 if (readVanillaSection(section) && ++reads == SECTION_READS_PER_TICK) return;
@@ -515,10 +516,9 @@ public final class VaporClient {
             LevelChunk chunk = level.getChunkSource().getChunk(section.x(), section.z(), ChunkStatus.FULL, false);
             if (chunk == null) return false;
             LevelChunkSection blocks = chunk.getSection(index);
-            sections.put(section, blocks.hasOnlyAir() ? EMPTY_SECTION : readSection(section, blocks));
+            setSection(section, blocks.hasOnlyAir() ? EMPTY_SECTION : readSection(section, blocks));
             knownChunks.put(section, chunk);
             lodEmitters.remove(section);
-            changed = true;
             refreshWeather = true;
             return true;
         }
@@ -527,9 +527,12 @@ public final class VaporClient {
             if (lodWorld != world) {
                 lodWorld = world;
                 lodRead = null;
-                sections.keySet().removeIf(section -> !knownChunks.containsKey(section));
+                sections.keySet().removeIf(section -> {
+                    if (knownChunks.containsKey(section)) return false;
+                    sectionEdits.put(section, null);
+                    return true;
+                });
                 lodEmitters.clear();
-                changed = true;
                 lodCursor = 0;
                 nextLodSweep = ticks;
             }
@@ -565,6 +568,7 @@ public final class VaporClient {
             if (!batch.isEmpty()) {
                 lodRequest = batch;
                 lodRead = VoxyVaporSections.read(world, batch);
+                if (lodRead == null) dirtyLodParents.addAll(batch);
             }
         }
 
@@ -590,11 +594,11 @@ public final class VaporClient {
                         if (!inWindow(section) || level.getChunkSource().getChunkNow(x, z) != null) continue;
                         VoxyVaporSections.Tile tile = tiles.get(section);
                         if (tile == null) {
-                            changed |= sections.remove(section) != null;
+                            setSection(section, null);
                             lodEmitters.remove(section);
                             continue;
                         }
-                        if (!tile.occupancy().equals(sections.put(section, tile.occupancy()))) changed = true;
+                        setSection(section, tile.occupancy());
                         if (tile.emitters().isEmpty()) lodEmitters.remove(section);
                         else lodEmitters.put(section, tile.emitters());
                     }
@@ -633,11 +637,10 @@ public final class VaporClient {
             }
             for (Position section : window) {
                 if (section.x() != pos.x || section.z() != pos.z || (unloading && knownChunks.get(section) != chunk)) continue;
-                sections.remove(section);
+                setSection(section, null);
                 knownChunks.remove(section);
                 lodEmitters.remove(section);
                 if (!unloading) pendingVanilla.add(section);
-                changed = true;
                 refreshWeather = true;
             }
         }
@@ -651,9 +654,13 @@ public final class VaporClient {
             var updated = previous.with(pos.getX() & (SECTION - 1), pos.getY() & (SECTION - 1),
                     pos.getZ() & (SECTION - 1), blocked);
             if (previous != updated) {
-                sections.put(section, updated);
-                changed = true;
+                setSection(section, updated);
             }
+        }
+
+        private void setSection(Position key, SectionOccupancy value) {
+            var previous = value == null ? sections.remove(key) : sections.put(key, value);
+            if (!Objects.equals(previous, value)) sectionEdits.put(key, value);
         }
 
         private boolean pulseReady(VaporVolume.Source pulse) {

@@ -3,7 +3,9 @@ package art.arcane.auram.vapor.client;
 import art.arcane.auram.field.FieldFrames;
 import art.arcane.auram.field.FieldTicker;
 import art.arcane.auram.field.SourceInbox;
+import art.arcane.auram.field.VoxelGrid.Position;
 import art.arcane.auram.field.VoxelOccupancy;
+import art.arcane.auram.field.VoxelOccupancy.SectionOccupancy;
 import art.arcane.auram.field.WindField;
 import art.arcane.auram.field.WindTopology;
 import com.mojang.logging.LogUtils;
@@ -11,7 +13,9 @@ import org.slf4j.Logger;
 
 import java.util.ArrayDeque;
 import java.util.BitSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 final class VaporWorker implements AutoCloseable {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -30,7 +34,10 @@ final class VaporWorker implements AutoCloseable {
     private WindField wind;
     private VoxelOccupancy windOccupancy;
     private final FieldTicker ticker = new FieldTicker("Auram Vapor", this::run);
-    private VoxelOccupancy input;
+    private final VaporTerrainUpdates terrain = new VaporTerrainUpdates();
+    // Only the worker accesses these. Freezing a full window never holds the submit lock.
+    private final Map<Position, SectionOccupancy> sections = new HashMap<>();
+    private VoxelOccupancy snapshot;
     private VaporErosionSnapshot requestedErosion;
     private VaporErosionSnapshot preparedErosion;
     private VaporVolume.Erosion erosion = VaporVolume.Erosion.CLEAR;
@@ -45,11 +52,11 @@ final class VaporWorker implements AutoCloseable {
         ticker.start();
     }
 
-    synchronized void submit(VoxelOccupancy occupancy, VaporErosionSnapshot erosion, VaporWeatherWind weatherWind,
+    synchronized void submit(Position origin, Map<Position, SectionOccupancy> edits, VaporErosionSnapshot erosion, VaporWeatherWind weatherWind,
                              List<VaporVolume.Source> continuous, boolean paused, List<VaporVolume.Source> additions,
                              List<WindField.Source> windEmitters, List<WindField.Source> gusts) {
         if (closed) return;
-        this.input = occupancy;
+        terrain.submit(origin, edits);
         this.requestedErosion = erosion;
         this.weatherWind = weatherWind;
         this.paused = paused;
@@ -91,7 +98,7 @@ final class VaporWorker implements AutoCloseable {
     }
 
     private void tick() {
-        VoxelOccupancy occupancy;
+        VaporTerrainUpdates.Batch batch;
         VaporErosionSnapshot requested;
         VaporWeatherWind outdoorWind;
         List<VaporVolume.Source> pending;
@@ -100,10 +107,10 @@ final class VaporWorker implements AutoCloseable {
         List<WindField.Source> gusts;
         boolean gpu;
         synchronized (this) {
-            if (closed || paused || input == null) return;
+            if (closed || paused || !terrain.ready()) return;
             gpu = compute;
             if (gpu && computeInputs.size() >= 2) return;
-            occupancy = input;
+            batch = terrain.take();
             requested = this.requestedErosion;
             outdoorWind = weatherWind;
             pending = sources.takePulses();
@@ -111,6 +118,8 @@ final class VaporWorker implements AutoCloseable {
             windEmitters = windSources.continuous();
             gusts = windSources.takePulses();
         }
+        if (batch != null) snapshot = batch.apply(sections);
+        VoxelOccupancy occupancy = snapshot;
         if (gpu) {
             if (!computeStarted && pending.isEmpty() && continuous.isEmpty()
                     && gusts.isEmpty() && windEmitters.isEmpty()) return;
@@ -181,7 +190,6 @@ final class VaporWorker implements AutoCloseable {
         sources.clear();
         windSources.clear();
         computeInputs.clear();
-        input = null;
         frames = FieldFrames.empty();
         ticker.close();
     }

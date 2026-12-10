@@ -8,7 +8,7 @@ import art.arcane.auram.vapor.VaporNetwork;
 import art.arcane.auram.vapor.VaporObstacles;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import net.minecraft.Util;
+import art.arcane.auram.client.performance.VisualWorkers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
@@ -45,7 +45,7 @@ final class VoxyVaporSections {
     }
 
     static CompletableFuture<Map<Position, Tile>> read(Object world, List<Position> parents) {
-        return CompletableFuture.supplyAsync(() -> {
+        return VisualWorkers.VAPOR_TERRAIN.trySubmit(() -> {
             var result = new HashMap<Position, Tile>();
             for (Position parent : parents) {
                 try {
@@ -59,7 +59,7 @@ final class VoxyVaporSections {
                 }
             }
             return result;
-        }, Util.backgroundExecutor());
+        });
     }
 
     private record Access(Method renderer, Method engine, Method acquire, Method release,
