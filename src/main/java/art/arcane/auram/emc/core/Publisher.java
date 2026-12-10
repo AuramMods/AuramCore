@@ -72,6 +72,21 @@ public final class Publisher {
                 int via = passVia[w];
                 System.err.printf("pass %d: %s = %.9g via %s (model %.9g)%n", restart, WATCH, v[w],
                         via < 0 ? "bound" : graph.conversions().get(via).id(), model.result.value[w]);
+                java.util.Set<Integer> seen = new java.util.HashSet<>();
+                for (int n = w, d = 0; n >= 0 && d < 14 && seen.add(n); d++) {
+                    int pv = passVia[n];
+                    StringBuilder sb = new StringBuilder(String.format("  chain %s = %.9g (model %.9g, lootBlocked %s) <- %s", graph.name(n), v[n],
+                            model.result.value[n], model.solver.lootBlocked == null ? "-" : model.solver.lootBlocked[n], pv < 0 ? "bound" : graph.conversions().get(pv).id()));
+                    int next = -1;
+                    double top = -1;
+                    if (pv >= 0) for (Term t : graph.conversions().get(pv).inputs()) {
+                        int i = graph.find(t.node());
+                        sb.append(String.format(" %s x%.4g = %.6g;", t.node(), t.amount(), v[i]));
+                        if (t.amount() * v[i] > top && !t.node().startsWith("e:")) { top = t.amount() * v[i]; next = i; }
+                    }
+                    System.err.println(sb);
+                    n = next;
+                }
                 for (int c = 0; c < graph.conversions().size(); c++) {
                     boolean makes = false;
                     for (int o : model.solver.outputs(c)) makes |= o == w;
@@ -97,6 +112,7 @@ public final class Publisher {
         }
         // Flooring can push a cheap fuel past the energy slack; its burn is an energy farm like the solve's.
         model.cutEnergyFarms(shadowPrices());
+        model.cutGenerators(shadowPrices());
         return units;
     }
 
@@ -119,7 +135,13 @@ public final class Publisher {
         // the bucket at 0.0007 EMC, then molten iron and iron through bucket emptying).
         solver.quantum = 1.0 / precision;
         solver.noLoot = true;
+        solver.guardPhase = true;
         solver.leftoverVia = model.result.via;
+        solver.unpriceable = new boolean[v.length];
+        for (String name : model.droppedSoft) {
+            Integer n = model.graph.find(name);
+            if (n != null && Double.isInfinite(v[n])) solver.unpriceable[n] = true;
+        }
         try {
             EconomySolver.Result r = solver.solve(bounds, model.pins);
             passVia = r.via;
@@ -127,7 +149,9 @@ public final class Publisher {
         } finally {
             solver.quantum = 0;
             solver.noLoot = false;
+            solver.guardPhase = false;
             solver.leftoverVia = null;
+            solver.unpriceable = null;
         }
     }
 

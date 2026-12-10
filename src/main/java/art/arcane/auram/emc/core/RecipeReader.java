@@ -168,6 +168,10 @@ public final class RecipeReader {
         List<Term> inputs = new ArrayList<>();
         List<Term> outputs = new ArrayList<>();
         List<String> singleInputs = new ArrayList<>();
+        // A summoning ritual makes a mob; its result is only a display item. What the player gets is the mob's drops,
+        // so the ritual prices one kill of that mob and the kill's loot does the rest.
+        String summon = type.equals("occultism:ritual") && json.has("entity_to_summon") && json.get("entity_to_summon").isJsonPrimitive()
+                ? json.get("entity_to_summon").getAsString() : null;
         if (type.equals("create:sequenced_assembly")) {
             sequenced(json, inputs, outputs);
         } else {
@@ -176,7 +180,7 @@ public final class RecipeReader {
             }
             for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
                 String key = entry.getKey();
-                if (key.equals("key") || key.equals("pattern")) continue;
+                if (key.equals("key") || key.equals("pattern") || summon != null && key.equals("result")) continue;
                 Role role = schema.role(key);
                 if (role == null) role = DEFAULT_ROLES.get(key);
                 if (role == null) {
@@ -221,6 +225,7 @@ public final class RecipeReader {
                 }
             }
         }
+        if (summon != null) outputs.add(new Term("m:" + summon, 1));
         if (inputs.isEmpty()) throw new Skip("no inputs");
         if (outputs.isEmpty()) throw new Skip("no outputs");
         double resultCount = resultCount(json, type);

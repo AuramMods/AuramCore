@@ -25,6 +25,8 @@ public final class EconomyModel {
     /** upper bounds by node, with the reason each was set */
     public final Map<String, Double> hints = new HashMap<>();
     public final Map<String, String> hintSource = new HashMap<>();
+    /** Hints that are estimates rather than measurements (mob danger, boss shares, chest effort): phase 2 only. */
+    public final Set<String> guessed = new HashSet<>();
     public final Map<String, Double> pins = new LinkedHashMap<>();
     /** values found by downward inference, with the conversion that bounded them */
     public final Map<String, String> inferred = new LinkedHashMap<>();
@@ -157,10 +159,31 @@ public final class EconomyModel {
                 continue;
             }
             dims.put(name, summary);
+            summary.put("surfaceBlocks", d.surface().size());
+            if (d.surface().isEmpty()) notes.add("census " + name + " has no surface counts; its blocks are priced by volume share only");
+            int surfaced = 0;
             for (Map.Entry<String, Long> c : d.counts().entrySet()) {
                 String block = c.getKey();
-                double value = config.baseUnit * (refCount / (double) c.getValue()) * tier;
-                String why = String.format("census %s: %d of %d %s, tier %s", name, c.getValue(), refCount, reference, fmt(tier));
+                // Two ways to gather a block; it is worth the cheaper. Underground, by volume share: a block 1,000x
+                // rarer than the dimension's main stone takes about 1,000 digs to find. On the surface: lying on top of
+                // the open ground (a desert's sand, a dimension's top soil), finding it costs a scan of the columns
+                // it covers, so a block on every column is as cheap as the stone.
+                double rarity = refCount / (double) c.getValue();
+                double cost = rarity;
+                long top = d.surface().getOrDefault(block, 0L);
+                String route = String.format("%d of %d %s", c.getValue(), refCount, reference);
+                if (top > 0 && top >= config.surfaceShare * c.getValue()) {
+                    double perChunk = top / (double) d.chunks();
+                    double surface = 1 + config.surfaceScan * 256 / perChunk;
+                    if (surface < cost) {
+                        cost = surface;
+                        route = String.format("surface %.3g per chunk (%d%% of it on top), volume share %s x", perChunk,
+                                Math.round(100.0 * top / c.getValue()), fmt(rarity));
+                        surfaced++;
+                    }
+                }
+                double value = config.baseUnit * cost * tier;
+                String why = String.format("census %s: %s, tier %s", name, route, fmt(tier));
                 if (renewable.contains(block)) {
                     value *= config.renewableFactor;
                     why += ", renewable x" + fmt(config.renewableFactor);
@@ -171,6 +194,7 @@ public final class EconomyModel {
                             List.of(new Term("f:" + block, 1000)), Conversion.Kind.DROP));
                 }
             }
+            summary.put("pricedFromSurface", surfaced);
         }
         facts.put("dimensions", dims);
         Map<String, String> itemByBlock = registry.blockItems;
@@ -243,6 +267,7 @@ public final class EconomyModel {
             }
             String node = "m:" + mob.id();
             hint(node, best, why);
+            guessed.add(node);
             mobValues.put(mob.id(), best);
             if (mob.drops() != null) {
                 List<Term> outputs = drops(mob.drops());
@@ -256,6 +281,7 @@ public final class EconomyModel {
             if (v == null) continue;
             double share = HintConfig.num(o, "share", 1);
             hint("i:" + boss.getKey(), v * share, "boss item: " + fmt(share) + " of a " + entity + " kill");
+            guessed.add("i:" + boss.getKey());
         }
     }
 
@@ -274,6 +300,7 @@ public final class EconomyModel {
             if (outputs.isEmpty()) continue;
             String node = "loot:" + chest.table();
             hint(node, unit, "one opened chest (" + fmt(unit) + ")");
+            guessed.add(node);
             graph.add(new Conversion("chest:" + chest.table(), "chest_loot", List.of(new Term(node, 1)), outputs, Conversion.Kind.LOOT));
         }
     }
@@ -445,6 +472,174 @@ public final class EconomyModel {
         return s.length() == 0 ? "gathered" : s.toString();
     }
 
+    private static final int MULTIPLIER_ROUNDS = 12;
+
+    /** Machine recipes that make items from energy (or free fluids) alone: priced in phase 2, like loot. */
+    private final Set<String> generators = new HashSet<>();
+
+    /** Generators cut because they make more than {@link #ENERGY_SLACK} times their energy's worth: free generation. */
+    public final List<String> freeGenerators = new ArrayList<>();
+
+    /**
+     * A recipe of a {@link HintConfig#generatorTypes} type (drilling an infinite ore vein, a void miner, a spawner), or
+     * one whose every input is energy or a free fluid and which makes items (a cobblestone or ice generator). Like a collector it turns time into items, so it must not set the price of an
+     * item a player gathers; it prices only what nothing measured reaches.
+     */
+    private boolean generator(Conversion conv) {
+        if (conv.kind() != Conversion.Kind.RECIPE || conv.isChoice()) return false;
+        if (config.generatorType(conv.type())) return true;
+        boolean item = false;
+        for (Term t : conv.outputs()) item |= EconomyGraph.isItem(t.node());
+        if (!item) return false;
+        for (Term t : conv.inputs()) {
+            String node = t.node();
+            boolean energy = node.startsWith("e:") && !node.equals(EconomyGraph.XP);
+            boolean free = pins.containsKey(node) && pins.get(node) == 0;
+            if (!energy && !free) return false;
+        }
+        return true;
+    }
+
+    /** Cuts generators that make more than {@link #ENERGY_SLACK} times the energy they use, and lists them. */
+    public void cutGenerators(double[] v) {
+        List<Conversion> conversions = graph.conversions();
+        for (int c = 0; c < conversions.size(); c++) {
+            Conversion conv = conversions.get(c);
+            if (!generators.contains(conv.id()) || solver.excluded.contains(conv.id())) continue;
+            double cost = 0, made = 0;
+            int[] in = solver.inputs(c), out = solver.outputs(c);
+            boolean priced = true;
+            for (int k = 0; k < in.length; k++) {
+                if (Double.isInfinite(v[in[k]])) priced = false;
+                else cost += solver.inputAmounts(c)[k] * v[in[k]];
+            }
+            if (!priced) continue;
+            for (int k = 0; k < out.length; k++) if (!Double.isInfinite(v[out[k]])) made += solver.outputAmounts(c)[k] * v[out[k]];
+            if (made <= cost * ENERGY_SLACK) continue;
+            solver.excluded.add(conv.id());
+            freeGenerators.add(String.format("%s [%s]: makes %.3gx the energy it uses", conv.id(), conv.type(), cost > 0 ? made / cost : Double.POSITIVE_INFINITY));
+        }
+    }
+
+    /** Recipe loops cut because an item's cheapest route consumed the item itself, with the loop that did it. */
+    public final List<String> multiplierLoops = new ArrayList<>();
+
+    private static final Set<String> STRUCTURAL = Set.of("place", "bucket", "fluid_source", "projecte:world_transmutation");
+
+    /** Conversion types cut first in a multiplier loop: taking an item apart is where such loops make their extra. */
+    private static final java.util.regex.Pattern DISASSEMBLY = java.util.regex.Pattern.compile(
+            "melting|recycl|salvag|crush|disassembl|scrap|pulveriz|grind|smash|sag_mill|macerat|milling|dissolv|deconstruct|uncraft");
+
+    /**
+     * Finds strongly connected groups in the route graph (each priced node points at the inputs of the conversion that
+     * priced it). A group whose value also flows in from outside is a multiplier: it makes more of its items than it
+     * consumes. One conversion per group is cut, a disassembly step if there is one. Returns how many were cut.
+     */
+    private int cutMultipliers(EconomySolver.Result r) {
+        int n = graph.size();
+        double[] v = r.value;
+        int[] via = r.via;
+        List<Conversion> conversions = graph.conversions();
+        // Tarjan, iterative.
+        int[] index = new int[n], low = new int[n], comp = new int[n];
+        java.util.Arrays.fill(index, -1);
+        boolean[] onStack = new boolean[n];
+        int[] stack = new int[n];
+        int sp = 0, counter = 0, comps = 0;
+        int[] callNode = new int[n], callEdge = new int[n];
+        for (int root = 0; root < n; root++) {
+            if (index[root] >= 0) continue;
+            int depth = 0;
+            callNode[0] = root;
+            callEdge[0] = 0;
+            index[root] = low[root] = counter++;
+            stack[sp++] = root;
+            onStack[root] = true;
+            while (depth >= 0) {
+                int node = callNode[depth];
+                int[] edges = routeInputs(node, v, via);
+                if (callEdge[depth] < edges.length) {
+                    int next = edges[callEdge[depth]++];
+                    if (index[next] < 0) {
+                        index[next] = low[next] = counter++;
+                        stack[sp++] = next;
+                        onStack[next] = true;
+                        depth++;
+                        callNode[depth] = next;
+                        callEdge[depth] = 0;
+                    } else if (onStack[next]) low[node] = Math.min(low[node], index[next]);
+                    continue;
+                }
+                if (low[node] == index[node]) {
+                    int w;
+                    do {
+                        w = stack[--sp];
+                        onStack[w] = false;
+                        comp[w] = comps;
+                    } while (w != node);
+                    comps++;
+                }
+                depth--;
+                if (depth >= 0) low[callNode[depth]] = Math.min(low[callNode[depth]], low[node]);
+            }
+        }
+        Map<Integer, List<Integer>> groups = new TreeMap<>();
+        for (int node = 0; node < n; node++) groups.computeIfAbsent(comp[node], k -> new ArrayList<>()).add(node);
+        int cut = 0;
+        for (List<Integer> group : groups.values()) {
+            if (group.size() < 2) continue;
+            Set<Integer> members = new HashSet<>(group);
+            // Value from outside the loop: some route input that is not a member (iron into the diamond loop).
+            boolean inflow = false;
+            int best = -1, bestRank = Integer.MAX_VALUE;
+            for (int node : group) {
+                int c = via[node];
+                if (c < 0) continue;
+                Conversion conv = conversions.get(c);
+                for (int in : solver.inputs(c)) if (!members.contains(in) && !Double.isInfinite(v[in]) && v[in] > 0) inflow = true;
+                if (conv.isChoice() || energyFarm(conv)) continue;
+                // Taking apart first, then machines, then crafting; placing a block or filling a bucket only last:
+                // those are how the world works, not where a loop makes its extra.
+                int rank = DISASSEMBLY.matcher(conv.type() + " " + conv.id()).find() ? 0
+                        : STRUCTURAL.contains(conv.type()) || conv.kind() != Conversion.Kind.RECIPE ? 3
+                        : conv.type().contains("crafting") ? 2 : 1;
+                if (rank < bestRank || rank == bestRank && conv.id().compareTo(conversions.get(best).id()) < 0) {
+                    best = c;
+                    bestRank = rank;
+                }
+            }
+            if (!inflow || best < 0) continue;
+            Conversion removed = conversions.get(best);
+            if (!solver.excluded.add(removed.id())) continue;
+            StringBuilder loop = new StringBuilder();
+            group.stream().map(graph::name).filter(EconomyGraph::isItem).sorted().limit(6)
+                    .forEach(name -> loop.append(loop.length() == 0 ? "" : ", ").append(name.substring(2)));
+            multiplierLoops.add(String.format("%s [%s]: loop through %s", removed.id(), removed.type(), loop));
+            cut++;
+        }
+        return cut;
+    }
+
+    /** The priced inputs of the conversion that priced a node: its edges in the route graph. */
+    private int[] routeInputs(int node, double[] v, int[] via) {
+        int c = via[node];
+        if (c < 0 || Double.isInfinite(v[node])) return new int[0];
+        int[] in = solver.inputs(c);
+        int count = 0;
+        for (int k : in) if (!Double.isInfinite(v[k])) count++;
+        int[] out = new int[count];
+        count = 0;
+        for (int k : in) if (!Double.isInfinite(v[k])) out[count++] = k;
+        return out;
+    }
+
+    /** A kill of a mob no recipe summons: its price is a danger-and-rarity guess, so it prices in phase 2. */
+    private static boolean guessedKill(Conversion conv, Set<String> summoned) {
+        if (conv.kind() != Conversion.Kind.LOOT || !conv.id().startsWith("kill:")) return false;
+        for (Term t : conv.inputs()) if (summoned.contains(t.node())) return false;
+        return true;
+    }
+
     private static boolean chest(Conversion conv) {
         return conv.kind() == Conversion.Kind.LOOT && conv.id().startsWith("chest:");
     }
@@ -470,16 +665,54 @@ public final class EconomyModel {
             }
         }
         Map<String, Double> working = new HashMap<>(hints);
-        // Phase 1 prices from gathering (blocks and repeatable mob kills) and recipes. Chest loot then only prices
-        // what is still unpriced: a chest is opened once, so it is an effort estimate for chest-only items, not a cap
-        // on things a world, a farm or a machine makes.
+        // Phase 1 prices from what is measured: worldgen blocks from the census, and recipes (a summoning ritual is a
+        // recipe for one kill). Guesses come second: mob kills priced by danger and spawn weight, boss shares and
+        // chest loot only price what phase 1 could not reach. A guess may never set the price of something measured
+        // (a summoned shulker's template melting into diamonds must not set the diamond price). Raising a guess is
+        // safe: no one can buy a kill or a chest roll with EMC, so a high guess pays a farm more, it is not a loop.
+        Set<String> summoned = new HashSet<>();
+        for (Conversion conv : graph.conversions()) {
+            if (conv.kind() != Conversion.Kind.RECIPE || config.exchange(conv.id(), conv.type())) continue;
+            for (Term t : conv.outputs()) if (t.node().startsWith("m:")) summoned.add(t.node());
+        }
         List<String> loot = new ArrayList<>();
-        for (Conversion conv : graph.conversions()) if (chest(conv) && solver.excluded.add(conv.id())) loot.add(conv.id());
+        generators.clear();
+        for (Conversion conv : graph.conversions()) {
+            boolean generator = generator(conv);
+            if ((chest(conv) || guessedKill(conv, summoned) || generator) && solver.excluded.add(conv.id())) {
+                loot.add(conv.id());
+                if (generator) generators.add(conv.id());
+            }
+        }
+        Map<String, Double> measured = new HashMap<>();
+        hints.forEach((name, value) -> {
+            if (!guessed.contains(name)) measured.put(name, value);
+        });
+        facts.put("summonedMobs", summoned.size());
+        facts.put("guessedSources", loot.size());
         long phase = System.nanoTime();
-        EconomySolver.Result gathered = solver.solve(working, pins);
-        notes.add(String.format("solve phase 1 (gathering + recipes): %d ms, %d attempts, %d exclusions",
+        EconomySolver.Result gathered = solver.solve(measured, pins);
+        // A loop that multiplies an item (two diamonds in, eight out, with iron added) never shows a gain at its own
+        // fixpoint: the solve just lowers the item until the loop breaks even. Cut such loops and solve again, so the
+        // item keeps the price of its real source. They stay in the pack as free generation and are listed.
+        int rounds = 0;
+        StringBuilder times = new StringBuilder(String.format("%d", (System.nanoTime() - phase) / 1_000_000));
+        while (rounds < MULTIPLIER_ROUNDS) {
+            int cut = cutMultipliers(gathered);
+            if (cut == 0) break;
+            rounds++;
+            long t = System.nanoTime();
+            gathered = solver.solve(measured, pins);
+            times.append(String.format(", %d (%d cut, %d attempts)", (System.nanoTime() - t) / 1_000_000, cut, solver.attempts));
+        }
+        notes.add(String.format("multiplier loops: %d cut in %d re-solves%s; solve ms: %s", multiplierLoops.size(), rounds,
+                rounds == MULTIPLIER_ROUNDS ? " (round limit reached; loops may remain)" : "", times));
+        notes.add(String.format("solve phase 1 (measured blocks + recipes): %d ms, %d attempts, %d exclusions",
                 (System.nanoTime() - phase) / 1_000_000, solver.attempts, solver.dupeReports.size()));
         loot.forEach(solver.excluded::remove);
+        solver.deferred = new boolean[graph.conversions().size()];
+        Set<String> late = new HashSet<>(loot);
+        for (int c = 0; c < graph.conversions().size(); c++) solver.deferred[c] = late.contains(graph.conversions().get(c).id());
         solver.lootBlocked = new boolean[graph.size()];
         // Phase 2 freezes what phase 1 priced: a chest or a kill is not repeatable, so loot-priced items may not lower a
         // gathered or crafted value (a chest template melting into diamonds must not set the diamond price).
@@ -500,7 +733,7 @@ public final class EconomyModel {
             for (int n = 0; n < graph.size(); n++) raise[n] = !solver.lootBlocked[n] && !Double.isInfinite(result.value[n]);
             inferDownward(result.value, raise, true).forEach((name, value) -> result.value[graph.find(name)] = value);
         }
-        notes.add(String.format("solve phase 2 (loot): %d ms, %d attempts, %d exclusions",
+        notes.add(String.format("solve phase 2 (mob kills, boss items, chests): %d ms, %d attempts, %d exclusions",
                 (System.nanoTime() - phase) / 1_000_000, solver.attempts, solver.dupeReports.size()));
         // Inferred values are written after the solve, never fed back as hints: an item nothing produces must not
         // become a cheap root for whatever it crafts. Each bound already keeps every consumer at gain <= 1.
@@ -520,6 +753,7 @@ public final class EconomyModel {
             soft[n] = !Double.isInfinite(result.value[n]) && (chestPriced || inferred.containsKey(graph.name(n)));
         }
         cutEnergyFarms(result.value);
+        cutGenerators(result.value);
         int dropped = dropSoftConflicts(result.value);
         if (dropped > 0) notes.add("inferred or raised values dropped for contradicting a recipe: " + dropped);
         solveMillis = (System.nanoTime() - start) / 1_000_000;
@@ -568,10 +802,18 @@ public final class EconomyModel {
                     softOut |= soft[out[k]];
                 }
                 if (made <= cost * (1 + 1e-9) || !softIn && !softOut) continue;
-                // Withdraw the over-valued outputs if any are guesses, else the under-valued inputs.
-                int[] side = softOut ? out : in;
+                // Withdraw a forward guess before a raised one: a raised value already matches what the item makes, so
+                // when a cheap loot-priced input (a molten-diamond bucket from a chest) meets a raised output (molten
+                // diamond), the input is the stale one. Otherwise withdraw the over-valued outputs if any are guesses,
+                // else the under-valued inputs.
+                boolean forwardIn = false, forwardOut = false;
+                for (int node : in) forwardIn |= soft[node] && !inferred.containsKey(graph.name(node)) && !Double.isInfinite(v[node]);
+                for (int node : out) forwardOut |= soft[node] && !inferred.containsKey(graph.name(node)) && !Double.isInfinite(v[node]);
+                boolean onlyForward = forwardIn != forwardOut;
+                int[] side = onlyForward ? (forwardIn ? in : out) : softOut ? out : in;
                 for (int node : side) {
                     if (!soft[node] || Double.isInfinite(v[node])) continue;
+                    if (onlyForward && inferred.containsKey(graph.name(node))) continue;
                     v[node] = Double.POSITIVE_INFINITY;
                     String name = graph.name(node);
                     inferred.remove(name);

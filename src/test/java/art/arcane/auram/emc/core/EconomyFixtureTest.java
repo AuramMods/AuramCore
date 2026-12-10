@@ -390,4 +390,127 @@ public class EconomyFixtureTest {
         assertEquals("1,234,567", EmcFormat.format(1_234_567_890L, 1000));
         assertEquals("0.12", EmcFormat.format(12, 100));
     }
+
+    // ---- gathering effort and guesses ----------------------------------------------------------------------------
+
+    /** Overworld: 35,000 stone per chunk, a sand desert mostly on top, diamond ore buried. */
+    private static Fixture overworld() throws IOException {
+        Fixture f = new Fixture().items("minecraft:stone", "minecraft:sand", "minecraft:diamond", "minecraft:rotten_flesh");
+        f.census.worldgen.put("minecraft:overworld", new CensusData.Dimension(200,
+                m2("minecraft:stone", 7_000_000L, "minecraft:sand", 37_000L, "minecraft:diamond_ore", 2_400L),
+                m2("minecraft:stone", 20_000L, "minecraft:sand", 30_000L, "minecraft:diamond_ore", 2L)));
+        f.census.blocks.add(block("minecraft:stone", "minecraft:stone", new CensusData.Variant("minecraft:netherite_pickaxe+silk", m("minecraft:stone", 1))));
+        f.census.blocks.add(block("minecraft:sand", "minecraft:sand", new CensusData.Variant("minecraft:netherite_shovel", m("minecraft:sand", 1))));
+        f.census.blocks.add(block("minecraft:diamond_ore", null, new CensusData.Variant("minecraft:netherite_pickaxe", m("minecraft:diamond", 2.2))));
+        return f;
+    }
+
+    private static Map<String, Long> m2(Object... kv) {
+        Map<String, Long> out = new LinkedHashMap<>();
+        for (int i = 0; i < kv.length; i += 2) out.put((String) kv[i], ((Number) kv[i + 1]).longValue());
+        return out;
+    }
+
+    @Test
+    public void surfaceBlocksPriceLikeStoneAndOresKeepTheirRarity() throws IOException {
+        Fixture f = overworld().solve();
+        double stone = f.v("i:minecraft:stone");
+        assertEquals(0.01, stone, 1e-6);
+        // 150 sand per chunk lie on top: one dig plus a scan of 256 / 150 columns at 1/16 each.
+        assertEquals(0.01 * (1 + 256 / 150.0 / 16), f.v("i:minecraft:sand"), 1e-9);
+        // By volume share alone sand would be 189x stone.
+        assertTrue(f.v("i:minecraft:sand") < 1.2 * stone);
+        // Diamond ore is almost never on top, so it keeps its volume share: 2,917x stone per ore, 2.2 diamonds each.
+        assertEquals(0.01 * 7_000_000 / 2_400 / 2.2, f.v("i:minecraft:diamond"), 1e-9);
+        f.assertNoExploits();
+    }
+
+    @Test
+    public void guessedMobDropCannotUndercutAMeasuredItem() throws IOException {
+        Fixture f = overworld().items("test:template");
+        f.census.mobs.add(new CensusData.Mob("minecraft:zombie", "monster", 20, 3, 0, Map.of("minecraft:overworld", 0.1),
+                m("minecraft:rotten_flesh", 1), null));
+        // Never spawns naturally: priced by a guess (0.5 x danger 2 x rarity 5 x tier 2 = 10 per kill).
+        f.census.mobs.add(new CensusData.Mob("test:shulker", "monster", 30, 4, 0, Map.of(), m("test:template", 0.4), null));
+        f.recipe("melt_template", m("i:test:template", 1), m("i:minecraft:diamond", 5));
+        f.solve();
+        double diamond = 0.01 * 7_000_000 / 2_400 / 2.2;
+        // Before: the guess made a template 25, so a diamond 5. Now the ore sets it, and the template rises to match.
+        assertEquals(diamond, f.v("i:minecraft:diamond"), 1e-9);
+        assertTrue(f.v("i:test:template") >= 5 * diamond - 1e-9);
+        f.assertNoExploits();
+    }
+
+    @Test
+    public void withdrawnGuessStaysUnpricedWhenPublishing() throws IOException {
+        Fixture f = overworld().items("test:dust", "test:grav_ore", "test:grav_ingot", "test:jukebox");
+        f.census.mobs.add(new CensusData.Mob("minecraft:zombie", "monster", 20, 3, 0, Map.of("minecraft:overworld", 0.1),
+                m("minecraft:rotten_flesh", 1), null));
+        // A guessed kill prices dust cheaply; dust becomes ore, ore an ingot, the ingot a jukebox that crushes to a
+        // diamond. The model raises the ingot to the jukebox and withdraws the ore; the integer pass must not re-derive
+        // the ore from the dust and carry it on (aether gravitite, 2026-12-10: published diamond 2.8 against 10.4).
+        f.census.mobs.add(new CensusData.Mob("test:shulker", "monster", 30, 4, 0, Map.of(), m("test:dust", 8), null));
+        f.recipe("poison", m("i:test:dust", 1), m("i:test:grav_ore", 1));
+        f.recipe("smelt", m("i:test:grav_ore", 1), m("i:test:grav_ingot", 1));
+        f.recipe("grav_jukebox", m("i:test:grav_ingot", 1), m("i:test:jukebox", 1));
+        f.recipe("jukebox", m("i:minecraft:diamond", 1), m("i:test:jukebox", 1));
+        f.recipe("crush_jukebox", m("i:test:jukebox", 1), m("i:minecraft:diamond", 1));
+        f.solve();
+        double diamond = f.v("i:minecraft:diamond");
+        assertEquals(0.01 * 7_000_000 / 2_400 / 2.2, diamond, 1e-9);
+        assertTrue("published diamond " + f.published("i:minecraft:diamond") + " vs solved " + diamond,
+                f.published("i:minecraft:diamond") >= 0.99 * diamond);
+        assertTrue("withdrawn ore published at " + f.published("i:test:grav_ore"), Double.isNaN(f.published("i:test:grav_ore")));
+        assertTrue("ingot published at " + f.published("i:test:grav_ingot"), f.published("i:test:grav_ingot") >= 0.99 * diamond);
+        f.assertNoExploits();
+    }
+
+    @Test
+    public void summonRitualPricesTheMobItSummons() throws IOException {
+        Fixture f = overworld().items("test:template", "minecraft:shulker_shell");
+        f.census.mobs.add(new CensusData.Mob("minecraft:zombie", "monster", 20, 3, 0, Map.of("minecraft:overworld", 0.1),
+                m("minecraft:rotten_flesh", 1), null));
+        f.census.mobs.add(new CensusData.Mob("test:shulker", "monster", 30, 4, 0, Map.of(), m("minecraft:shulker_shell", 1), null));
+        f.json("test:possess", "{\"type\":\"occultism:ritual\",\"entity_to_summon\":\"test:shulker\","
+                + "\"ingredients\":[{\"item\":\"minecraft:sand\"},{\"item\":\"minecraft:sand\"}],"
+                + "\"result\":{\"item\":\"minecraft:shulker_shell\"}}");
+        f.hint(EconomyGraph.FURNACE_TICK, 1e-5).solve();
+        // The ritual costs two sand and its time and summons one shulker; the shell is what the kill drops, not the
+        // display result, and the guess (10 per kill) no longer applies.
+        assertEquals(2 * f.v("i:minecraft:sand") + 100 * 1e-5, f.v("m:test:shulker"), 1e-9);
+        assertEquals(f.v("m:test:shulker"), f.v("i:minecraft:shulker_shell"), 1e-9);
+        f.assertNoExploits();
+    }
+
+    @Test
+    public void loopThatMultipliesAnItemIsCutNotPriced() throws IOException {
+        // Upgradable Tools + Tinkers: 7 iron and 2 diamonds make a diamond chestplate, which melts into 8 diamonds.
+        Fixture f = new Fixture().items("minecraft:diamond", "minecraft:iron_ingot", "minecraft:leather_chestplate",
+                        "test:upgrade", "minecraft:diamond_chestplate")
+                .hint("i:minecraft:diamond", 13).hint("i:minecraft:iron_ingot", 0.6).hint("i:minecraft:leather_chestplate", 0.5)
+                .recipe("craft_upgrade", m("i:minecraft:iron_ingot", 7, "i:minecraft:diamond", 1), m("i:test:upgrade", 1))
+                .recipe("smith_chestplate", m("i:test:upgrade", 1, "i:minecraft:leather_chestplate", 1, "i:minecraft:diamond", 1),
+                        m("i:minecraft:diamond_chestplate", 1))
+                .recipe("tconstruct:smeltery/melting/diamond/chestplate", m("i:minecraft:diamond_chestplate", 1), m("i:minecraft:diamond", 8))
+                .solve();
+        assertEquals(13, f.v("i:minecraft:diamond"), 1e-9);
+        assertEquals(1, f.model.multiplierLoops.size());
+        assertTrue(f.model.multiplierLoops.get(0), f.model.multiplierLoops.get(0).startsWith("tconstruct:smeltery/melting/diamond/chestplate"));
+        f.assertNoExploits();
+    }
+
+    @Test
+    public void generatorDoesNotSetTheGatheredPrice() throws IOException {
+        // Create Ore Excavation: a drill on an infinite vein makes a diamond from 400 ticks of power and nothing else.
+        Fixture f = new Fixture().items("minecraft:diamond", "test:only_drilled")
+                .hint("i:minecraft:diamond", 13).hint(EconomyGraph.FURNACE_TICK, 0.001)
+                .recipe("createoreexcavation:drilling/diamond", m(EconomyGraph.FURNACE_TICK, 400), m("i:minecraft:diamond", 1))
+                .recipe("drill_only", m(EconomyGraph.FURNACE_TICK, 400), m("i:test:only_drilled", 1))
+                .solve();
+        assertEquals(13, f.v("i:minecraft:diamond"), 1e-9);
+        assertEquals(0.4, f.v("i:test:only_drilled"), 1e-9);
+        assertEquals(f.model.freeGenerators.toString(), 1, f.model.freeGenerators.size());
+        assertTrue(f.model.freeGenerators.get(0).startsWith("createoreexcavation:drilling/diamond"));
+        f.assertNoExploits();
+    }
 }

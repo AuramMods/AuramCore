@@ -34,11 +34,20 @@ public final class HintConfig {
     public final Set<String> fillerBlocks = new HashSet<>();
     public final List<String> renewableBlockTags = new ArrayList<>();
     public final double renewableFactor;
+    /**
+     * Searching the surface for a block: the cost, in reference-block digs, of scanning one column of open ground.
+     * A block covering every column costs one dig plus this; a block on one column in 64 costs one dig plus 64 x this.
+     */
+    public final double surfaceScan;
+    /** A block takes the surface route only when at least this share of it lies on the open surface (not ores). */
+    public final double surfaceShare;
     public final Map<String, Double> pins = new LinkedHashMap<>();
     public final Set<String> unpublished = new HashSet<>();
     public final List<Pattern> unpublishedPatterns = new ArrayList<>();
     /** Recipes left out of pricing because they swap values instead of making things (matched on id or type). */
     public final List<Pattern> exchangeRecipes = new ArrayList<>();
+    /** Recipe types that mine an infinite world source (ore veins, void miners, spawners): free generation. */
+    public final List<Pattern> generatorTypes = new ArrayList<>();
     public final JsonObject energy;
     public final JsonObject mobs;
     public final JsonObject chests;
@@ -66,10 +75,13 @@ public final class HintConfig {
         strings(json, "fillerBlocks").forEach(fillerBlocks::add);
         renewableBlockTags.addAll(strings(json, "renewableBlockTags"));
         renewableFactor = num(json, "renewableFactor", 0.5);
+        surfaceScan = num(json, "surfaceScan", 1 / 16.0);
+        surfaceShare = num(json, "surfaceShare", 0.15);
         if (json.has("pins")) for (var e : json.getAsJsonObject("pins").entrySet()) pins.put(e.getKey(), e.getValue().getAsDouble());
         strings(json, "unpublished").forEach(unpublished::add);
         for (String p : strings(json, "unpublishedPatterns")) unpublishedPatterns.add(Pattern.compile(p));
         for (String p : strings(json, "exchangeRecipes")) exchangeRecipes.add(Pattern.compile(p));
+        for (String p : strings(json, "generatorTypes")) generatorTypes.add(Pattern.compile(p));
         energy = obj(json, "energy");
         mobs = obj(json, "mobs");
         chests = obj(json, "chests");
@@ -88,6 +100,11 @@ public final class HintConfig {
 
     public boolean manual(String type) {
         for (Pattern p : manualTypes) if (p.matcher(type).find()) return true;
+        return false;
+    }
+
+    public boolean generatorType(String type) {
+        for (Pattern p : generatorTypes) if (p.matcher(type).find()) return true;
         return false;
     }
 
