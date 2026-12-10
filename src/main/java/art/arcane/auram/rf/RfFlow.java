@@ -2,6 +2,7 @@ package art.arcane.auram.rf;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.field.FieldNetwork;
+import art.arcane.auram.field.PortalFieldNetwork;
 import art.arcane.auram.vapor.VaporNetwork;
 import art.arcane.auram.vapor.MachineVapor;
 import com.mojang.logging.LogUtils;
@@ -149,7 +150,7 @@ public final class RfFlow {
         long tick = level.getGameTime();
         var cached = INTEREST.get(level);
         if (cached != null && cached.tick == tick) return cached;
-        boolean routes = false, intake = false;
+        boolean routes = PortalFieldNetwork.needsRfRoutes(level), intake = false;
         for (var player : level.players()) {
             routes |= RfNetwork.available(player) && FieldNetwork.interested(player, FieldNetwork.RF);
             intake |= VaporNetwork.available(player) && FieldNetwork.interested(player, FieldNetwork.VAPOR);
@@ -196,11 +197,13 @@ public final class RfFlow {
     }
 
     private static void publish(ServerLevel level, LevelFlow flow) {
-        if (flow.edges.isEmpty() && flow.sent.isEmpty() && flow.legacy.isEmpty()) return;
+        if (flow.edges.isEmpty() && flow.sent.isEmpty() && flow.legacy.isEmpty()
+                && !PortalFieldNetwork.hasViews(level)) return;
         var samples = new ArrayList<Sample>(flow.edges.size());
         flow.edges.forEach((edge, count) -> samples.add(new Sample(edge,
                 average(count.forward), average(count.backward))));
         flow.edges.clear();
+        PortalFieldNetwork.publishRf(level, samples);
 
         Set<ServerPlayer> nextLegacy = new HashSet<>();
         Set<ServerPlayer> currentWatchers = new HashSet<>();

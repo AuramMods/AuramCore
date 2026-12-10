@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 public final class RfNetwork {
-    static final int MAX_EDGES = 512;
+    public static final int MAX_EDGES = 512;
     private static final String VERSION = "1";
     private static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(ResourceLocation.fromNamespaceAndPath(Auram.MODID, "rf_flow"))

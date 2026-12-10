@@ -118,6 +118,7 @@ import art.arcane.auram.compat.thaumcraft.ThaumcraftResearchTask;
 import art.arcane.auram.enchantment.ChiselEnchantment;
 import art.arcane.auram.item.*;
 import art.arcane.auram.field.FieldNetwork;
+import art.arcane.auram.field.PortalFieldNetwork;
 import art.arcane.auram.weather.WeatherNetwork;
 import art.arcane.auram.light.LightNetwork;
 import art.arcane.auram.loot.RockLootModifier;
@@ -233,6 +234,7 @@ public class Auram {
         LightNetwork.register();
         RfNetwork.register();
         FieldNetwork.register();
+        PortalFieldNetwork.register();
         WeatherNetwork.register();
         BookNetwork.register();
         BookLibraryNetwork.register();
