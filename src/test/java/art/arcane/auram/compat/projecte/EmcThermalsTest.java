@@ -12,7 +12,7 @@ public class EmcThermalsTest {
         var thermal = new EmcThermals();
         thermal.beginTick(0);
         assertTrue(thermal.tryBurn());
-        thermal.addEmc(BigInteger.valueOf(1_500_000), EmcThermals.MK2_HEAT_PER_EMC);
+        thermal.addEmc(BigInteger.valueOf(1_500_000), EmcThermals.MK2_HEAT_PER_EMC, 1.0);
         thermal.endTick();
         assertEquals(BigInteger.valueOf(1_875_000), thermal.wholeHeat());
         assertEquals(0, thermal.cooling());
@@ -33,8 +33,8 @@ public class EmcThermalsTest {
     public void preservesFractionalHeatAndKeepsTransferAndMachineTickInOneFrame() {
         var thermal = new EmcThermals();
         thermal.beginTick(1);
-        thermal.addEmc(BigInteger.ONE, EmcThermals.MK1_HEAT_PER_EMC);
-        thermal.addEmc(BigInteger.ONE, EmcThermals.MK2_HEAT_PER_EMC);
+        thermal.addEmc(BigInteger.ONE, EmcThermals.MK1_HEAT_PER_EMC, 1.0);
+        thermal.addEmc(BigInteger.ONE, EmcThermals.MK2_HEAT_PER_EMC, 1.0);
         assertFalse(thermal.beginTick(1));
         thermal.endTick();
         assertEquals(BigInteger.valueOf(41), thermal.heatUnits());
@@ -51,7 +51,7 @@ public class EmcThermalsTest {
         restoreAt(thermal, 20_000, 100, 0, false);
         thermal.beginTick(1);
         assertEquals(BigInteger.valueOf(17_200), thermal.wholeHeat());
-        thermal.addEmc(BigInteger.valueOf(1_000), EmcThermals.MK1_HEAT_PER_EMC);
+        thermal.addEmc(BigInteger.valueOf(1_000), EmcThermals.MK1_HEAT_PER_EMC, 1.0);
         assertEquals(BigInteger.valueOf(18_000), thermal.wholeHeat());
         thermal.endTick();
         thermal.beginTick(2);
@@ -59,6 +59,19 @@ public class EmcThermalsTest {
         thermal.endTick();
         thermal.beginTick(3);
         assertEquals(BigInteger.valueOf(16_857), thermal.wholeHeat());
+    }
+
+    @Test
+    public void scaledHeatCarriesFractionsAcrossTransfers() {
+        var thermal = new EmcThermals();
+        thermal.beginTick(1);
+        for (int i = 0; i < 1000; i++) thermal.addEmc(BigInteger.ONE, EmcThermals.MK1_HEAT_PER_EMC, 0.001);
+        thermal.endTick();
+        var stock = new EmcThermals();
+        stock.beginTick(1);
+        stock.addEmc(BigInteger.ONE, EmcThermals.MK1_HEAT_PER_EMC, 1.0);
+        stock.endTick();
+        assertEquals(stock.heatUnits(), thermal.heatUnits());
     }
 
     @Test

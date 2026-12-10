@@ -825,6 +825,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "minecraft.MissedAttackChargeMixin",
     "terramity.ChthonianVoidRendererMixin",
     "performance.FrameStartMixin",
     "performance.WorldTimeMixin",
