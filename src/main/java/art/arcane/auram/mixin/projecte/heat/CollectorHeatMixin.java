@@ -3,6 +3,11 @@ package art.arcane.auram.mixin.projecte.heat;
 import art.arcane.auram.compat.projecte.EmcMachineHeat;
 import art.arcane.auram.compat.projecte.EmcThermals;
 import art.arcane.auram.compat.projecte.ThermalEmcMachine;
+import art.arcane.auram.emc.EmcEconomy;
+import art.arcane.auram.compat.projecte.StockCollectorTier;
+import moze_intel.projecte.gameObjs.EnumCollectorTier;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Shadow;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -30,6 +35,8 @@ abstract class CollectorHeatMixin extends CapabilityEmcBlockEntity implements Th
     @Unique private static final String auram$tag = "auram:collector_heat";
     @Unique private final EmcMachineHeat auram$heat = new EmcMachineHeat();
     @Unique private double auram$bonusProgress;
+    @Unique private EnumCollectorTier auram$tier;
+    @Shadow @Final private long emcGen;
 
     protected CollectorHeatMixin(BlockEntityTypeRegistryObject<? extends CapabilityEmcBlockEntity> type,
                                  BlockPos pos, BlockState state, long capacity) {
@@ -51,9 +58,23 @@ abstract class CollectorHeatMixin extends CapabilityEmcBlockEntity implements Th
         ((ThermalEmcMachine) machine).auram$machineHeat().finishTick(machine);
     }
 
+    @Inject(method = "<init>(Lmoze_intel/projecte/gameObjs/registration/impl/BlockEntityTypeRegistryObject;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lmoze_intel/projecte/gameObjs/EnumCollectorTier;)V",
+            at = @At("TAIL"), remap = false)
+    private void auram$rememberTier(BlockEntityTypeRegistryObject<?> type, BlockPos pos, BlockState state, EnumCollectorTier tier, CallbackInfo ci) {
+        auram$tier = tier;
+    }
+
+    /**
+     * Generation per tick becomes stock rate × v(diamond)/8192 × tier and global multipliers × heat rate. The
+     * rounded emcGen ProjectE stored is divided back out, so rounding never changes the real output.
+     */
     @ModifyConstant(method = "updateEmc", constant = @Constant(floatValue = 320f), remap = false)
     private float auram$scaleGeneration(float divisor) {
-        return (float) (divisor / (0.5 * auram$heat.thermals().generationRate()));
+        double rate = EmcEconomy.collectorGlobal() * auram$heat.thermals().generationRate();
+        if (auram$tier == null || emcGen <= 0) return (float) (divisor / rate);
+        var stock = (StockCollectorTier) (Object) auram$tier;
+        double exact = stock.auram$stockGen() * EmcEconomy.tie() * stock.auram$tierMultiplier();
+        return (float) (divisor * emcGen / (exact * rate));
     }
 
     @WrapOperation(method = "updateEmc", remap = false, at = @At(value = "INVOKE", target =
@@ -74,7 +95,7 @@ abstract class CollectorHeatMixin extends CapabilityEmcBlockEntity implements Th
             auram$bonusProgress = 0;
             return false;
         }
-        auram$bonusProgress += 0.5 * rate;
+        auram$bonusProgress += EmcEconomy.collectorGlobal() * rate;
         machine.markDirty(false);
         if (auram$bonusProgress < 1) return false;
         auram$bonusProgress--;

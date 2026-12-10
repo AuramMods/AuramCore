@@ -21,6 +21,7 @@ public final class EmcThermals {
     private long tick = Long.MIN_VALUE;
     private boolean requestedBurn;
     private boolean addedHeat;
+    private double heatCarry;
 
     public boolean beginTick(long gameTime) {
         if (tick == gameTime) return false;
@@ -53,8 +54,20 @@ public final class EmcThermals {
     }
 
     public void addEmc(BigInteger gross, int heatPerEmc) {
+        addEmc(gross, heatPerEmc, art.arcane.auram.emc.EmcEconomy.heatScale());
+    }
+
+    /**
+     * Adds heat for EMC moved, in internal units. {@code scale} converts units back to stock ProjectE EMC
+     * (1 / tie × heat multiplier), so heat per diamond matches the stock-value balance at multiplier 1.
+     */
+    public void addEmc(BigInteger gross, int heatPerEmc, double scale) {
         if (gross.signum() <= 0) return;
-        heatUnits = heatUnits.add(gross.multiply(BigInteger.valueOf(heatPerEmc)));
+        java.math.BigDecimal exact = new java.math.BigDecimal(gross).multiply(java.math.BigDecimal.valueOf(heatPerEmc))
+                .multiply(java.math.BigDecimal.valueOf(scale)).add(java.math.BigDecimal.valueOf(heatCarry));
+        BigInteger whole = exact.toBigInteger();
+        heatCarry = exact.subtract(new java.math.BigDecimal(whole)).doubleValue();
+        heatUnits = heatUnits.add(whole);
         addedHeat = true;
         cooling = 0;
         if (heatUnits.compareTo(LOCKOUT_HEAT) > 0) {

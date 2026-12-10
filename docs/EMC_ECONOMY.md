@@ -1,6 +1,6 @@
 # EMC economy
 
-Status: design approved, not implemented. This document is the implementation plan.
+Status: implemented in `art.arcane.auram.emc` (pure-Java core in `emc.core`, ProjectE glue in `emc.projecte` and `mixin.projecte.economy`). The design changes made during implementation are listed at the end, with their evidence.
 
 Auram replaces every ProjectE EMC value with one computed from how the item is obtained and processed in this pack. ProjectE defaults, `custom_emc.json`, CraftTweaker and KubeJS EMC scripts, and mod-supplied mappers are all ignored. Nobody picks individual prices. The result follows from ore rarity, recipe inputs, and the energy each processing step uses.
 
@@ -191,3 +191,25 @@ Fix exploits in the model, or list them as pack dupes. Never pin an individual i
 - "Exploit-free" covers modeled conversions only. In-world mechanics without recipe data, such as villager trades, bartering, fishing, mob farms, and Mystical Agriculture growth, remain free generation. Condenser tax and heat limit them, and the coverage report shows the gaps.
 - NBT-defined items (Tinkers tools, filled backpacks, enchanted gear) are priced only through NBT processors.
 - Prices change whenever recipes change. That is intended, and the values snapshot makes every change visible.
+
+## Design changes during implementation
+
+- **Time and power have a price (user decision, option 2 of the 2026-12-09 status report).** The first full-pack solves showed that a strict cheapest-route solve drives bulk materials to about zero in this pack: cobblestone generators, Create Ore Excavation's infinite veins (lava and free rotational power), Mystical Agriculture essence, Theurgy reformation and Botania infusion all make materials from next to nothing. Stone, iron and coal fell below 0.001 EMC, diamond to 0.4, and 1000 FE to 0.00003. The fix chosen:
+  - One furnace burn tick is pinned to **coal's gathering value** (its best non-silk ore drop, from rarity) ÷ 1600 × `energy.coalAnchor` (default 1). The solved coal price is not used: it follows the free generators down.
+  - Every machine recipe that states no energy input (FE, mana, source, LP, furnace ticks) is charged its processing time in burn ticks: the first of `processingTime`, `duration`, `time`, `ticks` and similar keys, else `time.defaultTicks` (100). Crafting-table, stonecutter and smithing recipes and the `time.manualTypes` patterns (cutting boards, Tinkers stations, the arcane workbench and similar) are done by hand and cost nothing.
+  - Fuels worth less than the energy they burn into are **energy farms**: automation turns time into value at the energy price, like a collector. They are listed in the report and are not strict exploits. FE, mana and source keep their fixed ratios to the burn tick (EnderIO Stirling 12 FE per burn tick).
+  - This replaces the earlier interim rule (energy = cheapest fuel per tick), which let a water-fed fuel loop make energy free.
+  - Fuel burns that turn into more than 1/0.85 of the fuel's published value at the pinned tick price are **cut** from the model and listed under "Energy farms" in the report. Burns within that slack are energy-convention warnings. The audit treats any remaining fuel burn above the slack as a strict exploit. Cutting a burn changes no other value, because the tick is pinned.
+  - Evidence for the coal anchor over a cheaper tick (full pack, 2026-12-09):
+    - Coal anchor: tick 0.00107; stone 0.01, coal 0.08, iron 0.144, diamond 0.825, netherite 18.3. Solve 11.6 s, 0 strict exploits, 88.0% coverage, 2,813 fuel burns cut as energy farms. Lava buckets and wood burn for up to about 16 times their value.
+    - Tick at the cheapest hand-gathered fuel (`energy.price: cheapestFuel`, kept as an option): lava buckets set the tick at 6.4e-5. Ore excavation, Theurgy incubation and other free generators then make diamond 0.044, iron 0.008 and coal 0.008. 2,601 machine-made fuels still exceed the slack.
+    - Letting the solver float the tick: 408 s and 14,681 cut recipes, because every machine recipe joins one cycle with the fuels.
+    - Iterating the tick down to a fixpoint collapses it to 1e-16 or lower, because tree farms, insolators and other near-perpetual fuel routes keep undercutting it.
+- **One audit list.** Shadow prices already price energy at its cheapest source, so the strict list and the energy-convention list are the same check.
+- **Treasure enchantments** use the table probability their rarity weight would give, split evenly across levels. Chest loot rolls random enchantments, and the census key for an enchanted book does not record which one it was, so chest weight cannot separate Mending from Unbreaking. Levels the level-30 roll never yields are filled so that two of level l are always worth at least one of level l+1 (no anvil gain).
+- **Block nodes.** Rarity hints sit on `b:<block>` (a block in the world). Placing an item and breaking it with each census tool are conversions, so Fortune III and silk-touch drops bound every ore and its drops without special cases.
+- **Mob and chest units** are hint-file constants (`mobs.unit`, `chests.unit`) scaled by danger, spawn rarity and dimension tier. They are the only hand-set magnitudes besides `baseUnit`; no item has a price target.
+- **NBT outputs** count as producers of the plain item unless the NBT carries something an NBT processor values (enchantments, stored EMC, contents, trims, sherds, potions, affixes). ProjectE prices any other NBT at the plain item's value.
+- **Recipe JSON capture.** Datapack JSON is captured at `RecipeManager.apply` and KubeJS output at `RecipesEventJS.createRecipe`, so scripted recipes are read from their final JSON. JEI is not needed: 98% of recipes have JSON. Recipe types built only in code (NuclearCraft manufactory) are reported as coverage gaps.
+- **Display** goes through one replaced `Constants.EMC_FORMATTER` and `TransmutationEMCFormatter`, which covers every ProjectE screen, tooltip and its Jade/TOP/WTHIT lines. Enchantment prices and the precision scale reach clients through the `auram:emc_economy` channel, because ProjectE's sync only carries item values.
+

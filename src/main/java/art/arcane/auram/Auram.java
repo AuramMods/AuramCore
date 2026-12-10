@@ -239,8 +239,13 @@ public class Auram {
         OriginResetNetwork.register();
         DimensionJournalNetwork.register();
         AdaptKnowledgeNetwork.register();
+        art.arcane.auram.emc.projecte.EmcEconomyNetwork.register();
         InsightFocusNetwork.register();
         MinecraftForge.EVENT_BUS.register(new AuramCommands());
+        MinecraftForge.EVENT_BUS.register(new art.arcane.auram.emc.EmcCommands());
+        MinecraftForge.EVENT_BUS.register(new art.arcane.auram.emc.extract.EmcCensus.Ticker());
+        MinecraftForge.EVENT_BUS.register(new art.arcane.auram.emc.projecte.EmcEconomyNetwork.Listener());
+        MinecraftForge.EVENT_BUS.register(new art.arcane.auram.emc.EmcProbe.Ticker());
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppedEvent event) -> {
             art.arcane.auram.util.TerrainNoisePool.invalidate();
             art.arcane.auram.util.ChunkNoisePool.invalidate();
