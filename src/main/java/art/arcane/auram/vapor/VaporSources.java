@@ -95,6 +95,7 @@ public final class VaporSources {
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void tick(TickEvent.LevelTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) return;
+        if ((level.getGameTime() & 3) == 0) PortalFieldNetwork.prepareVaporSources(level);
         LevelSources sources = LEVELS.get(level);
         if (sources == null) return;
         sources.emitters.values().removeIf(emitter -> emitter.expiresAt <= level.getGameTime());

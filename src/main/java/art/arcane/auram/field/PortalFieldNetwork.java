@@ -6,12 +6,16 @@ import art.arcane.auram.rf.RfNetwork;
 import art.arcane.auram.rf.RfState;
 import art.arcane.auram.vapor.VaporNetwork;
 import art.arcane.auram.vapor.VaporState;
+import art.arcane.auram.vapor.VaporDemonstrators;
+import art.arcane.auram.weather.OverworldWeather;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -49,6 +53,7 @@ public final class PortalFieldNetwork {
     private static Consumer<RfFrame> rfReceiver = frame -> {};
     private static Consumer<VaporFrame> vaporReceiver = frame -> {};
     private static Consumer<WeatherFrame> weatherReceiver = frame -> {};
+    private static Consumer<VaporRoof> vaporRoofReceiver = frame -> {};
 
     private PortalFieldNetwork() {}
 
@@ -68,6 +73,11 @@ public final class PortalFieldNetwork {
                 .decoder(WeatherFrame::read)
                 .consumerMainThread((frame, context) -> weatherReceiver.accept(frame))
                 .add();
+        CHANNEL.messageBuilder(VaporRoof.class, 3, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(VaporRoof::write)
+                .decoder(VaporRoof::read)
+                .consumerMainThread((roof, context) -> vaporRoofReceiver.accept(roof))
+                .add();
     }
 
     public static void setRfReceiver(Consumer<RfFrame> listener) {
@@ -80,6 +90,10 @@ public final class PortalFieldNetwork {
 
     public static void setWeatherReceiver(Consumer<WeatherFrame> listener) {
         weatherReceiver = listener;
+    }
+
+    public static void setVaporRoofReceiver(Consumer<VaporRoof> listener) {
+        vaporRoofReceiver = listener;
     }
 
     public static void setPortalViews(ServerPlayer player, Map<ResourceLocation, Set<BlockPos>> destinations) {
@@ -100,6 +114,7 @@ public final class PortalFieldNetwork {
             var watch = entry.getValue();
             if (!watch.rf.edges().isEmpty()) sendRf(player, region, true, List.of(), List.of());
             if (!watch.vapor.sources().isEmpty()) sendVapor(player, region, true, List.of(), List.of(), List.of());
+            if (watch.roof != null) sendVaporRoof(player, new VaporRoof(region, new short[0]));
         }
         if (current.isEmpty()) WATCHERS.remove(player);
         else WATCHERS.put(player, current);
@@ -133,6 +148,32 @@ public final class PortalFieldNetwork {
     private static boolean watchesLevel(ServerLevel level, Map.Entry<ServerPlayer, Map<Region, Watch>> watcher) {
         return watcher.getKey().serverLevel().getServer() == level.getServer()
                 && watcher.getValue().keySet().stream().anyMatch(region -> region.dimension().equals(level.dimension().location()));
+    }
+
+    public static void prepareVaporSources(ServerLevel level) {
+        var dimension = level.dimension().location();
+        for (var observer : WATCHERS.entrySet()) {
+            var player = observer.getKey();
+            if (player.serverLevel().getServer() != level.getServer() || !FieldNetwork.interested(player, FieldNetwork.VAPOR)) continue;
+            int revision = FieldNetwork.revision(player, FieldNetwork.VAPOR);
+            observer.getValue().forEach((region, watch) -> {
+                if (!region.dimension().equals(dimension)) return;
+                if (watch.vaporChunks == null || watch.vaporScanRevision != revision) {
+                    watch.vaporChunks = new LevelChunk[9];
+                    watch.vaporScanRevision = revision;
+                }
+                var base = region.vaporOrigin().section();
+                int index = 0;
+                for (int z = 0; z < 3; z++) {
+                    for (int x = 0; x < 3; x++, index++) {
+                        var chunk = level.getChunkSource().getChunkNow(base.x() + x, base.z() + z);
+                        if (watch.vaporChunks[index] == chunk) continue;
+                        watch.vaporChunks[index] = chunk;
+                        if (chunk != null) VaporDemonstrators.readPortalEmitters(level, chunk, base.y());
+                    }
+                }
+            });
+        }
     }
 
     public static void publishRf(ServerLevel level, List<RfFlow.Sample> samples) {
@@ -185,6 +226,9 @@ public final class PortalFieldNetwork {
     public static void publishVapor(ServerLevel level, List<VaporState.Source> sources, List<VaporNetwork.Pulse> pulses) {
         if (WATCHERS.isEmpty()) return;
         var regions = new HashMap<Region, VaporSelection>();
+        var roofs = new HashMap<WeatherRegion, short[]>();
+        boolean simulateWeather = OverworldWeather.enabled(level);
+        long tick = level.getGameTime();
         var dimension = level.dimension().location();
         for (var observer : WATCHERS.entrySet()) {
             var player = observer.getKey();
@@ -205,6 +249,14 @@ public final class PortalFieldNetwork {
                 if (initial || !changed.isEmpty() || !removed.isEmpty() || !current.pulses().isEmpty()) {
                     sendVapor(player, region, initial, changed, removed, current.pulses());
                 }
+                if (simulateWeather && interested && tick >= watch.nextRoof) {
+                    var heights = roofs.computeIfAbsent(WeatherRegion.at(region), key -> VaporRoof.capture(level, key.x, key.z));
+                    if (!Arrays.equals(watch.roof, heights)) {
+                        watch.roof = heights;
+                        sendVaporRoof(player, new VaporRoof(region, heights));
+                    }
+                    watch.nextRoof = tick + 20;
+                }
                 watch.vapor = current.sources().isEmpty() ? SentVapor.EMPTY : new SentVapor(revision, current.sources());
             });
         }
@@ -213,19 +265,19 @@ public final class PortalFieldNetwork {
     private static VaporSelection selectVapor(Region region, List<VaporState.Source> sources, List<VaporNetwork.Pulse> pulses) {
         var center = SectionPos.of(region.section()).center();
         var selected = new LinkedHashMap<ClientFieldSources.Key, VaporState.Source>();
-        sources.stream().filter(source -> nearVapor(center, source.emitter().position(), 0))
+        var base = region.vaporOrigin();
+        sources.stream().filter(source -> insideVapor(base, source.emitter().position()))
                 .sorted(Comparator.<VaporState.Source>comparingDouble(source -> source.emitter().position().distSqr(center))
                         .thenComparing(source -> source.key().provider()).thenComparing(source -> source.key().anchor()))
                 .limit(VaporNetwork.MAX_EMITTERS_PER_CLIENT).forEach(source -> selected.put(source.key(), source));
-        var selectedPulses = pulses.stream().filter(pulse -> nearVapor(center, pulse.position(), pulse.radius()))
+        var selectedPulses = pulses.stream().filter(pulse -> insideVapor(base, pulse.position()))
                 .limit(VaporNetwork.MAX_PULSES_PER_TICK).toList();
         return new VaporSelection(selected, selectedPulses);
     }
 
-    private static boolean nearVapor(BlockPos center, BlockPos position, int radius) {
-        int range = VoxelGrid.VAPOR_RADIUS + radius;
-        return Math.abs(position.getX() - center.getX()) <= range && Math.abs(position.getY() - center.getY()) <= range
-                && Math.abs(position.getZ() - center.getZ()) <= range;
+    private static boolean insideVapor(VoxelGrid.Position base, BlockPos position) {
+        return VoxelGrid.PORTAL_VAPOR.contains(position.getX() - base.x(), position.getY() - base.y(),
+                position.getZ() - base.z());
     }
 
     private static void sendVapor(ServerPlayer player, Region region, boolean initial, List<VaporState.Source> changed,
@@ -261,6 +313,10 @@ public final class PortalFieldNetwork {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), frame);
     }
 
+    private static void sendVaporRoof(ServerPlayer player, VaporRoof roof) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), roof);
+    }
+
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
@@ -278,6 +334,10 @@ public final class PortalFieldNetwork {
     public record Region(ResourceLocation dimension, long section) {
         public static Region at(ResourceLocation dimension, BlockPos position) {
             return new Region(dimension, SectionPos.asLong(position));
+        }
+
+        public VoxelGrid.Position vaporOrigin() {
+            return VoxelGrid.portalVaporOrigin(SectionPos.x(section), SectionPos.y(section), SectionPos.z(section));
         }
     }
 
@@ -325,6 +385,13 @@ public final class PortalFieldNetwork {
         public static final int RADIUS = 4;
         public static final int SIDE = RADIUS * 2 + 1;
 
+        public int cell(int chunkX, int chunkZ) {
+            int x = chunkX - region.x + RADIUS;
+            int z = chunkZ - region.z + RADIUS;
+            if (cells.length == 0 || x < 0 || x >= SIDE || z < 0 || z >= SIDE) return 0;
+            return cells[z * SIDE + x];
+        }
+
         private static WeatherFrame sample(WeatherRegion region, boolean dust, IntBinaryOperator source) {
             int[] cells = new int[SIDE * SIDE];
             boolean present = false;
@@ -356,9 +423,50 @@ public final class PortalFieldNetwork {
         }
     }
 
+    public record VaporRoof(Region region, short[] heights) {
+        public static final short UNKNOWN = Short.MAX_VALUE;
+        private static final int SIDE = VoxelGrid.PORTAL_VAPOR.side();
+
+        private static short[] capture(ServerLevel level, int x, int z) {
+            short[] heights = new short[SIDE * SIDE];
+            Arrays.fill(heights, UNKNOWN);
+            for (int dz = 0; dz < SIDE; dz += VoxelGrid.SECTION) {
+                for (int dx = 0; dx < SIDE; dx += VoxelGrid.SECTION) {
+                    var chunk = level.getChunkSource().getChunkNow(x - 1 + (dx >> 4), z - 1 + (dz >> 4));
+                    if (chunk == null) continue;
+                    for (int row = 0; row < VoxelGrid.SECTION; row++) {
+                        for (int column = 0; column < VoxelGrid.SECTION; column++) {
+                            int height = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, column, row) + 1;
+                            heights[(dz + row) * SIDE + dx + column] = (short) height;
+                        }
+                    }
+                }
+            }
+            return heights;
+        }
+
+        private void write(FriendlyByteBuf out) {
+            out.writeResourceLocation(region.dimension);
+            out.writeLong(region.section);
+            out.writeBoolean(heights.length != 0);
+            for (short height : heights) out.writeShort(height);
+        }
+
+        private static VaporRoof read(FriendlyByteBuf in) {
+            var region = new Region(in.readResourceLocation(), in.readLong());
+            short[] heights = in.readBoolean() ? new short[SIDE * SIDE] : new short[0];
+            for (int i = 0; i < heights.length; i++) heights[i] = in.readShort();
+            return new VaporRoof(region, heights);
+        }
+    }
+
     private static final class Watch {
         private SentRf rf = SentRf.EMPTY;
         private SentVapor vapor = SentVapor.EMPTY;
+        private LevelChunk[] vaporChunks;
+        private int vaporScanRevision;
+        private short[] roof;
+        private long nextRoof;
     }
 
     private record VaporSelection(Map<ClientFieldSources.Key, VaporState.Source> sources, List<VaporNetwork.Pulse> pulses) {

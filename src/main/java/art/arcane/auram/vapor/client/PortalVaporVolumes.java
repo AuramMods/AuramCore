@@ -23,7 +23,7 @@ import static org.lwjgl.opengl.GL12C.*;
 
 /** Keeps the existing Vapor solver and packed render output in independent destination regions. */
 public final class PortalVaporVolumes implements AutoCloseable {
-    private static final VoxelGrid GRID = new VoxelGrid(48, 1);
+    private static final VoxelGrid GRID = VoxelGrid.PORTAL_VAPOR;
     private static final int SLOTS = 4;
     private static final int IDLE_FRAMES = 120;
     private final View[] views = new View[SLOTS];
@@ -59,7 +59,8 @@ public final class PortalVaporVolumes implements AutoCloseable {
      * Returns the integer origin, voxel layer, occupancy bounds and inter-tick blend.
      * The origin is section-aligned and exact in single precision through Minecraft's world border.
      */
-    public float[] visible(ResourceLocation dimension, BlockPos exit, int frame, Map<Long, long[]> sections) {
+    public float[] visible(ResourceLocation dimension, BlockPos exit, int frame, Map<Long, long[]> sections,
+                           long dayTime, float rain) {
         if (!VaporCompute.available()) return null;
         var region = Region.at(dimension, exit);
         View view = null;
@@ -85,8 +86,9 @@ public final class PortalVaporVolumes implements AutoCloseable {
             if (now >= view.nextTick) {
                 view.nextTick = now + (long) FieldTicker.TICK_NANOS;
                 if (texture == 0) allocate();
-                var inputs = new VaporCompute.Inputs(view.occupancy, view.open, null, VaporVolume.Erosion.CLEAR,
-                        VaporWeatherWind.CALM, PortalVaporSources.takePulses(region), PortalVaporSources.emitters(region),
+                view.weather.update(dayTime, rain);
+                var inputs = new VaporCompute.Inputs(view.occupancy, view.open, null, view.weather.erosion(),
+                        view.weather.wind(), PortalVaporSources.takePulses(region), PortalVaporSources.emitters(region),
                         List.of(), List.of());
                 view.solver.step(inputs, texture, view.layer);
             }
@@ -135,6 +137,7 @@ public final class PortalVaporVolumes implements AutoCloseable {
     private static final class View {
         private final Region region;
         private final VaporCompute solver = new VaporCompute(GRID);
+        private final PortalVaporWeather weather;
         private final Position base;
         private final int layer;
         private Map<Long, long[]> sections;
@@ -145,8 +148,8 @@ public final class PortalVaporVolumes implements AutoCloseable {
 
         private View(Region region, int slot) {
             this.region = region;
-            var center = SectionPos.of(region.section());
-            this.base = new Position(center.minBlockX() - 16, center.minBlockY() - 16, center.minBlockZ() - 16);
+            this.base = region.vaporOrigin();
+            this.weather = new PortalVaporWeather(region);
             this.layer = slot * GRID.side();
         }
 

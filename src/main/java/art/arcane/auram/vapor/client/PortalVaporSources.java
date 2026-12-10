@@ -4,6 +4,7 @@ import art.arcane.auram.Auram;
 import art.arcane.auram.field.ClientFieldSources.Key;
 import art.arcane.auram.field.PortalFieldNetwork;
 import art.arcane.auram.field.PortalFieldNetwork.Region;
+import art.arcane.auram.field.PortalFieldNetwork.VaporRoof;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -21,6 +22,7 @@ import java.util.Map;
 public final class PortalVaporSources {
     private static final int WAITING_PULSES = 32;
     private static final Map<Region, Scope> SCOPES = new HashMap<>();
+    private static final Map<Region, VaporRoof> ROOFS = new HashMap<>();
 
     private PortalVaporSources() {}
 
@@ -65,16 +67,29 @@ public final class PortalVaporSources {
         return pulses;
     }
 
+    static VaporRoof roof(Region region) {
+        return ROOFS.get(region);
+    }
+
+    private static void updateRoof(VaporRoof roof) {
+        if (roof.heights().length == 0) ROOFS.remove(roof.region());
+        else ROOFS.put(roof.region(), roof);
+    }
+
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         SCOPES.clear();
+        ROOFS.clear();
     }
 
     @Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
     public static final class Setup {
         @SubscribeEvent
         public static void setup(FMLClientSetupEvent event) {
-            event.enqueueWork(() -> PortalFieldNetwork.setVaporReceiver(PortalVaporSources::update));
+            event.enqueueWork(() -> {
+                PortalFieldNetwork.setVaporReceiver(PortalVaporSources::update);
+                PortalFieldNetwork.setVaporRoofReceiver(PortalVaporSources::updateRoof);
+            });
         }
     }
 
