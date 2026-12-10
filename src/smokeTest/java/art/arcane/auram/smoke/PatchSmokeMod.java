@@ -278,6 +278,12 @@ public final class PatchSmokeMod {
                 Files.writeString(Path.of("auram-aquiferparity-pass.txt"), "PASS seeded preliminary heights with clipped noise settings");
                 return;
             }
+            if (smokeMode.equals("structureblockentity")) {
+                StructureBlockEntitySmoke.run(event.getServer().overworld());
+                Files.writeString(Path.of("auram-structureblockentity-pass.txt"),
+                        "PASS template NBT, generation cache dirty mark, and ordinary live notification\n");
+                return;
+            }
             if (smokeMode.equals("regionparity")) {
                 BiomeRegionParitySmoke.run(event.getServer());
                 Files.writeString(Path.of("auram-regionparity-pass.txt"), "PASS seeded chunk biome fill");

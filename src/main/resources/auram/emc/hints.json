@@ -1,0 +1,94 @@
+{
+  "_comment": "Defaults for the computed EMC economy. A pack copy at config/auram/emc/hints.json overrides any key. No item prices live here: values come from rarity, recipes and energy.",
+  "precision": 1000,
+  "baseUnit": 0.01,
+  "dimensionTiers": {
+    "minecraft:overworld": 1,
+    "minecraft:the_nether": 2,
+    "minecraft:the_end": 4,
+    "twilightforest:twilight_forest": 2,
+    "aether:the_aether": 2,
+    "deep_aether:deep_aether": 3,
+    "deeperdarker:otherside": 3,
+    "midnight:midnight": 3,
+    "ad_astra:moon": 3,
+    "ad_astra:mars": 4,
+    "ad_astra:venus": 5,
+    "ad_astra:mercury": 5,
+    "ad_astra:glacio": 6,
+    "ad_astra:earth_orbit": 3,
+    "ad_astra:moon_orbit": 3,
+    "ad_astra:mars_orbit": 4,
+    "ad_astra:venus_orbit": 5,
+    "ad_astra:mercury_orbit": 5,
+    "ad_astra:glacio_orbit": 6,
+    "allthemodium:mining": 2,
+    "allthemodium:the_other": 4,
+    "allthemodium:the_beyond": 4,
+    "atum:atum": 2,
+    "bloodmagic:dungeon": 3,
+    "nullscape:void": 4
+  },
+  "defaultTier": 2,
+  "minimumSolidPerChunk": 2000,
+  "ignoredDimensions": [
+    "dimdoors:limbo", "dimdoors:personal_pockets", "dimdoors:public_pockets", "dimdoors:dungeon_pockets",
+    "compactmachines:compact_world", "ae2:spatial_storage"
+  ],
+  "fillerBlocks": ["minecraft:water", "minecraft:lava", "minecraft:bedrock"],
+  "renewableBlockTags": ["minecraft:crops", "minecraft:saplings", "minecraft:flowers", "minecraft:leaves", "minecraft:logs",
+    "minecraft:small_flowers", "minecraft:tall_flowers", "minecraft:replaceable_by_trees", "forge:mushrooms", "minecraft:cave_vines"],
+  "renewableFactor": 0.5,
+  "pins": {
+    "f:minecraft:water": 0,
+    "f:minecraft:flowing_water": 0
+  },
+  "unpublished": [
+    "minecraft:command_block", "minecraft:chain_command_block", "minecraft:repeating_command_block", "minecraft:command_block_minecart",
+    "minecraft:structure_block", "minecraft:structure_void", "minecraft:jigsaw", "minecraft:barrier", "minecraft:light",
+    "minecraft:debug_stick", "minecraft:knowledge_book", "minecraft:bedrock", "minecraft:spawner", "minecraft:end_portal_frame",
+    "minecraft:reinforced_deepslate", "minecraft:budding_amethyst", "minecraft:petrified_oak_slab", "minecraft:player_head",
+    "minecraft:written_book", "minecraft:filled_map", "minecraft:enchanted_book", "minecraft:potion", "minecraft:splash_potion",
+    "minecraft:lingering_potion", "minecraft:tipped_arrow", "minecraft:suspicious_stew", "minecraft:firework_rocket", "minecraft:firework_star"
+  ],
+  "exchangeRecipes": ["^projecte:conversions/", "^type:pneumaticcraft:amadron$"],
+  "unpublishedPatterns": ["_spawn_egg$", "^[a-z_]+:creative_", "^projecte:.*klein_star", "^.*:debug_"],
+  "energy": {
+    "fuelItem": "minecraft:coal",
+    "price": "gatheredCoal",
+    "coalAnchor": 1.0,
+    "enderioStirling": {"generation": 40, "burnSpeed": 0.375, "fuelEfficiencyBase": 80},
+    "endoflameManaPerBurnTick": 1.5,
+    "volcanicSourcePerBurnTick": 0.0833333333,
+    "foodPointsPerHealth": 1.5,
+    "lpPerHealth": 100
+  },
+  "time": {
+    "defaultTicks": 100,
+    "manualTypes": ["^farmersdelight:cutting$", "^woodworks:sawing$", "^hexerei:woodcutting$", "^thaumaturge:arcane_workbench$",
+      "^tconstruct:(part_builder|item_part_builder|tinker_station|material|data)$", "^botania:petal_apothecary$", "^almostunified:"]
+  },
+  "mobs": {
+    "unit": 0.5,
+    "referenceEntity": "minecraft:zombie",
+    "referenceDimension": "minecraft:overworld",
+    "noSpawnRarity": 5,
+    "bossHealth": 150,
+    "bossFactor": 10,
+    "maxRarity": 50
+  },
+  "chests": {
+    "unit": 2.0
+  },
+  "bossItems": {
+    "minecraft:nether_star": {"boss": "minecraft:wither", "share": 1.0},
+    "minecraft:dragon_egg": {"boss": "minecraft:ender_dragon", "share": 1.0},
+    "minecraft:elytra": {"boss": "minecraft:ender_dragon", "share": 0.5},
+    "minecraft:dragon_head": {"boss": "minecraft:ender_dragon", "share": 0.25}
+  },
+  "enchanting": {
+    "lapisPerRoll": 3,
+    "levelsConsumed": 3,
+    "rollLevel": 30
+  }
+}

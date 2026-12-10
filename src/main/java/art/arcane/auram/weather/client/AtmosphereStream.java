@@ -12,14 +12,11 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.ShortBuffer;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 
 import static org.lwjgl.stb.STBVorbis.*;
 
 public final class AtmosphereStream implements AudioStream {
-    private final Path file;
+    private final AtmosphereInput source;
     private final AudioFormat format;
     private final int inputChannels;
     private final boolean loop;
@@ -30,12 +27,12 @@ public final class AtmosphereStream implements AudioStream {
 
     static AtmosphereStream open(InputStream input, AtmosphereSound sound, boolean mono, boolean loop,
                                  double offset) throws IOException {
-        Path file = Files.createTempFile("auram-atmosphere-", ".ogg");
+        var source = new AtmosphereInput();
         long decoder = 0;
         try (var stack = MemoryStack.stackPush()) {
-            Files.copy(input, file, StandardCopyOption.REPLACE_EXISTING);
+            source.read(input);
             var error = stack.mallocInt(1);
-            decoder = stb_vorbis_open_filename(file.toString(), error, null);
+            decoder = source.openDecoder(error);
             if (decoder == 0) throw new IOException("Vorbis open failed: " + error.get(0));
             var info = stb_vorbis_get_info(decoder, STBVorbisInfo.malloc(stack));
             int start = loop ? (int) (stb_vorbis_stream_length_in_samples(decoder) * offset) : 0;
@@ -48,11 +45,11 @@ public final class AtmosphereStream implements AudioStream {
             }
             int channels = mono ? 1 : inputChannels;
             var format = new AudioFormat(info.sample_rate(), 16, channels, true, false);
-            return new AtmosphereStream(file, decoder, format, inputChannels, loop, sound);
-        } catch (IOException | RuntimeException exception) {
+            return new AtmosphereStream(source, decoder, format, inputChannels, loop, sound);
+        } catch (IOException | RuntimeException | Error exception) {
             if (decoder != 0) stb_vorbis_close(decoder);
             try {
-                Files.deleteIfExists(file);
+                source.close();
             } catch (IOException cleanup) {
                 exception.addSuppressed(cleanup);
             }
@@ -60,9 +57,9 @@ public final class AtmosphereStream implements AudioStream {
         }
     }
 
-    private AtmosphereStream(Path file, long decoder, AudioFormat format, int inputChannels, boolean loop,
+    private AtmosphereStream(AtmosphereInput source, long decoder, AudioFormat format, int inputChannels, boolean loop,
                              AtmosphereSound sound) {
-        this.file = file;
+        this.source = source;
         this.decoder = decoder;
         this.format = format;
         this.inputChannels = inputChannels;
@@ -111,12 +108,21 @@ public final class AtmosphereStream implements AudioStream {
     private int decode(ShortBuffer output, int channels) {
         decoded.clear().limit(output.remaining() / channels * inputChannels);
         int frames = stb_vorbis_get_samples_float_interleaved(decoder, inputChannels, decoded);
-        decoded.limit(frames * inputChannels);
+        // Use independent positions for decoded floats and the packed PCM destination.
+        int start = output.position();
+        int end = frames * inputChannels;
         if (channels == inputChannels) {
-            while (decoded.hasRemaining()) output.put(quantize(decoded.get()));
+            for (int i = 0; i < end; i++) {
+                output.put(start + i, quantize(decoded.get(i)));
+            }
         } else {
-            while (decoded.hasRemaining()) output.put(quantize((decoded.get() + decoded.get()) * 0.5f));
+            for (int i = 0; i < frames; i++) {
+                float left = decoded.get(2 * i);
+                float right = decoded.get(2 * i + 1);
+                output.put(start + i, quantize((left + right) * 0.5f));
+            }
         }
+        output.position(start + frames * channels);
         return frames;
     }
 
@@ -129,6 +135,6 @@ public final class AtmosphereStream implements AudioStream {
         if (decoder == 0) return;
         stb_vorbis_close(decoder);
         decoder = 0;
-        Files.deleteIfExists(file);
+        source.close();
     }
 }
