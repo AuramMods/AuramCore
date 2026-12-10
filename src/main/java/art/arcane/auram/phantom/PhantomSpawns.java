@@ -15,6 +15,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.event.entity.player.PlayerSpawnPhantomsEvent;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -33,6 +34,16 @@ public final class PhantomSpawns {
     @SubscribeEvent
     public static void disableInsomniaSpawns(PlayerSpawnPhantomsEvent event) {
         event.setResult(Event.Result.DENY);
+    }
+
+    // Modded biomes also put phantoms in their ground-spawn tables. Only the
+    // airborne flock spawner below should supply natural phantoms.
+    @SubscribeEvent
+    public static void disableBiomeSpawns(MobSpawnEvent.SpawnPlacementCheck event) {
+        if (event.getEntityType() == EntityType.PHANTOM && (event.getSpawnType() == MobSpawnType.NATURAL
+                || event.getSpawnType() == MobSpawnType.CHUNK_GENERATION)) {
+            event.setResult(Event.Result.DENY);
+        }
     }
 
     @SubscribeEvent
