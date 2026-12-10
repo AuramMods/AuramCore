@@ -14,20 +14,23 @@ final class WeatherSweep {
     private WeatherSweep() {}
 
     static Coverage coverage(List<Center> players, int radius) {
+        return coverage(players, radius, List.of(), 0);
+    }
+
+    static Coverage coverage(List<Center> players, int radius, List<Center> destinations, int destinationRadius) {
         var order = new LongArrayList();
         var seen = new LongOpenHashSet();
         var centers = players.stream().distinct().toList();
         for (Center center : centers) {
             add(center, 0, 0, seen, order);
         }
-        for (int distance = 1; distance <= radius; distance++) {
+        for (Center center : destinations) {
+            add(center, 0, 0, seen, order);
+        }
+        for (int distance = 1; distance <= Math.max(radius, destinationRadius); distance++) {
             for (int step = -distance; step < distance; step++) {
-                for (Center center : centers) {
-                    add(center, step, -distance, seen, order);
-                    add(center, distance, step, seen, order);
-                    add(center, -step, distance, seen, order);
-                    add(center, -distance, -step, seen, order);
-                }
+                if (distance <= radius) addRingStep(centers, distance, step, seen, order);
+                if (distance <= destinationRadius) addRingStep(destinations, distance, step, seen, order);
             }
         }
         var regions = new Long2ObjectLinkedOpenHashMap<BitSet>();
@@ -39,6 +42,15 @@ final class WeatherSweep {
                     .set(WeatherRegionStore.slot(x, z));
         }
         return new Coverage(order, regions);
+    }
+
+    private static void addRingStep(List<Center> centers, int distance, int step, LongOpenHashSet seen, LongArrayList order) {
+        for (Center center : centers) {
+            add(center, step, -distance, seen, order);
+            add(center, distance, step, seen, order);
+            add(center, -step, distance, seen, order);
+            add(center, -distance, -step, seen, order);
+        }
     }
 
     private static void add(Center center, int dx, int dz, LongOpenHashSet seen, LongArrayList ordered) {
