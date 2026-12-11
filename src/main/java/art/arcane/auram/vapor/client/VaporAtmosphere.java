@@ -98,10 +98,14 @@ public final class VaporAtmosphere {
                 dimensionScale * rain, 0.0f, 0.0f);
     }
 
+    boolean variesHorizontally(Sample sample) {
+        return sample.cloudy > 0.0f && noise != null;
+    }
+
     float lingering(Sample sample, int x, int y, int z, boolean precipitation) {
         float uniformFog = sample.uniform * (float) Math.pow(2.0, -0.15 * Math.max(y - fogStart, 0.0f));
         float cloudyFog = 0.0f;
-        if (sample.cloudy > 0.0f && noise != null) {
+        if (variesHorizontally(sample)) {
             // Match cloudVol's large-scale shape and erosion before its lighting or view-distance terms.
             float shape = clamp((0.4f - noise.fog(x * 24.0f, y, z * 24.0f)) * 2.0f);
             float shift = shape * 200.0f;

@@ -42,7 +42,11 @@ public final class VaporDemonstrators {
     private static final float TNT_BLAST_RADIUS = 4.0f;
     private static final int TNT_VAPOR_RADIUS = 7;
 
-    private record BlockEmitter(ResourceLocation id, float rate, boolean ventAbove) {
+    public record BlockEmitter(ResourceLocation id, float rate, boolean ventAbove) {
+        public VaporNetwork.Emitter at(BlockPos anchor) {
+            return new VaporNetwork.Emitter(id, ventAbove ? anchor.above() : anchor.immutable(), rate);
+        }
+
         void start(Level level, BlockPos anchor) {
             BlockPos vent = ventAbove ? anchor.above() : anchor;
             if (level instanceof ServerLevel server) {
@@ -125,9 +129,7 @@ public final class VaporDemonstrators {
     /** Block-state emitters are also observable in exact Voxy block snapshots. */
     public static VaporNetwork.Emitter lodEmitter(BlockPos anchor, BlockState state) {
         BlockEmitter source = blockEmitter(state);
-        if (source == null) return null;
-        BlockPos vent = source.ventAbove() ? anchor.above() : anchor.immutable();
-        return new VaporNetwork.Emitter(source.id(), vent, source.rate());
+        return source == null ? null : source.at(anchor);
     }
 
     /**
@@ -144,7 +146,7 @@ public final class VaporDemonstrators {
         }
     }
 
-    private static BlockEmitter blockEmitter(BlockState state) {
+    public static BlockEmitter blockEmitter(BlockState state) {
         if (state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)) return FIRE_EMITTER;
         if (state.getBlock() instanceof CampfireBlock && state.getValue(CampfireBlock.LIT)) return CAMPFIRE_EMITTER;
         if (state.is(Blocks.LAVA_CAULDRON)) return LAVA_CAULDRON_EMITTER;
