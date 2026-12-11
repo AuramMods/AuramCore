@@ -1122,6 +1122,7 @@
     "menu.MenuGameRendererMixin",
     "menu.OptionsBackToSystemMixin",
     "menu.EnderTrigonConfigButtonMixin",
+    "menu.WeatherGlassBlockRowMixin",
     "journeymap.MapPlayerTaskMixin",
     "journeymap.MapStateMixin",
     "journeymap.FeatureManagerMixin",
