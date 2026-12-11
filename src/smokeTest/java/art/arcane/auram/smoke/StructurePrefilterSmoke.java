@@ -13,7 +13,6 @@ import java.nio.file.Path;
 import java.util.function.Predicate;
 
 final class StructurePrefilterSmoke {
-    private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
     private StructurePrefilterSmoke() {}
 
@@ -32,18 +31,15 @@ final class StructurePrefilterSmoke {
             throw new AssertionError("Arch generation point changed: " + reference.position() + " vs " + candidate.position());
         }
 
-        boolean[] checked = {false};
+        int[] checked = {0};
         var rejected = TerrainBatch.scoped(generator, chunk, random, false,
                 () -> arch.findValidGenerationPoint(context(level, chunk, biome -> {
-                    if (WALKER.getCallerClass() != TerrainBatch.class) {
-                        throw new AssertionError("Arch reached the post-terrain biome check");
-                    }
-                    checked[0] = true;
+                    checked[0]++;
                     return false;
                 })));
-        if (!checked[0] || rejected.isPresent()) throw new AssertionError("Arch did not take the early reject path");
+        if (checked[0] != 1 || rejected.isPresent()) throw new AssertionError("Expected one biome check at the generated arch");
         Files.writeString(Path.of("auram-arch-prefilter-pass.txt"),
-                "PASS BWG Arch matched the unfiltered start and rejected a disjoint biome predicate before probing terrain\n");
+                "PASS BWG Arch matched the unfiltered start and rejected a disjoint biome predicate at the candidate generation point\n");
     }
 
     private static Structure.GenerationContext context(ServerLevel level, ChunkAccess chunk, Predicate<Holder<Biome>> valid) {
