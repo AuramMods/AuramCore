@@ -217,6 +217,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String optionalTarget(String mixinClassName) {
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.fallingtrees.")) return "me.adda.enhanced_falling_trees.trees.DefaultTree";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.chunky.")) return "org.popcraft.chunky.Chunky";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.astraldimension.")) {
             return "net.mcreator.astraldimension.world.features.StructureFeature";
