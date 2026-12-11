@@ -199,6 +199,7 @@ repositories {
             includeModule "maven.modrinth", "project-red-transmission"
             includeModule "maven.modrinth", "cb-multipart"
             includeModule "maven.modrinth", "natures-aura"
+            includeModule "maven.modrinth", "item-particles"
             includeModule "maven.modrinth", "theurgy"
             includeModule "maven.modrinth", "aquaculture"
             includeModule "maven.modrinth", "ae2"
@@ -250,6 +251,7 @@ tasks.named('test', Test) {
 }
 
 dependencies {
+    compileOnly('maven.modrinth:item-particles:oruu1dyL') { transitive = false }
     compileOnly('maven.modrinth:chunky:4FTDk9wv') { transitive = false }
     compileOnly('maven.modrinth:enhanced-falling-trees:rgO0bdwf') { transitive = false }
     compileOnly 'mrcrayfish.releases:controllable-forge:0.21.9'
