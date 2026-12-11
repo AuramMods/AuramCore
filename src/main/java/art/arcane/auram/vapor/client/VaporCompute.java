@@ -32,6 +32,9 @@ import static org.lwjgl.opengl.GL43C.*;
 /** Render-thread solver. Only sources, terrain changes and small asynchronous reports cross the GL boundary. */
 final class VaporCompute implements AutoCloseable {
     private static final int BINDINGS = 8;
+    /** Cells a draining solver can hand off per step. Later steps carry any remainder. */
+    static final int DRAIN_CAPACITY = 4096;
+    private static final int DRAIN_HEADER_INTS = 10;
     private final VoxelGrid grid;
     private final int openWords;
     private static final int WIND_WORDS = WIND_BLOCKS.cells();
@@ -43,8 +46,14 @@ final class VaporCompute implements AutoCloseable {
     private static final int VAPOR_WORDS = 4;
     private static final int PROPOSAL_WORDS = 12;
     private static final int WIND_TAIL_TICKS = 280;
-    private static final int REPORT_INTS = 8;
+    private final int reportInts;
     private final int[] initialReport;
+
+    /** Receives density removed outside the kept bounds, with the context of the step that removed it. */
+    @FunctionalInterface
+    interface DrainSink {
+        void accept(Object context, int cell, float density, float flux);
+    }
 
     record Inputs(VoxelOccupancy occupancy, BitSet open, WindTopology topology, VaporVolume.Erosion erosion,
                   VaporWeatherWind weatherWind,
@@ -89,6 +98,9 @@ final class VaporCompute implements AutoCloseable {
     private Position reportOrigin;
     private long reportSequence = -1;
     private long publishedAt;
+    private final DrainSink drainSink;
+    private Bounds keep;
+    private Object keepContext;
 
     static boolean available() {
         if (Boolean.getBoolean("auram.vapor.forceCpu")) return false;
@@ -104,7 +116,14 @@ final class VaporCompute implements AutoCloseable {
     }
 
     VaporCompute(VoxelGrid grid) {
+        this(grid, null);
+    }
+
+    /** A solver with a sink moves density that leaves {@link #keep} bounds into that sink. */
+    VaporCompute(VoxelGrid grid, DrainSink drainSink) {
         this.grid = grid;
+        this.drainSink = drainSink;
+        this.reportInts = DRAIN_HEADER_INTS + (drainSink == null ? 0 : 3 * DRAIN_CAPACITY);
         this.openWords = (grid.cells() + 31) / 32;
         this.weatherSide = VaporVolume.Erosion.samplesAcross(grid.side());
         int roofSide = VaporWeatherWind.roofSide(grid.side());
@@ -113,7 +132,7 @@ final class VaporCompute implements AutoCloseable {
         this.windOffset = (weatherSide * weatherSide * weatherSide + 1) & ~1;
         this.roofOffset = windOffset + 2 * weatherWindSide * weatherWindSide;
         this.additionsOffset = roofOffset + roofSide * roofSide;
-        this.initialReport = new int[] {grid.side(), grid.side(), grid.side(), 0, 0, 0, 0, 0};
+        this.initialReport = new int[] {grid.side(), grid.side(), grid.side(), 0, 0, 0, 0, 0, 0, 0};
         this.pulse = new VaporPulse(grid);
         this.upload = MemoryUtil.memAllocInt(openWords + WIND_WORDS);
         try (var state = new GlState()) {
@@ -129,7 +148,7 @@ final class VaporCompute implements AutoCloseable {
             vaporInput = glGenBuffers();
             proposals = glGenBuffers();
             capacity = glGenBuffers();
-            for (Report report : reports) report.buffer = buffer(REPORT_INTS * Integer.BYTES, GL_STREAM_READ, false);
+            for (Report report : reports) report.buffer = buffer(reportInts * Integer.BYTES, GL_STREAM_READ, false);
         } catch (RuntimeException failure) {
             close();
             throw failure;
@@ -152,6 +171,13 @@ final class VaporCompute implements AutoCloseable {
         return !bounds.empty();
     }
 
+    /** Cells outside these grid bounds drain into the sink on later steps. The context returns with them. */
+    void keep(Bounds keep, Object context) {
+        if (drainSink == null) throw new IllegalStateException("This solver has no drain");
+        this.keep = keep;
+        this.keepContext = context;
+    }
+
     void step(Inputs input, int volumeTexture) {
         step(input, volumeTexture, 0);
     }
@@ -160,6 +186,8 @@ final class VaporCompute implements AutoCloseable {
         long start = probe == null ? 0 : System.nanoTime();
         try (var state = new GlState()) {
             readReports();
+            // Only a completed report can be reused after cells have left a moving field.
+            if (drainSink != null && Arrays.stream(reports).allMatch(report -> report.fence != 0)) return;
             sequence++;
             Position nextOrigin = input.occupancy.origin();
             Position previousOrigin = origin == null ? nextOrigin : origin;
@@ -330,6 +358,12 @@ final class VaporCompute implements AutoCloseable {
         if (probe != null) probe.positionOutlet(origin);
         glUniform1i(vaporProgram.outletInside, probe == null ? -1 : probe.inlet());
         glUniform1i(vaporProgram.outletOutside, probe == null ? -1 : probe.outlet());
+        boolean draining = drainSink != null && keep != null;
+        glUniform1i(vaporProgram.hasKeep, draining ? 1 : 0);
+        if (draining) {
+            glUniform3i(vaporProgram.keepMin, keep.minX(), keep.minY(), keep.minZ());
+            glUniform3i(vaporProgram.keepMax, keep.maxX(), keep.maxY(), keep.maxZ());
+        }
         glBindImageTexture(0, volumeTexture, 0, true, 0, GL_WRITE_ONLY, GL_RGBA8);
         for (int phase = 0; phase < 3; phase++) {
             glUniform1i(vaporProgram.phase, phase);
@@ -343,6 +377,7 @@ final class VaporCompute implements AutoCloseable {
         publishedAt = System.nanoTime();
         report.origin = origin;
         report.sequence = sequence;
+        report.context = draining ? keepContext : null;
         report.fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
     }
 
@@ -449,6 +484,18 @@ final class VaporCompute implements AutoCloseable {
         }
     }
 
+    /** Deliver completed leaks even after a ship has moved out of view. */
+    boolean finishDrains() {
+        if (Arrays.stream(reports).noneMatch(report -> report.context != null)) return true;
+        int previous = glGetInteger(GL_SHADER_STORAGE_BUFFER_BINDING);
+        try {
+            readReports();
+        } finally {
+            glBindBuffer(GL_SHADER_STORAGE_BUFFER, previous);
+        }
+        return Arrays.stream(reports).noneMatch(report -> report.context != null);
+    }
+
     private void readReports() {
         for (Report report : reports) {
             if (report.fence == 0) continue;
@@ -456,18 +503,40 @@ final class VaporCompute implements AutoCloseable {
             if (status == GL_TIMEOUT_EXPIRED) continue;
             glDeleteSync(report.fence);
             report.fence = 0;
-            if (status == GL_WAIT_FAILED) continue;
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                IntBuffer data = stack.mallocInt(REPORT_INTS);
-                glBindBuffer(GL_SHADER_STORAGE_BUFFER, report.buffer);
-                glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, data);
-                if (probe != null) probe.reportComputeFlux((data.get(6) - data.get(7)) / 16777216.0);
-                if (report.sequence <= reportSequence) continue;
-                latestReport = data.get(0) >= data.get(3) ? Bounds.EMPTY
-                        : new Bounds(data.get(0), data.get(1), data.get(2), data.get(3), data.get(4), data.get(5));
-                reportOrigin = report.origin;
-                reportSequence = report.sequence;
+            if (status == GL_WAIT_FAILED && report.context == null) continue;
+            readReport(report);
+        }
+    }
+
+    private void readReport(Report report) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer data = stack.mallocInt(DRAIN_HEADER_INTS);
+            glBindBuffer(GL_SHADER_STORAGE_BUFFER, report.buffer);
+            glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, data);
+            if (report.context != null) readDrain(report, data.get(8));
+            if (probe != null) probe.reportComputeFlux((data.get(6) - data.get(7)) / 16777216.0);
+            if (report.sequence <= reportSequence) return;
+            latestReport = data.get(0) >= data.get(3) ? Bounds.EMPTY
+                    : new Bounds(data.get(0), data.get(1), data.get(2), data.get(3), data.get(4), data.get(5));
+            reportOrigin = report.origin;
+            reportSequence = report.sequence;
+        }
+    }
+
+    private void readDrain(Report report, int count) {
+        int entries = Math.min(count, DRAIN_CAPACITY);
+        Object context = report.context;
+        report.context = null;
+        if (entries <= 0) return;
+        IntBuffer cells = MemoryUtil.memAllocInt(entries * 3);
+        try {
+            glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, (long) DRAIN_HEADER_INTS * Integer.BYTES, cells);
+            for (int i = 0; i < entries; i++) {
+                drainSink.accept(context, cells.get(3 * i), Float.intBitsToFloat(cells.get(3 * i + 1)),
+                        Float.intBitsToFloat(cells.get(3 * i + 2)));
             }
+        } finally {
+            MemoryUtil.memFree(cells);
         }
     }
 
@@ -497,7 +566,7 @@ final class VaporCompute implements AutoCloseable {
             glDeleteSync(selected.fence);
             // Replace storage instead of waiting for the previous report.
             glBindBuffer(GL_SHADER_STORAGE_BUFFER, selected.buffer);
-            glBufferData(GL_SHADER_STORAGE_BUFFER, REPORT_INTS * Integer.BYTES, GL_STREAM_READ);
+            glBufferData(GL_SHADER_STORAGE_BUFFER, (long) reportInts * Integer.BYTES, GL_STREAM_READ);
         }
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, selected.buffer);
         glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, initialReport);
@@ -558,6 +627,7 @@ final class VaporCompute implements AutoCloseable {
         long fence;
         long sequence;
         Position origin;
+        Object context;
     }
 
     private static final class Program {
@@ -576,6 +646,9 @@ final class VaporCompute implements AutoCloseable {
         final int previousMax;
         final int outletInside;
         final int outletOutside;
+        final int hasKeep;
+        final int keepMin;
+        final int keepMax;
 
         Program(String name, int side, int openWords, int weatherSide, int roofSide, int windSide) {
             id = compile(name, side, openWords, weatherSide, roofSide, windSide);
@@ -593,6 +666,9 @@ final class VaporCompute implements AutoCloseable {
             previousMax = glGetUniformLocation(id, "previousMax");
             outletInside = glGetUniformLocation(id, "outletInside");
             outletOutside = glGetUniformLocation(id, "outletOutside");
+            hasKeep = glGetUniformLocation(id, "hasKeep");
+            keepMin = glGetUniformLocation(id, "keepMin");
+            keepMax = glGetUniformLocation(id, "keepMax");
         }
 
         private static int compile(String name, int side, int openWords, int weatherSide, int roofSide, int windSide) {
@@ -614,7 +690,8 @@ final class VaporCompute implements AutoCloseable {
                         + "\n#define WEATHER_SHIFT " + VaporVolume.Erosion.SHIFT
                         + "\n#define WEATHER_WIND_SIDE " + windSide
                         + "\n#define WEATHER_ROOF_SIDE " + roofSide
-                        + "\n#define WEATHER_FORCE " + VaporWeatherWind.FORCE + "\n";
+                        + "\n#define WEATHER_FORCE " + VaporWeatherWind.FORCE
+                        + "\n#define VAPOR_DRAIN_CAPACITY " + DRAIN_CAPACITY + "\n";
                 glShaderSource(shader, source.substring(0, header) + dimensions + source.substring(header));
                 glCompileShader(shader);
                 if (glGetShaderi(shader, GL_COMPILE_STATUS) == GL_FALSE) {

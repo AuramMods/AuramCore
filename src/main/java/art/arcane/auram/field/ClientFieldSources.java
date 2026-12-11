@@ -117,10 +117,14 @@ public final class ClientFieldSources {
 
         /** Visits only emitters with vents in columns touching the voxel window. */
         public void collect(Level level, VoxelGrid.Position origin, List<T> into) {
+            collect(level, origin, VoxelGrid.VAPOR, into);
+        }
+
+        public void collect(Level level, VoxelGrid.Position origin, VoxelGrid grid, List<T> into) {
             var tracked = levels.get(level);
             if (tracked == null) return;
             var first = origin.section();
-            var last = VoxelGrid.VAPOR.lastSection(origin);
+            var last = grid.lastSection(origin);
             for (int x = first.x(); x <= last.x(); x++) {
                 for (int z = first.z(); z <= last.z(); z++) {
                     var entries = tracked.vents.get(ChunkPos.asLong(x, z));
@@ -128,7 +132,7 @@ public final class ClientFieldSources {
                     for (Key key : entries) {
                         T source = tracked.sources.get(key);
                         BlockPos pos = vent.apply(source);
-                        if (VoxelGrid.VAPOR.contains(pos.getX() - origin.x(), pos.getY() - origin.y(), pos.getZ() - origin.z())) {
+                        if (grid.contains(pos.getX() - origin.x(), pos.getY() - origin.y(), pos.getZ() - origin.z())) {
                             into.add(source);
                         }
                     }

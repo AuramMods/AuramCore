@@ -956,6 +956,7 @@
     "vapor.IrisVaporDefinesMixin",
     "vapor.IrisVaporFogMixin",
     "vapor.IrisVaporFrameMixin",
+    "vapor.IrisShaderPackSources",
     "tweak.AnvilSoundInteractionMixin",
     "tweak.AnvilSoundOpenMixin",
     "tweak.AnvilSoundTakeMixin",

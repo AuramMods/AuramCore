@@ -1,6 +1,8 @@
 package art.arcane.auram.mixin.vapor;
 
 import art.arcane.auram.field.client.FieldInterestClient;
+import art.arcane.auram.field.VoxelGrid;
+import art.arcane.auram.ship.client.ShipFields;
 import art.arcane.auram.vapor.client.VaporAtmosphere;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.shaderpack.texture.CustomTextureData;
@@ -27,6 +29,15 @@ abstract class IrisVaporFogMixin {
         var rf = keys.isBooleanOption("RF_FLOW_STREAKS") && values.getBooleanValueOrDefault("RF_FLOW_STREAKS");
         var light = keys.isBooleanOption("LPV_ENABLED") && values.getBooleanValueOrDefault("LPV_ENABLED");
         FieldInterestClient.configure(vapor, rf, light);
+        int range = VoxelGrid.VAPOR_RADIUS;
+        if (vapor && keys.getStringOptions().containsKey("VAPOR_RENDER_RANGE")) {
+            try {
+                range = Integer.parseInt(values.getStringValueOrDefault("VAPOR_RENDER_RANGE"));
+            } catch (NumberFormatException ignored) {
+                // Other packs may use a symbolic range instead of a block count.
+            }
+        }
+        ShipFields.setVaporRange(range);
         if (!vapor) {
             VaporAtmosphere.clearBliss();
             return;
