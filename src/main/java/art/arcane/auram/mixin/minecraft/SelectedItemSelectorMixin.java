@@ -2,6 +2,9 @@ package art.arcane.auram.mixin.minecraft;
 
 import net.minecraft.commands.arguments.selector.options.EntitySelectorOptions;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.core.registries.BuiltInRegistries;
+import java.util.Objects;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,7 +29,12 @@ public abstract class SelectedItemSelectorMixin {
         // Empty hands do not overwrite SelectedItem in vanilla. Preserve any
         // custom entity serializer's field in that case by taking the fallback.
         if (held.isEmpty()) return;
-        boolean matches = NbtUtils.compareNbt(selected, held.save(new CompoundTag()), true);
+        boolean matches;
+        if (selected instanceof CompoundTag item && item.size() == 1 && item.get("id") instanceof StringTag id) {
+            matches = id.getAsString().equals(Objects.toString(BuiltInRegistries.ITEM.getKey(held.getItem()), "minecraft:air"));
+        } else {
+            matches = NbtUtils.compareNbt(selected, held.save(new CompoundTag()), true);
+        }
         if (!matches || expected.size() == 1) cir.setReturnValue(matches != inverted);
         // A successful partial check with other root keys still needs the full
         // serializer. Never cache entity/stack NBT across predicates or commands.
