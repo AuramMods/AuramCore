@@ -1132,6 +1132,7 @@
     "derenderpatcher.ShaderCompatAccess",
     "derenderpatcher.CompatModsMixin",
     "derenderpatcher.CompatibilityWarningMixin",
+    "entityculling.OcclusionCacheMixin",
     "lucent.LightDataFactory",
     "lucent.LightSourceMixin",
     "lucent.LightPropagationMixin",
