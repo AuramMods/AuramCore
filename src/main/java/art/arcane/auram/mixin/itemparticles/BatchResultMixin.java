@@ -2,6 +2,7 @@ package art.arcane.auram.mixin.itemparticles;
 
 import art.arcane.auram.client.particles.ItemBatchCompletion;
 import net.lopymine.itp.family.generation.batch.BatchResult;
+import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
@@ -24,6 +25,11 @@ abstract class BatchResultMixin implements ItemBatchCompletion {
 
     @Override
     public boolean auram$await() throws InterruptedException {
-        return auram$completed.await(10, TimeUnit.SECONDS);
+        var client = Minecraft.getInstance();
+        var level = client.level;
+        while (level != null && client.level == level && client.isRunning()) {
+            if (auram$completed.await(1, TimeUnit.SECONDS)) return true;
+        }
+        return auram$completed.getCount() == 0;
     }
 }
