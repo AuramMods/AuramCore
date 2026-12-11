@@ -24,6 +24,11 @@ public abstract class MushroomTreeMixin {
         return matched || MushroomFamilies.isStem(state.getBlock());
     }
 
+    @ModifyReturnValue(method = "isMatchingLog", at = @At("RETURN"))
+    private boolean auram$includeInfestedStem(boolean matched, BlockState candidate, BlockState cut) {
+        return matched || MushroomFamilies.isMixedGlobStem(candidate.getBlock(), cut.getBlock());
+    }
+
     @ModifyReturnValue(method = "extraRequiredBlockCheck", at = @At("RETURN"))
     private boolean auram$recognizeCap(boolean matched, BlockState state) {
         return matched || MushroomFamilies.isCap(state.getBlock());

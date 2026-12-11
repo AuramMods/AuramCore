@@ -14,6 +14,9 @@ public final class MushroomFamilies {
     private static final Map<ResourceLocation, Set<ResourceLocation>> CAPS_BY_STEM = new HashMap<>();
     private static final Map<ResourceLocation, Set<ResourceLocation>> CAP_VARIANTS = new HashMap<>();
 
+    private static final Set<ResourceLocation> GLOB_STEMS = Set.of(ResourceLocation.parse("midnight:glob_fungus_stem"),
+            ResourceLocation.parse("midnight:infested_glob_fungus_stem"));
+
     static {
         family("minecraft:mushroom_stem", "red_mushroom_block");
         family("minecraft:mushroom_stem", "brown_mushroom_block");
@@ -67,6 +70,11 @@ public final class MushroomFamilies {
 
     public static boolean isStem(Block block) {
         return CAPS_BY_STEM.containsKey(ForgeRegistries.BLOCKS.getKey(block));
+    }
+
+    public static boolean isMixedGlobStem(Block candidate, Block cut) {
+        return GLOB_STEMS.contains(ForgeRegistries.BLOCKS.getKey(cut))
+                && GLOB_STEMS.contains(ForgeRegistries.BLOCKS.getKey(candidate));
     }
 
     public static boolean isCap(Block block) {
