@@ -5,6 +5,11 @@ import com.legacy.lucent.core.dynamic_lighting.LightData;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
@@ -31,6 +36,25 @@ public abstract class LightPropagationMixin {
     @Shadow
     private static boolean canLightPass(BlockPos from, BlockPos to, Direction direction) {
         throw new AssertionError();
+    }
+
+    @Shadow
+    public static boolean hasLightSource(BlockPos pos) {
+        throw new AssertionError();
+    }
+
+    // Plugins have finished modifying the map. The propagation loop ignores nonpositive entries.
+    @Inject(method = "lambda$getEntityLightLevel$6", at = @At("HEAD"), cancellable = true)
+    private static void auram$skipDarkSource(Entity entity, Player player, Map.Entry<?, Integer> source,
+                                              CallbackInfoReturnable<Boolean> cir) {
+        if (source.getValue() <= 0) cir.setReturnValue(true);
+    }
+
+    @WrapOperation(method = "blockChanged", at = @At(value = "INVOKE",
+            target = "Lcom/legacy/lucent/core/dynamic_lighting/DynamicLightingEngine;canLightPass(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z"))
+    private static boolean auram$checkLitNeighbor(BlockPos from, BlockPos to, Direction direction,
+                                                 Operation<Boolean> original) {
+        return hasLightSource(to) && original.call(from, to, direction);
     }
 
     @Inject(method = "addLights", at = @At("HEAD"), cancellable = true)
