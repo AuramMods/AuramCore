@@ -157,7 +157,6 @@ abstract class PackedRegionStorageMixin implements RegionStorageGate {
     private void auram$closePacked(Operation<Void> original) throws IOException {
         auram$lock.lock();
         try {
-            RegionCompression.unregister(folder, this);
             var errors = new net.minecraft.util.ExceptionCollector<IOException>();
             for (var region : auram$packed.values()) {
                 try { region.close(); } catch (IOException failure) { errors.add(failure); }
@@ -169,24 +168,22 @@ abstract class PackedRegionStorageMixin implements RegionStorageGate {
             }
             errors.throwIfPresent();
         } finally {
+            RegionCompression.unregister(folder, this);
             auram$lock.unlock();
         }
     }
 
     @Override
-    public boolean auram$publish(RegionCompression.Job job, Path staged) throws IOException {
+    public boolean auram$withRegionClosed(RegionCompression.Job job, RegionStorageGate.WhileClosed action) throws IOException {
         if (!auram$lock.tryLock()) return false;
         try {
             if (!job.current()) return false;
-            if (staged == null) return true;
             long key = ChunkPos.asLong(job.regionX(), job.regionZ());
             var packed = auram$packed.remove(key);
             if (packed != null) packed.close();
             var anvil = regionCache.remove(key);
             if (anvil != null) anvil.close();
-            Files.move(staged, job.target(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            return true;
+            return action.run();
         } finally {
             auram$lock.unlock();
         }
