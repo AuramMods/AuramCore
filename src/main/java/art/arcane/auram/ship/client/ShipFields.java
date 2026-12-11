@@ -73,6 +73,25 @@ public final class ShipFields {
         }
     }
 
+    public static void unload(ClientLevel departing) {
+        if (!RenderSystem.isOnRenderThread()) {
+            RenderSystem.recordRenderCall(() -> unload(departing));
+            return;
+        }
+        if (level != departing) return;
+        lights.close();
+        vapor.close();
+        ShipFrames.forget(departing);
+        level = null;
+        count = 0;
+        vaporActive = false;
+        failed = false;
+        glDeleteTextures(data);
+        data = 0;
+        MemoryUtil.memFree(rows);
+        rows = null;
+    }
+
     private static void prepare() {
         var client = Minecraft.getInstance();
         ClientLevel current = client.level;

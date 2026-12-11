@@ -13,6 +13,7 @@ import art.arcane.auram.field.VoxelOccupancy.SectionOccupancy;
 import art.arcane.auram.field.WindField;
 import art.arcane.auram.field.client.FieldInterestClient;
 import art.arcane.auram.light.LightClient;
+import art.arcane.auram.ship.client.ShipFields;
 import art.arcane.auram.mixin.minecraft.BiomeManagerAccess;
 import art.arcane.auram.util.SurfaceBiomeSampler;
 import art.arcane.auram.vapor.VaporDemonstrators;
@@ -234,7 +235,10 @@ public final class VaporClient {
 
     @SubscribeEvent
     public static void levelUnloaded(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ClientLevel level) LocalMachineVapor.unload(level);
+        if (event.getLevel() instanceof ClientLevel level) {
+            LocalMachineVapor.unload(level);
+            ShipFields.unload(level);
+        }
         Session current = session;
         if (current != null && event.getLevel() == current.level) reset();
     }

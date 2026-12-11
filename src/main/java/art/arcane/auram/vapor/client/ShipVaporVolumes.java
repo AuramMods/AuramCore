@@ -15,6 +15,9 @@ import art.arcane.auram.vapor.VaporObstacles;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import org.joml.Vector3d;
 
@@ -65,8 +68,8 @@ public final class ShipVaporVolumes implements AutoCloseable {
             return advance(level, ship, cameraX, cameraY, cameraZ, frame);
         } catch (RuntimeException failure) {
             LogUtils.getLogger().error("Could not simulate ship vapor", failure);
-            unavailable = true;
             close();
+            unavailable = true;
             return null;
         }
     }
@@ -230,6 +233,7 @@ public final class ShipVaporVolumes implements AutoCloseable {
 
     @Override
     public void close() {
+        unavailable = false;
         for (int slot = 0; slot < volumes.length; slot++) {
             if (volumes[slot] != null) volumes[slot].solver.close();
             volumes[slot] = null;
@@ -373,7 +377,10 @@ public final class ShipVaporVolumes implements AutoCloseable {
                         var state = blocks.getBlockState(x, y, z);
                         if (state.isAir()) continue;
                         pos.set(bx + x, by + y, bz + z);
-                        if (VaporObstacles.blocksVapor(level, pos, state)) occupied.set(SECTIONS.index(x, y, z));
+                        // The solver has one occupancy bit per block. Closed cabin doors and hatches seal that cell.
+                        boolean shut = (state.getBlock() instanceof DoorBlock || state.getBlock() instanceof TrapDoorBlock)
+                                && !state.getValue(BlockStateProperties.OPEN);
+                        if (shut || VaporObstacles.blocksVapor(level, pos, state)) occupied.set(SECTIONS.index(x, y, z));
                         if (mayEmit(state)) VaporDemonstrators.clientEmitter(level, pos.immutable(), state, found::add);
                     }
                 }

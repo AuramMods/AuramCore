@@ -83,8 +83,9 @@ final class ShipLightVolumes implements AutoCloseable {
             }
         } catch (RuntimeException failure) {
             LogUtils.getLogger().error("Could not propagate ship colored light", failure);
-            unavailable = true;
             close();
+            pipeline = Iris.getPipelineManager().getPipelineNullable();
+            unavailable = true;
         }
     }
 
@@ -116,8 +117,9 @@ final class ShipLightVolumes implements AutoCloseable {
             return true;
         } catch (RuntimeException failure) {
             LogUtils.getLogger().error("Could not prepare ship colored light", failure);
-            unavailable = true;
             close();
+            pipeline = Iris.getPipelineManager().getPipelineNullable();
+            unavailable = true;
             return false;
         }
     }
@@ -186,11 +188,11 @@ final class ShipLightVolumes implements AutoCloseable {
 
     private void updateRegion(ClientLevel level, Region region) {
         int layer = region.slot * SIDE;
-        if (!region.cleared) {
+        if (region.refreshColumns(level)) {
+            // A finite solve must start from dark after an emitter is removed or changes color.
             clearLight(layer);
-            region.cleared = true;
+            uploadDirty(level, region, layer);
         }
-        if (region.refreshColumns(level)) uploadDirty(level, region, layer);
         if (region.remaining <= 0) return;
         var saved = new ComputeState();
         try {
@@ -298,6 +300,7 @@ final class ShipLightVolumes implements AutoCloseable {
 
     @Override
     public void close() {
+        pipeline = null;
         if (transport != 0) glDeleteProgram(transport);
         glDeleteTextures(palette);
         glDeleteTextures(materials);
@@ -322,7 +325,6 @@ final class ShipLightVolumes implements AutoCloseable {
         private final BitSet emitters = new BitSet(SECTIONS * SECTIONS * SECTIONS);
         private int lastVisible;
         private int remaining;
-        private boolean cleared;
         private boolean loaded;
 
         private Region(UUID ship, int slot, int x, int y, int z, int frame) {
@@ -340,7 +342,6 @@ final class ShipLightVolumes implements AutoCloseable {
             Arrays.fill(columns, null);
             dirty.set(0, SECTIONS * SECTIONS * SECTIONS);
             loaded = false;
-            cleared = false;
         }
 
         /** Detects plot chunks that arrived or were replaced. Returns whether any section needs an upload. */
