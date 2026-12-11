@@ -8,6 +8,8 @@
   "refmap": "auram.refmap.json",
   "mixins": [
     "fallingtrees.MushroomTreeMixin",
+    "sable.PhysicsChunkTicketsMixin",
+    "sable.ContraptionPosesMixin",
     "chunky.ImmediateCommandMixin",
     "chunky.ReplaceGenerationMixin",
     "chunky.GenerationCleanupMixin",
