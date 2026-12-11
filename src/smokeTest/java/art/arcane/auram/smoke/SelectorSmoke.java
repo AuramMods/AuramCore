@@ -340,7 +340,7 @@ public final class SelectorSmoke {
         }
     }
 
-    private static int semantics(ServerPlayer player,CommandSourceStack source) throws Exception {
+    static int semantics(ServerPlayer player,CommandSourceStack source) throws Exception {
         String[] patterns={"{}","{SelectedItem:{}}","{SelectedItem:{id:\"minecraft:stone\"}}",
                 "{SelectedItem:{Count:1b}}","{SelectedItem:{Count:2b}}","{SelectedItem:{Count:1}}",
                 "{SelectedItem:{tag:{CustomModelData:666666}}}","{SelectedItem:{tag:{CustomModelData:666666.0d}}}",

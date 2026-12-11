@@ -194,6 +194,11 @@ public final class PatchSmokeMod {
                 Files.writeString(Path.of("auram-bettercaves-lookup-pass.txt"), "PASS cache-hit identity and seeded tables\n");
                 return;
             }
+            if (smokeMode.equals("tickcompat")) {
+                TickCompatibilitySmoke.run(event.getServer());
+                Files.writeString(Path.of("auram-tickcompat-pass.txt"), "PASS selectors, heights, ladder tag rebind, climb and path classification\n");
+                return;
+            }
             if (smokeMode.equals("nagawander")) {
                 NagaWanderSmoke.run(event.getServer());
                 Files.writeString(Path.of("auram-nagawander-pass.txt"), "PASS blocked retries, ground recovery, flight, target acquisition and stop\n");
