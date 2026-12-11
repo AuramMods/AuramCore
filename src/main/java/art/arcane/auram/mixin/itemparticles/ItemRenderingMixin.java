@@ -8,6 +8,9 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import net.lopymine.itp.utils.iac.RenderedFluidImage;
 import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.level.material.Fluid;
+import org.objectweb.asm.Opcodes;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -31,6 +34,13 @@ abstract class ItemRenderingMixin {
         };
         if (RenderSystem.isOnRenderThread()) safe.run();
         else enqueue.call(safe);
+    }
+
+    // Supplier-backed Forge buckets leave the vanilla content field null.
+    @Redirect(method = "createFluidImage", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, remap = true,
+            target = "Lnet/minecraft/world/item/BucketItem;content:Lnet/minecraft/world/level/material/Fluid;"))
+    private static Fluid auram$resolveBucketFluid(BucketItem bucket) {
+        return bucket.getFluid();
     }
 
     @WrapOperation(method = "lambda$renderFluidsIntoImages$2", at = @At(value = "INVOKE",
