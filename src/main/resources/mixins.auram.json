@@ -1093,6 +1093,7 @@
     "waystones.WaystoneSettingsMixin",
     "ftbchunks.RegionMapSurfaceMixin",
     "ftbchunks.RenderMapSurfaceMixin",
+    "ftbchunks.BiomeBlendMixin",
     "menu.PauseScreenAccess",
     "menu.BlackDirtBackgroundMixin",
     "menu.BlackDirtTextureMixin",
