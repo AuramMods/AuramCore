@@ -27,7 +27,16 @@ layout(std430, binding = 6) readonly buffer Inputs {
     int firstExposedY[WEATHER_ROOF_SIDE * WEATHER_ROOF_SIDE];
     Addition additions[];
 };
-layout(std430, binding = 7) buffer Telemetry { int minimum[3]; int maximum[3]; int outgoing; int incoming; };
+layout(std430, binding = 7) buffer Telemetry {
+    int minimum[3];
+    int maximum[3];
+    int outgoing;
+    int incoming;
+    int drainCount;
+    int drainPadding;
+    // Cell, density bits and flux bits for each cell drained outside the kept bounds.
+    uint drained[];
+};
 layout(rgba8, binding = 0) writeonly uniform image3D volume;
 
 uniform int phase;
@@ -44,6 +53,9 @@ uniform ivec3 previousMin;
 uniform ivec3 previousMax;
 uniform int outletInside;
 uniform int outletOutside;
+uniform bool hasKeep;
+uniform ivec3 keepMin;
+uniform ivec3 keepMax;
 
 const float MIN_DENSITY = 0.001;
 const float MIN_WIND = 0.004;
@@ -209,9 +221,21 @@ void apply(ivec3 pos, int index, int cell, bool open) {
         amount = clamp(amount + admitted, 0.0, 1.0);
         if (added.x > 0.0) flux += admitted * (added.y / added.x);
         flux = clamp(flux, 0.0, amount);
+        bool released = false;
+        if (hasKeep && amount >= MIN_DENSITY && !inRegion(pos, keepMin, keepMax)) {
+            int slot = atomicAdd(drainCount, 1);
+            if (slot < VAPOR_DRAIN_CAPACITY) {
+                drained[3 * slot] = uint(cell);
+                drained[3 * slot + 1] = floatBitsToUint(amount);
+                drained[3 * slot + 2] = floatBitsToUint(flux);
+                amount = 0.0;
+                flux = 0.0;
+                released = true;
+            }
+        }
         float previous = proposed.negative.x;
         float blend = amount > previous ? 0.13 : 0.25;
-        float shown = mix(previous, amount, blend);
+        float shown = released ? 0.0 : mix(previous, amount, blend);
         if (shown < MIN_DENSITY) shown = 0.0;
         float shownFlux = min(shown, mix(proposed.flux.y, flux, blend));
         nextVapor[index] = vec4(amount, shown, flux, shownFlux);

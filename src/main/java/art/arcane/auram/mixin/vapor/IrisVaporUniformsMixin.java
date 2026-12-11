@@ -2,6 +2,7 @@ package art.arcane.auram.mixin.vapor;
 
 import art.arcane.auram.compat.nomadictents.TentDimensions;
 import art.arcane.auram.rf.client.RfFieldTexture;
+import art.arcane.auram.ship.client.ShipFields;
 import art.arcane.auram.tconstruct.client.TinkersFluidLightTexture;
 import art.arcane.auram.vapor.client.VaporTexture;
 import art.arcane.auram.weather.client.WeatherTexture;
@@ -24,6 +25,7 @@ abstract class IrisVaporUniformsMixin {
                                             PackDirectives directives, CallbackInfo callback) {
         WeatherTexture.uniforms(uniforms);
         VaporTexture.uniforms(uniforms);
+        ShipFields.uniforms(uniforms);
         RfFieldTexture.uniforms(uniforms);
         TinkersFluidLightTexture.uniforms(uniforms);
         uniforms.uniform1b(PER_FRAME, "auramTentInterior", () -> TentDimensions.isTent(Minecraft.getInstance().level));

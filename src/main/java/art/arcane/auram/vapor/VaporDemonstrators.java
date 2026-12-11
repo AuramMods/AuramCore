@@ -22,6 +22,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.LogicalSide;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.function.Consumer;
+
 @Mod.EventBusSubscriber(modid = Auram.MODID)
 public final class VaporDemonstrators {
     private static final ResourceLocation FURNACE = ResourceLocation.fromNamespaceAndPath(Auram.MODID, "furnace");
@@ -126,6 +128,20 @@ public final class VaporDemonstrators {
         if (source == null) return null;
         BlockPos vent = source.ventAbove() ? anchor.above() : anchor.immutable();
         return new VaporNetwork.Emitter(source.id(), vent, source.rate());
+    }
+
+    /**
+     * Visits the emitter a client can infer from one block alone. Ship fields use this because their blocks sit
+     * outside every world vapor window.
+     */
+    public static void clientEmitter(Level level, BlockPos anchor, BlockState state, Consumer<VaporNetwork.Emitter> into) {
+        var emitter = lodEmitter(anchor, state);
+        if (emitter != null) into.accept(emitter);
+        if (state.getBlock() instanceof AbstractFurnaceBlock && state.getValue(AbstractFurnaceBlock.LIT)) {
+            BlockPos vent = anchor.above();
+            if (!open(level, vent)) vent = anchor.relative(state.getValue(AbstractFurnaceBlock.FACING));
+            if (open(level, vent)) into.accept(new VaporNetwork.Emitter(FURNACE, vent.immutable(), FURNACE_RATE));
+        }
     }
 
     private static BlockEmitter blockEmitter(BlockState state) {

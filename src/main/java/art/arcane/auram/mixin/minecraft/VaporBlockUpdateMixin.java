@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.minecraft;
 
+import art.arcane.auram.ship.client.ShipFields;
 import art.arcane.auram.vapor.VaporDemonstrators;
 import art.arcane.auram.vapor.client.VaporClient;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -18,5 +19,6 @@ abstract class VaporBlockUpdateMixin {
         var level = (ClientLevel) (Object) this;
         VaporDemonstrators.blockChanged(level, pos, before, after);
         VaporClient.blockChanged(level, pos);
+        ShipFields.blockChanged(level, pos);
     }
 }

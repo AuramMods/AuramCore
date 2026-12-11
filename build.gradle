@@ -98,6 +98,7 @@ repositories {
         content {
             includeModule 'auram.pack', 'Adapt-3.0.0'
             includeModule 'auram.pack', 'Adapt-3.0.2'
+            includeModule 'auram.pack', 'sable-forge-1.20.1-2.0.5-port.1'
         }
     }
     ivy {
@@ -167,6 +168,7 @@ repositories {
         url = "https://api.modrinth.com/maven"
         content {
             includeModule "maven.modrinth", "chunky"
+            includeModule "maven.modrinth", "enhanced-falling-trees"
             includeModule "maven.modrinth", "mekanism"
             includeModule "maven.modrinth", "ars-nouveau"
             includeModule "maven.modrinth", "waystones"
@@ -249,6 +251,7 @@ tasks.named('test', Test) {
 
 dependencies {
     compileOnly('maven.modrinth:chunky:4FTDk9wv') { transitive = false }
+    compileOnly('maven.modrinth:enhanced-falling-trees:rgO0bdwf') { transitive = false }
     compileOnly 'mrcrayfish.releases:controllable-forge:0.21.9'
     compileOnly 'mrcrayfish.releases:controllable-sdl:2.30.12-1.1.0'
     implementation(jarJar('com.github.luben:zstd-jni:1.5.7-7')) {
@@ -271,6 +274,8 @@ dependencies {
         testImplementation(adaptForge) { transitive = false }
         packAdaptHookTest('auram.pack:Adapt-3.0.2:e9d85866a7ccd4fbb29f78c8ffc95efa92808e61') { transitive = false }
     }
+    // Ship fields read Sable's client sub-level poses. Runtime use is guarded by the mod being present.
+    compileOnly(fg.deobf('auram.pack:sable-forge-1.20.1-2.0.5-port.1:4ca464af7702b9dc926ffe69a95b394f643eb001') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:jade:LecuGude') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:toms-storage:XELeoPjZ') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:apotheosis:tT3CLYvK') { transitive = false })

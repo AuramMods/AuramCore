@@ -12,6 +12,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import javax.annotation.Nullable;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
@@ -54,7 +55,18 @@ public final class VaporPlanet {
         inverse = frames.stream().map(entry -> (Matrix4dc) entry.getSecond().invertAffine(new Matrix4d())).toList();
     }
 
+    /** Storage-to-cube transform for a position's face, shared by the ship render data. */
+    public static @Nullable Matrix4dc storageFrame(ClientLevel level, double x, double z) {
+        var frames = layouts.apply(level);
+        int index = face(frames, x, z);
+        return index < 0 ? null : frames.get(index).getSecond();
+    }
+
     private int face(double x, double z) {
+        return face(frames, x, z);
+    }
+
+    private static int face(List<Pair<AABB, Matrix4dc>> frames, double x, double z) {
         for (int i = 0; i < frames.size(); i++) {
             var bounds = frames.get(i).getFirst();
             if (x >= bounds.minX && x < bounds.maxX && z >= bounds.minZ && z < bounds.maxZ) return i;

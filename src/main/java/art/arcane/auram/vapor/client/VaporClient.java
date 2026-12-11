@@ -13,6 +13,7 @@ import art.arcane.auram.field.VoxelOccupancy.SectionOccupancy;
 import art.arcane.auram.field.WindField;
 import art.arcane.auram.field.client.FieldInterestClient;
 import art.arcane.auram.light.LightClient;
+import art.arcane.auram.ship.client.ShipFields;
 import art.arcane.auram.mixin.minecraft.BiomeManagerAccess;
 import art.arcane.auram.util.SurfaceBiomeSampler;
 import art.arcane.auram.vapor.VaporDemonstrators;
@@ -155,6 +156,16 @@ public final class VaporClient {
         return sessionFor(client).queuePulse(vaporSource(pulse));
     }
 
+    /**
+     * Adds density that left a moving field, such as a ship hull, to the world field. Cells merge by block,
+     * so a large leak is not limited by the pulse queue.
+     */
+    static void deposit(ClientLevel level, BlockPos pos, float density, float flux) {
+        if (density <= 0.0f || !FieldInterestClient.enabled(FieldNetwork.VAPOR) || Minecraft.getInstance().level != level
+                || level.isOutsideBuildHeight(pos)) return;
+        sessionFor(level).deposit(position(pos), density, flux);
+    }
+
     public static boolean localGust(Level level, WindNetwork.Flow gust) {
         if (!(level instanceof ClientLevel client) || !FieldInterestClient.enabled(FieldNetwork.VAPOR)
                 || Minecraft.getInstance().level != level
@@ -240,7 +251,10 @@ public final class VaporClient {
 
     @SubscribeEvent
     public static void levelUnloaded(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ClientLevel level) LocalMachineVapor.unload(level);
+        if (event.getLevel() instanceof ClientLevel level) {
+            LocalMachineVapor.unload(level);
+            ShipFields.unload(level);
+        }
         Session current = session;
         if (current != null && event.getLevel() == current.level) reset();
     }
@@ -281,6 +295,12 @@ public final class VaporClient {
 
     private record WaitingGust(WindField.Source source, int expiresAt) {}
 
+    private static final class Deposit {
+        private float density;
+        private float flux;
+        private int expiresAt;
+    }
+
     private static final class Session {
         private final ClientLevel level;
         private final String dimension;
@@ -300,6 +320,7 @@ public final class VaporClient {
         private CompletableFuture<Map<Position, VoxyVaporSections.Tile>> lodRead;
         private final ArrayDeque<WaitingPulse> pulses = new ArrayDeque<>();
         private final ArrayDeque<WaitingGust> gusts = new ArrayDeque<>();
+        private final Map<Position, Deposit> deposits = new LinkedHashMap<>();
         private List<WindNetwork.Emitter> windEmitters = List.of();
         private List<VaporNetwork.Emitter> emitters = List.of();
         private final Map<Key, VaporNetwork.Emitter> remoteVapor = new LinkedHashMap<>();
@@ -340,6 +361,13 @@ public final class VaporClient {
             return true;
         }
 
+        private void deposit(Position pos, float density, float flux) {
+            var deposit = deposits.computeIfAbsent(pos, ignored -> new Deposit());
+            deposit.density += density;
+            deposit.flux += flux;
+            deposit.expiresAt = ticks + PULSE_WAIT_TICKS;
+        }
+
         private boolean queueGust(WindField.Source gust) {
             if (gusts.size() == MAX_WAITING_PULSES) return false;
             gusts.addLast(new WaitingGust(gust, ticks + PULSE_WAIT_TICKS));
@@ -371,6 +399,25 @@ public final class VaporClient {
                 } else if (pulseReady(pulse.source)) {
                     ready.add(planet == null ? pulse.source : planet.project(pulse.source));
                     pending.remove();
+                }
+            }
+            var deposited = deposits.entrySet().iterator();
+            while (deposited.hasNext()) {
+                var entry = deposited.next();
+                Position pos = entry.getKey();
+                Deposit deposit = entry.getValue();
+                var cell = planet == null ? pos : planet.cell(pos);
+                var section = depositSection(cell);
+                if (ticks - deposit.expiresAt >= 0 || !inWindow(section)) {
+                    deposited.remove();
+                } else if (sections.containsKey(section)) {
+                    float density = Math.min(1.0f, deposit.density);
+                    float flux = density * Math.min(1.0f, deposit.flux / deposit.density);
+                    if (flux > 0) ready.add(new VaporVolume.Source(cell, flux, 0, true));
+                    if (density > flux) ready.add(new VaporVolume.Source(cell, density - flux, 0));
+                    deposit.density -= density;
+                    deposit.flux = Math.max(0, deposit.flux - flux);
+                    if (deposit.density <= 0) deposited.remove();
                 }
             }
             List<VaporVolume.Source> continuous = vapor;
@@ -539,12 +586,20 @@ public final class VaporClient {
         }
 
         private boolean hasSimulationWork() {
-            return !vapor.isEmpty() || !wind.isEmpty() || !pulses.isEmpty() || !gusts.isEmpty()
+            return !vapor.isEmpty() || !wind.isEmpty() || !pulses.isEmpty() || !gusts.isEmpty() || !deposits.isEmpty()
                     || worker.frames().current() != null || VaporTexture.computeActive();
+        }
+
+        private Position depositSection(Position cell) {
+            return (planet == null ? cell : planet.storage(cell.x(), cell.y(), cell.z())).section();
         }
 
         private void readSections() {
             int reads = 0;
+            for (Position deposit : deposits.keySet()) {
+                var cell = planet == null ? deposit : planet.cell(deposit);
+                if (readVanillaSection(depositSection(cell)) && ++reads == SECTION_READS_PER_TICK) return;
+            }
             // A distant source should start as soon as its chunk arrives.
             if (planet != null) {
                 for (var pulse : pulses) {
