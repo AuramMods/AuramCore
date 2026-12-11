@@ -6,10 +6,11 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
+import com.legacy.lucent.api.registry.EntityLightSourcePosRegistry;
+import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.world.phys.Vec3;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
@@ -43,11 +44,13 @@ public abstract class LightPropagationMixin {
         throw new AssertionError();
     }
 
-    // Plugins have finished modifying the map. The propagation loop ignores nonpositive entries.
-    @Inject(method = "lambda$getEntityLightLevel$6", at = @At("HEAD"), cancellable = true)
-    private static void auram$skipDarkSource(Entity entity, Player player, Map.Entry<?, Integer> source,
-                                              CallbackInfoReturnable<Boolean> cir) {
-        if (source.getValue() <= 0) cir.setReturnValue(true);
+    // EntityBrightnessMap.add ignores nonpositive levels. Keep registered callbacks observable,
+    // but avoid allocating Lucent's default world position for every dark entity.
+    @WrapOperation(method = "getEntityLightLevel", at = @At(value = "INVOKE",
+            target = "Lcom/legacy/lucent/api/registry/EntityLightSourcePosRegistry;get(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/phys/Vec3;"))
+    private static Vec3 auram$resolveLitSource(Entity entity, Operation<Vec3> original, @Local int level) {
+        if (level <= 0 && !EntityLightSourcePosRegistry.REGISTRY.containsKey(entity.getType())) return Vec3.ZERO;
+        return original.call(entity);
     }
 
     @WrapOperation(method = "blockChanged", at = @At(value = "INVOKE",
