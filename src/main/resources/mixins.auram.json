@@ -737,6 +737,8 @@
     "kubejs.OptionalSmithingRecipesMixin",
     "midnight.BogStriderEnchantmentMixin",
     "midnight.WeatherTargetHeightMixin",
+    "midnight.LadderHolderMixin",
+    "midnight.LadderStateMixin",
     "aether.QuicksoilMovementMixin",
     "aether.GloveLootRockSamplingMixin",
     "aether.BronzeDungeonTerrainMixin",
