@@ -730,6 +730,7 @@
     "zeta.EventHandlerMapMixin",
     "ae2.MeteoriteTerrainMixin",
     "mowziesmobs.WroughtnautColumnsMixin",
+    "mowziesmobs.NagaWanderMixin",
     "kubejs.UpdateCheckMixin",
     "kubejs.OptionalSmithingRecipesMixin",
     "midnight.BogStriderEnchantmentMixin",
