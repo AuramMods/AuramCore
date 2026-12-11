@@ -19,7 +19,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.BitSet;
 import java.util.HashMap;
-import java.util.List;
+import java.util.function.Predicate;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -44,12 +44,15 @@ final class VoxyVaporSections {
         }
     }
 
-    static CompletableFuture<Map<Position, Tile>> read(Object world, List<Position> parents) {
+    static CompletableFuture<Map<Position, Tile>> read(Object world, Map<Position, Integer> masks, Predicate<Position> current) {
         return CompletableFuture.supplyAsync(() -> {
             var result = new HashMap<Position, Tile>();
-            for (Position parent : parents) {
+            var materials = new Int2ObjectOpenHashMap<Material>();
+            for (var request : masks.entrySet()) {
+                Position parent = request.getKey();
+                if (!current.test(parent)) continue;
                 try {
-                    result.putAll(ACCESS.read(world, parent));
+                    result.putAll(ACCESS.read(world, parent, request.getValue(), materials));
                 } catch (InvocationTargetException failure) {
                     if (failure.getCause() instanceof IllegalStateException) break;
                     throw new IllegalStateException("Could not read Voxy terrain for vapor", failure.getCause());
@@ -60,6 +63,16 @@ final class VoxyVaporSections {
             }
             return result;
         }, Util.backgroundExecutor());
+    }
+
+    private record Material(BlockState state, boolean dynamic, boolean solid, VaporDemonstrators.BlockEmitter emitter) {}
+
+    private static boolean blocked(BlockState state, BlockPos at) {
+        try {
+            return VaporObstacles.blocksVapor(EmptyBlockGetter.INSTANCE, at, state);
+        } catch (RuntimeException needsLiveWorld) {
+            return true;
+        }
     }
 
     private record Access(Method renderer, Method engine, Method acquire, Method release,
@@ -88,26 +101,30 @@ final class VoxyVaporSections {
             }
         }
 
-        Map<Position, Tile> read(Object world, Position parent) throws Throwable {
+        Map<Position, Tile> read(Object world, Position parent, int mask, Int2ObjectOpenHashMap<Material> materials) throws Throwable {
             Object section = acquire.invoke(world, 0, parent.x(), parent.y(), parent.z());
             if (section == null) return Map.of();
             try {
-                Object coverageData;
                 long[] blocks;
                 synchronized (section) {
-                    coverageData = coverage.invoke(section);
+                    Object coverageData = coverage.invoke(section);
+                    for (int child = 0; child < 8; child++) {
+                        if ((mask & (1 << child)) == 0) continue;
+                        int base = index((child & 1) * SECTION, (child >> 2) * SECTION, ((child >> 1) & 1) * SECTION);
+                        if (!(boolean) known.invoke(coverageData, base)) mask &= ~(1 << child);
+                    }
+                    if (mask == 0) return Map.of();
                     blocks = (long[]) data.invoke(section);
                 }
                 Object mapping = mapper.invoke(world);
-                var states = new Int2ObjectOpenHashMap<BlockState>();
                 var result = new HashMap<Position, Tile>();
                 for (int y = 0; y < 2; y++) {
                     for (int z = 0; z < 2; z++) {
                         for (int x = 0; x < 2; x++) {
                             int base = index(x * SECTION, y * SECTION, z * SECTION);
-                            if (!(boolean) known.invoke(coverageData, base)) continue;
+                            if ((mask & (1 << ((y << 2) | (z << 1) | x))) == 0) continue;
                             Position tile = new Position(parent.x() * 2 + x, parent.y() * 2 + y, parent.z() * 2 + z);
-                            result.put(tile, readTile(tile, blocks, base, mapping, states));
+                            result.put(tile, readTile(tile, blocks, base, mapping, materials));
                         }
                     }
                 }
@@ -118,7 +135,7 @@ final class VoxyVaporSections {
         }
 
         private Tile readTile(Position tile, long[] blocks, int base, Object mapping,
-                              Int2ObjectOpenHashMap<BlockState> states) throws Throwable {
+                              Int2ObjectOpenHashMap<Material> materials) throws Throwable {
             var occupied = new BitSet(SECTIONS.cells());
             var emitters = new HashMap<Key, VaporNetwork.Emitter>();
             var cursor = new BlockPos.MutableBlockPos();
@@ -127,20 +144,19 @@ final class VoxyVaporSections {
                     for (int x = 0; x < SECTION; x++) {
                         int id = (int) blockId.invokeExact(blocks[base + index(x, y, z)]);
                         if (id == 0) continue;
-                        BlockState block = states.get(id);
-                        if (block == null) {
-                            block = (BlockState) state.invoke(mapping, id);
-                            states.put(id, block);
+                        Material material = materials.get(id);
+                        if (material == null) {
+                            BlockState block = (BlockState) state.invoke(mapping, id);
+                            boolean dynamic = block.getBlock().hasDynamicShape();
+                            material = new Material(block, dynamic, !dynamic && blocked(block, BlockPos.ZERO),
+                                    VaporDemonstrators.blockEmitter(block));
+                            materials.put(id, material);
                         }
-                        cursor.set(tile.x() * SECTION + x, tile.y() * SECTION + y, tile.z() * SECTION + z);
-                        try {
-                            if (VaporObstacles.blocksVapor(EmptyBlockGetter.INSTANCE, cursor, block)) {
-                                occupied.set(SECTIONS.index(x, y, z));
-                            }
-                        } catch (RuntimeException needsLiveWorld) {
+                        if (material.dynamic || material.emitter != null)
+                            cursor.set(tile.x() * SECTION + x, tile.y() * SECTION + y, tile.z() * SECTION + z);
+                        if (material.solid || (material.dynamic && blocked(material.state, cursor)))
                             occupied.set(SECTIONS.index(x, y, z));
-                        }
-                        var emitter = VaporDemonstrators.lodEmitter(cursor, block);
+                        var emitter = material.emitter == null ? null : material.emitter.at(cursor);
                         if (emitter != null) emitters.put(new Key(emitter.id(), cursor), emitter);
                     }
                 }

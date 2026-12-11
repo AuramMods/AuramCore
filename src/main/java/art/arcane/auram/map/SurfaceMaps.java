@@ -128,12 +128,10 @@ public final class SurfaceMaps {
         if (tiles == null || event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) {
             return;
         }
+        Long2LongMap pending = dirty.get(level);
+        if (pending == null) return;
         if (DimensionMapPolicy.blocked(level)) {
             dirty.remove(level);
-            return;
-        }
-        Long2LongMap pending = dirty.get(level);
-        if (pending == null) {
             return;
         }
         int processed = 0;
@@ -151,6 +149,7 @@ public final class SurfaceMaps {
             entries.remove();
             processed++;
         }
+        if (pending.isEmpty()) dirty.remove(level);
     }
 
     @SubscribeEvent

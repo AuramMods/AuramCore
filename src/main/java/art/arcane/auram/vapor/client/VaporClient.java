@@ -198,6 +198,8 @@ public final class VaporClient {
 
     public static void reset() {
         if (session != null) {
+            session.lodWorld = null;
+            if (session.lodRead != null) session.lodRead.cancel(false);
             session.worker.close();
             session = null;
             VaporTexture.releaseWorld();
@@ -310,13 +312,13 @@ public final class VaporClient {
         private final List<Position> window = new ArrayList<>();
         private final Set<Position> pendingVanilla = new LinkedHashSet<>();
         private final List<Position> lodWindow = new ArrayList<>();
-        private final Set<Position> lodParents = new HashSet<>();
+        private volatile Set<Position> lodParents = Set.of();
         private final Map<Position, Map<Key, VaporNetwork.Emitter>> lodEmitters = new HashMap<>();
-        private Object lodWorld;
+        private volatile Object lodWorld;
         private int lodCursor;
         private int nextLodSweep;
         private final Set<Position> dirtyLodParents = new LinkedHashSet<>();
-        private List<Position> lodRequest = List.of();
+        private Map<Position, Integer> lodRequest = Map.of();
         private CompletableFuture<Map<Position, VoxyVaporSections.Tile>> lodRead;
         private final ArrayDeque<WaitingPulse> pulses = new ArrayDeque<>();
         private final ArrayDeque<WaitingGust> gusts = new ArrayDeque<>();
@@ -562,11 +564,12 @@ public final class VaporClient {
             knownChunks.keySet().removeIf(section -> !inWindow(section));
             lodEmitters.keySet().removeIf(section -> !inWindow(section));
             lodWindow.clear();
-            lodParents.clear();
+            var parents = new HashSet<Position>();
             for (Position section : window) {
                 Position parent = new Position(section.x() >> 1, section.y() >> 1, section.z() >> 1);
-                if (lodParents.add(parent)) lodWindow.add(parent);
+                if (parents.add(parent)) lodWindow.add(parent);
             }
+            lodParents = Set.copyOf(parents);
             lodCursor = 0;
             nextLodSweep = ticks;
             pendingVanilla.clear();
@@ -638,6 +641,7 @@ public final class VaporClient {
         private void readLodSections(Object world) {
             if (lodWorld != world) {
                 lodWorld = world;
+                if (lodRead != null) lodRead.cancel(false);
                 lodRead = null;
                 sections.keySet().removeIf(section -> !knownChunks.containsKey(section));
                 lodEmitters.clear();
@@ -650,24 +654,24 @@ public final class VaporClient {
                 if (!lodRead.isDone()) return;
                 try {
                     var tiles = lodRead.join();
-                    for (Position parent : lodRequest) acceptLodTiles(parent, tiles);
+                    lodRequest.forEach((parent, mask) -> acceptLodTiles(parent, mask, tiles));
                 } catch (CompletionException error) {
                     LogUtils.getLogger().debug("Could not read Voxy vapor terrain {}", lodRequest, error);
                 }
                 lodRead = null;
             }
             if (ticks % 2 != 0) return;
-            var batch = new ArrayList<Position>(LOD_READS_PER_BATCH);
+            var batch = new LinkedHashMap<Position, Integer>();
             var dirty = dirtyLodParents.iterator();
             while (dirty.hasNext() && batch.size() < LOD_READS_PER_BATCH) {
                 Position parent = dirty.next();
                 dirty.remove();
-                if (lodParents.contains(parent) && hasMissingVanillaTile(parent)) batch.add(parent);
+                if (lodParents.contains(parent)) addMissingTiles(batch, parent);
             }
             if (ticks >= nextLodSweep) {
                 while (lodCursor < lodWindow.size() && batch.size() < LOD_READS_PER_BATCH) {
                     Position parent = lodWindow.get(lodCursor++);
-                    if (!batch.contains(parent) && hasMissingVanillaTile(parent)) batch.add(parent);
+                    if (!batch.containsKey(parent)) addMissingTiles(batch, parent);
                 }
                 if (lodCursor == lodWindow.size()) {
                     lodCursor = 0;
@@ -675,29 +679,35 @@ public final class VaporClient {
                 }
             }
             if (!batch.isEmpty()) {
-                lodRequest = batch;
-                lodRead = VoxyVaporSections.read(world, batch);
+                lodRequest = Map.copyOf(batch);
+                lodRead = VoxyVaporSections.read(world, lodRequest, parent -> lodWorld == world && lodParents.contains(parent));
             }
         }
 
-        private boolean hasMissingVanillaTile(Position parent) {
+        private void addMissingTiles(Map<Position, Integer> batch, Position parent) {
+            int mask = 0;
             for (int y = parent.y() * 2; y < parent.y() * 2 + 2; y++) {
                 if (level.getSectionIndexFromSectionY(y) < 0 || level.getSectionIndexFromSectionY(y) >= level.getSectionsCount()) continue;
                 for (int z = parent.z() * 2; z < parent.z() * 2 + 2; z++) {
                     for (int x = parent.x() * 2; x < parent.x() * 2 + 2; x++) {
                         Position section = new Position(x, y, z);
-                        if (inWindow(section) && level.getChunkSource().getChunkNow(x, z) == null) return true;
+                        if (inWindow(section) && level.getChunkSource().getChunkNow(x, z) == null) mask |= childBit(x, y, z);
                     }
                 }
             }
-            return false;
+            if (mask != 0) batch.put(parent, mask);
         }
 
-        private void acceptLodTiles(Position parent, Map<Position, VoxyVaporSections.Tile> tiles) {
+        private int childBit(int x, int y, int z) {
+            return 1 << (((y & 1) << 2) | ((z & 1) << 1) | (x & 1));
+        }
+
+        private void acceptLodTiles(Position parent, int mask, Map<Position, VoxyVaporSections.Tile> tiles) {
             if (!lodParents.contains(parent)) return;
             for (int y = parent.y() * 2; y < parent.y() * 2 + 2; y++) {
                 for (int z = parent.z() * 2; z < parent.z() * 2 + 2; z++) {
                     for (int x = parent.x() * 2; x < parent.x() * 2 + 2; x++) {
+                        if ((mask & childBit(x, y, z)) == 0) continue;
                         Position section = new Position(x, y, z);
                         if (!inWindow(section) || level.getChunkSource().getChunkNow(x, z) != null) continue;
                         VoxyVaporSections.Tile tile = tiles.get(section);

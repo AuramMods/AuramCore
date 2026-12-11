@@ -5,6 +5,12 @@ import com.legacy.lucent.core.dynamic_lighting.LightData;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import com.legacy.lucent.api.registry.EntityLightSourcePosRegistry;
+import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.world.phys.Vec3;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
@@ -31,6 +37,27 @@ public abstract class LightPropagationMixin {
     @Shadow
     private static boolean canLightPass(BlockPos from, BlockPos to, Direction direction) {
         throw new AssertionError();
+    }
+
+    @Shadow
+    public static boolean hasLightSource(BlockPos pos) {
+        throw new AssertionError();
+    }
+
+    // EntityBrightnessMap.add ignores nonpositive levels. Keep registered callbacks observable,
+    // but avoid allocating Lucent's default world position for every dark entity.
+    @WrapOperation(method = "getEntityLightLevel", at = @At(value = "INVOKE",
+            target = "Lcom/legacy/lucent/api/registry/EntityLightSourcePosRegistry;get(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/phys/Vec3;"))
+    private static Vec3 auram$resolveLitSource(Entity entity, Operation<Vec3> original, @Local int level) {
+        if (level <= 0 && !EntityLightSourcePosRegistry.REGISTRY.containsKey(entity.getType())) return Vec3.ZERO;
+        return original.call(entity);
+    }
+
+    @WrapOperation(method = "blockChanged", at = @At(value = "INVOKE",
+            target = "Lcom/legacy/lucent/core/dynamic_lighting/DynamicLightingEngine;canLightPass(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z"))
+    private static boolean auram$checkLitNeighbor(BlockPos from, BlockPos to, Direction direction,
+                                                 Operation<Boolean> original) {
+        return hasLightSource(to) && original.call(from, to, direction);
     }
 
     @Inject(method = "addLights", at = @At("HEAD"), cancellable = true)

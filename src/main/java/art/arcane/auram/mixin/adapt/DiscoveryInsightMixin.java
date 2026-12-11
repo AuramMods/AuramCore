@@ -86,7 +86,7 @@ abstract class DiscoveryInsightMixin {
     @WrapOperation(method = "updateHudOwned", at = @At(value = "INVOKE",
             target = "Lart/arcane/adapt/content/adaptation/discovery/InsightTier;of(DZ)Lart/arcane/adapt/content/adaptation/discovery/InsightTier;"))
     private InsightTier auram$unlockAllCreatureStats(double levelPercent, boolean fullDetails,
-                                                    Operation<InsightTier> original, @Local int rank) {
+                                                    Operation<InsightTier> original, @Local(ordinal = 0) int rank) {
         InsightTier tier = original.call(levelPercent, fullDetails);
         if (!fullDetails || rank < InsightRanks.DETAILS || tier.defenses()) return tier;
         return new InsightTier(true, true, true, tier.marks());

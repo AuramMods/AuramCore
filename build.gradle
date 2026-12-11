@@ -96,7 +96,7 @@ repositories {
         }
         metadataSources { artifact() }
         content {
-            includeModule 'auram.pack', 'Adapt-3.0.0'
+            includeModule 'auram.pack', 'AuramAdapt-3.0.7'
             includeModule 'auram.pack', 'Adapt-3.0.2'
             includeModule 'auram.pack', 'sable-forge-1.20.1-2.0.5-port.1'
         }
@@ -199,6 +199,7 @@ repositories {
             includeModule "maven.modrinth", "project-red-transmission"
             includeModule "maven.modrinth", "cb-multipart"
             includeModule "maven.modrinth", "natures-aura"
+            includeModule "maven.modrinth", "item-particles"
             includeModule "maven.modrinth", "theurgy"
             includeModule "maven.modrinth", "aquaculture"
             includeModule "maven.modrinth", "ae2"
@@ -250,6 +251,7 @@ tasks.named('test', Test) {
 }
 
 dependencies {
+    compileOnly('maven.modrinth:item-particles:oruu1dyL') { transitive = false }
     compileOnly('maven.modrinth:chunky:4FTDk9wv') { transitive = false }
     compileOnly('maven.modrinth:enhanced-falling-trees:rgO0bdwf') { transitive = false }
     compileOnly 'mrcrayfish.releases:controllable-forge:0.21.9'
@@ -269,7 +271,7 @@ dependencies {
         testImplementation files(localAdapt)
         packAdaptHookTest files(localAdapt)
     } else {
-        def adaptForge = 'auram.pack:Adapt-3.0.0:a0307d29fa3c91a6990265dfc358a46eb9d7e6cb'
+        def adaptForge = 'auram.pack:AuramAdapt-3.0.7:4a9b05e974e5f605c9b660c472aa65bc068ac683'
         compileOnly(adaptForge) { transitive = false }
         testImplementation(adaptForge) { transitive = false }
         packAdaptHookTest('auram.pack:Adapt-3.0.2:e9d85866a7ccd4fbb29f78c8ffc95efa92808e61') { transitive = false }

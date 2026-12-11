@@ -111,6 +111,10 @@ final class VaporErosionSnapshot {
             return atmosphere.lingering(weather, pos.x(), pos.y(), pos.z(),
                     rainySamples != null && rainySamples.get(index(x >> SHIFT, y >> SHIFT, z >> SHIFT)));
         });
+        if (!atmosphere.variesHorizontally(weather)) {
+            return VaporVolume.Erosion.layered(y -> atmosphere.lingering(weather, 0, origin.y() + y, 0, false),
+                    y -> atmosphere.lingering(weather, 0, origin.y() + y, 0, true), rainySamples);
+        }
         return VaporVolume.Erosion.sample((x, y, z) -> this.atmosphere.lingering(this.weather,
                 this.origin.x() + x, this.origin.y() + y, this.origin.z() + z,
                 this.rainySamples != null && this.rainySamples.get(index(x >> SHIFT, y >> SHIFT, z >> SHIFT))));

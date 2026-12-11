@@ -86,6 +86,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (optionalTarget == null) return true;
         try {
             var provider = MixinService.getService().getBytecodeProvider();
+            if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.RegistryBlockEntityBridgeMixin")) {
+                provider.getClassNode("net.nikdo53.neobackports.extensions.IBlockEntityExtension");
+            }
             if (mixinClassName.endsWith(".FuelRodRadiationMixin") || mixinClassName.endsWith(".EmcHeatRadiationMixin")) {
                 provider.getClassNode("nc.radiation.ChunkRadiationSource");
             }
@@ -217,6 +220,14 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String optionalTarget(String mixinClassName) {
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.midnight.Ladder")) {
+            return "com.crypticmushroom.minecraft.midnight.Midnight";
+        }
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.horizon.")) return "fr.clixmods.livinghorizon.render.impostor.GlBake";
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.itemparticles.")) return "net.lopymine.itp.family.generation.batch.ItemRenderBatcher";
+        if (mixinClassName.endsWith(".EmberDepthMixin") || mixinClassName.endsWith(".ParticleQueues")) {
+            return "com.rekindled.embers.EmbersClientEvents";
+        }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.fallingtrees.")) return "me.adda.enhanced_falling_trees.trees.DefaultTree";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.chunky.")) return "org.popcraft.chunky.Chunky";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.astraldimension.")) {
@@ -279,6 +290,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("art.arcane.auram.mixin.vapor.")
                 || mixinClassName.startsWith("art.arcane.auram.mixin.weather.Iris")) {
             return "net.irisshaders.iris.api.v0.IrisApi";
+        }
+        if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.RegistryBlockEntityBridgeMixin")) {
+            return "com.leclowndu93150.thaumaturge.content.blockentity.RegistryBlockEntity";
         }
         if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.AtmosphericFluxMixin")) {
             return "com.leclowndu93150.thaumaturge.content.aura.AuraTickHandler";

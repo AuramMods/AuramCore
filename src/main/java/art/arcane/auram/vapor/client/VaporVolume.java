@@ -60,6 +60,27 @@ final class VaporVolume {
             return new Erosion(samples, retention);
         }
 
+        static Erosion layered(java.util.function.IntToDoubleFunction dryAt,
+                               java.util.function.IntToDoubleFunction wetAt, BitSet rain) {
+            int side = SIDE_SAMPLES;
+            float[] retention = new float[side * side * side];
+            for (int y = 0; y < side; y++) {
+                int height = sampleOffset(y);
+                float dry = retentionFor((float) dryAt.applyAsDouble(height));
+                float wet = rain == null ? dry : retentionFor((float) wetAt.applyAsDouble(height));
+                for (int z = 0; z < side; z++) {
+                    int start = side * (y + side * z);
+                    Arrays.fill(retention, start, start + side, dry);
+                    if (wet != dry) {
+                        for (int i = start; i < start + side; i++) {
+                            if (rain.get(i)) retention[i] = wet;
+                        }
+                    }
+                }
+            }
+            return new Erosion(side, retention);
+        }
+
         static int samplesAcross(int side) {
             return ((side - 1) >> SHIFT) + 1;
         }

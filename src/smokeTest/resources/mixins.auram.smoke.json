@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "auram-smoke.refmap.json",
   "mixins": [
+    "NagaDestinationProbe",
     "ChunkCacheMixin",
     "PregenChunkAccess",
     "WorldgenMailboxProbeMixin",
