@@ -844,6 +844,8 @@
     "performance.VoxyTimeMixin",
     "performance.FrameKeyMixin",
     "performance.ParticleTimeMixin",
+    "rendercost.ParticleQueues",
+    "rendercost.EmberDepthMixin",
     "performance.FloodTimeMixin",
     "performance.ProgramNameMixin",
     "performance.ProgramCleanupMixin",
