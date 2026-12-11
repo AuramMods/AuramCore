@@ -852,6 +852,7 @@
     "horizon.CullBoxMixin",
     "oculus.RenderOrderMixin",
     "horizon.GlBakeMixin",
+    "horizon.ImpostorDiskMixin",
     "horizon.AtlasPumpMixin",
     "horizon.ReadbackShutdownMixin",
     "itemparticles.BatchResultMixin",

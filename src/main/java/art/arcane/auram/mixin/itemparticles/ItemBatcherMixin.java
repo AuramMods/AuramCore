@@ -1,6 +1,12 @@
 package art.arcane.auram.mixin.itemparticles;
 
 import art.arcane.auram.client.particles.ItemBatchCompletion;
+import art.arcane.auram.client.particles.ParticleImageCache;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import net.lopymine.itp.family.generation.batch.ItemRenderRequest;
+import net.lopymine.itp.family.generation.batch.RenderedItemImages;
+import java.util.List;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import net.lopymine.itp.family.generation.batch.BatchResult;
@@ -13,6 +19,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = "net.lopymine.itp.family.generation.batch.ItemRenderBatcher", remap = false)
 abstract class ItemBatcherMixin {
+    @WrapMethod(method = "render")
+    private static RenderedItemImages auram$reuseImages(List<ItemRenderRequest> requests, Operation<RenderedItemImages> render) {
+        return ParticleImageCache.render(requests, render);
+    }
+
     @Inject(method = "awaitAngGet", at = @At("HEAD"), cancellable = true)
     private static void auram$waitForProducer(BatchResult<?> result, String description, CallbackInfoReturnable<Object> cir) {
         try {
