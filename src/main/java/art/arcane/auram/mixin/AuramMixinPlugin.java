@@ -86,6 +86,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (optionalTarget == null) return true;
         try {
             var provider = MixinService.getService().getBytecodeProvider();
+            if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.RegistryBlockEntityBridgeMixin")) {
+                provider.getClassNode("net.nikdo53.neobackports.extensions.IBlockEntityExtension");
+            }
             if (mixinClassName.endsWith(".FuelRodRadiationMixin") || mixinClassName.endsWith(".EmcHeatRadiationMixin")) {
                 provider.getClassNode("nc.radiation.ChunkRadiationSource");
             }
@@ -287,6 +290,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("art.arcane.auram.mixin.vapor.")
                 || mixinClassName.startsWith("art.arcane.auram.mixin.weather.Iris")) {
             return "net.irisshaders.iris.api.v0.IrisApi";
+        }
+        if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.RegistryBlockEntityBridgeMixin")) {
+            return "com.leclowndu93150.thaumaturge.content.blockentity.RegistryBlockEntity";
         }
         if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.AtmosphericFluxMixin")) {
             return "com.leclowndu93150.thaumaturge.content.aura.AuraTickHandler";
