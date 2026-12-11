@@ -11,7 +11,6 @@ import net.minecraftforge.fml.event.config.ModConfigEvent;
 public final class WorldgenToggles {
     public static volatile boolean reuseTerrainNoise = initial("reuseTerrainNoise");
     public static volatile boolean reuseChunkNoise = initial("reuseChunkNoise");
-    public static volatile boolean prefilterStructureBiomes = initial("prefilterStructureBiomes");
     public static volatile boolean parallelWorldgen = initial("parallelWorldgen");
     public static volatile boolean surfaceBiomeCache = initial("surfaceBiomeCache");
     public static volatile boolean protoChunkBounds = initial("protoChunkBounds");
@@ -24,7 +23,6 @@ public final class WorldgenToggles {
         if (event.getConfig().getSpec() != AuramConfig.COMMON_SPEC) return;
         reuseTerrainNoise = resolve("reuseTerrainNoise", AuramConfig.COMMON.reuseTerrainNoise);
         reuseChunkNoise = resolve("reuseChunkNoise", AuramConfig.COMMON.reuseChunkNoise);
-        prefilterStructureBiomes = resolve("prefilterStructureBiomes", AuramConfig.COMMON.prefilterStructureBiomes);
         parallelWorldgen = resolve("parallelWorldgen", AuramConfig.COMMON.parallelWorldgen);
         surfaceBiomeCache = resolve("surfaceBiomeCache", AuramConfig.COMMON.surfaceBiomeCache);
         protoChunkBounds = resolve("protoChunkBounds", AuramConfig.COMMON.protoChunkBounds);

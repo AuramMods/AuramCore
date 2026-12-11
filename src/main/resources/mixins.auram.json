@@ -644,7 +644,6 @@
     "minecraft.NoiseChunkMappingMixin",
     "minecraft.NoiseChunkReuseMixin",
     "minecraft.ChunkNoiseReuseMixin",
-    "minecraft.StructureBiomePrefilterMixin",
     "minecraft.CountOnEveryLayerPlacementMixin",
     "minecraft.ParallelWorldgenMixin",
     "minecraft.WorldgenProgressListenerMixin",
