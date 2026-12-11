@@ -858,6 +858,7 @@
     "itemparticles.BatchResultMixin",
     "itemparticles.FamilyExecutorMixin",
     "itemparticles.ItemBatcherMixin",
+    "itemparticles.ParticleGroupMixin",
     "itemparticles.ItemRenderingMixin",
     "performance.FloodTimeMixin",
     "performance.ProgramNameMixin",

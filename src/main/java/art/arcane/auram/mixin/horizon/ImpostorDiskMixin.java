@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.io.IOException;
@@ -18,6 +19,13 @@ import java.nio.file.Path;
 @Pseudo
 @Mixin(targets = "fr.clixmods.livinghorizon.render.impostor.ImpostorDisk", remap = false)
 abstract class ImpostorDiskMixin {
+    // Keep the portable library outside the directory pruned by unpatched clients.
+    @ModifyArg(method = "start", at = @At(value = "INVOKE", ordinal = 1, target =
+            "Ljava/nio/file/Path;resolve(Ljava/lang/String;)Ljava/nio/file/Path;"), index = 0)
+    private static String auram$libraryFolder(String original) {
+        return "impostor-library";
+    }
+
     @ModifyReturnValue(method = "fingerprintText", at = @At("RETURN"))
     private static String auram$portableProfile(String original) {
         return ImpostorLibrary.bakeProfile(original);

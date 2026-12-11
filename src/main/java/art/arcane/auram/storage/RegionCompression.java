@@ -18,8 +18,10 @@ import java.io.UncheckedIOException;
 import java.nio.channels.FileChannel;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayDeque;
@@ -43,7 +45,7 @@ public final class RegionCompression {
     private static final Pattern REGION = Pattern.compile("r\\.(-?\\d{1,7})\\.(-?\\d{1,7})\\.(mca|auram)");
     private static final long QUIET_MILLIS = TimeUnit.MINUTES.toMillis(2);
     private static final long INVENTORY_NANOS = TimeUnit.SECONDS.toNanos(45);
-    private static final Map<Path, RegionStorageGate> STORAGES = new ConcurrentHashMap<>();
+    private static final Map<Path, List<RegionStorageGate>> STORAGES = new ConcurrentHashMap<>();
     private static volatile RegionCompression active;
 
     private final MinecraftServer server;
@@ -60,6 +62,7 @@ public final class RegionCompression {
     private volatile boolean singleplayerEnabled;
     private volatile Job job;
     private CompletableFuture<Prepared> preparation;
+    private CompletableFuture<Void> publication;
     private CompletableFuture<Inventory> scan;
     private long nextScan;
 
@@ -68,7 +71,7 @@ public final class RegionCompression {
         this.root = absolute(server.getWorldPath(LevelResource.ROOT));
     }
 
-    private record Stamp(long bytes, FileTime modified, Object key) {
+    record Stamp(long bytes, FileTime modified, Object key) {
         static Stamp read(Path path) throws IOException {
             return of(Files.readAttributes(path, BasicFileAttributes.class));
         }
@@ -78,33 +81,74 @@ public final class RegionCompression {
         }
     }
 
-    private enum Action { MIGRATE, COMPACT, RECOVER }
+    enum Action { MIGRATE, COMPACT, RECOVER }
 
-    private record Candidate(ResourceKey<Level> dimension, Path anvil, Path source, Path target,
-                             int regionX, int regionZ, Stamp stamp, Action action) {}
+    record Candidate(ResourceKey<Level> dimension, Path anvil, Path source, Path target,
+                     int regionX, int regionZ, Stamp stamp, Action action) {}
 
     public static final class Job {
         private final Candidate candidate;
-        private final RegionStorageGate gate;
+        private final List<RegionStorageGate> owners;
+        private Stamp sourceStamp;
+        private Stamp recoveryTarget;
         private final AtomicBoolean invalidated = new AtomicBoolean();
 
-        private Job(Candidate candidate, RegionStorageGate gate) {
+        private Job(Candidate candidate, List<RegionStorageGate> owners) {
             this.candidate = candidate;
-            this.gate = gate;
+            this.owners = owners;
+            this.sourceStamp = candidate.stamp;
         }
 
         public int regionX() { return candidate.regionX; }
         public int regionZ() { return candidate.regionZ; }
-        public Path target() { return candidate.target; }
-
         public boolean current() throws IOException {
-            return !invalidated.get() && STORAGES.get(candidate.source.getParent()) == gate
-                    && (candidate.action != Action.MIGRATE || Files.notExists(candidate.target))
-                    && candidate.stamp.equals(Stamp.read(candidate.source));
+            if (invalidated.get() || STORAGES.get(candidate.source.getParent()) != owners) return false;
+            try {
+                if (!sourceStamp.equals(Stamp.read(candidate.source))) return false;
+                return switch (candidate.action) {
+                    case MIGRATE -> Files.notExists(candidate.target);
+                    case COMPACT -> Files.notExists(candidate.anvil);
+                    case RECOVER -> recoveryTarget == null || recoveryTarget.equals(Stamp.read(candidate.target));
+                };
+            } catch (NoSuchFileException gone) {
+                return false;
+            }
+        }
+
+        private boolean snapshot() throws IOException {
+            return owners.get(0).auram$withRegionClosed(this, () -> {
+                // Vanilla pads the last MCA sector on close. Build from its post-close contents.
+                sourceStamp = Stamp.read(candidate.source);
+                if (candidate.action == Action.RECOVER) recoveryTarget = Stamp.read(candidate.target);
+                return current();
+            });
+        }
+
+        boolean install(Prepared prepared) throws IOException {
+            return owners.get(0).auram$withRegionClosed(this, () -> {
+                // Pin the sole storage owner until the verified handoff finishes.
+                synchronized (STORAGES) {
+                    if (!current()) return false;
+                    if (candidate.action == Action.COMPACT) {
+                        Files.move(prepared.staged, candidate.target, StandardCopyOption.ATOMIC_MOVE,
+                                StandardCopyOption.REPLACE_EXISTING);
+                        return true;
+                    }
+                    try (var directory = FileChannel.open(candidate.target.getParent())) {
+                        if (candidate.action == Action.MIGRATE) {
+                            Files.move(prepared.staged, candidate.target, StandardCopyOption.ATOMIC_MOVE);
+                        }
+                        directory.force(true);
+                        if (!sourceStamp.equals(Stamp.read(candidate.source))) return false;
+                        Files.delete(candidate.source);
+                    }
+                    return true;
+                }
+            });
         }
     }
 
-    private record Prepared(Path staged, int chunks, long bytes, boolean verified) {
+    record Prepared(Path staged, int chunks, long bytes, boolean verified) {
         private static final Prepared SKIP = new Prepared(null, 0, 0, false);
     }
 
@@ -112,11 +156,24 @@ public final class RegionCompression {
                              List<Candidate> candidates) {}
 
     public static void register(Path folder, RegionStorageGate storage) {
-        if (folder.endsWith("region")) STORAGES.put(absolute(folder), storage);
+        if (!folder.endsWith("region")) return;
+        Path path = absolute(folder);
+        synchronized (STORAGES) {
+            var owners = new ArrayList<>(STORAGES.getOrDefault(path, List.of()));
+            owners.add(storage);
+            STORAGES.put(path, List.copyOf(owners));
+        }
     }
 
     public static void unregister(Path folder, RegionStorageGate storage) {
-        if (folder.endsWith("region")) STORAGES.remove(absolute(folder), storage);
+        if (!folder.endsWith("region")) return;
+        Path path = absolute(folder);
+        synchronized (STORAGES) {
+            var owners = new ArrayList<>(STORAGES.getOrDefault(path, List.of()));
+            if (!owners.remove(storage)) return;
+            if (owners.isEmpty()) STORAGES.remove(path);
+            else STORAGES.put(path, List.copyOf(owners));
+        }
     }
 
     public static void accessed(Path anvil) {
@@ -170,15 +227,25 @@ public final class RegionCompression {
                 candidates.addAll(inventory.candidates);
             }
         }
-        if (preparation != null) {
-            var current = job;
-            if (!eligible(current.candidate)) current.invalidated.set(true);
-            if (preparation.isDone()) {
-                var prepared = preparation.getNow(null);
-                preparation = null;
-                publish(current, prepared);
+        var pending = job;
+        if (pending != null && !eligible(pending.candidate)) pending.invalidated.set(true);
+        if (preparation != null && preparation.isDone()) {
+            var prepared = preparation.join();
+            preparation = null;
+            if (prepared != null && prepared.verified) {
+                publication = CompletableFuture.runAsync(() -> publish(pending, prepared), worker);
+            } else {
+                if (prepared == Prepared.SKIP && !pending.invalidated.get()) {
+                    if (unchanged.size() >= 16384) unchanged.clear();
+                    unchanged.put(pending.candidate.source, pending.sourceStamp);
+                }
                 job = null;
             }
+        }
+        if (publication != null && publication.isDone()) {
+            publication.join();
+            publication = null;
+            job = null;
         }
 
         if (server.getTickCount() % 20 != 0) return;
@@ -207,13 +274,17 @@ public final class RegionCompression {
                 candidates.addLast(next);
                 continue;
             }
-            var gate = STORAGES.get(next.source.getParent());
-            if (gate == null) continue;
-            var current = new Job(next, gate);
+            var current = jobFor(next);
+            if (current == null) continue;
             job = current;
             preparation = CompletableFuture.supplyAsync(() -> prepare(current), worker);
             return;
         }
+    }
+
+    static Job jobFor(Candidate candidate) {
+        var owners = STORAGES.get(candidate.source.getParent());
+        return owners != null && owners.size() == 1 ? new Job(candidate, owners) : null;
     }
 
     private boolean enabled() {
@@ -304,15 +375,16 @@ public final class RegionCompression {
         return path.toAbsolutePath().normalize();
     }
 
-    private Prepared prepare(Job current) {
+    static Prepared prepare(Job current) {
         var candidate = current.candidate;
         Path staged = null;
         try {
-            if (!current.current()) return null;
+            if (!current.snapshot()) return null;
             if (candidate.action == Action.RECOVER) {
                 try (var source = new AnvilChunks(candidate.source);
                      var packed = new PackedRegion(candidate.target, false)) {
                     if (!packed.matchesBase(source, current.invalidated::get)) {
+                        if (!current.current()) return null;
                         LOG.warn("Keeping both region files because their terrain differs: {}", candidate.anvil);
                         return Prepared.SKIP;
                     }
@@ -322,7 +394,6 @@ public final class RegionCompression {
             staged = Files.createTempFile(candidate.source.getParent(), ".auram-staged-", ".tmp");
             PackedRegion.Verification expected;
             if (candidate.action == Action.COMPACT) {
-                if (Files.exists(candidate.anvil)) return Prepared.SKIP;
                 try (var original = new PackedRegion(candidate.source, false)) {
                     if (original.journalBytes() == 0) return Prepared.SKIP;
                     expected = PackedRegion.build(staged, original::chunk, 9, current.invalidated::get);
@@ -337,11 +408,17 @@ public final class RegionCompression {
             try (var copy = new PackedRegion(staged, false)) {
                 if (!expected.equals(copy.verify(current.invalidated::get))) throw new IOException("Region verification failed");
             }
-            if (candidate.action == Action.MIGRATE) forceDirectory(candidate.target.getParent());
+            if (candidate.action == Action.MIGRATE) {
+                try (var directory = FileChannel.open(candidate.target.getParent())) {
+                    directory.force(true);
+                }
+            }
             if (!current.current()) return null;
             var output = new Prepared(staged, expected.chunks(), bytes, true);
             staged = null;
             return output;
+        } catch (NoSuchFileException gone) {
+            return null;
         } catch (IOException | RuntimeException failure) {
             if (current.invalidated.get()) return null;
             LOG.warn("Skipping Auram compression of {}: {}", candidate.source, failure.toString());
@@ -352,43 +429,15 @@ public final class RegionCompression {
     }
 
     private void publish(Job current, Prepared prepared) {
-        if (prepared == null) return;
         var candidate = current.candidate;
-        if (!prepared.verified) {
-            if (unchanged.size() >= 16384) unchanged.clear();
-            unchanged.put(candidate.source, candidate.stamp);
-            return;
-        }
         try {
-            if (current.invalidated.get() || !eligible(candidate) || !current.gate.auram$publish(current, prepared.staged)) {
-                worker.execute(() -> discard(prepared));
-                return;
+            if (current.install(prepared)) {
+                reports.completed(candidate.dimension.location().toString(), prepared.chunks, candidate.stamp.bytes - prepared.bytes);
             }
-            worker.execute(() -> finish(candidate, prepared));
-        } catch (IOException failure) {
-            worker.execute(() -> discard(prepared));
-            LOG.warn("Could not publish packed region {}", candidate.target, failure);
-        }
-    }
-
-    private void finish(Candidate candidate, Prepared prepared) {
-        try {
-            if (candidate.action != Action.COMPACT) {
-                forceDirectory(candidate.target.getParent());
-                if (!candidate.stamp.equals(Stamp.read(candidate.source))) {
-                    throw new IOException("The original MCA changed after creating the packed copy");
-                }
-                Files.delete(candidate.source);
-            }
-            reports.completed(candidate.dimension.location().toString(), prepared.chunks, candidate.stamp.bytes - prepared.bytes);
-        } catch (IOException failure) {
-            LOG.warn("Packed region published but could not confirm disk savings for {}", candidate.target, failure);
-        }
-    }
-
-    private static void forceDirectory(Path path) throws IOException {
-        try (var directory = FileChannel.open(path)) {
-            directory.force(true);
+        } catch (IOException | RuntimeException failure) {
+            LOG.warn("Could not finish packing region {}", candidate.target, failure);
+        } finally {
+            discard(prepared);
         }
     }
 
