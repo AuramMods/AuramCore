@@ -20,9 +20,11 @@ public final class ImpostorLibrary {
     }
 
     public static void importLegacy(Path current, String profile) {
-        try (var folders = Files.list(current.getParent())) {
+        Path legacyRoot = current.getParent().resolveSibling("impostors");
+        if (!Files.isDirectory(legacyRoot)) return;
+        try (var folders = Files.list(legacyRoot)) {
             // The stable library always wins. Prefer recent legacy pictures for any missing appearance.
-            var legacy = folders.filter(p -> !p.equals(current) && p.getFileName().toString().matches("[0-9a-f]{16}"))
+            var legacy = folders.filter(p -> p.getFileName().toString().matches("[0-9a-f]{16}"))
                     .sorted(Comparator.comparingLong((Path p) -> p.toFile().lastModified()).reversed()).toList();
             for (Path source : legacy) {
                 Path marker = current.resolve(".imported-" + source.getFileName());
