@@ -130,7 +130,14 @@ final class WeatherModel {
         Sample ne = sampleOr(previous, west + 1, north, fallback);
         Sample sw = sampleOr(previous, west, north + 1, fallback);
         Sample se = sampleOr(previous, west + 1, north + 1, fallback);
-        return nw.chase(ne, fx).chase(sw.chase(se, fx), fz);
+        return new Sample(bilinear(nw.humidity, ne.humidity, sw.humidity, se.humidity, fx, fz),
+                bilinear(nw.pressure, ne.pressure, sw.pressure, se.pressure, fx, fz),
+                bilinear(nw.windX, ne.windX, sw.windX, se.windX, fx, fz),
+                bilinear(nw.windZ, ne.windZ, sw.windZ, se.windZ, fx, fz));
+    }
+
+    private static float bilinear(float nw, float ne, float sw, float se, float fx, float fz) {
+        return mix(mix(nw, ne, fx), mix(sw, se, fx), fz);
     }
 
     private static Sample sampleOr(Snapshot previous, int x, int z, Sample fallback) {
