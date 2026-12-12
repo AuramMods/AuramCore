@@ -9,6 +9,7 @@
   "mixins": [
     "config.GlobalServerConfigDirectoryMixin",
     "fallingtrees.MushroomTreeMixin",
+    "softimprints.ConfigPathMixin",
     "redstoneflux.EnergyTermReplacerMixin",
     "sable.PhysicsChunkTicketsMixin",
     "sable.ContraptionPosesMixin",
