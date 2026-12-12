@@ -821,6 +821,7 @@
     "minecraft.PalettedContainerPackMixin",
     "minecraft.LocalMobCapMapsMixin",
     "forge.StatusPingChannelsMixin",
+    "sereneseasons.MeltInChunkMixin",
     "minecraft.EntitySelectorMixin",
     "minecraft.SelectedItemSelectorMixin",
     "minecraft.EntityLookupTypeMixin",
