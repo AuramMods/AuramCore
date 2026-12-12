@@ -848,6 +848,7 @@
   ],
   "client": [
     "minecraft.SimulationDistanceOptionMixin",
+    "foliage.FoliageModelDataMixin",
     "embeddium.MeshRenderLayersMixin",
     "embeddium.SimulationDistanceSliderMixin",
     "minecraft.MissedAttackChargeMixin",
