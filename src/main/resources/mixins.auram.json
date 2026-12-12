@@ -802,6 +802,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "vapor.ClientFallbackBiomeMixin",
     "performance.FrameStartMixin",
     "performance.WorldTimeMixin",
     "performance.ClientTickTimeMixin",

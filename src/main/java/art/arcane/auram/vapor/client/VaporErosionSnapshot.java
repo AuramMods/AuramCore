@@ -43,6 +43,22 @@ final class VaporErosionSnapshot {
 
     private static BitSet captureRain(Position origin, Predicate<Position> hasSection,
                                       ColumnHeight height, Precipitation precipitation) {
+        String mode = "stock";
+        try {
+            var path = java.nio.file.Path.of("bliss-vapor-input");
+            if (java.nio.file.Files.exists(path)) mode = java.nio.file.Files.readString(path).trim();
+        } catch (java.io.IOException ex) {throw new IllegalStateException(ex);}
+        long start = System.nanoTime();
+        var lookup = mode.equals("stock") ? null : ErosionBiomeLookup.begin(mode.equals("proof"));
+        try { return sampleRain(origin, hasSection, height, precipitation); }
+        finally {
+            if (lookup != null) lookup.finish(mode, start);
+            else System.out.printf("QA_FALLBACK mode=stock hits=0 misses=0 ns=%d epochMs=%d%n",System.nanoTime()-start,System.currentTimeMillis());
+        }
+    }
+
+    private static BitSet sampleRain(Position origin, Predicate<Position> hasSection,
+                                     ColumnHeight height, Precipitation precipitation) {
         var result = new BitSet(SIDE_SAMPLES * SIDE_SAMPLES * SIDE_SAMPLES);
         for (int z = 0; z < SIDE_SAMPLES; z++) {
             int worldZ = origin.z() + sampleOffset(z);
