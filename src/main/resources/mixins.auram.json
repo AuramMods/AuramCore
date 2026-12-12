@@ -875,6 +875,7 @@
     "itemparticles.ParticleGroupMixin",
     "itemparticles.ItemRenderingMixin",
     "performance.FloodTimeMixin",
+    "oculus.UniformNameMixin",
     "performance.ProgramNameMixin",
     "performance.ProgramCleanupMixin",
     "performance.QuadTimeMixin",
