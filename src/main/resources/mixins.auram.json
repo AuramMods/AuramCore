@@ -817,6 +817,7 @@
     "mekanism.RfCableCapabilityMixin",
     "mekanism.RfCablePullMixin",
     "mekanism.EvolvedQioDriveRegistrationMixin",
+    "minecraft.CubicSamplerMixin",
     "minecraft.EntitySelectorMixin",
     "minecraft.SelectedItemSelectorMixin",
     "minecraft.EntityLookupTypeMixin",
