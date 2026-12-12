@@ -422,7 +422,6 @@
   "auram.quest.dimension.arrival": "Arrive in the realm to unlock %s",
   "auram.quest.dimension.milestone": "Complete the fieldwork described below",
   "auram.quest.reward.adapt_skill_xp": "+%s Skill XP (%s)",
-  "auram.hud.knowledge_gain": "+%s Knowledge",
   "auram.quest.reward.adapt_knowledge": "+%s Knowledge (%s)",
   "auram.quest.reward.adapt_power": "+%s Ability Power",
   "enchantment.auram.chisel": "Ore Chisel",

@@ -1,5 +1,6 @@
 package art.arcane.auram.client.menu;
 
+import art.arcane.adapt.api.client.AdaptClientApi;
 import art.arcane.adapt.client.screen.AdaptScreen;
 import art.arcane.adapt.client.screen.AdaptationScreen;
 import art.arcane.adapt.client.screen.SkillScreen;
@@ -7,7 +8,6 @@ import art.arcane.adapt.client.screen.SkillsScreen;
 import art.arcane.adapt.client.ui.MinecraftUiDraw;
 import art.arcane.adapt.client.ui.kit.UiFrame;
 import art.arcane.auram.client.GuiLayerComposite;
-import art.arcane.auram.client.adapt.AdaptDarkRendering;
 import art.arcane.auram.mixin.adapt.AdaptScreenAccess;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -97,7 +97,7 @@ public final class AdaptBookMotion {
             try {
                 // Paint the outgoing widgets on their existing layout without running their
                 // input or screen lifecycle again. Adapt's own decoration clock stays live.
-                AdaptDarkRendering.draw(() -> book.root().render(new UiFrame(draw, book.theme(),
+                AdaptClientApi.rendering().draw(() -> book.root().render(new UiFrame(draw, book.theme(),
                         book.motion(), -1, -1, null, null, null, false)));
             } finally {
                 draw.legacyPalette(null);

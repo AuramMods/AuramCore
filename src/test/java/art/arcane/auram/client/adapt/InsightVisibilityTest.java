@@ -10,7 +10,6 @@ import art.arcane.adapt.client.view.PlayerView;
 import art.arcane.adapt.client.view.PreferenceKey;
 import art.arcane.adapt.client.view.PreferenceOwner;
 import art.arcane.adapt.client.view.PreferenceValue;
-import art.arcane.adapt.client.view.PreferenceView;
 import art.arcane.adapt.client.view.SkillView;
 import art.arcane.auram.compat.adapt.InsightRanks;
 import art.arcane.auram.compat.adapt.OverlayPreference;
@@ -58,25 +57,6 @@ public class InsightVisibilityTest {
     }
 
     @Test
-    public void showsTheOverlaySwitchesAtTheirUnlockRanks() {
-        var enabled = new PreferenceView("enabled", "", "ON", List.of(), true);
-        var jade = new PreferenceView(OverlayPreference.JADE.id, "", "ON", List.of(), true);
-        var weather = new PreferenceView(OverlayPreference.WEATHER_RADAR.id, "", "ON", List.of(), true);
-        var flux = new PreferenceView(OverlayPreference.FLUX_RADAR.id, "", "ON", List.of(), true);
-        var insightControls = List.of(enabled, jade, weather);
-        assertEquals(List.of(enabled), InsightVisibility.visibleOverlayControls(InsightRanks.INSIGHT, 0, insightControls));
-        assertEquals(List.of(enabled, jade), InsightVisibility.visibleOverlayControls(InsightRanks.INSIGHT, 1, insightControls));
-        assertEquals(List.of(enabled, jade), InsightVisibility.visibleOverlayControls(InsightRanks.INSIGHT, 4, insightControls));
-        assertEquals(insightControls, InsightVisibility.visibleOverlayControls(InsightRanks.INSIGHT, 5, insightControls));
-
-        var fluxControls = List.of(enabled, flux);
-        String sense = OverlayPreference.FLUX_RADAR.adaptationId;
-        assertEquals(List.of(enabled), InsightVisibility.visibleOverlayControls(sense, 1, fluxControls));
-        assertEquals(fluxControls, InsightVisibility.visibleOverlayControls(sense, 2, fluxControls));
-        assertEquals(fluxControls, InsightVisibility.visibleOverlayControls("auram:other", 0, fluxControls));
-    }
-
-    @Test
     public void onlyDisablesTheOverlayNamedByAnEffectiveAdaptationPreference() {
         var jade = new PreferenceKey(PreferenceOwner.ADAPTATION, InsightRanks.INSIGHT, OverlayPreference.JADE.id);
         var flux = new PreferenceKey(PreferenceOwner.ADAPTATION, OverlayPreference.FLUX_RADAR.adaptationId,
@@ -112,7 +92,7 @@ public class InsightVisibilityTest {
 
     private static CatalogView catalog(boolean skillEnabled, boolean insightEnabled) {
         var costs = List.of(1, 1, 1, 1, 1);
-        var insight = new AdaptationView(InsightRanks.INSIGHT, DISCOVERY, "Insight", "", ICON, insightEnabled, 5,
+        var insight = new AdaptationView(InsightRanks.INSIGHT, DISCOVERY, "Insight", "", "", ICON, insightEnabled, 5,
                 false, costs, costs, costs, List.of(), List.of(List.of(), List.of(), List.of(), List.of(), List.of()),
                 List.of(), List.of());
         var discovery = new SkillView(DISCOVERY, "Discovery", "", ICON, 0, skillEnabled,

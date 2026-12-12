@@ -1,15 +1,20 @@
 package art.arcane.auram.compat.adapt;
 
-import art.arcane.adapt.AdaptConfig;
-import art.arcane.adapt.engine.xp.NewtonCurve;
+import art.arcane.adapt.api.xp.XpCurve;
+import art.arcane.adapt.api.xp.XpCurves;
 
-public final class AuramXpCurve implements NewtonCurve {
-    public static final AuramXpCurve INSTANCE = new AuramXpCurve();
+/** Auram's stepped level curve: level L costs 775 + (L-1)^2.25 XP. Chosen with {@code addonXpCurve = "auram"}. */
+public final class AuramXpCurve implements XpCurve {
+    public static final String NAME = "auram";
 
-    private AuramXpCurve() {}
+    AuramXpCurve() {}
+
+    static void install() {
+        XpCurves.register(NAME, new AuramXpCurve());
+    }
 
     @Override
-    public double getXPForLevel(double level) {
+    public double xpForLevel(double level) {
         double threshold = 0.0;
         for (int current = 1; current < level; current++) {
             threshold += cost(current);
@@ -18,9 +23,9 @@ public final class AuramXpCurve implements NewtonCurve {
     }
 
     @Override
-    public double computeLevelForXP(double xp, double tolerance) {
+    public double levelForXp(double xp, int maximumLevel) {
         if (!(xp > 0.0)) return 0.0;
-        int cap = Math.max(1, AdaptConfig.get().getExperienceMaxLevel());
+        int cap = Math.max(1, maximumLevel);
         double threshold = 0.0;
         for (int current = 1; current < cap; current++) {
             threshold += cost(current);
