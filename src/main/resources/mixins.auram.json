@@ -760,6 +760,7 @@
     "forbiddenarcanus.AurealProviderMixin",
     "tt20.TpsCalculatorMixin",
     "relics.CapabilityProviderMixin",
+    "bewitchment.SaltNeighborMixin",
     "relics.FluidCollisionMixin",
     "immersiveweathering.BlockGrowthFastPathMixin",
     "immersiveweathering.FluidGeneratorReadinessMixin",

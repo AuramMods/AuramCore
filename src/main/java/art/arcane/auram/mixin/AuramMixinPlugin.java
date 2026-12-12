@@ -441,6 +441,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "art.arcane.auram.mixin.inventoryparticles.CreativeSlotWrapperAccess" ->
                     "net.lopymine.ip.mixin.ScreenHandlerMixin";
             case "art.arcane.auram.mixin.terrablender.BiomeFillMixin" -> "terrablender.worldgen.noise.Area";
+            case "art.arcane.auram.mixin.bewitchment.SaltNeighborMixin" -> "moriyashiine.bewitchment.common.Bewitchment";
             case "art.arcane.auram.mixin.relics.FluidCollisionMixin" -> "it.hurts.sskirillss.relics.mixin.EntityMixin";
             case "art.arcane.auram.mixin.tectonic.FluidPickerMixin" ->
                     "dev.worldgen.tectonic.mixin.NoiseBasedChunkGeneratorMixin";
