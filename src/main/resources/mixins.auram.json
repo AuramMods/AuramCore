@@ -81,6 +81,8 @@
     "draconicevolution.ReactorWorkMixin",
     "draconicevolution.ShieldWorkMixin",
     "draconicevolution.TeleportWorkMixin",
+    "carcass.WeightLevel1Mixin",
+    "carcass.WeightLevel2Mixin",
     "butchery.BasinCollectionMixin",
     "butchery.BasinFillMixin",
     "butchery.BasinTimingMixin",
