@@ -17,6 +17,7 @@
     "minecraft.NeutralPhantomMixin",
     "minecraft.StringTagVisitorMixin",
     "minecraft.CompoundTagCopyMixin",
+    "astraldimension.SupremeLifestealMixin",
     "astraldimension.TreeStructureFeatureMixin",
     "iceandfire.HiveRegionAccess",
     "iceandfire.MyrmexHiveMixin",
