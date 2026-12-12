@@ -99,6 +99,23 @@ public final class WeatherTexture {
 
     public static boolean isAuramBliss() { return auramBliss; }
 
+    public static boolean discardsOverworldWeather() {
+        if (!hasField || !auramBliss || !WeatherClient.hasOverworldWeather()) return false;
+        var pipeline = Iris.getPipelineManager().getPipelineNullable();
+        if (!(pipeline instanceof net.irisshaders.iris.pipeline.IrisRenderingPipeline iris)
+                || iris.getPhase() != net.irisshaders.iris.pipeline.WorldRenderingPhase.RAIN_SNOW) return false;
+        var shader = iris.getShaderMap().getShader(net.irisshaders.iris.pipeline.programs.ShaderKey.WEATHER);
+        if (shader != checkedWeatherProgram) {
+            checkedWeatherProgram = shader;
+            discardsGeometry = shader != null && org.lwjgl.opengl.GL20C.glGetUniformLocation(
+                    shader.getId(), "auramWeatherHasField") >= 0;
+            System.out.println("QA_WEATHER_PROGRAM discard=" + discardsGeometry);
+        }
+        return discardsGeometry && net.minecraft.client.renderer.GameRenderer.getParticleShader() == shader;
+    }
+    private static net.minecraft.client.renderer.ShaderInstance checkedWeatherProgram;
+    private static boolean discardsGeometry;
+
     public static boolean marksVanillaRain() {
         return auramBliss && !RADIATION_TILES.isEmpty();
     }
