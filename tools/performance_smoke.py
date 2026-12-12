@@ -22,6 +22,7 @@ parser.add_argument('--libraries', required=True, type=Path, help='Installed For
 parser.add_argument('--mode', default='movement')
 parser.add_argument('--with-mod', action='append', default=[], dest='extra_mods', help='Extra mod id and its dependencies')
 parser.add_argument('--baseline-jar', type=Path, help='Use another Auram jar as a regression control')
+parser.add_argument('--voxy-jar', type=Path)
 parser.add_argument('--smoke-jar', type=Path, help='Pin the test instrumentation jar across a comparison')
 parser.add_argument('--no-build', action='store_true')
 parser.add_argument('--datapack', type=Path, action='append', default=[], help='Installed datapack zip/jar to load in the fixture')
@@ -127,6 +128,13 @@ while wanted - done:
 
 artifact = args.baseline_jar or ROOT/f'build/libs/auram-{version}-all.jar'
 shutil.copy2(artifact, runtime/'mods/Auram.jar')
+if args.voxy_jar:
+    stock = Path(fixture['voxy']['source']).name
+    shutil.copy2(args.voxy_jar, runtime/'mods'/stock)
+    fixture['voxy'] = {
+        'source': str(args.voxy_jar),
+        'sha256': hashlib.sha256(args.voxy_jar.read_bytes()).hexdigest(),
+    }
 smoke_artifact = args.smoke_jar or ROOT/f'build/libs/auram-{version}-smoke-test.jar'
 shutil.copy2(smoke_artifact, runtime/'mods/auram-smoke.jar')
 config = runtime/'config'
