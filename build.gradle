@@ -186,6 +186,7 @@ repositories {
             includeModule "maven.modrinth", "draconic-evolution"
             includeModule "maven.modrinth", "butchery"
             includeModule "maven.modrinth", "cyclops-core"
+            includeModule "maven.modrinth", "relics-mod"
             includeModule "maven.modrinth", "psi"
             includeModule "maven.modrinth", "mystical-agriculture"
             includeModule "maven.modrinth", "mystical-agradditions"
@@ -321,6 +322,7 @@ dependencies {
     compileOnly(fg.deobf('curse.maven:integrated-dynamics-236307:7473316') { transitive = false })
     compileOnly(fg.deobf('curse.maven:integrated-crafting-287357:7473345') { transitive = false })
     compileOnly(fg.deobf('curse.maven:integrated-terminals-295910:7473410') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:relics-mod:XuIK02kC') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:psi:PVwCHaWy') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:mystical-agriculture:L4VoS46I') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:mystical-agradditions:48qKWNA7') { transitive = false })

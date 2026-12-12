@@ -757,6 +757,7 @@
     "bettercaves.AquiferPositionMixin",
     "bettercaves.LiquidRegionsCacheMixin",
     "dreamtinker.ScatterReplaceOreMixin",
+    "relics.CapabilityProviderMixin",
     "relics.FluidCollisionMixin",
     "immersiveweathering.BlockGrowthFastPathMixin",
     "immersiveweathering.FluidGeneratorReadinessMixin",
