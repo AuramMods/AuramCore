@@ -819,6 +819,7 @@
     "mekanism.EvolvedQioDriveRegistrationMixin",
     "minecraft.CubicSamplerMixin",
     "minecraft.PalettedContainerPackMixin",
+    "minecraft.LocalMobCapMapsMixin",
     "minecraft.EntitySelectorMixin",
     "minecraft.SelectedItemSelectorMixin",
     "minecraft.EntityLookupTypeMixin",
