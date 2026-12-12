@@ -302,7 +302,15 @@ public final class WeatherTexture {
         }
     }
 
+    private static String stripMode="stock";
+    private static int stripCalls, stripWords, stripTiles;
+
     private static void uploadChangedTiles(boolean weather) {
+        long start = System.nanoTime();
+        stripCalls=stripWords=stripTiles=0;
+        var file=java.nio.file.Path.of("bliss-vapor-input");
+        try {stripMode=java.nio.file.Files.exists(file) ? java.nio.file.Files.readString(file).trim() : "stock";}
+        catch(java.io.IOException ex) {throw new RuntimeException(ex);}
         for (var entry : WeatherClient.FRAMES.long2ObjectEntrySet()) {
             long key = entry.getLongKey();
             WeatherClient.Frame frame = entry.getValue();
@@ -322,8 +330,9 @@ public final class WeatherTexture {
             }
             UPLOADED.put(key, frame);
             if (!weather) continue;
-            upload(x, z, frame.previous());
-            upload(x, z + side, frame.values());
+            stripTiles++;
+            upload(x, z, frame.previous(), previous == null ? null : previous.previous());
+            upload(x, z + side, frame.values(), previous == null ? null : previous.values());
             TILE_BUFFER.clear();
             boolean precipitating = false;
             for (int cell = 0; cell < TILE * TILE; cell++) {
@@ -344,6 +353,8 @@ public final class WeatherTexture {
             if (precipitating) PRECIPITATING_TILES.add(key);
             else PRECIPITATING_TILES.remove(key);
         }
+        System.out.printf("QA_STRIPS %s tiles=%d calls=%d words=%d ns=%d epochMs=%d%n", stripMode,stripTiles,stripCalls,stripWords,System.nanoTime()-start,System.currentTimeMillis());
+        if (weather && stripMode.equals("proof")) verifySnapshots();
     }
 
     private static void uploadAtmosphere(int x, int z, WeatherClient.Frame frame) {
@@ -379,12 +390,59 @@ public final class WeatherTexture {
         return side * 3 + ROOF_SIDE;
     }
 
-    private static void upload(int x, int z, float[] values) {
+    private static void upload(int x, int z, float[] values, float[] previous) {
+        int first=0, end=TILE;
+        if (previous!=null && !stripMode.equals("stock")) {
+            while (first<end && sameRow(values,previous,first)) first++;
+            if (first==end) return;
+            while (end>first+1 && sameRow(values,previous,end-1)) end--;
+        }
         TILE_BUFFER.clear();
-        for (int offset = 0; offset < values.length; offset += CELL_STRIDE) {
-            TILE_BUFFER.put(values, offset, TEXTURE_CHANNELS);
+        for (int offset=first*TILE*CELL_STRIDE;offset<end*TILE*CELL_STRIDE;offset+=CELL_STRIDE) {
+            TILE_BUFFER.put(values,offset,TEXTURE_CHANNELS);
         }
         TILE_BUFFER.flip();
-        glTexSubImage2D(GL_TEXTURE_2D, 0, x, z, TILE, TILE, GL_RGBA, GL_FLOAT, TILE_BUFFER);
+        glTexSubImage2D(GL_TEXTURE_2D,0,x,z+first,TILE,end-first,GL_RGBA,GL_FLOAT,TILE_BUFFER);
+        stripCalls++;stripWords+=TILE*(end-first)*TEXTURE_CHANNELS;
+    }
+
+    private static boolean sameRow(float[] current,float[] previous,int row) {
+        int end=(row+1)*TILE*CELL_STRIDE;
+        for (int i=row*TILE*CELL_STRIDE;i<end;i+=CELL_STRIDE) {
+            for (int c=0;c<TEXTURE_CHANNELS;c++) {
+                if (Float.floatToRawIntBits(current[i+c])!=Float.floatToRawIntBits(previous[i+c])) return false;
+            }
+        }
+        return true;
+    }
+
+    private static void verifySnapshots() {
+        int width=Math.max(ROOF_SIDE,side);
+        int height=clockStart()+side/TILE;
+        var buffer=MemoryUtil.memAllocFloat(width*height*4);
+        int pack=glGetInteger(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
+        int[] keys={GL_PACK_ALIGNMENT,GL_PACK_ROW_LENGTH,GL_PACK_SKIP_PIXELS,GL_PACK_SKIP_ROWS};
+        int[] before=new int[keys.length];
+        for(int i=0;i<keys.length;i++){before[i]=glGetInteger(keys[i]);glPixelStorei(keys[i],i==0?4:0);}
+        try {
+            glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER,0);
+            glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_FLOAT,buffer);
+            for(int z=0;z<side;z++) for(int x=0;x<side;x++) {
+                int tileX=(originX+x)>>4,tileZ=(originZ+z)>>4;
+                var frame=UPLOADED.get(((long)tileX<<32)|Integer.toUnsignedLong(tileZ));
+                int offset=((z%TILE)*TILE+x%TILE)*CELL_STRIDE;
+                for(int plane=0;plane<2;plane++) for(int c=0;c<TEXTURE_CHANNELS;c++) {
+                    float expected=frame==null?0f:(plane==0?frame.previous():frame.values())[offset+c];
+                    float actual=buffer.get(((z+plane*side)*width+x)*4+c);
+                    if(Float.floatToRawIntBits(expected)!=Float.floatToRawIntBits(actual))
+                        throw new AssertionError("Weather snapshot mismatch "+x+","+z+" plane="+plane+" channel="+c);
+                }
+            }
+            System.out.println("QA_STRIP_PARITY words="+(side*side*8));
+        } finally {
+            glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_PACK_BUFFER,pack);
+            for(int i=0;i<keys.length;i++)glPixelStorei(keys[i],before[i]);
+            MemoryUtil.memFree(buffer);
+        }
     }
 }
