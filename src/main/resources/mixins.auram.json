@@ -11,6 +11,8 @@
     "fallingtrees.MushroomTreeMixin",
     "softimprints.EnumConversionMixin",
     "softimprints.ConfigPathMixin",
+    "silentsgems.SoulEggMixin",
+    "silentsgems.SoulBuildMixin",
     "redstoneflux.EnergyTermReplacerMixin",
     "sable.PhysicsChunkTicketsMixin",
     "sable.ContraptionPosesMixin",
