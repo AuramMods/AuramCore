@@ -1066,6 +1066,7 @@
     "chat.ChatHeadsMixin",
     "tweak.SuggestionScrollMixin",
     "tweak.CreativeContainerScrollMixin",
+    "smartparticles.SelectionHeapMixin",
     "fbp.BreakParticlesMixin",
     "inventoryparticles.ClickParticlesMixin",
     "inventoryparticles.CreativeSlotWrapperAccess",
