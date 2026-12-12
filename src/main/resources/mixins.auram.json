@@ -802,6 +802,8 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "weather.TwilightCloudBlockMixin",
+    "weather.TwilightCloudScanMixin",
     "performance.FrameStartMixin",
     "performance.WorldTimeMixin",
     "performance.ClientTickTimeMixin",
