@@ -48,11 +48,12 @@ final class VoxyVaporSections {
         return CompletableFuture.supplyAsync(() -> {
             var result = new HashMap<Position, Tile>();
             var materials = new Int2ObjectOpenHashMap<Material>();
+            var occupied = new BitSet(SECTIONS.cells());
             for (var request : masks.entrySet()) {
                 Position parent = request.getKey();
                 if (!current.test(parent)) continue;
                 try {
-                    result.putAll(ACCESS.read(world, parent, request.getValue(), materials));
+                    result.putAll(ACCESS.read(world, parent, request.getValue(), materials, occupied));
                 } catch (InvocationTargetException failure) {
                     if (failure.getCause() instanceof IllegalStateException) break;
                     throw new IllegalStateException("Could not read Voxy terrain for vapor", failure.getCause());
@@ -101,7 +102,8 @@ final class VoxyVaporSections {
             }
         }
 
-        Map<Position, Tile> read(Object world, Position parent, int mask, Int2ObjectOpenHashMap<Material> materials) throws Throwable {
+        Map<Position, Tile> read(Object world, Position parent, int mask, Int2ObjectOpenHashMap<Material> materials,
+                                 BitSet occupied) throws Throwable {
             Object section = acquire.invoke(world, 0, parent.x(), parent.y(), parent.z());
             if (section == null) return Map.of();
             try {
@@ -124,7 +126,7 @@ final class VoxyVaporSections {
                             int base = index(x * SECTION, y * SECTION, z * SECTION);
                             if ((mask & (1 << ((y << 2) | (z << 1) | x))) == 0) continue;
                             Position tile = new Position(parent.x() * 2 + x, parent.y() * 2 + y, parent.z() * 2 + z);
-                            result.put(tile, readTile(tile, blocks, base, mapping, materials));
+                            result.put(tile, readTile(tile, blocks, base, mapping, materials, occupied));
                         }
                     }
                 }
@@ -135,8 +137,8 @@ final class VoxyVaporSections {
         }
 
         private Tile readTile(Position tile, long[] blocks, int base, Object mapping,
-                              Int2ObjectOpenHashMap<Material> materials) throws Throwable {
-            var occupied = new BitSet(SECTIONS.cells());
+                              Int2ObjectOpenHashMap<Material> materials, BitSet occupied) throws Throwable {
+            occupied.clear();
             var emitters = new HashMap<Key, VaporNetwork.Emitter>();
             var cursor = new BlockPos.MutableBlockPos();
             for (int z = 0; z < SECTION; z++) {
