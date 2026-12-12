@@ -723,6 +723,8 @@
     "thaumaturge.VoidSiphonVaporMixin",
     "malum.WeepingWellMixin",
     "malum.LivingEntityCapabilityMixin",
+    "malum.HiddenBladeTickAccess",
+    "malum.NecklaceTickMixin",
     "malum.WellProximityMixin",
     "malum.progression.CodexUseMixin",
     "malum.progression.FocusingSpeedMixin",
