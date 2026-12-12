@@ -836,6 +836,7 @@
     "tomsstorage.StoredQuantityAccess",
     "ironchest.CrystalChestDisplayMixin",
     "ftbserver.ForceLoadedChunksMixin",
+    "chunkactivity.ChunkLookupKeyMixin",
     "chunkactivity.ChunkActivityInfoMixin",
     "chunkactivity.ChunkActivityTrackerMixin",
     "chunkactivity.ChunkActivitySaveLogMixin",
