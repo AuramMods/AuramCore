@@ -1088,6 +1088,7 @@
     "ftbchunks.LargeMapNavigationMixin",
     "ftbchunks.FullscreenClaimScreenMixin",
     "ftbchunks.FullscreenClaimSyncMixin",
+    "ftbchunks.MapRegionSavePixelsMixin",
     "ftbchunks.MapRegionSurfaceMixin",
     "ftbchunks.MapTileFadeMixin",
     "ftbchunks.MapDimensionSurfaceMixin",
