@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.LongFunction;
 
@@ -83,6 +84,7 @@ final class WeatherSimulation implements AutoCloseable {
     private final VoxyWeatherBaseline voxy;
     private int voxyCursor;
     private final Thread worker;
+    private final AtomicBoolean wakePending = new AtomicBoolean();
     private final ConcurrentLinkedQueue<Runnable> fieldRequests = new ConcurrentLinkedQueue<>();
     private final ConcurrentHashMap<Long, WeatherClimate> captures = new ConcurrentHashMap<>();
     private volatile Long2ObjectOpenHashMap<Cell> visible = new Long2ObjectOpenHashMap<>();
@@ -94,6 +96,7 @@ final class WeatherSimulation implements AutoCloseable {
     private int previousRadius;
     private WeatherSweep.Coverage coverage = WeatherSweep.coverage(List.of(), 0);
     private long nextErrorLog;
+    private boolean captureIoFailed;
 
     WeatherSimulation(Path directory, long seed, VoxyWeatherBaseline voxy) {
         this(directory, seed, voxy, Mode.OVERWORLD);
@@ -115,24 +118,24 @@ final class WeatherSimulation implements AutoCloseable {
         input = frame;
         if (previous == null || previous.enabled != frame.enabled || previous.intervalMillis != frame.intervalMillis
                 || previous.speed != frame.speed) {
-            LockSupport.unpark(worker);
+            signalWorker();
         }
     }
 
     boolean pause() {
         if (input == null) return false;
         input = null;
-        LockSupport.unpark(worker);
+        signalWorker();
         return true;
     }
 
     void capture(int x, int z, WeatherClimate climate) {
-        captures.putIfAbsent(WeatherSweep.key(x, z), climate);
+        if (captures.putIfAbsent(WeatherSweep.key(x, z), climate) == null) signalPausedWorker();
     }
 
     void captureFlux(int x, int z, float intensity) {
         flux.capture(x, z, intensity);
-        if (fluxOnly) LockSupport.unpark(worker);
+        signalPausedWorker();
     }
 
     WeatherFlux.Snapshot fluxSnapshot() {
@@ -141,6 +144,16 @@ final class WeatherSimulation implements AutoCloseable {
 
     void captureRadiation(int x, int z, double rate, boolean loaded) {
         radiation.capture(x, z, rate, loaded);
+        signalPausedWorker();
+    }
+
+    private void signalPausedWorker() {
+        Input frame = input;
+        if (frame == null || !frame.enabled) signalWorker();
+    }
+
+    private void signalWorker() {
+        if (wakePending.compareAndSet(false, true)) LockSupport.unpark(worker);
     }
 
     WeatherRadiation.Snapshot radiationSnapshot() {
@@ -175,7 +188,7 @@ final class WeatherSimulation implements AutoCloseable {
                 result.completeExceptionally(ex);
             }
         });
-        LockSupport.unpark(worker);
+        signalWorker();
         return result;
     }
 
@@ -221,6 +234,8 @@ final class WeatherSimulation implements AutoCloseable {
         long nextFlush = System.nanoTime() + FLUSH_NANOS;
         try (regions; voxy) {
             while (!stopping) {
+                // Producers publish before signalling. A signal during this pass prevents a stale wait.
+                wakePending.set(false);
                 Input frame = input;
                 long start = System.nanoTime();
                 long nextPass = 0;
@@ -234,6 +249,7 @@ final class WeatherSimulation implements AutoCloseable {
                         nextPass = start + interval;
                     }
                 } else {
+                    captureIoFailed = false;
                     if (!visible.isEmpty()) visible = new Long2ObjectOpenHashMap<>();
                     flux.clearVisible();
                     radiation.pause();
@@ -252,12 +268,13 @@ final class WeatherSimulation implements AutoCloseable {
                     nextFlush = System.nanoTime() + FLUSH_NANOS;
                 }
                 long remaining = System.nanoTime();
-                if (fluxOnly && nextPass == 0 && !flux.pending() && fieldRequests.isEmpty()) {
-                    // In an empty dimension wait for a player, a captured reading, or the storage flush.
-                    LockSupport.parkNanos(this, Math.max(1, nextFlush - remaining));
-                } else {
-                    long untilPass = nextPass == 0 ? IDLE_NANOS : Math.max(1, nextPass - remaining);
-                    LockSupport.parkNanos(this, Math.min(untilPass, IDLE_NANOS));
+                long wait = nextPass == 0 ? nextFlush - remaining : Math.min(nextPass - remaining, IDLE_NANOS);
+                if (nextPass == 0 && (!captures.isEmpty() || flux.pending())) {
+                    if (!captureIoFailed) continue;
+                    wait = Math.min(wait, IDLE_NANOS);
+                }
+                if (!stopping && fieldRequests.isEmpty() && !wakePending.get()) {
+                    LockSupport.parkNanos(this, Math.max(1, wait));
                 }
             }
             drainFieldRequests(Integer.MAX_VALUE);
@@ -481,6 +498,7 @@ final class WeatherSimulation implements AutoCloseable {
                 captures.remove(entry.getKey(), entry.getValue());
                 count++;
             } catch (IOException ex) {
+                captureIoFailed = true;
                 logIoFailure(ex);
             }
         }
@@ -491,6 +509,7 @@ final class WeatherSimulation implements AutoCloseable {
         try {
             flux.drain(regions, deadline);
         } catch (IOException ex) {
+            captureIoFailed = true;
             logIoFailure(ex);
         }
     }
@@ -519,7 +538,7 @@ final class WeatherSimulation implements AutoCloseable {
         synchronized (this) {
             stopping = true;
         }
-        LockSupport.unpark(worker);
+        signalWorker();
         try {
             worker.join();
         } catch (InterruptedException ex) {
