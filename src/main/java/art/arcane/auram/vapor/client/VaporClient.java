@@ -315,6 +315,7 @@ public final class VaporClient {
         private volatile Set<Position> lodParents = Set.of();
         private final Map<Position, Map<Key, VaporNetwork.Emitter>> lodEmitters = new HashMap<>();
         private volatile Object lodWorld;
+        private VoxyVaporSections lodReader;
         private int lodCursor;
         private int nextLodSweep;
         private final Set<Position> dirtyLodParents = new LinkedHashSet<>();
@@ -641,6 +642,7 @@ public final class VaporClient {
         private void readLodSections(Object world) {
             if (lodWorld != world) {
                 lodWorld = world;
+                lodReader = world == null ? null : new VoxyVaporSections();
                 if (lodRead != null) lodRead.cancel(false);
                 lodRead = null;
                 sections.keySet().removeIf(section -> !knownChunks.containsKey(section));
@@ -680,7 +682,7 @@ public final class VaporClient {
             }
             if (!batch.isEmpty()) {
                 lodRequest = Map.copyOf(batch);
-                lodRead = VoxyVaporSections.read(world, lodRequest, parent -> lodWorld == world && lodParents.contains(parent));
+                lodRead = lodReader.read(world, lodRequest, parent -> lodWorld == world && lodParents.contains(parent));
             }
         }
 
