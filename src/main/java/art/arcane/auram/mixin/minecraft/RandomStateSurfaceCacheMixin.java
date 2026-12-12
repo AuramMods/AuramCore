@@ -5,6 +5,7 @@ import art.arcane.auram.util.PreliminaryDensity;
 import art.arcane.auram.util.PreliminarySurfaceCache;
 import art.arcane.auram.util.PreliminarySurfaceCacheAccess;
 import art.arcane.auram.util.RouterInterning;
+import art.arcane.auram.util.StructureClimateColumns;
 import net.minecraft.world.level.levelgen.NoiseSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -28,6 +29,30 @@ public abstract class RandomStateSurfaceCacheMixin implements PreliminarySurface
         if (auram$interningInitialized) return;
         auram$interning = RouterInterning.prepare(((RandomState) (Object) this).router());
         auram$interningInitialized = true;
+    }
+
+    @Unique private volatile int auram$horizontalClimateMask = -1;
+
+    @Override
+    public int auram$horizontalClimateMask() {
+        int mask = auram$horizontalClimateMask;
+        if (mask == -1) {
+            mask = PreliminaryDensity.horizontalClimateMask(((RandomState) (Object) this).sampler(), MethodHandles.lookup());
+            auram$horizontalClimateMask = mask;
+        }
+        return mask;
+    }
+
+    @Unique private volatile StructureClimateColumns.DepthPlan auram$structureClimateDepth;
+
+    @Override
+    public StructureClimateColumns.DepthPlan auram$structureClimateDepth() {
+        var plan = auram$structureClimateDepth;
+        if (plan == null) {
+            plan = PreliminaryDensity.columnDepthPlan(((RandomState) (Object) this).sampler().depth(), MethodHandles.lookup());
+            auram$structureClimateDepth = plan;
+        }
+        return plan;
     }
 
     @Unique private volatile Boolean auram$climateMappingReusable;

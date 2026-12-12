@@ -23,6 +23,7 @@ parser.add_argument('--runs', type=int, default=3)
 parser.add_argument('--max-memory', type=int, help='Maximum client heap in MiB')
 parser.add_argument('--mode', choices=('startup', 'world-startup', 'forge-remote'), default='startup')
 parser.add_argument('--baseline-jar', type=Path)
+parser.add_argument('--smoke-jar', type=Path, help='Use a previously built smoke mod paired with the candidate')
 parser.add_argument('--seed', type=int, default=104729)
 parser.add_argument('--connect', help='Join a disposable server by host:port')
 parser.add_argument('--lan-port', type=int, help='Host a disposable integrated world on the specified loopback port')
@@ -50,7 +51,7 @@ parser.add_argument('--output', type=Path, required=True)
 args = parser.parse_args()
 version = next(line.split('=', 1)[1] for line in (ROOT/'gradle.properties').read_text().splitlines() if line.startswith('mod_version='))
 artifact = args.baseline_jar or ROOT/f'build/libs/auram-{version}-all.jar'
-smoke = ROOT/f'build/libs/auram-{version}-smoke-test.jar'
+smoke = args.smoke_jar or ROOT/f'build/libs/auram-{version}-smoke-test.jar'
 instance_id = 'Auram-Startup-QA-' + uuid.uuid4().hex[:8]
 world_test = args.mode == 'world-startup'
 use_file_log = world_test or args.mode == 'forge-remote'

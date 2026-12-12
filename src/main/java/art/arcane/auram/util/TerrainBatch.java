@@ -7,6 +7,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -33,6 +35,7 @@ public final class TerrainBatch implements AutoCloseable {
     // Most structure-start passes never project a jigsaw onto terrain.
     private Long2ObjectLinkedOpenHashMap<Cell> cells;
     private Set<Holder<Biome>> possibleBiomes;
+    private Climate.Sampler biomeScanSampler;
     private int scannedBiomePositions;
 
     public TerrainBatch(NoiseBasedChunkGenerator generator,LevelHeightAccessor height,RandomState state,boolean dense) {
@@ -71,6 +74,10 @@ public final class TerrainBatch implements AutoCloseable {
         for (Holder<Biome> biome : possibleBiomes) {
             if (validBiome.test(biome)) return true;
         }
+        return TerraBlenderRegions.duringFill(() -> scanBiomes(pos, validBiome));
+    }
+
+    private boolean scanBiomes(ChunkPos pos, Predicate<Holder<Biome>> validBiome) {
         int minX = QuartPos.fromSection(pos.x);
         int minZ = QuartPos.fromSection(pos.z);
         int minY = QuartPos.fromBlock(minBuildHeight - 1);
@@ -78,13 +85,16 @@ public final class TerrainBatch implements AutoCloseable {
         int quartHeight = maxY - minY + 1;
         int startY = Math.max(minY, Math.min(maxY, QuartPos.fromBlock(generator.getSeaLevel())));
         var biomeSource = generator.getBiomeSource();
-        var sampler = state.sampler();
+        if (biomeScanSampler == null) {
+            biomeScanSampler = biomeSource.getClass() == MultiNoiseBiomeSource.class
+                    ? StructureClimateColumns.forChunk(state, pos) : state.sampler();
+        }
         while (scannedBiomePositions < 16 * quartHeight) {
             int index = scannedBiomePositions++;
             int quartX = minX + ((index + 2) & 3);
             int quartZ = minZ + (((index / 4) + 2) & 3);
             int quartY = minY + ((startY - minY + index / 16) % quartHeight);
-            Holder<Biome> biome = biomeSource.getNoiseBiome(quartX, quartY, quartZ, sampler);
+            Holder<Biome> biome = biomeSource.getNoiseBiome(quartX, quartY, quartZ, biomeScanSampler);
             if (possibleBiomes.add(biome) && validBiome.test(biome)) return true;
         }
         return false;

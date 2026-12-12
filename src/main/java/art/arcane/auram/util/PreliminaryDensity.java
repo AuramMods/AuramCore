@@ -3,6 +3,8 @@ package art.arcane.auram.util;
 import art.arcane.auram.mixin.minecraft.NoiseYScaleAccess;
 import art.arcane.auram.mixin.minecraft.ShiftedNoiseYScaleAccess;
 import net.minecraft.util.CubicSpline;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.DensityFunctions;
 import net.minecraft.world.level.levelgen.NoiseRouter;
@@ -42,6 +44,82 @@ public final class PreliminaryDensity {
         } catch (ReflectiveOperationException | LinkageError | SecurityException exception) {
             return false;
         }
+    }
+
+    public static int horizontalClimateMask(Climate.Sampler sampler, MethodHandles.Lookup lookup) {
+        var graph = new PreliminaryDensity(lookup);
+        var functions = new DensityFunction[]{sampler.temperature(), sampler.humidity(), sampler.continentalness(),
+                sampler.erosion(), sampler.depth(), sampler.weirdness()};
+        int mask = 0;
+        try {
+            for (int field = 0; field < functions.length; field++) {
+                if (graph.axes(functions[field]) == Axes.HORIZONTAL) mask |= 1 << field;
+            }
+        } catch (ReflectiveOperationException | LinkageError | SecurityException exception) {
+            return 0;
+        }
+        return mask;
+    }
+
+    public static StructureClimateColumns.DepthPlan columnDepthPlan(DensityFunction depth, MethodHandles.Lookup lookup) {
+        try {
+            return new PreliminaryDensity(lookup).planDepth(depth, new IdentityHashMap<>());
+        } catch (ReflectiveOperationException | LinkageError | SecurityException exception) {
+            return StructureClimateColumns.DepthPlan.original(depth);
+        }
+    }
+
+    private StructureClimateColumns.DepthPlan planDepth(DensityFunction function,
+            IdentityHashMap<DensityFunction, StructureClimateColumns.DepthPlan> plans) throws ReflectiveOperationException {
+        var knownPlan = plans.get(function);
+        if (knownPlan != null) return knownPlan;
+        var original = StructureClimateColumns.DepthPlan.original(function);
+        plans.put(function, original);
+        var plan = depthNode(function, original, plans);
+        plans.put(function, plan);
+        return plan;
+    }
+
+    private StructureClimateColumns.DepthPlan depthNode(DensityFunction function, StructureClimateColumns.DepthPlan original,
+            IdentityHashMap<DensityFunction, StructureClimateColumns.DepthPlan> plans) throws ReflectiveOperationException {
+        if (!VanillaDensity.isBuiltin(function)) return original;
+        if (function.getClass().getSimpleName().equals("Constant")) return original;
+        if (axes(function) == Axes.HORIZONTAL) return StructureClimateColumns.DepthPlan.horizontal(function);
+        return switch (function.getClass().getSimpleName()) {
+            case "RangeChoice" -> {
+                var input = planDepth(child(function, "input", "f_208823_"), plans);
+                var in = planDepth(child(function, "whenInRange", "f_208826_"), plans);
+                var out = planDepth(child(function, "whenOutOfRange", "f_208827_"), plans);
+                double min = (double) read(function, "minInclusive", "f_208824_");
+                double max = (double) read(function, "maxExclusive", "f_208825_");
+                yield input.cached() || in.cached() || out.cached()
+                        ? StructureClimateColumns.DepthPlan.combine(function, inputs -> context -> {
+                            double value = inputs[0].compute(context);
+                            return (value >= min && value < max ? inputs[1] : inputs[2]).compute(context);
+                        }, input, in, out) : original;
+            }
+            case "Clamp" -> {
+                var input = planDepth(child(function, "input", "f_208584_"), plans);
+                yield input.cached() ? StructureClimateColumns.DepthPlan.combine(function,
+                        inputs -> context -> Mth.clamp(inputs[0].compute(context), function.minValue(), function.maxValue()), input)
+                        : original;
+            }
+            case "MulOrAdd" -> {
+                if (!kind(function, "specificType", "f_208746_").equals("ADD")) yield original;
+                var input = planDepth(child(function, "input", "f_208747_"), plans);
+                double argument = (double) read(function, "argument", "f_208750_");
+                yield input.cached() ? StructureClimateColumns.DepthPlan.combine(function,
+                        inputs -> context -> inputs[0].compute(context) + argument, input) : original;
+            }
+            case "Ap2" -> {
+                if (!kind(function, "type", "f_208397_").equals("ADD")) yield original;
+                var first = planDepth(child(function, "argument1", "f_208398_"), plans);
+                var second = planDepth(child(function, "argument2", "f_208399_"), plans);
+                yield first.cached() || second.cached() ? StructureClimateColumns.DepthPlan.combine(function,
+                        inputs -> context -> inputs[0].compute(context) + inputs[1].compute(context), first, second) : original;
+            }
+            default -> original;
+        };
     }
 
     public static DensityFunction[] monotonicColumnTerms(DensityFunction function, MethodHandles.Lookup lookup) {

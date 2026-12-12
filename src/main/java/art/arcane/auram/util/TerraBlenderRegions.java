@@ -5,6 +5,7 @@ import net.minecraft.world.level.ChunkPos;
 
 import java.util.IdentityHashMap;
 import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
 public final class TerraBlenderRegions {
     private static final ThreadLocal<Fill> ACTIVE = new ThreadLocal<>();
@@ -12,10 +13,17 @@ public final class TerraBlenderRegions {
     private TerraBlenderRegions() {}
 
     public static void duringFill(Runnable action) {
+        duringFill(() -> {
+            action.run();
+            return null;
+        });
+    }
+
+    public static <T> T duringFill(Supplier<T> action) {
         Fill previous = ACTIVE.get();
         ACTIVE.set(new Fill());
         try {
-            action.run();
+            return action.get();
         } finally {
             if (previous == null) ACTIVE.remove();
             else ACTIVE.set(previous);

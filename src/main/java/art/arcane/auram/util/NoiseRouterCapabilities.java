@@ -9,4 +9,8 @@ public interface NoiseRouterCapabilities {
     boolean auram$canReuseClimateMapping(MethodHandles.Lookup lookup);
 
     boolean auram$canLimitSliceRows(MethodHandles.Lookup lookup);
+
+    int auram$horizontalClimateMask();
+
+    StructureClimateColumns.DepthPlan auram$structureClimateDepth();
 }
