@@ -862,6 +862,8 @@
     "shouldersurfing.ConfigReloadMixin",
     "shouldersurfing.ExpressionMixin",
     "fwa.SectionLookupMixin",
+    "dsurround.SoundDiagnosticsMixin",
+    "dsurround.WorkerDiagnosticsMixin",
     "minecraft.SkyColorMixin",
     "twilightforest.CloudScanMixin",
     "twilightforest.CloudPrecipitationAccess",
