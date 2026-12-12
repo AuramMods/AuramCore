@@ -222,6 +222,7 @@ public class Auram {
         modEventBus.register(this);
         modEventBus.addListener(this::onCommonSetup);
         modEventBus.addListener(art.arcane.auram.util.WorldgenToggles::onConfig);
+        modEventBus.addListener(art.arcane.auram.map.DimensionMapPolicy::onConfig);
         context.registerConfig(ModConfig.Type.COMMON, AuramConfig.COMMON_SPEC);
         context.registerConfig(ModConfig.Type.CLIENT, AuramConfig.CLIENT_SPEC);
         context.registerConfig(ModConfig.Type.SERVER, AuramConfig.SERVER_SPEC);
