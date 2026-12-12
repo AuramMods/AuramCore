@@ -2,6 +2,7 @@ package art.arcane.auram.mixin;
 
 import art.arcane.auram.client.launch.LaunchProgress;
 import art.arcane.auram.compat.adapt.AdaptHookCheck;
+import art.arcane.auram.compat.butchery.ButcheryHintSetup;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.loading.FMLLoader;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -475,6 +476,11 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     @Override public String getRefMapperConfig() { return null; }
     @Override public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) { }
     @Override public List<String> getMixins() { return null; }
-    @Override public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) { }
+    @Override
+    public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (mixinClassName.equals("art.arcane.auram.mixin.butcheryhud.HintHandlerMixin")) {
+            ButcheryHintSetup.moveIntoDrawBranch(targetClass);
+        }
+    }
     @Override public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) { }
 }
