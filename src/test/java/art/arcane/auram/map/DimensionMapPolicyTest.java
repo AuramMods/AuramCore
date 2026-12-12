@@ -12,12 +12,12 @@ import static org.junit.Assert.assertTrue;
 public class DimensionMapPolicyTest {
     @Test
     public void blocksDefaultPocketDimensionsOnly() {
-        var rules = DimensionMapPolicy.DEFAULT_BLOCKED;
-        assertTrue(DimensionMapPolicy.matches(ResourceLocation.fromNamespaceAndPath("nomadictents", "pocket/another_tent"), rules));
-        assertTrue(DimensionMapPolicy.matches(ResourceLocation.fromNamespaceAndPath("compactmachines", "compact_world"), rules));
-        assertFalse(DimensionMapPolicy.matches(ResourceLocation.fromNamespaceAndPath("compactmachines", "other"), rules));
-        assertFalse(DimensionMapPolicy.matches(ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"), rules));
-        assertFalse(DimensionMapPolicy.matches(ResourceLocation.fromNamespaceAndPath("other", "nomadictents"), rules));
+        var rules = DimensionMapPolicy.Rules.compile(DimensionMapPolicy.DEFAULT_BLOCKED);
+        assertTrue(rules.matches(ResourceLocation.fromNamespaceAndPath("nomadictents", "pocket/another_tent")));
+        assertTrue(rules.matches(ResourceLocation.fromNamespaceAndPath("compactmachines", "compact_world")));
+        assertFalse(rules.matches(ResourceLocation.fromNamespaceAndPath("compactmachines", "other")));
+        assertFalse(rules.matches(ResourceLocation.fromNamespaceAndPath("minecraft", "overworld")));
+        assertFalse(rules.matches(ResourceLocation.fromNamespaceAndPath("other", "nomadictents")));
     }
 
     @Test
@@ -30,10 +30,10 @@ public class DimensionMapPolicyTest {
         var dimension = ResourceLocation.fromNamespaceAndPath("custom", "deep/floor");
         assertTrue(DimensionMapPolicy.validRule("custom:deep/floor"));
         assertTrue(DimensionMapPolicy.validRule("custom:*"));
-        assertTrue(DimensionMapPolicy.matches(dimension, List.of("custom:deep/floor")));
-        assertTrue(DimensionMapPolicy.matches(dimension, List.of("custom:*")));
-        assertFalse(DimensionMapPolicy.matches(dimension, List.of()));
-        assertFalse(DimensionMapPolicy.matches(dimension, List.of("cus:*")));
+        assertTrue(DimensionMapPolicy.Rules.compile(List.of("custom:deep/floor")).matches(dimension));
+        assertTrue(DimensionMapPolicy.Rules.compile(List.of("custom:*")).matches(dimension));
+        assertFalse(DimensionMapPolicy.Rules.compile(List.of()).matches(dimension));
+        assertFalse(DimensionMapPolicy.Rules.compile(List.of("cus:*")).matches(dimension));
         assertFalse(DimensionMapPolicy.validRule("custom:deep/*"));
         assertFalse(DimensionMapPolicy.validRule("custom:"));
         assertFalse(DimensionMapPolicy.validRule("custom::*"));
