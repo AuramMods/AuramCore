@@ -6,6 +6,7 @@ import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ConfigTracker;
 import net.minecraftforge.fml.event.config.ModConfigEvent;
 
 import java.nio.file.Path;
@@ -19,8 +20,7 @@ record WeatherSettings(boolean enabled, int radius, int intervalMillis, double c
         var config = AuramConfig.SERVER;
         var settings = new WeatherSettings(config.weatherEnabled.get(), config.weatherRadius.get(),
                 config.weatherIntervalMillis.get(), config.weatherChasePercent.get() / 100.0);
-        var file = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
-                .resolve("serverconfig").resolve("auram-server.toml").toAbsolutePath().normalize();
+        var file = ConfigTracker.INSTANCE.fileMap().get("auram-server.toml").getFullPath().toAbsolutePath().normalize();
         world = new WorldSettings(server, file, settings);
     }
 
@@ -50,7 +50,7 @@ record WeatherSettings(boolean enabled, int radius, int intervalMillis, double c
                 return;
             }
             // Forge can replace its shared config with in-memory defaults during local login.
-            // The weather server retains its own snapshot of the world's file-backed settings.
+            // The weather server retains its own snapshot of the file-backed settings.
             int radius = data.getInt("weather.radius");
             int interval = data.getInt("weather.intervalMillis");
             int chasePercent = data.getInt("weather.chasePercent");
