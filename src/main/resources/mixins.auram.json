@@ -820,6 +820,7 @@
     "minecraft.CubicSamplerMixin",
     "minecraft.PalettedContainerPackMixin",
     "minecraft.LocalMobCapMapsMixin",
+    "forge.StatusPingChannelsMixin",
     "minecraft.EntitySelectorMixin",
     "minecraft.SelectedItemSelectorMixin",
     "minecraft.EntityLookupTypeMixin",
