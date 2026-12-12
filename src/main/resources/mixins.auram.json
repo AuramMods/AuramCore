@@ -855,6 +855,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "fancymenu.McefPresenceMixin",
     "minecraft.SkyColorMixin",
     "twilightforest.CloudScanMixin",
     "twilightforest.CloudPrecipitationAccess",
