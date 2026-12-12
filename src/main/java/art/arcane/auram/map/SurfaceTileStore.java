@@ -108,7 +108,11 @@ final class SurfaceTileStore implements AutoCloseable {
                 flushAt = now + FLUSH_INTERVAL;
             }
             if (work == null && !stopping) {
-                LockSupport.parkNanos(this, Math.max(1, flushAt - System.nanoTime()));
+                if (dirty.isEmpty()) {
+                    LockSupport.park(this);
+                } else {
+                    LockSupport.parkNanos(this, Math.max(1, flushAt - System.nanoTime()));
+                }
             }
         }
         flush();
