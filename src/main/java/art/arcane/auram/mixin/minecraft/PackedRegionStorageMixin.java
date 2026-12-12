@@ -20,7 +20,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -96,8 +95,8 @@ abstract class PackedRegionStorageMixin implements RegionStorageGate {
         try {
             var region = auram$open(pos, false);
             if (region == null) return auram$newRegion(pos) ? null : original.call(pos);
-            byte[] bytes = region.chunk(PackedRegion.slot(pos.x, pos.z));
-            return bytes == null ? null : NbtIo.read(new DataInputStream(new ByteArrayInputStream(bytes)));
+            var input = region.chunkStream(PackedRegion.slot(pos.x, pos.z));
+            return input == null ? null : NbtIo.read(new DataInputStream(input));
         } finally {
             auram$lock.unlock();
         }
@@ -112,8 +111,8 @@ abstract class PackedRegionStorageMixin implements RegionStorageGate {
                 if (!auram$newRegion(pos)) original.call(pos, visitor);
             }
             else {
-                byte[] bytes = region.chunk(PackedRegion.slot(pos.x, pos.z));
-                if (bytes != null) NbtIo.parse(new DataInputStream(new ByteArrayInputStream(bytes)), visitor);
+                var input = region.chunkStream(PackedRegion.slot(pos.x, pos.z));
+                if (input != null) NbtIo.parse(new DataInputStream(input), visitor);
             }
         } finally {
             auram$lock.unlock();

@@ -3,6 +3,7 @@ package art.arcane.auram.storage;
 import com.github.luben.zstd.Zstd;
 import com.github.luben.zstd.ZstdCompressCtx;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.EOFException;
@@ -35,6 +36,8 @@ public final class PackedRegion implements AutoCloseable {
     private long validEnd;
     private int cachedGroup = -1;
     private byte[][] cachedChunks;
+    private byte[] cachedFrame;
+    private int[] chunkStarts;
 
     private record Frame(long offset, int size, int rawSize) {}
 
@@ -110,25 +113,62 @@ public final class PackedRegion implements AutoCloseable {
         return baseChunk(slot);
     }
 
+    /** Read one chunk without materializing the other payloads in its compressed group. */
+    public ByteArrayInputStream chunkStream(int slot) throws IOException {
+        var update = updates[slot];
+        if (update != null) return update.size == 0 ? null : new ByteArrayInputStream(decode(update));
+        int index = loadBaseGroup(slot);
+        if (index < 0) return null;
+        if (cachedChunks != null) {
+            byte[] bytes = cachedChunks[index];
+            return bytes == null ? null : new ByteArrayInputStream(bytes);
+        }
+        int size = chunkLength(index);
+        return size == 0 ? null : new ByteArrayInputStream(cachedFrame, chunkStarts[index], size);
+    }
+
     private byte[] baseChunk(int slot) throws IOException {
+        int requested = loadBaseGroup(slot);
+        if (requested < 0) return null;
+        if (cachedChunks == null) {
+            byte[][] chunks = new byte[GROUP_SLOTS][];
+            for (int index = 0; index < GROUP_SLOTS; index++) {
+                int size = chunkLength(index);
+                if (size > 0) chunks[index] = Arrays.copyOfRange(cachedFrame, chunkStarts[index], chunkStarts[index] + size);
+            }
+            cachedChunks = chunks;
+            cachedFrame = null;
+        }
+        return cachedChunks[requested];
+    }
+
+    private int chunkLength(int index) {
+        return chunkStarts[index + 1] - Integer.BYTES - chunkStarts[index];
+    }
+
+    private int loadBaseGroup(int slot) throws IOException {
         int group = (slot % 32) / GROUP_WIDTH + SIDE * (slot / 32 / GROUP_WIDTH);
-        if (groups[group] == null) return null;
+        if (groups[group] == null) return -1;
         if (cachedGroup != group) {
             var decoded = ByteBuffer.wrap(decode(groups[group]));
-            byte[][] chunks = new byte[GROUP_SLOTS][];
-            for (int index = 0; index < chunks.length; index++) {
+            int[] starts = new int[GROUP_SLOTS + 1];
+            for (int index = 0; index < GROUP_SLOTS; index++) {
                 if (decoded.remaining() < Integer.BYTES) throw new IOException("Truncated Auram chunk group");
                 int size = decoded.getInt();
                 if (size < 0 || size > MAX_CHUNK || size > decoded.remaining()) {
                     throw new IOException("Invalid Auram chunk length: " + size);
                 }
-                if (size > 0) decoded.get(chunks[index] = new byte[size]);
+                starts[index] = decoded.position();
+                decoded.position(decoded.position() + size);
             }
             if (decoded.hasRemaining()) throw new IOException("Extra data in Auram chunk group");
-            cachedChunks = chunks;
+            starts[GROUP_SLOTS] = decoded.position() + Integer.BYTES;
+            chunkStarts = starts;
+            cachedChunks = null;
+            cachedFrame = decoded.array();
             cachedGroup = group;
         }
-        return cachedChunks[slot % GROUP_WIDTH + GROUP_WIDTH * (slot / 32 % GROUP_WIDTH)];
+        return slot % GROUP_WIDTH + GROUP_WIDTH * (slot / 32 % GROUP_WIDTH);
     }
 
     public void append(int slot, byte[] nbt, boolean sync) throws IOException {

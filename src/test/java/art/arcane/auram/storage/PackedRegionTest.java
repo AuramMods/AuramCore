@@ -70,6 +70,46 @@ public class PackedRegionTest {
     }
 
     @Test
+    public void chunkStreamsStayBoundedAcrossGroupChangesAndEdits() throws Exception {
+        var target = temp.newFile().toPath();
+        var chunks = Map.of(0, new byte[]{1, 2}, 1, new byte[]{3}, 8, new byte[]{4});
+        PackedRegion.build(target, chunks::get, 1, () -> false);
+        try (var packed = new PackedRegion(target, true)) {
+            var initial = packed.chunkStream(0);
+            assertEquals(1, initial.read());
+            assertArrayEquals(chunks.get(8), packed.chunkStream(8).readAllBytes());
+            packed.append(0, new byte[]{9}, false);
+            assertArrayEquals(new byte[]{2}, initial.readAllBytes());
+            initial.reset();
+            assertArrayEquals(chunks.get(0), initial.readAllBytes());
+            assertArrayEquals(new byte[]{9}, packed.chunkStream(0).readAllBytes());
+            assertArrayEquals(chunks.get(1), packed.chunk(1));
+            packed.chunk(1)[0] = 7;
+            assertArrayEquals(new byte[]{7}, packed.chunkStream(1).readAllBytes());
+            packed.append(0, null, false);
+            assertNull(packed.chunkStream(0));
+        }
+    }
+
+    @Test
+    public void chunkStreamValidatesEvenLengthsAfterTheRequestedPayload() throws Exception {
+        var target = temp.newFile().toPath();
+        var raw = ByteBuffer.allocate(4 * PackedRegion.GROUP_SLOTS + 1);
+        raw.putInt(1).put((byte) 7);
+        raw.putInt(raw.capacity() - Integer.BYTES, -1);
+        byte[] encoded = com.github.luben.zstd.Zstd.compress(raw.array());
+        int header = Long.BYTES + 16 * PackedRegion.GROUP_COUNT;
+        var file = ByteBuffer.allocate(header + encoded.length);
+        file.putLong(0x415552414d524731L).putLong(header).putInt(encoded.length).putInt(raw.capacity());
+        file.position(header).put(encoded);
+        Files.write(target, file.array());
+        try (var packed = new PackedRegion(target, false)) {
+            assertThrows(java.io.IOException.class, () -> packed.chunkStream(0));
+            assertThrows(java.io.IOException.class, () -> packed.chunk(0));
+        }
+    }
+
+    @Test
     public void cancelledBuildStopsReadingBeforeTheNextGroup() throws Exception {
         var target = temp.newFile().toPath();
         assertThrows(InterruptedIOException.class, () -> PackedRegion.build(target,
