@@ -7,7 +7,11 @@ import java.util.Map;
 import static art.arcane.auram.field.VoxelGrid.*;
 
 /** Immutable fine occupancy for a field window. Missing sections behave as solid terrain. */
-public record VoxelOccupancy(Position origin, Map<Position, SectionOccupancy> sections) {
+public record VoxelOccupancy(Position origin, Map<Position, SectionOccupancy> sections, boolean planet) {
+    public VoxelOccupancy(Position origin, Map<Position, SectionOccupancy> sections) {
+        this(origin, sections, false);
+    }
+
     public VoxelOccupancy {
         sections = Map.copyOf(sections);
     }

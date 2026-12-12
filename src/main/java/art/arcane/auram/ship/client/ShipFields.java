@@ -6,6 +6,7 @@ import art.arcane.auram.field.VoxelGrid;
 import art.arcane.auram.field.client.VoxelTextureUpload;
 import art.arcane.auram.ship.ShipFrame;
 import art.arcane.auram.vapor.client.ShipVaporVolumes;
+import art.arcane.auram.vapor.client.VaporPlanet;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import net.irisshaders.iris.gl.uniform.UniformHolder;
@@ -13,6 +14,8 @@ import net.irisshaders.iris.uniforms.CameraUniforms;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import org.joml.Matrix4d;
+import org.joml.Matrix4dc;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
@@ -109,26 +112,42 @@ public final class ShipFields {
         if (data == 0) allocate();
 
         var camera = CameraUniforms.getUnshiftedCameraPosition();
-        List<ShipFrame> ships = new ArrayList<>(ShipFrames.capture(current));
+        var cameraFrame = VaporPlanet.storageFrame(current, camera.x, camera.z);
+        var cubeToView = cameraFrame == null ? null : cameraFrame.invertAffine(new Matrix4d());
         double reach = Math.max(vaporRange, client.options.getEffectiveRenderDistance() * 16.0 + LIGHT_RANGE);
-        ships.removeIf(ship -> ship.distanceTo(camera.x, camera.y, camera.z) > reach);
-        ships.sort(Comparator.comparingDouble(ship -> ship.distanceTo(camera.x, camera.y, camera.z)));
+        List<VisibleShip> ships = new ArrayList<>();
+        for (var ship : ShipFrames.capture(current)) {
+            var storageFrame = cubeToView == null ? null
+                    : VaporPlanet.storageFrame(current, ship.position().x(), ship.position().z());
+            var toView = storageFrame == null || storageFrame == cameraFrame ? null
+                    : new Matrix4d(cubeToView).mul(storageFrame);
+            var storageCamera = new Vector3d(camera.x, camera.y, camera.z);
+            if (toView != null) toView.invertAffine(new Matrix4d()).transformPosition(storageCamera);
+            double distance = ship.distanceTo(storageCamera.x, storageCamera.y, storageCamera.z);
+            if (distance <= reach) ships.add(new VisibleShip(ship, toView, storageCamera, distance));
+        }
+        ships.sort(Comparator.comparingDouble(VisibleShip::distance));
         boolean vaporEnabled = FieldInterestClient.enabled(FieldNetwork.VAPOR);
 
         rows.clear();
         var scratch = new Vector3d();
         var inverse = new Quaterniond();
-        for (var ship : ships) {
+        for (var visible : ships) {
             if (count == MAX_SHIPS) break;
-            double distance = ship.distanceTo(camera.x, camera.y, camera.z);
+            var ship = visible.ship();
+            var toView = visible.toView();
+            var storageCamera = visible.storageCamera();
+            double distance = visible.distance();
+            // The ship solvers use plot and storage positions even when the hull is drawn in another face.
             ShipLightVolumes.Region light = distance < LIGHT_RANGE
-                    ? lights.request(ship, camera.x, camera.y, camera.z, frame) : null;
+                    ? lights.request(ship, storageCamera.x, storageCamera.y, storageCamera.z, frame) : null;
             ShipVaporVolumes.View smoke = vaporEnabled && distance <= vaporRange
-                    ? vapor.visit(current, ship, camera.x, camera.y, camera.z, frame) : null;
+                    ? vapor.visit(current, ship, storageCamera.x, storageCamera.y, storageCamera.z, frame) : null;
             vaporActive |= smoke != null;
 
             var rotation = ship.rotationPoint();
             ship.center(scratch);
+            if (toView != null) toView.transformPosition(scratch);
             put(scratch.x - camera.x, scratch.y - camera.y, scratch.z - camera.z, ship.radius());
             double lightWeight = light == null || !light.lit() ? 0.0
                     : Math.max(0.0, Math.min(1.0, (LIGHT_RANGE - distance) / LIGHT_FADE));
@@ -138,9 +157,14 @@ public final class ShipFields {
                 spillMin.set(Math.min(spillMin.x, x - radius), Math.min(spillMin.y, y - radius), Math.min(spillMin.z, z - radius));
                 spillMax.set(Math.max(spillMax.x, x + radius), Math.max(spillMax.y, y + radius), Math.max(spillMax.z, z + radius));
             }
-            var position = ship.position();
-            put(position.x() - camera.x, position.y() - camera.y, position.z() - camera.z, lightWeight);
-            ship.orientation().conjugate(inverse);
+            scratch.set(ship.position());
+            inverse.set(ship.orientation());
+            if (toView != null) {
+                toView.transformPosition(scratch);
+                inverse.premul(new Quaterniond().setFromNormalized(toView));
+            }
+            put(scratch.x - camera.x, scratch.y - camera.y, scratch.z - camera.z, lightWeight);
+            inverse.conjugate();
             put(inverse.x, inverse.y, inverse.z, inverse.w);
             var scale = ship.scale();
             put(1.0 / scale.x(), 1.0 / scale.y(), 1.0 / scale.z(),
@@ -173,6 +197,8 @@ public final class ShipFields {
                     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, TEXELS, count, GL_RGBA, GL_FLOAT, rows));
         }
     }
+
+    private record VisibleShip(ShipFrame ship, Matrix4dc toView, Vector3d storageCamera, double distance) {}
 
     private static void put(double x, double y, double z, double w) {
         rows.put((float) x).put((float) y).put((float) z).put((float) w);

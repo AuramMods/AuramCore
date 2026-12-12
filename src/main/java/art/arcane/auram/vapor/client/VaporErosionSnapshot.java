@@ -24,9 +24,11 @@ final class VaporErosionSnapshot {
     private final VaporAtmosphere.Sample weather;
     private final Position origin;
     private final BitSet rainySamples;
+    private final VaporPlanet planet;
 
     private VaporErosionSnapshot(VaporAtmosphere atmosphere, VaporAtmosphere.Sample weather,
-                                 Position origin, BitSet rainySamples) {
+                                 Position origin, BitSet rainySamples, VaporPlanet planet) {
+        this.planet = planet;
         this.atmosphere = atmosphere;
         this.weather = weather;
         this.origin = origin;
@@ -35,10 +37,16 @@ final class VaporErosionSnapshot {
 
     static VaporErosionSnapshot capture(VaporAtmosphere atmosphere, VaporAtmosphere.Sample weather, Position origin,
                                         Predicate<Position> hasSection, ColumnHeight height, Precipitation precipitation) {
+        return capture(atmosphere, weather, origin, null, hasSection, height, precipitation);
+    }
+
+    static VaporErosionSnapshot capture(VaporAtmosphere atmosphere, VaporAtmosphere.Sample weather, Position origin,
+                                        VaporPlanet planet, Predicate<Position> hasSection, ColumnHeight height, Precipitation precipitation) {
         if (weather == null || weather.clear()) return null;
         BitSet rainySamples = weather.rain() > 0.0f
-                ? captureRain(origin, hasSection, height, precipitation) : null;
-        return new VaporErosionSnapshot(atmosphere, weather, origin, rainySamples);
+                ? (planet == null ? captureRain(origin, hasSection, height, precipitation)
+                : capturePlanetRain(origin, planet, hasSection, height, precipitation)) : null;
+        return new VaporErosionSnapshot(atmosphere, weather, origin, rainySamples, planet);
     }
 
     private static BitSet captureRain(Position origin, Predicate<Position> hasSection,
@@ -81,7 +89,28 @@ final class VaporErosionSnapshot {
         return result;
     }
 
+    private static BitSet capturePlanetRain(Position origin, VaporPlanet planet, Predicate<Position> hasSection,
+                                             ColumnHeight height, Precipitation precipitation) {
+        var result = new BitSet();
+        for (int z = 0; z < SIDE_SAMPLES; z++) {
+            for (int y = 0; y < SIDE_SAMPLES; y++) {
+                for (int x = 0; x < SIDE_SAMPLES; x++) {
+                    var pos = planet.storage(origin.x() + sampleOffset(x), origin.y() + sampleOffset(y), origin.z() + sampleOffset(z));
+                    if (!hasSection.test(pos.section())) continue;
+                    int surface = height.at(pos.x(), pos.z());
+                    if (precipitation.at(pos.x(), Math.max(pos.y(), surface), pos.z())) result.set(index(x, y, z));
+                }
+            }
+        }
+        return result;
+    }
+
     VaporVolume.Erosion resolve() {
+        if (planet != null) return VaporVolume.Erosion.sample((x, y, z) -> {
+            var pos = planet.storage(origin.x() + x, origin.y() + y, origin.z() + z);
+            return atmosphere.lingering(weather, pos.x(), pos.y(), pos.z(),
+                    rainySamples != null && rainySamples.get(index(x >> SHIFT, y >> SHIFT, z >> SHIFT)));
+        });
         if (!atmosphere.variesHorizontally(weather)) {
             return VaporVolume.Erosion.layered(y -> atmosphere.lingering(weather, 0, origin.y() + y, 0, false),
                     y -> atmosphere.lingering(weather, 0, origin.y() + y, 0, true), rainySamples);

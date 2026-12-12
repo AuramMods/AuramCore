@@ -96,8 +96,7 @@ repositories {
         }
         metadataSources { artifact() }
         content {
-            includeModule 'auram.pack', 'Adapt-3.0.0'
-            includeModule 'auram.pack', 'Adapt-3.0.2'
+            includeModule 'auram.pack', 'AuramAdapt-3.0.7'
             includeModule 'auram.pack', 'sable-forge-1.20.1-2.0.5-port.1'
         }
     }
@@ -271,10 +270,10 @@ dependencies {
         testImplementation files(localAdapt)
         packAdaptHookTest files(localAdapt)
     } else {
-        def adaptForge = 'auram.pack:Adapt-3.0.0:a0307d29fa3c91a6990265dfc358a46eb9d7e6cb'
+        def adaptForge = 'auram.pack:AuramAdapt-3.0.7:4a9b05e974e5f605c9b660c472aa65bc068ac683'
         compileOnly(adaptForge) { transitive = false }
         testImplementation(adaptForge) { transitive = false }
-        packAdaptHookTest('auram.pack:Adapt-3.0.2:e9d85866a7ccd4fbb29f78c8ffc95efa92808e61') { transitive = false }
+        packAdaptHookTest(adaptForge) { transitive = false }
     }
     // Ship fields read Sable's client sub-level poses. Runtime use is guarded by the mod being present.
     compileOnly(fg.deobf('auram.pack:sable-forge-1.20.1-2.0.5-port.1:4ca464af7702b9dc926ffe69a95b394f643eb001') { transitive = false })
