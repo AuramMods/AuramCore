@@ -35,10 +35,11 @@ public final class RecipeDump {
         Path dir = server.getServerDirectory().toPath().resolve("auram/emc/dump");
         Files.createDirectories(dir);
         var access = server.registryAccess();
+        var captured = RecipeJsonStore.snapshot();
         Map<String, int[]> perType = new TreeMap<>();
         try (BufferedWriter out = Files.newBufferedWriter(dir.resolve("recipes.jsonl"), StandardCharsets.UTF_8)) {
             for (Recipe<?> recipe : server.getRecipeManager().getRecipes()) {
-                JsonObject row = recipeRow(recipe, access);
+                JsonObject row = recipeRow(recipe, access, captured);
                 int[] counts = perType.computeIfAbsent(row.get("type").getAsString(), k -> new int[3]);
                 counts[0]++;
                 if (row.get("generic").getAsBoolean()) counts[1]++;
@@ -56,8 +57,8 @@ public final class RecipeDump {
         Files.writeString(dir.resolve("item-tags.json"), GSON.toJson(itemTags(access)), StandardCharsets.UTF_8);
         Files.writeString(dir.resolve("registries.json"), GSON.toJson(registries(access)), StandardCharsets.UTF_8);
         JsonObject summary = new JsonObject();
-        summary.addProperty("datapackJson", RecipeJsonStore.datapackSize());
-        summary.addProperty("scriptedJson", RecipeJsonStore.scriptedSize());
+        summary.addProperty("datapackJson", captured.datapackSize());
+        summary.addProperty("scriptedJson", captured.scriptedSize());
         JsonObject types = new JsonObject();
         perType.forEach((type, c) -> {
             JsonObject t = new JsonObject();
@@ -73,6 +74,10 @@ public final class RecipeDump {
 
     /** One recipe as the economy reader sees it: captured JSON plus the generic API view. */
     public static JsonObject recipeRow(Recipe<?> recipe, RegistryAccess access) {
+        return recipeRow(recipe, access, RecipeJsonStore.snapshot());
+    }
+
+    public static JsonObject recipeRow(Recipe<?> recipe, RegistryAccess access, RecipeJsonStore.Snapshot captured) {
         JsonObject row = new JsonObject();
         ResourceLocation id = recipe.getId();
         ResourceLocation type = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
@@ -96,10 +101,10 @@ public final class RecipeDump {
         }
         row.add("ingredients", ingredients);
         row.addProperty("generic", generic);
-        JsonObject json = RecipeJsonStore.get(id);
+        JsonObject json = captured.get(id);
         if (json != null) {
             row.add("json", json);
-            row.addProperty("scripted", RecipeJsonStore.scripted(id));
+            row.addProperty("scripted", captured.scripted(id));
         }
         return row;
     }

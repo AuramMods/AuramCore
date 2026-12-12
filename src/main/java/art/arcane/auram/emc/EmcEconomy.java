@@ -1,6 +1,7 @@
 package art.arcane.auram.emc;
 
 import art.arcane.auram.AuramConfig;
+import art.arcane.auram.emc.capture.RecipeJsonStore;
 import art.arcane.auram.emc.core.CensusData;
 import art.arcane.auram.emc.core.DumpLoader;
 import art.arcane.auram.emc.core.EconomyRun;
@@ -222,12 +223,13 @@ public final class EmcEconomy {
         // Recipe order follows datapack loading, which varies between starts; cycle cuts depend on order, so
         // sort to give every start the same prices.
         List<Recipe<?>> sorted = new ArrayList<>(recipes.getRecipes());
+        var captured = RecipeJsonStore.snapshot();
         sorted.sort(java.util.Comparator.comparing(r -> r.getId().toString()));
         List<RecipeRecord> records = new ArrayList<>(sorted.size());
         int recipeHash = 0;
         for (Recipe<?> recipe : sorted) {
             try {
-                JsonObject row = RecipeDump.recipeRow(recipe, access);
+                JsonObject row = RecipeDump.recipeRow(recipe, access, captured);
                 // Tag-expanded ingredient lists follow tag order; the recipe JSON itself keeps its order (some
                 // schemas pair lists by position).
                 if (row.has("ingredients")) for (var ing : row.getAsJsonArray("ingredients")) {
