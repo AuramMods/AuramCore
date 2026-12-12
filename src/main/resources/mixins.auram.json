@@ -848,6 +848,7 @@
   ],
   "client": [
     "minecraft.SimulationDistanceOptionMixin",
+    "embeddium.MeshRenderLayersMixin",
     "embeddium.SimulationDistanceSliderMixin",
     "minecraft.MissedAttackChargeMixin",
     "terramity.ChthonianVoidRendererMixin",
