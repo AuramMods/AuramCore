@@ -858,6 +858,8 @@
   ],
   "client": [
     "fancymenu.McefPresenceMixin",
+    "shouldersurfing.ConfigReloadMixin",
+    "shouldersurfing.ExpressionMixin",
     "minecraft.SkyColorMixin",
     "twilightforest.CloudScanMixin",
     "twilightforest.CloudPrecipitationAccess",
