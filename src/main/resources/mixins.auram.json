@@ -853,6 +853,8 @@
   ],
   "client": [
     "minecraft.SkyColorMixin",
+    "twilightforest.CloudScanMixin",
+    "twilightforest.CloudPrecipitationAccess",
     "minecraft.SimulationDistanceOptionMixin",
     "foliage.FoliageModelDataMixin",
     "embeddium.MeshRenderLayersMixin",

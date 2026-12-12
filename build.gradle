@@ -99,6 +99,7 @@ repositories {
         content {
             includeModule 'auram.pack', 'AuramAdapt-3.0.7'
             includeModule 'auram.pack', 'sable-forge-1.20.1-2.0.5-port.1'
+            includeModule 'auram.pack', 'twilightforest-1.20.1-4.3.2508-universal'
         }
     }
     ivy {
@@ -280,6 +281,7 @@ dependencies {
     }
     // Ship fields read Sable's client sub-level poses. Runtime use is guarded by the mod being present.
     compileOnly(fg.deobf('auram.pack:sable-forge-1.20.1-2.0.5-port.1:4ca464af7702b9dc926ffe69a95b394f643eb001') { transitive = false })
+    compileOnly('auram.pack:twilightforest-1.20.1-4.3.2508-universal:5759f2206e8151a1a501cc2f37cb508ca852dcd8') { transitive = false }
     compileOnly(fg.deobf('maven.modrinth:jade:LecuGude') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:toms-storage:XELeoPjZ') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:apotheosis:tT3CLYvK') { transitive = false })
