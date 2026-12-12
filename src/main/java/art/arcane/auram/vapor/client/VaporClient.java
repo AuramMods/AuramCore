@@ -436,7 +436,7 @@ public final class VaporClient {
                 updateErosion();
                 if (WeatherClient.hasWeather() || WeatherClient.hasDustWeather()) {
                     if (weatherRoof == null || !weatherRoof.covers(origin) || ticks - nextRoofSample >= 0) {
-                        weatherRoof = VaporWeatherWind.Roof.capture(level, origin);
+                        weatherRoof = VaporWeatherWind.Roof.capture(level, origin, weatherRoof);
                         nextRoofSample = ticks + 5;
                     }
                     weatherWind = VaporWeatherWind.sample(weatherRoof);

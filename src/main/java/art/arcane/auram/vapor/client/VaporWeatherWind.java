@@ -5,8 +5,6 @@ import art.arcane.auram.weather.client.WeatherClient;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-import java.util.Arrays;
-
 import static art.arcane.auram.field.VoxelGrid.SECTION;
 import static art.arcane.auram.field.VoxelGrid.VAPOR;
 
@@ -36,27 +34,31 @@ record VaporWeatherWind(Roof roof, float[] vectors) {
             return x == (origin.x() & -SECTION) && z == (origin.z() & -SECTION);
         }
 
-        static Roof capture(ClientLevel level, Position origin) {
+        static Roof capture(ClientLevel level, Position origin, Roof previous) {
             int x = origin.x() & -SECTION;
             int z = origin.z() & -SECTION;
-            int[] firstExposedY = new int[ROOF_WORDS];
-            // Unknown columns have no confirmed opening to the sky.
-            Arrays.fill(firstExposedY, Integer.MAX_VALUE);
+            int[] oldHeights = previous != null && previous.side == ROOF_SIDE && previous.covers(origin)
+                    ? previous.firstExposedY : null;
+            int[] heights = oldHeights == null ? new int[ROOF_WORDS] : oldHeights;
             var chunks = level.getChunkSource();
             for (int dz = 0; dz < ROOF_SIDE; dz += SECTION) {
                 for (int dx = 0; dx < ROOF_SIDE; dx += SECTION) {
                     var chunk = chunks.getChunkNow((x + dx) >> 4, (z + dz) >> 4);
-                    if (chunk == null) continue;
                     for (int j = 0; j < SECTION; j++) {
                         int row = (dz + j) * ROOF_SIDE + dx;
                         for (int i = 0; i < SECTION; i++) {
-                            // Match the rain shader's first uncovered block.
-                            firstExposedY[row + i] = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, i, j) + 1;
+                            // Unknown columns have no confirmed opening to the sky.
+                            int height = chunk == null ? Integer.MAX_VALUE
+                                    : chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, i, j) + 1;
+                            if (heights[row + i] != height) {
+                                if (heights == oldHeights) heights = oldHeights.clone();
+                                heights[row + i] = height;
+                            }
                         }
                     }
                 }
             }
-            return new Roof(x, z, firstExposedY);
+            return heights == oldHeights ? previous : new Roof(x, z, heights);
         }
     }
 
