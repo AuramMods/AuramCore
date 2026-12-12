@@ -847,6 +847,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "minecraft.SkyColorMixin",
     "minecraft.SimulationDistanceOptionMixin",
     "foliage.FoliageModelDataMixin",
     "embeddium.MeshRenderLayersMixin",
