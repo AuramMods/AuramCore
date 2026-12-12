@@ -304,6 +304,7 @@ public final class VaporClient {
         private SurfaceBiomeSampler rainSampler;
         private VaporAtmosphere atmosphere;
         private VaporWeatherWind.Roof weatherRoof;
+        private final RoofCapture roofCapture = new RoofCapture();
         private int nextRoofSample;
         private VaporAtmosphere.Sample weather;
         private boolean refreshWeather = true;
@@ -366,7 +367,7 @@ public final class VaporClient {
                 updateErosion();
                 if (WeatherClient.hasWeather() || WeatherClient.hasDustWeather()) {
                     if (weatherRoof == null || !weatherRoof.covers(origin) || ticks - nextRoofSample >= 0) {
-                        weatherRoof = VaporWeatherWind.Roof.capture(level, origin);
+                        weatherRoof = roofCapture.capture(level, origin);
                         nextRoofSample = ticks + 5;
                     }
                     weatherWind = VaporWeatherWind.sample(weatherRoof);
