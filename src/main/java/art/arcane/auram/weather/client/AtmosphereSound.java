@@ -42,6 +42,7 @@ final class AtmosphereSound extends AbstractTickableSoundInstance {
         }
     }
 
+    private final long qaRequestedAt = System.nanoTime();
     final Track track;
     private final boolean directional;
     private final double offset;
@@ -101,6 +102,7 @@ final class AtmosphereSound extends AbstractTickableSoundInstance {
     }
 
     void startFade() {
+        System.out.printf("QA_AUDIO_READY %s ns=%d%n",track, System.nanoTime()-qaRequestedAt);
         started = true;
     }
 

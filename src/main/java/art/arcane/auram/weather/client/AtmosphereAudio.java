@@ -120,6 +120,11 @@ public final class AtmosphereAudio {
         var camera = client.gameRenderer.getMainCamera();
         if (!camera.isInitialized()) return;
         var ear = ear(level, camera);
+        if (Boolean.getBoolean("auram.qa.stormPlayback") && tick % 30 == 0) {
+            int dx = switch ((tick / 30) % 4) {case 0 -> 40; case 1 -> 395; case 2 -> -110; default -> -510;};
+            flash(new StormFlash.Received(new StormFlash(level.dimension().location(), level.getGameTime(),
+                    ear.block().getX() + dx, ear.block().getZ() + 20, 0.9f)));
+        }
         currentShelter = ear.shelter();
         mixRain(sounds, camera.getEntity(), ear.shelter());
         if (tick % MIX_INTERVAL == 0) mixBeds(sounds, level, ear);
@@ -159,7 +164,9 @@ public final class AtmosphereAudio {
             THUNDER.remove(quietest);
         }
         var sound = new AtmosphereSound(pending.track(), SoundSource.WEATHER, false, true, position(flash, ear), voice);
+        long before = System.nanoTime();
         sounds.play(sound);
+        System.out.printf("QA_THUNDER %s playNs=%d active=%s%n", pending.track(),System.nanoTime()-before,sounds.isActive(sound));
         if (sounds.isActive(sound)) THUNDER.add(new PlayingThunder(flash, sound));
     }
 
