@@ -12,6 +12,9 @@ import static art.arcane.auram.vapor.client.VaporVolume.Erosion.sampleOffset;
 
 /** Immutable atmosphere inputs. All live world reads finish before the worker sees the snapshot. */
 final class VaporErosionSnapshot {
+    private static final byte ABSENT = 1;
+    private static final byte PRESENT = 2;
+
     interface ColumnHeight {
         int at(int x, int z);
     }
@@ -44,12 +47,23 @@ final class VaporErosionSnapshot {
     private static BitSet captureRain(Position origin, Predicate<Position> hasSection,
                                       ColumnHeight height, Precipitation precipitation) {
         var result = new BitSet(SIDE_SAMPLES * SIDE_SAMPLES * SIDE_SAMPLES);
+        int firstSectionX = sampleSection(origin.x(), 0);
+        int firstSectionY = sampleSection(origin.y(), 0);
+        int firstSectionZ = sampleSection(origin.z(), 0);
+        int sectionsX = sampleSection(origin.x(), SIDE_SAMPLES - 1) - firstSectionX + 1;
+        int sectionsY = sampleSection(origin.y(), SIDE_SAMPLES - 1) - firstSectionY + 1;
+        int sectionsZ = sampleSection(origin.z(), SIDE_SAMPLES - 1) - firstSectionZ + 1;
+        // Several sample columns share one section column. The live map stays
+        // on the client thread, and this cache lives only for this capture.
+        byte[] sectionPresence = new byte[sectionsX * sectionsY * sectionsZ];
         for (int z = 0; z < SIDE_SAMPLES; z++) {
             int worldZ = origin.z() + sampleOffset(z);
             int sectionZ = Math.floorDiv(worldZ, SECTION);
+            int sectionRow = (sectionZ - firstSectionZ) * sectionsX;
             for (int x = 0; x < SIDE_SAMPLES; x++) {
                 int worldX = origin.x() + sampleOffset(x);
                 int sectionX = Math.floorDiv(worldX, SECTION);
+                int sectionColumn = (sectionRow + sectionX - firstSectionX) * sectionsY;
                 int lastSectionY = Integer.MIN_VALUE;
                 int lastBiomeY = Integer.MIN_VALUE;
                 int surface = 0;
@@ -60,7 +74,13 @@ final class VaporErosionSnapshot {
                     int worldY = origin.y() + sampleOffset(y);
                     int sectionY = Math.floorDiv(worldY, SECTION);
                     if (sectionY != lastSectionY) {
-                        loaded = hasSection.test(new Position(sectionX, sectionY, sectionZ));
+                        int slot = sectionColumn + sectionY - firstSectionY;
+                        byte presence = sectionPresence[slot];
+                        if (presence == 0) {
+                            presence = hasSection.test(new Position(sectionX, sectionY, sectionZ)) ? PRESENT : ABSENT;
+                            sectionPresence[slot] = presence;
+                        }
+                        loaded = presence == PRESENT;
                         lastSectionY = sectionY;
                     }
                     if (!loaded) continue;
@@ -79,6 +99,10 @@ final class VaporErosionSnapshot {
             }
         }
         return result;
+    }
+
+    private static int sampleSection(int origin, int sample) {
+        return Math.floorDiv(origin + sampleOffset(sample), SECTION);
     }
 
     VaporVolume.Erosion resolve() {
