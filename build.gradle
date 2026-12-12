@@ -99,6 +99,7 @@ repositories {
         content {
             includeModule 'auram.pack', 'AuramAdapt-3.0.7'
             includeModule 'auram.pack', 'sable-forge-1.20.1-2.0.5-port.1'
+            includeModule 'auram.pack', 'DynamicSurroundings-Fabric-1.20.1-0.3.3'
             includeModule 'auram.pack', 'softimprints-forge-1.20.1-2.8.0'
             includeModule 'auram.pack', 'astral_dimension-forge-1.20.1-3.1.0'
             includeModule 'auram.pack', 'twilightforest-1.20.1-4.3.2508-universal'
@@ -283,6 +284,7 @@ dependencies {
     }
     // Ship fields read Sable's client sub-level poses. Runtime use is guarded by the mod being present.
     compileOnly(fg.deobf('auram.pack:sable-forge-1.20.1-2.0.5-port.1:4ca464af7702b9dc926ffe69a95b394f643eb001') { transitive = false })
+    compileOnly('auram.pack:DynamicSurroundings-Fabric-1.20.1-0.3.3:45418ead840e8146116c6b0b5346917c69aa8fde') { transitive = false }
     compileOnly('auram.pack:softimprints-forge-1.20.1-2.8.0:84c5870db72aaf399d1d70233c374479576e8d51') { transitive = false }
     compileOnly('auram.pack:astral_dimension-forge-1.20.1-3.1.0:9121d7f4eb910d2f5880c0b33aadc50d4247fe8a') { transitive = false }
     compileOnly('auram.pack:twilightforest-1.20.1-4.3.2508-universal:5759f2206e8151a1a501cc2f37cb508ca852dcd8') { transitive = false }
