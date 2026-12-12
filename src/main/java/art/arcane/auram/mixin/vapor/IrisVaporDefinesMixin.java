@@ -21,6 +21,7 @@ abstract class IrisVaporDefinesMixin {
                 .add(new StringPair("AURAM_RF_BACKEND", ""))
                 .add(new StringPair("AURAM_LIGHT_BACKEND", ""))
                 .add(new StringPair("AURAM_WEATHER_BACKEND", ""))
+                .add(new StringPair("AURAM_PRECIPITATION_TILE_MODES", ""))
                 .add(new StringPair("AURAM_WEATHER_DRAW_CULLING", ""))
                 .add(new StringPair("AURAM_FLUX_BACKEND", ""));
         // Oculus can load the shader pack before Forge constructs its runtime ModList.

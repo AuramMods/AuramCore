@@ -326,11 +326,17 @@ public final class WeatherTexture {
             upload(x, z + side, frame.values());
             TILE_BUFFER.clear();
             boolean precipitating = false;
+            boolean snowFree = true;
+            boolean fullRain = true;
             for (int cell = 0; cell < TILE * TILE; cell++) {
                 int offset = cell * CELL_STRIDE;
                 float previousSnow = frame.previous()[offset + SNOW];
                 float latestSnow = frame.values()[offset + SNOW];
-                precipitating |= frame.previous()[offset + RAIN] + frame.values()[offset + RAIN]
+                float previousRain = frame.previous()[offset + RAIN];
+                float latestRain = frame.values()[offset + RAIN];
+                snowFree &= previousSnow == 0.0f && latestSnow == 0.0f;
+                fullRain &= previousRain == 1.0f && latestRain == 1.0f;
+                precipitating |= previousRain + latestRain
                         + previousSnow + latestSnow > 0.0f;
                 TILE_BUFFER.put(frame.previous()[offset + PRESSURE]).put(frame.values()[offset + PRESSURE])
                         .put(previousSnow).put(latestSnow);
@@ -338,7 +344,9 @@ public final class WeatherTexture {
             TILE_BUFFER.flip();
             glTexSubImage2D(GL_TEXTURE_2D, 0, x, z + side * 2, TILE, TILE, GL_RGBA, GL_FLOAT, TILE_BUFFER);
             CLOCK_BUFFER.clear();
-            CLOCK_BUFFER.put(frame.arrived()).put(frame.linearRate()).put(frame.dustHalfLifeRate()).put(0.0f).flip();
+            // Clock alpha describes both precipitation snapshots of every cell in this tile.
+            float rainMode = !snowFree ? 0.0f : !precipitating ? 2.0f : fullRain ? 3.0f : 1.0f;
+            CLOCK_BUFFER.put(frame.arrived()).put(frame.linearRate()).put(frame.dustHalfLifeRate()).put(rainMode).flip();
             glTexSubImage2D(GL_TEXTURE_2D, 0, x / TILE, clockStart() + z / TILE, 1, 1, GL_RGBA, GL_FLOAT, CLOCK_BUFFER);
             // Either snapshot can still contribute precipitation while it blends.
             if (precipitating) PRECIPITATING_TILES.add(key);
