@@ -14,6 +14,7 @@
     "chunky.ReplaceGenerationMixin",
     "chunky.GenerationCleanupMixin",
     "minecraft.NeutralPhantomMixin",
+    "minecraft.StringTagVisitorMixin",
     "astraldimension.TreeStructureFeatureMixin",
     "iceandfire.HiveRegionAccess",
     "iceandfire.MyrmexHiveMixin",
