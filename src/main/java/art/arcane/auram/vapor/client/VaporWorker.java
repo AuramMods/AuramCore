@@ -22,6 +22,8 @@ final class VaporWorker implements AutoCloseable {
     private boolean compute;
     private VoxelOccupancy computeOccupancy;
     private BitSet computeOpen;
+    private BitSet packedFrom;
+    private long[] packedOpen;
     private WindTopology computeTopology;
     private boolean computeHasWind;
     private boolean computeStarted;
@@ -157,6 +159,8 @@ final class VaporWorker implements AutoCloseable {
     private void prepareCompute(VoxelOccupancy occupancy, VaporVolume.Erosion erosion, VaporWeatherWind outdoorWind,
                                 List<VaporVolume.Source> pulses, List<VaporVolume.Source> emitters,
                                 List<WindField.Source> gusts, List<WindField.Source> windEmitters) {
+        MaskTrial.Mode mode = MaskTrial.poll();
+        long prepareStarted = mode.observes() ? System.nanoTime() : 0;
         computeHasWind |= !gusts.isEmpty() || !windEmitters.isEmpty();
         if (occupancy != computeOccupancy) {
             computeOpen = occupancy.updateOpenBlocks(computeOccupancy, computeOpen);
@@ -166,12 +170,30 @@ final class VaporWorker implements AutoCloseable {
         if (computeHasWind && computeTopology == null) {
             computeTopology = WindTopology.around(occupancy);
         }
-        var commands = new VaporCompute.Inputs(occupancy, computeOpen, computeTopology, erosion, outdoorWind,
+        if (mode.packs() && packedFrom != computeOpen) {
+            long start = mode.observes() ? System.nanoTime() : 0;
+            packedOpen = computeOpen.toLongArray();
+            if (mode.observes()) {
+                System.out.printf("QA_MASK_PACK epochMs=%d ns=%d words=%d%n",
+                        System.currentTimeMillis(), System.nanoTime() - start, packedOpen.length);
+            }
+            packedFrom = computeOpen;
+        }
+        var commands = new VaporCompute.Inputs(occupancy, computeOpen, mode.packs() ? packedOpen : null, mode, prepareStarted,
+                computeTopology, erosion, outdoorWind,
                 pulses, emitters, gusts, windEmitters);
+        int queued = 0;
         synchronized (this) {
             if (closed) return;
-            if (compute) computeInputs.addLast(commands);
-            else restoreSources(commands);
+            if (compute) {
+                computeInputs.addLast(commands);
+                queued = computeInputs.size();
+            } else {
+                restoreSources(commands);
+            }
+        }
+        if (mode.observes()) {
+            System.out.printf("QA_MASK_QUEUE epochMs=%d mode=%s depth=%d%n", System.currentTimeMillis(), mode, queued);
         }
     }
 

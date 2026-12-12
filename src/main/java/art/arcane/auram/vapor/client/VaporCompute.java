@@ -46,7 +46,8 @@ final class VaporCompute implements AutoCloseable {
     private static final int REPORT_INTS = 8;
     private static final int[] INITIAL_REPORT = {VAPOR.side(), VAPOR.side(), VAPOR.side(), 0, 0, 0, 0, 0};
 
-    record Inputs(VoxelOccupancy occupancy, BitSet open, WindTopology topology, VaporVolume.Erosion erosion,
+    record Inputs(VoxelOccupancy occupancy, BitSet open, long[] packedOpen, MaskTrial.Mode uploadMode, long prepareStarted,
+                  WindTopology topology, VaporVolume.Erosion erosion,
                   VaporWeatherWind weatherWind,
                   List<VaporVolume.Source> pulses, List<VaporVolume.Source> emitters,
                   List<WindField.Source> gusts, List<WindField.Source> windEmitters) {}
@@ -169,18 +170,86 @@ final class VaporCompute implements AutoCloseable {
         }
     }
 
+    private final long[][] storedOpen = new long[2][];
+    private final WindTopology[] storedLabels = new WindTopology[2];
+    private WindTopology storedDescriptors;
+
     private void uploadTerrain(Inputs input) {
+        boolean observe = input.uploadMode.observes();
+        long start = observe ? System.nanoTime() : 0;
         labelIndex ^= 1;
+        long[] words = input.packedOpen != null ? input.packedOpen : input.open.toLongArray();
+        long[] previous = storedOpen[labelIndex];
+        boolean partial = input.uploadMode.incremental() && previous != null;
+        int first = 0;
+        int end = OPEN_WORDS;
+        if (partial) {
+            int mismatch = previous == words ? -1 : Arrays.mismatch(previous, words);
+            if (mismatch < 0) first = OPEN_WORDS;
+            else {
+                first = Math.min(OPEN_WORDS, mismatch * 2);
+                int tail = Math.max(previous.length, words.length);
+                if (previous.length == words.length) {
+                    while (tail > mismatch + 1 && words[tail - 1] == previous[tail - 1]) tail--;
+                }
+                end = Math.min(OPEN_WORDS, tail * 2);
+            }
+        }
+        boolean labelsChanged = input.topology != null && (!partial || storedLabels[labelIndex] != input.topology);
         upload.clear();
-        writeOpenBlocks(upload, input.open.toLongArray());
-        if (input.topology != null) input.topology.writeLabels(upload);
-        upload.flip();
-        upload(labels[labelIndex], 0, upload);
-        if (input.topology != null) {
+        if (first < end) writeOpenBlocks(upload, words);
+        if (labelsChanged) {
+            upload.position(OPEN_WORDS);
+            input.topology.writeLabels(upload);
+            end = upload.position();
+        }
+        int bytes = 0;
+        if (first < end) {
+            upload.limit(end).position(first);
+            upload(labels[labelIndex], first * Integer.BYTES, upload);
+            bytes += (end - first) * Integer.BYTES;
+        }
+        storedOpen[labelIndex] = input.packedOpen;
+        if (input.topology != null) storedLabels[labelIndex] = input.topology;
+        if (input.topology != null && (!partial || storedDescriptors != input.topology)) {
             upload.clear();
             input.topology.writeDescriptors(upload);
             upload.flip();
+            bytes += upload.remaining() * Integer.BYTES;
             upload(links, 0, upload);
+            storedDescriptors = input.topology;
+        }
+        if (observe) {
+            long finished = System.nanoTime();
+            System.out.printf("QA_MASK epochMs=%d candidate=%s ns=%d bytes=%d%n",
+                    System.currentTimeMillis(), input.packedOpen != null, finished - start, bytes);
+            System.out.printf("QA_MASK_LATENCY epochMs=%d mode=%s ns=%d%n",
+                    System.currentTimeMillis(), input.uploadMode, finished - input.prepareStarted);
+        }
+        if (input.uploadMode == MaskTrial.Mode.PROOF) {
+            upload.clear();
+            writeOpenBlocks(upload, input.open.toLongArray());
+            if (input.topology != null) input.topology.writeLabels(upload);
+            verifyBuffer(labels[labelIndex]);
+            if (input.topology != null) {
+                upload.clear();
+                input.topology.writeDescriptors(upload);
+                verifyBuffer(links);
+            }
+            System.out.printf("QA_MASK_PARITY labels=%s buffer=%d rangeStart=%d rangeEnd=%d%n",
+                    input.topology != null, labelIndex, first, end);
+        }
+    }
+
+    private void verifyBuffer(int buffer) {
+        upload.flip();
+        IntBuffer actual = MemoryUtil.memAllocInt(upload.remaining());
+        try {
+            glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffer);
+            glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, actual);
+            if (!actual.equals(upload)) throw new AssertionError("Terrain mask/labels differ at word " + actual.mismatch(upload));
+        } finally {
+            MemoryUtil.memFree(actual);
         }
     }
 
