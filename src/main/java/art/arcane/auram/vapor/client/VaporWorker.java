@@ -22,6 +22,8 @@ final class VaporWorker implements AutoCloseable {
     private boolean compute;
     private VoxelOccupancy computeOccupancy;
     private BitSet computeOpen;
+    private BitSet packedFrom;
+    private long[] packedOpen;
     private WindTopology computeTopology;
     private boolean computeHasWind;
     private boolean computeStarted;
@@ -166,7 +168,15 @@ final class VaporWorker implements AutoCloseable {
         if (computeHasWind && computeTopology == null) {
             computeTopology = WindTopology.around(occupancy);
         }
-        var commands = new VaporCompute.Inputs(occupancy, computeOpen, computeTopology, erosion, outdoorWind,
+        boolean packed = !VaporCompute.maskMode().equals("stock");
+        if (packed && packedFrom != computeOpen) {
+            long start = System.nanoTime();
+            packedOpen = computeOpen.toLongArray();
+            long elapsed = System.nanoTime() - start;
+            System.out.printf("QA_MASK_PACK epochMs=%d ns=%d words=%d%n", System.currentTimeMillis(), elapsed, packedOpen.length);
+            packedFrom = computeOpen;
+        }
+        var commands = new VaporCompute.Inputs(occupancy, computeOpen, packed ? packedOpen : null, computeTopology, erosion, outdoorWind,
                 pulses, emitters, gusts, windEmitters);
         synchronized (this) {
             if (closed) return;
