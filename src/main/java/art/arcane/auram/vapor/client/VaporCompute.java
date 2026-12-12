@@ -63,6 +63,24 @@ final class VaporCompute implements AutoCloseable {
     private int workingCapacity;
     private int inputCapacity;
     private int additionCount;
+    private int additionsStaging;
+    private int[] lastAdditionWords = new int[0];
+    private int lastAdditionLength;
+    private String qaMode = "stock";
+    private long nextModeRead;
+    private long writes, skips, bytes, wall, peak, fieldWrites, fieldSkips, fieldBytes, fieldNs;
+    private void checkMode() {
+        long now = System.nanoTime();
+        if (now < nextModeRead) return;
+        nextModeRead = now + 1_000_000_000L;
+        System.out.printf("QA_ADDITIONS %s writes=%d skips=%d bytes=%d wallNs=%d peakNs=%d%n", qaMode, writes, skips, bytes, wall, peak);
+        System.out.printf("QA_VAPOR_FIELDS %s writes=%d skips=%d bytes=%d wallNs=%d%n", qaMode, fieldWrites, fieldSkips, fieldBytes, fieldNs);
+        fieldWrites = fieldSkips = fieldBytes = fieldNs = 0;
+        writes = skips = bytes = wall = peak = 0;
+        var flag = java.nio.file.Path.of("bliss-vapor-input");
+        try { qaMode = java.nio.file.Files.exists(flag) ? java.nio.file.Files.readString(flag).trim() : "stock"; }
+        catch (java.io.IOException ex) { throw new RuntimeException(ex); }
+    }
 
     private IntBuffer upload = MemoryUtil.memAllocInt(OPEN_WORDS + WIND_WORDS);
     private Program windProgram;
@@ -344,6 +362,7 @@ final class VaporCompute implements AutoCloseable {
     }
 
     private void uploadAdditions() {
+        checkMode();
         if (additionCount == 0) return;
         int[] cells = additions.keySet().toIntArray();
         Arrays.sort(cells);
@@ -355,7 +374,49 @@ final class VaporCompute implements AutoCloseable {
         additions.clear();
         fluxAdditions.clear();
         upload.flip();
-        upload(vaporInput, ADDITIONS_OFFSET * Integer.BYTES, upload);
+        long start = System.nanoTime();
+        int words = upload.remaining();
+        boolean reuse = qaMode.equals("reuse") || qaMode.equals("proof");
+        boolean same = reuse && lastAdditionLength >= words;
+        for (int i = 0; same && i < words; i++) same = lastAdditionWords[i] == upload.get(i);
+        if (!same) {
+            if (qaMode.equals("stage")) {
+                if (additionsStaging == 0) additionsStaging = glGenBuffers();
+                int prior = glGetInteger(GL_COPY_READ_BUFFER_BINDING);
+                try {
+                    glBindBuffer(GL_COPY_READ_BUFFER, additionsStaging);
+                    glBufferData(GL_COPY_READ_BUFFER, upload, GL_STREAM_DRAW);
+                    glBindBuffer(GL_SHADER_STORAGE_BUFFER, vaporInput);
+                    glCopyBufferSubData(GL_COPY_READ_BUFFER, GL_SHADER_STORAGE_BUFFER, 0L,
+                            (long) ADDITIONS_OFFSET * Integer.BYTES, (long) words * Integer.BYTES);
+                } finally {
+                    glBindBuffer(GL_COPY_READ_BUFFER, prior);
+                }
+            } else {
+                upload(vaporInput, ADDITIONS_OFFSET * Integer.BYTES, upload);
+            }
+            writes++;
+            bytes += (long) words * Integer.BYTES;
+            if (reuse) {
+                if (lastAdditionWords.length < words) lastAdditionWords = new int[words];
+                upload.get(0, lastAdditionWords, 0, words);
+            }
+            lastAdditionLength = reuse ? words : 0;
+        } else {
+            skips++;
+        }
+        long elapsed = System.nanoTime() - start;
+        wall += elapsed;
+        peak = Math.max(peak, elapsed);
+        if (qaMode.equals("proof")) {
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                var observed = stack.mallocInt(words);
+                glBindBuffer(GL_SHADER_STORAGE_BUFFER, vaporInput);
+                glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, ADDITIONS_OFFSET * Integer.BYTES, observed);
+                if (observed.mismatch(upload) >= 0) throw new AssertionError("Emitter SSBO differs from reference");
+                System.out.printf("QA_ADDITION_PARITY words=%d skipped=%s%n", words, same);
+            }
+        }
     }
 
     private void ensureInputCapacity() {
@@ -364,6 +425,7 @@ final class VaporCompute implements AutoCloseable {
         inputCapacity = grownCapacity(words);
         allocate(vaporInput, inputCapacity * Integer.BYTES, GL_DYNAMIC_DRAW);
         if (upload.capacity() < inputCapacity) upload = MemoryUtil.memRealloc(upload, inputCapacity);
+        lastAdditionLength = 0;
         weather = null;
         weatherRoof = null;
         weatherVectors = null;
@@ -409,18 +471,48 @@ final class VaporCompute implements AutoCloseable {
 
     private void updateWeatherWind(VaporWeatherWind updated) {
         if (!updated.active()) return;
+        boolean diff = qaMode.equals("fields") || qaMode.equals("fields-proof");
+        long start = System.nanoTime();
         if (updated.roof() != weatherRoof) {
-            upload.clear();
-            upload.put(updated.roof().firstExposedY()).flip();
-            upload(vaporInput, ROOF_OFFSET * Integer.BYTES, upload);
+            var heights = updated.roof().firstExposedY();
+            if (diff && weatherRoof != null && Arrays.equals(weatherRoof.firstExposedY(), heights)) {
+                fieldSkips++;
+            } else {
+                upload.clear();
+                upload.put(heights).flip();
+                upload(vaporInput, ROOF_OFFSET * Integer.BYTES, upload);
+                fieldBytes += (long) heights.length * Integer.BYTES;
+                fieldWrites++;
+            }
             weatherRoof = updated.roof();
         }
         if (updated.vectors() != weatherVectors) {
-            upload.clear();
-            for (float component : updated.vectors()) upload.put(Float.floatToRawIntBits(component));
-            upload.flip();
-            upload(vaporInput, WIND_OFFSET * Integer.BYTES, upload);
-            weatherVectors = updated.vectors();
+            var vectors = updated.vectors();
+            if (diff && Arrays.equals(weatherVectors, vectors)) {
+                fieldSkips++;
+            } else {
+                upload.clear();
+                for (float component : vectors) upload.put(Float.floatToRawIntBits(component));
+                upload.flip();
+                upload(vaporInput, WIND_OFFSET * Integer.BYTES, upload);
+                fieldBytes += (long) vectors.length * Integer.BYTES;
+                fieldWrites++;
+            }
+            weatherVectors = vectors;
+        }
+        fieldNs += System.nanoTime() - start;
+        if (qaMode.equals("fields-proof")) {
+            int[] heights = weatherRoof.firstExposedY();
+            glBindBuffer(GL_SHADER_STORAGE_BUFFER, vaporInput);
+            upload.clear().limit(heights.length);
+            glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, ROOF_OFFSET * Integer.BYTES, upload);
+            if (upload.mismatch(IntBuffer.wrap(heights)) >= 0) throw new AssertionError("Roof buffer mismatch");
+            upload.clear().limit(weatherVectors.length);
+            glGetBufferSubData(GL_SHADER_STORAGE_BUFFER, WIND_OFFSET * Integer.BYTES, upload);
+            for (int i = 0; i < weatherVectors.length; i++) {
+                if (upload.get(i) != Float.floatToRawIntBits(weatherVectors[i])) throw new AssertionError("Wind buffer mismatch");
+            }
+            System.out.println("QA_VAPOR_FIELDS_PARITY " + (heights.length + weatherVectors.length));
         }
     }
 
@@ -521,6 +613,7 @@ final class VaporCompute implements AutoCloseable {
         glDeleteBuffers(links);
         glDeleteBuffers(windInput);
         glDeleteBuffers(vaporInput);
+        glDeleteBuffers(additionsStaging);
         glDeleteBuffers(proposals);
         glDeleteBuffers(capacity);
         if (windProgram != null) glDeleteProgram(windProgram.id);
