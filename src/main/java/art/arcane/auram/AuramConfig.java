@@ -36,6 +36,7 @@ public class AuramConfig {
 
     public static final class Server {
         public final ForgeConfigSpec.ConfigValue<List<? extends String>> blockedMapDimensions;
+        public final ForgeConfigSpec.IntValue emcScale;
         public final ForgeConfigSpec.BooleanValue surfaceMapEnabled;
         public final ForgeConfigSpec.IntValue nearbyTilesPerSecond;
         public final ForgeConfigSpec.DoubleValue backgroundTilesPerSecond;
@@ -45,6 +46,8 @@ public class AuramConfig {
         public final ForgeConfigSpec.IntValue weatherChasePercent;
 
         private Server(ForgeConfigSpec.Builder builder) {
+            emcScale = builder.comment("Internal units per EMC.").worldRestart()
+                    .defineInRange("projecte.emcScale", 100, 1, Integer.MAX_VALUE);
             builder.push("dimensionMaps");
             blockedMapDimensions = builder
                     .comment("Dimensions where maps, new FTB Chunks claims and distant terrain generation are disabled.",

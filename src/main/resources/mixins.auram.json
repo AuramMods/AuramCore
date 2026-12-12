@@ -318,6 +318,8 @@
     "voxy.RestrictedLodAnchorsMixin",
     "voxy.RestrictedVoxyIngestMixin",
     "projecte.UnitFractionArithmeticMixin",
+    "projecte.ExactMapperMixin",
+    "projecte.PublishPrecisionMixin",
     "extremism.ChargingPortMixin",
     "extremism.CondensateMixin",
     "extremism.EnergizerOperationMixin",

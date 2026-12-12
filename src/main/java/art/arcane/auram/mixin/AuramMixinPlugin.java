@@ -320,7 +320,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         return switch (mixinClassName) {
             case "art.arcane.auram.mixin.arcane.FlightTimerOverlayMixin" ->
                     "com.stal111.forbidden_arcanus.client.gui.overlay.FlightTimerOverlay";
-            case "art.arcane.auram.mixin.projecte.UnitFractionArithmeticMixin" -> "moze_intel.projecte.PECore";
+            case "art.arcane.auram.mixin.projecte.UnitFractionArithmeticMixin",
+                    "art.arcane.auram.mixin.projecte.ExactMapperMixin",
+                    "art.arcane.auram.mixin.projecte.PublishPrecisionMixin" -> "moze_intel.projecte.PECore";
             case "art.arcane.auram.mixin.mekanism.WindGeneratorWeatherMixin" ->
                     "mekanism.generators.common.tile.TileEntityWindGenerator";
             case "art.arcane.auram.mixin.mekanism.EnergyCubeShadowMixin" ->
