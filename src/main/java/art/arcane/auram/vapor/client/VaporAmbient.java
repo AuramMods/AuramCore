@@ -16,6 +16,8 @@ import net.minecraftforge.fml.ModList;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
 /** Local emitters that can use the client's existing block and entity state. */
 final class VaporAmbient {
@@ -44,38 +46,52 @@ final class VaporAmbient {
     private VaporAmbient() {
     }
 
-    static Sources sample(ClientLevel level, BlockPos camera, VoxelGrid.Position origin) {
+    static Sources sample(ClientLevel level, BlockPos camera, VoxelGrid.Position origin, VaporPlanet planet) {
         List<VaporVolume.Source> puffs = new ArrayList<>();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 0; i < NEAR_SAMPLES_PER_TICK; i++) {
             sampleBlock(level, pos.setWithOffset(camera, offset(HORIZONTAL_RANGE), offset(VERTICAL_RANGE),
-                    offset(HORIZONTAL_RANGE)), puffs, true);
+                    offset(HORIZONTAL_RANGE)), puffs, true, planet, camera);
         }
         // Preserve the density of nearby puffs while extending the sample area.
         for (int i = 0; i < FAR_SAMPLES_PER_TICK; i++) {
             int x = offset(BLOCK_RADIUS), y = offset(BLOCK_RADIUS), z = offset(BLOCK_RADIUS);
             if (x * x + y * y + z * z > BLOCK_RADIUS * BLOCK_RADIUS || (Math.abs(y) <= VERTICAL_RANGE
                     && Math.abs(x) <= HORIZONTAL_RANGE && Math.abs(z) <= HORIZONTAL_RANGE)) continue;
-            sampleBlock(level, pos.setWithOffset(camera, x, y, z), puffs, false);
+            sampleBlock(level, pos.setWithOffset(camera, x, y, z), puffs, false, planet, camera);
         }
 
         int side = VaporVolume.SIDE;
-        AABB window = new AABB(origin.x(), origin.y(), origin.z(), origin.x() + side, origin.y() + side, origin.z() + side);
-        List<Entity> entities = new ArrayList<>();
+        var origins = planet == null ? List.of(origin) : planet.storageOrigins(origin, true);
+        var windows = origins.stream().map(p -> new AABB(p.x(), p.y(), p.z(),
+                p.x() + side, p.y() + side, p.z() + side)).toList();
         // A blaze reports itself on fire when charging an attack. Its passive effect covers that visual.
-        level.getEntities(ALL_ENTITIES, window, entity -> entity.isOnFire() && entity.getType() != EntityType.BLAZE,
-                entities, MAX_BURNING_ENTITIES);
+        var entities = entities(level, ALL_ENTITIES, windows,
+                entity -> entity.isOnFire() && entity.getType() != EntityType.BLAZE, MAX_BURNING_ENTITIES);
         List<VaporVolume.Source> burning = new ArrayList<>(entities.size());
         for (Entity entity : entities) {
             float rate = entity instanceof Player ? BURNING_PLAYER_RATE : BURNING_ENTITY_RATE;
             burning.add(new VaporVolume.Source(VaporClient.position(entity.blockPosition()), rate, 0));
         }
-        VanillaEntityEffects.addVapor(level, window, puffs, burning);
-        if (ModList.get().isLoaded("botania")) BotaniaEffects.addVapor(level, window, burning);
+        VanillaEntityEffects.addVapor(level, windows, puffs, burning);
+        if (ModList.get().isLoaded("botania")) BotaniaEffects.addVapor(level, windows, burning);
         return puffs.isEmpty() && burning.isEmpty() ? Sources.EMPTY : new Sources(puffs, burning);
     }
 
-    private static void sampleBlock(ClientLevel level, BlockPos pos, List<VaporVolume.Source> puffs, boolean sampleMagma) {
+    static <T extends Entity> List<T> entities(ClientLevel level, EntityTypeTest<Entity, T> type,
+                                               List<AABB> windows, Predicate<? super T> filter, int limit) {
+        List<T> found = new ArrayList<>();
+        var seen = windows.size() > 1 ? new IntOpenHashSet() : null;
+        for (var window : windows) {
+            level.getEntities(type, window, entity -> filter.test(entity) && (seen == null || seen.add(entity.getId())),
+                    found, limit);
+            if (found.size() >= limit) break;
+        }
+        return found;
+    }
+
+    private static void sampleBlock(ClientLevel level, BlockPos pos, List<VaporVolume.Source> puffs, boolean sampleMagma, VaporPlanet planet, BlockPos camera) {
+        if (planet != null) pos = planet.sampleBlock(camera, pos);
         if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos)) return;
         var state = level.getBlockState(pos);
         boolean lava = state.getFluidState().is(FluidTags.LAVA);

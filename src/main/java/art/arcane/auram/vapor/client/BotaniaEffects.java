@@ -29,8 +29,9 @@ public final class BotaniaEffects {
 
     private BotaniaEffects() {}
 
-    static void addVapor(ClientLevel level, AABB window, List<VaporVolume.Source> sources) {
-        for (ManaBurstEntity burst : bursts(level, window)) {
+    static void addVapor(ClientLevel level, List<AABB> windows, List<VaporVolume.Source> sources) {
+        for (ManaBurstEntity burst : VaporAmbient.entities(level, BURSTS, windows,
+                entity -> entity.isAlive() && !entity.isFake(), MAX_BURSTS)) {
             sources.add(new VaporVolume.Source(VaporClient.position(burst.blockPosition()), BURST_VAPOR, 0));
         }
     }

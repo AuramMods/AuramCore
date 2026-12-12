@@ -1,11 +1,13 @@
 package art.arcane.auram.wind;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.field.FieldCoordinates;
 import art.arcane.auram.field.FieldNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.level.LevelEvent;
@@ -80,11 +82,7 @@ public final class WindSources {
         if (sources.emitters.isEmpty() && sources.gusts.isEmpty() && sources.sent.isEmpty()) LEVELS.remove(level);
     }
 
-    private static boolean nearby(BlockPos position, BlockPos player) {
-        // A section-aligned 64-block window reaches farther on one side when the player is near a section edge.
-        return Math.abs(position.getX() - player.getX()) <= 48 && Math.abs(position.getY() - player.getY()) <= 48
-                && Math.abs(position.getZ() - player.getZ()) <= 48;
-    }
+    private record Candidate(Emitter emitter, double distance) {}
 
     private static final class LevelSources {
         private final Map<Key, Emitter> emitters = new HashMap<>();
@@ -99,16 +97,23 @@ public final class WindSources {
             for (ServerPlayer player : level.players()) {
                 if (!available(player) || !FieldNetwork.interested(player, FieldNetwork.VAPOR)) continue;
                 present.add(player);
-                BlockPos origin = player.blockPosition();
+                var observer = FieldCoordinates.Observer.of(player, Vec3.atCenterOf(player.blockPosition()));
                 boolean ownsVisuals = FieldNetwork.supportsLocalSources(player);
-                List<Emitter> selected = emitters.values().stream()
-                        .filter(emitter -> !ownsVisuals || !OpenBlocksWind.FAN.equals(emitter.id()))
-                        .filter(emitter -> nearby(emitter.flow().position(), origin)
-                                && level.hasChunkAt(emitter.flow().position()))
-                        .sorted(Comparator.<Emitter>comparingDouble(emitter ->
-                                emitter.flow().position().distToCenterSqr(player.position())).thenComparing(ORDER))
-                        .limit(MAX_EMITTERS_PER_CLIENT).sorted(ORDER).toList();
-                List<Flow> nearbyGusts = gusts.stream().filter(gust -> nearby(gust.position(), origin)).toList();
+                var visible = new ArrayList<Candidate>();
+                for (Emitter emitter : emitters.values()) {
+                    if (ownsVisuals && OpenBlocksWind.FAN.equals(emitter.id())) continue;
+                    var pos = emitter.flow().position();
+                    var center = observer.center(pos);
+                    // The section-aligned wind window can reach 48 blocks from the player's cell.
+                    if (observer.includes(center, 48) && level.hasChunkAt(pos)) {
+                        visible.add(new Candidate(emitter, center.distanceToSqr(observer.feet())));
+                    }
+                }
+                List<Emitter> selected = visible.stream().sorted(Comparator.comparingDouble(Candidate::distance)
+                                .thenComparing(Candidate::emitter, ORDER))
+                        .limit(MAX_EMITTERS_PER_CLIENT).map(Candidate::emitter).sorted(ORDER).toList();
+                List<Flow> nearbyGusts = gusts.stream()
+                        .filter(gust -> observer.includes(observer.center(gust.position()), 48)).toList();
                 Sent previous = sent.get(player);
                 int revision = FieldNetwork.revision(player, FieldNetwork.VAPOR);
                 boolean changed = previous == null ? !selected.isEmpty()

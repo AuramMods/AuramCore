@@ -4,6 +4,7 @@ import art.arcane.adapt.api.insight.InsightKind;
 import art.arcane.adapt.client.view.AdaptationView;
 import art.arcane.adapt.client.view.CatalogView;
 import art.arcane.adapt.client.view.IconRef;
+import art.arcane.adapt.client.view.MasterworkView;
 import art.arcane.adapt.client.view.PlayerAccess;
 import art.arcane.adapt.client.view.PlayerHeader;
 import art.arcane.adapt.client.view.PlayerView;
@@ -97,6 +98,6 @@ public class InsightVisibilityTest {
                 List.of(), List.of());
         var discovery = new SkillView(DISCOVERY, "Discovery", "", ICON, 0, skillEnabled,
                 List.of(), List.of(), List.of(insight));
-        return new CatalogView(1, "en_US", List.of(discovery), List.of());
+        return new CatalogView(1, "en_US", List.of(discovery), List.of(), MasterworkView.NONE);
     }
 }

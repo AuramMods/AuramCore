@@ -44,6 +44,7 @@ uniform int atlasLayer;
 uniform int additionCount;
 uniform bool hasWind;
 uniform bool hasWeatherWind;
+uniform ivec4 planetGrid;
 uniform ivec3 weatherOrigin;
 uniform ivec3 shift;
 uniform ivec3 regionMin;
@@ -138,8 +139,17 @@ void propose(ivec3 pos, int index, bool open) {
             base *= 1.0 - bias;
         }
     }
-    proposals[index].positive = vec4(amount, base * POSITIVE + max(vec3(0), directed));
-    proposals[index].negative = vec4(previous.y, base * NEGATIVE + max(vec3(0), -directed));
+    vec3 positive = POSITIVE, negative = NEGATIVE;
+    if (planetGrid.w != 0) {
+        ivec3 cell = planetGrid.xyz + pos;
+        ivec3 a = abs(cell);
+        int axis = a.y >= a.x && a.y >= a.z ? 1 : a.x >= a.z ? 0 : 2;
+        positive = negative = vec3(0.09);
+        positive[axis] = cell[axis] >= 0 ? 0.36 : 0.025;
+        negative[axis] = cell[axis] >= 0 ? 0.025 : 0.36;
+    }
+    proposals[index].positive = vec4(amount, base * positive + max(vec3(0), directed));
+    proposals[index].negative = vec4(previous.y, base * negative + max(vec3(0), -directed));
     proposals[index].flux = vec2(amount > 0.0 ? previous.z / previous.x : 0.0, previous.w);
 }
 
@@ -244,6 +254,10 @@ void apply(ivec3 pos, int index, int cell, bool open) {
 
 void main() {
     ivec3 pos = regionMin + ivec3(gl_GlobalInvocationID);
+    if (phase == 3) {
+        imageStore(volume, pos + ivec3(0, 0, atlasLayer), vec4(0));
+        return;
+    }
     int index = workIndex(pos);
     int cell = indexOf(pos);
     bool open = openCell(cell);

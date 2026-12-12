@@ -143,7 +143,8 @@ public final class VaporTexture {
     }
 
     private static void updateUniforms(Position reference, Bounds region, long publishedAt) {
-        var camera = CameraUniforms.getUnshiftedCameraPosition();
+        var camera = new org.joml.Vector3d(CameraUniforms.getUnshiftedCameraPosition());
+        var planet = VaporClient.planet();
         var client = Minecraft.getInstance();
         var entity = client.getCameraEntity();
         if (entity == null) center.zero();
@@ -151,6 +152,7 @@ public final class VaporTexture {
             var eye = entity.getEyePosition(client.getFrameTime());
             center.set(eye.x - camera.x, eye.y - camera.y, eye.z - camera.z);
         }
+        if (planet != null) planet.project(camera);
         origin.set(reference.x() - camera.x, reference.y() - camera.y, reference.z() - camera.z);
         minimum.set(origin).add(region.minX(), region.minY(), region.minZ());
         maximum.set(origin).add(region.maxX(), region.maxY(), region.maxZ());
