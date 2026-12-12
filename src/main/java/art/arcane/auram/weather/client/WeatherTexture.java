@@ -12,16 +12,21 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.nio.FloatBuffer;
 
+import static art.arcane.auram.weather.client.WeatherClient.CELL_STRIDE;
+import static art.arcane.auram.weather.client.WeatherClient.FIELD_CHANNELS;
 import static net.irisshaders.iris.gl.uniform.UniformUpdateFrequency.PER_FRAME;
 import static org.lwjgl.opengl.GL11C.*;
 import static org.lwjgl.opengl.GL12C.GL_CLAMP_TO_EDGE;
+import static org.lwjgl.opengl.GL12C.GL_TEXTURE_MAX_LEVEL;
 import static org.lwjgl.opengl.GL15C.glBindBuffer;
 import static org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER;
 import static org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER_BINDING;
 import static org.lwjgl.opengl.GL30C.GL_RGBA32F;
+import static org.lwjgl.opengl.GL30C.glGenerateMipmap;
 
 public final class WeatherTexture {
     public static final String SAMPLER = "auramWeather";
+    public static final int CLOUD_LOD = 2;
     private static final int TILE = WeatherClient.TILE;
     private static final int ROOF_SIDE = 128;
     private static final int[] UNPACK_PARAMETERS = {
@@ -119,7 +124,10 @@ public final class WeatherTexture {
                 allocate();
             }
             if (allocate || changed) {
-                uploadChangedTiles();
+                boolean tilesUploaded = uploadChangedTiles();
+                if (allocate || tilesUploaded) {
+                    glGenerateMipmap(GL_TEXTURE_2D);
+                }
                 uploadedRevision = WeatherClient.revision;
             }
             if (camera != null && (allocate || needsRoof)) {
@@ -135,8 +143,10 @@ public final class WeatherTexture {
     }
 
     private static void allocate() {
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        // The three field planes and roof plane align at every level we generate.
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, CLOUD_LOD);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         int width = Math.max(ROOF_SIDE, side);
@@ -170,7 +180,8 @@ public final class WeatherTexture {
         nextRoofRefresh = time + 0.25f;
     }
 
-    private static void uploadChangedTiles() {
+    private static boolean uploadChangedTiles() {
+        boolean uploaded = false;
         for (var entry : WeatherClient.FRAMES.long2ObjectEntrySet()) {
             long key = entry.getLongKey();
             WeatherClient.Frame frame = entry.getValue();
@@ -179,21 +190,28 @@ public final class WeatherTexture {
             }
             int x = frame.x() * TILE - originX;
             int z = frame.z() * TILE - originZ;
-            upload(x, z, frame.previous());
-            upload(x, z + side, frame.values());
+            uploadFields(x, z, frame.previous());
+            uploadFields(x, z + side, frame.values());
             TILE_BUFFER.clear();
             for (int cell = 0; cell < TILE * TILE; cell++) {
-                TILE_BUFFER.put(frame.arrived()).put(1 / frame.duration()).put(0).put(0);
+                int pressure = cell * CELL_STRIDE + FIELD_CHANNELS;
+                TILE_BUFFER.put(frame.arrived()).put(1 / frame.duration())
+                        .put(frame.previous()[pressure]).put(frame.values()[pressure]);
             }
             TILE_BUFFER.flip();
             glTexSubImage2D(GL_TEXTURE_2D, 0, x, z + side * 2, TILE, TILE, GL_RGBA, GL_FLOAT, TILE_BUFFER);
             UPLOADED.put(key, frame);
+            uploaded = true;
         }
+        return uploaded;
     }
 
-    private static void upload(int x, int z, float[] values) {
+    private static void uploadFields(int x, int z, float[] values) {
         TILE_BUFFER.clear();
-        TILE_BUFFER.put(values).flip();
+        for (int offset = 0; offset < values.length; offset += CELL_STRIDE) {
+            TILE_BUFFER.put(values, offset, FIELD_CHANNELS);
+        }
+        TILE_BUFFER.flip();
         glTexSubImage2D(GL_TEXTURE_2D, 0, x, z, TILE, TILE, GL_RGBA, GL_FLOAT, TILE_BUFFER);
     }
 }

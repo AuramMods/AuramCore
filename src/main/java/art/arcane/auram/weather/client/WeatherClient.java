@@ -18,6 +18,8 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 @Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT)
 public final class WeatherClient {
     static final int TILE = WeatherNetwork.TILE_SIZE;
+    static final int FIELD_CHANNELS = 4;
+    static final int CELL_STRIDE = FIELD_CHANNELS + 1;
     private static final long START = System.nanoTime();
     static final Long2ObjectOpenHashMap<Frame> FRAMES = new Long2ObjectOpenHashMap<>();
     static WeatherNetwork.Window window;
@@ -57,7 +59,7 @@ public final class WeatherClient {
         if (frame == null) {
             return 0;
         }
-        int slot = (Math.floorMod(chunkZ, TILE) * TILE + Math.floorMod(chunkX, TILE)) * 4 + 3;
+        int slot = (Math.floorMod(chunkZ, TILE) * TILE + Math.floorMod(chunkX, TILE)) * CELL_STRIDE + 3;
         float previous = Math.abs(frame.previous[slot]);
         return previous + (Math.abs(frame.values[slot]) - previous) * frame.fraction(seconds());
     }
@@ -81,16 +83,18 @@ public final class WeatherClient {
         float now = seconds();
         long key = key(tile.x(), tile.z());
         Frame current = FRAMES.get(key);
-        float[] values = new float[WeatherNetwork.TILE_CELLS * 4];
+        float[] values = new float[WeatherNetwork.TILE_CELLS * CELL_STRIDE];
         for (int i = 0; i < tile.cells().length; i++) {
             int cell = tile.cells()[i];
             if (!WeatherCellEncoding.valid(cell)) {
                 continue;
             }
-            values[i * 4] = WeatherCellEncoding.windX(cell);
-            values[i * 4 + 1] = WeatherCellEncoding.windZ(cell);
-            values[i * 4 + 2] = 1 + WeatherCellEncoding.humidity(cell);
-            values[i * 4 + 3] = WeatherCellEncoding.precipitation(cell) * (WeatherCellEncoding.snow(cell) ? -1 : 1);
+            int offset = i * CELL_STRIDE;
+            values[offset] = WeatherCellEncoding.windX(cell);
+            values[offset + 1] = WeatherCellEncoding.windZ(cell);
+            values[offset + 2] = 1 + WeatherCellEncoding.humidity(cell);
+            values[offset + 3] = WeatherCellEncoding.precipitation(cell) * (WeatherCellEncoding.snow(cell) ? -1 : 1);
+            values[offset + FIELD_CHANNELS] = 1 - WeatherCellEncoding.pressure(cell);
         }
 
         float[] previous = new float[values.length];

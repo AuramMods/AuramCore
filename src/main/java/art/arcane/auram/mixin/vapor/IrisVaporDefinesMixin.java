@@ -1,6 +1,7 @@
 package art.arcane.auram.mixin.vapor;
 
 import art.arcane.auram.field.VoxelGrid;
+import art.arcane.auram.weather.client.WeatherTexture;
 import com.google.common.collect.ImmutableList;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.irisshaders.iris.gl.shader.StandardMacros;
@@ -18,7 +19,8 @@ abstract class IrisVaporDefinesMixin {
                 .add(new StringPair("AURAM_VAPOR_RADIUS", Integer.toString(VoxelGrid.VAPOR_RADIUS)))
                 .add(new StringPair("AURAM_RF_BACKEND", ""))
                 .add(new StringPair("AURAM_LIGHT_BACKEND", ""))
-                .add(new StringPair("AURAM_WEATHER_BACKEND", ""));
+                .add(new StringPair("AURAM_WEATHER_BACKEND", ""))
+                .add(new StringPair("AURAM_WEATHER_CLOUD_LOD", Integer.toString(WeatherTexture.CLOUD_LOD)));
         // Oculus can load the shader pack before Forge constructs its runtime ModList.
         if (FMLLoader.getLoadingModList().getModFileById("tconstruct") != null) {
             builder.add(new StringPair("AURAM_TINKERS_FLUID_BACKEND", ""));
