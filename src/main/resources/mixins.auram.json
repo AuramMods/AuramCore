@@ -835,6 +835,8 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "minecraft.SimulationDistanceOptionMixin",
+    "embeddium.SimulationDistanceSliderMixin",
     "minecraft.MissedAttackChargeMixin",
     "terramity.ChthonianVoidRendererMixin",
     "performance.FrameStartMixin",
