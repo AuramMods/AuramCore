@@ -72,6 +72,7 @@
     "minecraft.StarterBookRewardsMixin",
     "minecraft.FluidReadinessMixin",
     "minecraft.BetterSnowyCallbackMixin",
+    "minecraft.ExistingChunkFutureAccess",
     "minecraft.FillBiomeCommandMixin",
     "minecraft.ChunkBiomeRangeMixin",
     "minecraft.BiomeManagerAccess",
