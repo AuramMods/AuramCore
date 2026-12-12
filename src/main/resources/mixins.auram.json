@@ -722,6 +722,7 @@
     "thaumaturge.ThaumatoriumVaporMixin",
     "thaumaturge.VoidSiphonVaporMixin",
     "malum.WeepingWellMixin",
+    "malum.LivingEntityCapabilityMixin",
     "malum.WellProximityMixin",
     "malum.progression.CodexUseMixin",
     "malum.progression.FocusingSpeedMixin",
