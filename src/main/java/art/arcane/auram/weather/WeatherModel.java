@@ -40,28 +40,36 @@ final class WeatherModel {
         // 8000 is early afternoon and 20000 is late evening.
         double day = (Math.floorMod(dayTime, 24000L) - 8000.0) * (Math.PI / 12000.0);
         float evening = (float) ((1 - Math.cos(day)) * 0.5);
-        float humidityNoise = noise(humiditySeed, x / 27 + weatherSeconds / 1080, z / 27 - weatherSeconds / 1450);
+        double humidityTime = weatherSeconds * 1.5;
+        double hx = x / 27 + humidityTime / 1080;
+        double hz = z / 27 - humidityTime / 1450;
+        float humidityBase = noise(humiditySeed, hx, hz);
+        float humidityFine = noise(humiditySeed ^ 0x632ae584L, hx * 2.25, hz * 2.25);
+        float humidityNoise = mix(humidityBase, humidityFine, 0.25f) - 0.5f;
         float downfall = unit(climate.downfall);
         float wetness = unit(climate.wetFraction);
         float lower = mix(0.025f, 0.30f, downfall);
         float upper = mix(0.15f, 0.99f, (float) Math.sqrt(downfall) * wetness);
         lower = Math.min(lower, upper);
-        float humidity = mix(lower, upper, unit(0.28f + 0.47f * evening
-                + (humidityNoise - 0.5f) * mix(0.25f, 0.64f, downfall)));
+        float dailyHumidity = mix(0.28f, 0.75f, evening);
+        float fluctuation = mix(0.52f, 1.18f, downfall) * mix(0.90f, 1.15f, evening);
+        float humidity = mix(lower, upper, unit(dailyHumidity + humidityNoise * fluctuation));
 
-        double px = x / 45 + weatherSeconds / 1900;
-        double pz = z / 45 + weatherSeconds / 2600;
-        float pressureBase = noise(pressureSeed, px, pz);
-        float pressureFine = noise(pressureSeed ^ 0x581b7a3bL, px * 2.5, pz * 2.5);
-        float pressure = unit((mix(pressureBase, pressureFine, 0.17f) - 0.5f) * 1.5f + 0.49f);
+        double pressureTime = weatherSeconds * 2;
+        double px = pressureTime / 1900;
+        double pz = pressureTime / 2600;
+        float pressureBase = noise(pressureSeed, x / 40 + px, z / 40 + pz);
+        float pressureFine = noise(pressureSeed ^ 0x581b7a3bL, x / 12 + px * 2.5, z / 12 + pz * 2.5);
+        float pressure = unit((mix(pressureBase, pressureFine, 0.30f) - 0.5f) * 1.5f + 0.49f);
 
-        double wx = x / 48 + weatherSeconds / 680;
-        double wz = z / 48 - weatherSeconds / 1050;
+        double windTime = weatherSeconds * 3;
+        double wx = x / 48 + windTime / 680;
+        double wz = z / 48 - windTime / 1050;
         float curlX = (ridge(wx, wz + 0.035) - ridge(wx, wz - 0.035)) * 4.7f;
         float curlZ = (ridge(wx - 0.035, wz) - ridge(wx + 0.035, wz)) * 4.7f;
         float gustBand = noise(gustSeed, wx * 3.2, wz * 3.2);
         float gust = unit((gustBand - 0.53f) * 4)
-                * noise(gustSeed ^ 0x364a27c1L, wx * 2 + weatherSeconds / 31, wz * 2 - weatherSeconds / 48);
+                * noise(gustSeed ^ 0x364a27c1L, wx * 2 + windTime / 31, wz * 2 - windTime / 48);
         float scale = 0.63f + gust * 1.5f;
         return new Sample(humidity, pressure, curlX * scale, curlZ * scale).withAnomaly(0, 0, 0, 0);
     }

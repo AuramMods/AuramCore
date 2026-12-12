@@ -12,6 +12,8 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.nio.FloatBuffer;
 
+import static art.arcane.auram.weather.client.WeatherClient.CELL_STRIDE;
+import static art.arcane.auram.weather.client.WeatherClient.TEXTURE_CHANNELS;
 import static net.irisshaders.iris.gl.uniform.UniformUpdateFrequency.PER_FRAME;
 import static org.lwjgl.opengl.GL11C.*;
 import static org.lwjgl.opengl.GL12C.GL_CLAMP_TO_EDGE;
@@ -183,7 +185,9 @@ public final class WeatherTexture {
             upload(x, z + side, frame.values());
             TILE_BUFFER.clear();
             for (int cell = 0; cell < TILE * TILE; cell++) {
-                TILE_BUFFER.put(frame.arrived()).put(1 / frame.duration()).put(0).put(0);
+                int pressure = cell * CELL_STRIDE + TEXTURE_CHANNELS;
+                TILE_BUFFER.put(frame.arrived()).put(1 / frame.duration())
+                        .put(frame.previous()[pressure]).put(frame.values()[pressure]);
             }
             TILE_BUFFER.flip();
             glTexSubImage2D(GL_TEXTURE_2D, 0, x, z + side * 2, TILE, TILE, GL_RGBA, GL_FLOAT, TILE_BUFFER);
@@ -193,7 +197,10 @@ public final class WeatherTexture {
 
     private static void upload(int x, int z, float[] values) {
         TILE_BUFFER.clear();
-        TILE_BUFFER.put(values).flip();
+        for (int offset = 0; offset < values.length; offset += CELL_STRIDE) {
+            TILE_BUFFER.put(values, offset, TEXTURE_CHANNELS);
+        }
+        TILE_BUFFER.flip();
         glTexSubImage2D(GL_TEXTURE_2D, 0, x, z, TILE, TILE, GL_RGBA, GL_FLOAT, TILE_BUFFER);
     }
 }
