@@ -254,6 +254,7 @@
     "integrator.PoweredMachineTickerMixin",
     "integrator.ProgrammerCardMixin",
     "integrator.ReaderCardMixin",
+    "psi.TriggerSensorMixin",
     "psionic.AssemblerOutputMixin",
     "psionic.BlockWorkMixin",
     "psionic.BulletImprintMixin",
