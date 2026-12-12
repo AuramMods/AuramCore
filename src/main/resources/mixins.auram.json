@@ -758,6 +758,7 @@
     "bettercaves.LiquidRegionsCacheMixin",
     "dreamtinker.ScatterReplaceOreMixin",
     "forbiddenarcanus.AurealProviderMixin",
+    "tt20.TpsCalculatorMixin",
     "relics.CapabilityProviderMixin",
     "relics.FluidCollisionMixin",
     "immersiveweathering.BlockGrowthFastPathMixin",
