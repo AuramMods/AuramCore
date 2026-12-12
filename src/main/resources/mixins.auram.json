@@ -860,6 +860,7 @@
     "fancymenu.McefPresenceMixin",
     "shouldersurfing.ConfigReloadMixin",
     "shouldersurfing.ExpressionMixin",
+    "fwa.SectionLookupMixin",
     "minecraft.SkyColorMixin",
     "twilightforest.CloudScanMixin",
     "twilightforest.CloudPrecipitationAccess",
