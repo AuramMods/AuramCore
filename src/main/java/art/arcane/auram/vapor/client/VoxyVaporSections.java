@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.function.Predicate;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static art.arcane.auram.field.VoxelGrid.SECTION;
 import static art.arcane.auram.field.VoxelGrid.SECTIONS;
@@ -29,10 +30,10 @@ import static art.arcane.auram.field.VoxelGrid.SECTIONS;
 /** Reads only block-resolution Voxy snapshots. The terrain cache does no I/O on the client thread. */
 final class VoxyVaporSections {
     private static final Access ACCESS = Access.open();
+    // The client schedules one read batch at a time for each LOD world.
+    private final AtomicReference<long[]> spare = new AtomicReference<>();
 
     record Tile(SectionOccupancy occupancy, Map<Key, VaporNetwork.Emitter> emitters) {}
-
-    private VoxyVaporSections() {}
 
     static Object world() {
         if (ACCESS == null) return null;
@@ -44,7 +45,7 @@ final class VoxyVaporSections {
         }
     }
 
-    static CompletableFuture<Map<Position, Tile>> read(Object world, Map<Position, Integer> masks, Predicate<Position> current) {
+    CompletableFuture<Map<Position, Tile>> read(Object world, Map<Position, Integer> masks, Predicate<Position> current) {
         return CompletableFuture.supplyAsync(() -> {
             var result = new HashMap<Position, Tile>();
             var materials = new Int2ObjectOpenHashMap<Material>();
@@ -53,7 +54,7 @@ final class VoxyVaporSections {
                 Position parent = request.getKey();
                 if (!current.test(parent)) continue;
                 try {
-                    result.putAll(ACCESS.read(world, parent, request.getValue(), materials, occupied));
+                    result.putAll(ACCESS.read(world, parent, request.getValue(), materials, occupied, spare));
                 } catch (InvocationTargetException failure) {
                     if (failure.getCause() instanceof IllegalStateException) break;
                     throw new IllegalStateException("Could not read Voxy terrain for vapor", failure.getCause());
@@ -77,7 +78,7 @@ final class VoxyVaporSections {
     }
 
     private record Access(Method renderer, Method engine, Method acquire, Method release,
-                          Method data, Method coverage, Method known,
+                          Method data, Method copyDataTo, Method coverage, Method known,
                           Method mapper, Method state, MethodHandle blockId) {
         static Access open() {
             try {
@@ -87,11 +88,17 @@ final class VoxyVaporSections {
                 Class<?> world = engine.getReturnType();
                 Method acquire = world.getMethod("acquireIfExists", int.class, int.class, int.class, int.class);
                 Class<?> section = acquire.getReturnType();
+                Method copyDataTo;
+                try {
+                    copyDataTo = section.getMethod("copyDataTo", long[].class);
+                } catch (NoSuchMethodException olderVersion) {
+                    copyDataTo = null;
+                }
                 Method coverage = section.getMethod("getSurfaceData");
                 Method mapper = world.getMethod("getMapper");
                 Class<?> map = mapper.getReturnType();
                 return new Access(renderer, engine, acquire, section.getMethod("release"),
-                        section.getMethod("copyData"), coverage, coverage.getReturnType().getMethod("isKnownVoxel", int.class),
+                        section.getMethod("copyData"), copyDataTo, coverage, coverage.getReturnType().getMethod("isKnownVoxel", int.class),
                         mapper, map.getMethod("getBlockStateFromBlockId", int.class),
                         MethodHandles.publicLookup().unreflect(map.getMethod("getBlockId", long.class)));
             } catch (ClassNotFoundException missing) {
@@ -103,10 +110,15 @@ final class VoxyVaporSections {
         }
 
         Map<Position, Tile> read(Object world, Position parent, int mask, Int2ObjectOpenHashMap<Material> materials,
-                                 BitSet occupied) throws Throwable {
+                                 BitSet occupied, AtomicReference<long[]> spare) throws Throwable {
             Object section = acquire.invoke(world, 0, parent.x(), parent.y(), parent.z());
             if (section == null) return Map.of();
+            long[] scratch = null;
             try {
+                if (copyDataTo != null) {
+                    scratch = spare.getAndSet(null);
+                    if (scratch == null) scratch = new long[8 * SECTIONS.cells()];
+                }
                 long[] blocks;
                 synchronized (section) {
                     Object coverageData = coverage.invoke(section);
@@ -116,7 +128,12 @@ final class VoxyVaporSections {
                         if (!(boolean) known.invoke(coverageData, base)) mask &= ~(1 << child);
                     }
                     if (mask == 0) return Map.of();
-                    blocks = (long[]) data.invoke(section);
+                    if (scratch == null) {
+                        blocks = (long[]) data.invoke(section);
+                    } else {
+                        copyDataTo.invoke(section, scratch);
+                        blocks = scratch;
+                    }
                 }
                 Object mapping = mapper.invoke(world);
                 var result = new HashMap<Position, Tile>();
@@ -132,6 +149,7 @@ final class VoxyVaporSections {
                 }
                 return result;
             } finally {
+                if (scratch != null) spare.compareAndSet(null, scratch);
                 release.invoke(section);
             }
         }
