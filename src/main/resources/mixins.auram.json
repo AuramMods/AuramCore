@@ -1200,6 +1200,8 @@
     "clientmodel.ModelManagerMixin",
     "clientmodel.StaticElementsMixin",
     "clientmodel.StaticFaceBakeryMixin",
+    "derenderpatcher.BufferClassificationMixin",
+    "derenderpatcher.PipelineReloadMixin",
     "derenderpatcher.BlissToolPipelineMixin",
     "derenderpatcher.BlissToolProjectionMixin",
     "derenderpatcher.BlissToolShaderMixin",
