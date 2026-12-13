@@ -38,6 +38,10 @@ final class WeatherSimulation implements AutoCloseable {
         Mode() { this(0.0); }
 
         Mode(double dustScale) { this.dustScale = dustScale; }
+
+        boolean precipitation() {
+            return dustScale == 0 && this != FLUX_ONLY;
+        }
     }
 
     record Input(List<WeatherSweep.Center> players, long dayTime, long gameTime,
@@ -77,8 +81,7 @@ final class WeatherSimulation implements AutoCloseable {
     private final WeatherRegionStore regions;
     private final WeatherModel model;
     private final boolean dust;
-    private final boolean snowOnly;
-    private final boolean fluxOnly;
+    final Mode mode;
     private final WeatherFlux flux = new WeatherFlux();
     private final WeatherRadiation radiation = new WeatherRadiation();
     private final VoxyWeatherBaseline voxy;
@@ -105,8 +108,7 @@ final class WeatherSimulation implements AutoCloseable {
     WeatherSimulation(Path directory, long seed, VoxyWeatherBaseline voxy, Mode mode) {
         this.voxy = voxy;
         this.dust = mode.dustScale > 0.0;
-        this.snowOnly = mode == Mode.GLACIO;
-        this.fluxOnly = mode == Mode.FLUX_ONLY;
+        this.mode = mode;
         regions = new WeatherRegionStore(directory, 144);
         model = new WeatherModel(seed, mode == Mode.TWILIGHT, dust ? mode.dustScale : 1.0);
         worker = new Thread(this::run, "Auram weather " + directory.getFileName());
@@ -202,7 +204,7 @@ final class WeatherSimulation implements AutoCloseable {
     }
 
     float windPower(int chunkX, int chunkZ, long gameTime, WeatherSpeed speed) {
-        if (fluxOnly) return WindPower.UNAVAILABLE;
+        if (mode == Mode.FLUX_ONLY) return WindPower.UNAVAILABLE;
         Cell cell = cell(chunkX, chunkZ);
         if (cell != null) {
             var sample = cell.sample();
@@ -305,7 +307,7 @@ final class WeatherSimulation implements AutoCloseable {
     }
 
     private void pass(Input frame, long started, long deadline, int intervalMillis) {
-        if (!fluxOnly) drainCaptures(Math.min(deadline, started + TimeUnit.MILLISECONDS.toNanos(12)));
+        if (mode != Mode.FLUX_ONLY) drainCaptures(Math.min(deadline, started + TimeUnit.MILLISECONDS.toNanos(12)));
         boolean moved = frame.radius != previousRadius || !frame.players.equals(previousPlayers);
         drainFlux(Math.min(deadline, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(12)));
         double weatherSeconds = frame.speed.weatherSeconds(frame.gameTime, started);
@@ -330,7 +332,7 @@ final class WeatherSimulation implements AutoCloseable {
             logIoFailure(ex);
         }
         radiation.update(frame.players, frame.radius, frame.harmfulRadiationRate, windAt);
-        if (fluxOnly) {
+        if (mode == Mode.FLUX_ONLY) {
             previousPlayers = frame.players;
             previousRadius = frame.radius;
             return;
@@ -446,7 +448,7 @@ final class WeatherSimulation implements AutoCloseable {
         if (dust) region.putFloat(HABOOB, slot, haboob, 0);
         else region.putFloat(PRECIPITATION, slot, precipitation, 0);
         region.put(UPDATED, slot, now, 0);
-        boolean snow = !dust && (snowOnly || localClimate.warm() < 0.15f);
+        boolean snow = !dust && (mode == Mode.GLACIO || localClimate.warm() < 0.15f);
         next.put(key, new Cell(value, precipitation, now, snow, haboob));
         return true;
     }

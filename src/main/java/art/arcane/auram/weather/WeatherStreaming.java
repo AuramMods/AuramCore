@@ -28,8 +28,8 @@ final class WeatherStreaming {
         private int cursor;
         private final Long2ObjectOpenHashMap<WeatherNetwork.Tile> delivered = new Long2ObjectOpenHashMap<>();
 
-        private void move(ServerPlayer player, int x, int z, int radius, int interval, ResourceKey<Level> dimension) {
-            var next = new WeatherNetwork.Window(WINDOWS.incrementAndGet(), x, z, radius, interval, dimension);
+        private void move(ServerPlayer player, int x, int z, int radius, int interval,
+                          ResourceKey<Level> dimension, boolean precipitation) {
             int minX = Math.floorDiv(x - radius, SIZE);
             int maxX = Math.floorDiv(x + radius, SIZE);
             int minZ = Math.floorDiv(z - radius, SIZE);
@@ -49,9 +49,10 @@ final class WeatherStreaming {
                 delivered.keySet().removeIf(key -> WeatherSweep.x(key) < minX || WeatherSweep.x(key) > maxX
                         || WeatherSweep.z(key) < minZ || WeatherSweep.z(key) > maxZ);
                 cursor %= tiles.length;
-                next = new WeatherNetwork.Window(window.id(), x, z, radius, interval, dimension);
             }
-            window = next;
+            long id = reset ? WINDOWS.incrementAndGet() : window.id();
+            window = new WeatherNetwork.Window(id, x, z, radius, interval, dimension, false,
+                    precipitation && !dimension.equals(Level.OVERWORLD));
             WeatherNetwork.send(player, window);
         }
     }
@@ -67,7 +68,7 @@ final class WeatherStreaming {
             var pos = player.chunkPosition();
             if (view.window == null || view.window.x() != pos.x || view.window.z() != pos.z
                     || view.window.radius() != radius || view.window.interval() != interval) {
-                view.move(player, pos.x, pos.z, radius, interval, dimension);
+                view.move(player, pos.x, pos.z, radius, interval, dimension, simulation.mode.precipitation());
             }
             sendTiles(player, simulation, view);
         }

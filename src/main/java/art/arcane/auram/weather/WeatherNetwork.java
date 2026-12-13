@@ -79,7 +79,7 @@ public final class WeatherNetwork {
         public boolean atum() { return dimension.equals(ATUM); }
         public boolean dust() { return isDustDimension(dimension); }
         public boolean precipitation() {
-            return dimension.equals(Level.OVERWORLD) || (localPrecipitation && isPrecipitationDimension(dimension));
+            return dimension.equals(Level.OVERWORLD) || (localPrecipitation && !dust());
         }
         public boolean fluxOnly() { return !dust() && !precipitation(); }
     }
@@ -121,8 +121,7 @@ public final class WeatherNetwork {
                     var dimension = atum ? ATUM : buf.isReadable()
                             ? ResourceKey.create(Registries.DIMENSION, buf.readResourceLocation()) : Level.OVERWORLD;
                     boolean localFlux = buf.isReadable() && buf.readBoolean();
-                    boolean localPrecipitation = !dimension.equals(Level.OVERWORLD) && isPrecipitationDimension(dimension)
-                            && buf.isReadable() && buf.readBoolean();
+                    boolean localPrecipitation = buf.isReadable() && buf.readBoolean();
                     return new Window(id, x, z, radius, interval, dimension, localFlux, localPrecipitation);
                 })
                 .consumerMainThread((window, context) -> windowConsumer.accept(window))

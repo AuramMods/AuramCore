@@ -4,6 +4,7 @@ import art.arcane.auram.compat.nomadictents.TentDimensions;
 import art.arcane.auram.Auram;
 import art.arcane.auram.compat.nuclear.NuclearcraftWeather;
 import art.arcane.auram.compat.thaumcraft.ThaumcraftFlux;
+import art.arcane.auram.field.FieldCoordinates;
 import art.arcane.auram.field.PortalFieldNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -16,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.event.TickEvent;
@@ -42,6 +44,8 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = Auram.MODID)
 public final class OverworldWeather {
+    private static final ResourceLocation TWILIGHT_TYPE =
+            ResourceLocation.fromNamespaceAndPath("twilightforest", "twilight_forest_type");
     private static volatile Session active;
     private static volatile Session activeAtum;
     private static final Map<ServerLevel, Session> DIMENSION_SESSIONS = new ConcurrentHashMap<>();
@@ -63,7 +67,8 @@ public final class OverworldWeather {
         if (!(event.getLevel() instanceof ServerLevel level) || TentDimensions.isTent(level)) return;
         var root = level.getServer().getWorldPath(LevelResource.ROOT);
         var dimension = level.dimension();
-        boolean precipitation = WeatherNetwork.isPrecipitationDimension(dimension);
+        var profile = precipitationProfile(level);
+        boolean precipitation = WeatherNetwork.isPrecipitationDimension(profile);
         var sandstormPlanet = WeatherNetwork.sandstormPlanet(dimension);
         if (dimension.equals(WeatherNetwork.ATUM)) {
             var path = root.resolve("auram-weather").resolve("atum");
@@ -79,14 +84,26 @@ public final class OverworldWeather {
                 // Reuse the existing per-dimension flux store so saved aura readings survive the upgrade.
                 var path = DimensionType.getStorageFolder(dimension, root.resolve("auram-weather").resolve("flux"));
                 long seed = level.getSeed() ^ (long) dimension.location().hashCode();
-                var mode = dimension.equals(WeatherNetwork.GLACIO) ? WeatherSimulation.Mode.GLACIO
-                        : dimension.equals(WeatherNetwork.TWILIGHT) ? WeatherSimulation.Mode.TWILIGHT
+                var mode = profile.equals(WeatherNetwork.GLACIO) ? WeatherSimulation.Mode.GLACIO
+                        : profile.equals(WeatherNetwork.TWILIGHT) ? WeatherSimulation.Mode.TWILIGHT
                         : sandstormPlanet != null ? sandstormPlanet.mode
                         : precipitation ? WeatherSimulation.Mode.OVERWORLD : WeatherSimulation.Mode.FLUX_ONLY;
                 var simulation = new WeatherSimulation(path, seed, precipitation ? voxyClimate(level, root) : null, mode);
                 return new Session(level, simulation, new WeatherStreaming(), new ArrayList<>(), WeatherSpeed.NORMAL);
             });
         }
+    }
+
+    // A planet keeps its own weather store and seed. Only the climate rules follow its dimension type.
+    private static ResourceKey<Level> precipitationProfile(ServerLevel level) {
+        var dimension = level.dimension();
+        if (WeatherNetwork.isPrecipitationDimension(dimension) || WeatherNetwork.isDustDimension(dimension)
+                || FieldCoordinates.frame(level) == null) return dimension;
+        var type = level.dimensionTypeId();
+        if (type.equals(BuiltinDimensionTypes.OVERWORLD) || type.equals(BuiltinDimensionTypes.OVERWORLD_CAVES)) {
+            return Level.OVERWORLD;
+        }
+        return type.location().equals(TWILIGHT_TYPE) ? WeatherNetwork.TWILIGHT : dimension;
     }
 
     private static VoxyWeatherBaseline voxyClimate(ServerLevel level, Path root) {
@@ -292,13 +309,13 @@ public final class OverworldWeather {
     }
 
     private static Session precipitationSession(ServerLevel level) {
-        return WeatherNetwork.isPrecipitationDimension(level.dimension()) ? sessionFor(level) : null;
+        var session = sessionFor(level);
+        return session != null && session.simulation.mode.precipitation() ? session : null;
     }
 
     private static Session simulatedSession(ServerLevel level) {
-        var dimension = level.dimension();
-        return WeatherNetwork.isDustDimension(dimension) || WeatherNetwork.isPrecipitationDimension(dimension)
-                ? sessionFor(level) : null;
+        var session = sessionFor(level);
+        return session != null && session.simulation.mode != WeatherSimulation.Mode.FLUX_ONLY ? session : null;
     }
 
     private static boolean sessionEnabled(Session session, ServerLevel level) {

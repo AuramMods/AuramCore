@@ -41,7 +41,7 @@ final class StormFlashScheduler {
 
     void tick(ServerLevel level, WeatherSimulation simulation, List<ServerPlayer> players, int radius) {
         var dimension = level.dimension();
-        if (!WeatherNetwork.isPrecipitationDimension(dimension)) return;
+        if (!simulation.mode.precipitation()) return;
         var snapshot = simulation.snapshot();
         if (snapshot.isEmpty()) return;
         Precipitation field = (chunkX, chunkZ) -> {
@@ -50,7 +50,11 @@ final class StormFlashScheduler {
         };
         long gameTick = level.getGameTime();
         long seed = level.getSeed() ^ dimension.location().hashCode();
-        int frequency = dimension.equals(WeatherNetwork.GLACIO) ? 4 : dimension.equals(WeatherNetwork.TWILIGHT) ? 2 : 1;
+        int frequency = switch (simulation.mode) {
+            case GLACIO -> 4;
+            case TWILIGHT -> 2;
+            default -> 1;
+        };
         var views = players.stream().map(player -> new View(player, radius)).toList();
         select(views, dimension.location(), seed, gameTick, frequency, field, flash -> {
             MinecraftForge.EVENT_BUS.post(new StormFlash.Started(level, flash));
