@@ -125,6 +125,7 @@ import art.arcane.auram.loot.RockLootModifier;
 import art.arcane.auram.map.SurfaceMapNetwork;
 import art.arcane.auram.waystone.DestinationMapNetwork;
 import art.arcane.auram.tweak.LogRetention;
+import art.arcane.auram.tweak.NightConfigWatchers;
 import art.arcane.auram.util.RecipeCache;
 import art.arcane.auram.vapor.VaporNetwork;
 import art.arcane.auram.wind.WindNetwork;
@@ -221,6 +222,7 @@ public class Auram {
         RecipeCache.load();
         modEventBus.register(this);
         modEventBus.addListener(this::onCommonSetup);
+        modEventBus.addListener(NightConfigWatchers::onLoadComplete);
         modEventBus.addListener(art.arcane.auram.util.WorldgenToggles::onConfig);
         modEventBus.addListener(art.arcane.auram.map.DimensionMapPolicy::onConfig);
         context.registerConfig(ModConfig.Type.COMMON, AuramConfig.COMMON_SPEC);
