@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.jei;
 
+import art.arcane.auram.client.jei.CreativeCategoryContents;
 import art.arcane.auram.client.jei.JeiStartWork;
 import art.arcane.auram.client.jei.JeiVanillaIngredients;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -46,10 +47,11 @@ abstract class DeferredJeiVanillaIngredientsMixin {
             @Local(argsOnly = true) StackHelper stackHelper, @Local List<ItemStack> items,
             @Local Set<Object> itemKeys, @Local CreativeModeTab.ItemDisplayParameters parameters) {
         var tabs = original.call();
-        if (!JeiVanillaIngredients.isPlanning()) return tabs;
+        boolean deferred = JeiVanillaIngredients.isPlanning();
         for (var tab : tabs) {
             if (tab.getType() == CreativeModeTab.Type.CATEGORY) {
-                JeiStartWork.later(() -> auram$collectTab(tab, parameters, stackHelper, items, itemKeys));
+                if (deferred) JeiStartWork.later(() -> auram$collectTab(tab, parameters, stackHelper, items, itemKeys));
+                else auram$collectTab(tab, parameters, stackHelper, items, itemKeys);
             }
         }
         return List.of();
@@ -69,19 +71,14 @@ abstract class DeferredJeiVanillaIngredientsMixin {
 
     private static void auram$collectTab(CreativeModeTab tab, CreativeModeTab.ItemDisplayParameters parameters,
                                          StackHelper helper, List<ItemStack> items, Set<Object> itemKeys) {
-        try {
-            tab.buildContents(parameters);
-        } catch (LinkageError | RuntimeException failure) {
-            LOGGER.error("Item Group crashed while building contents. JEI will skip {}", tab.getDisplayName(), failure);
-            return;
-        }
         Collection<ItemStack> displayItems;
         Collection<ItemStack> searchItems;
         try {
-            displayItems = tab.getDisplayItems();
-            searchItems = tab.getSearchTabDisplayItems();
+            var contents = CreativeCategoryContents.forJei(tab, parameters);
+            displayItems = contents.display();
+            searchItems = contents.search();
         } catch (LinkageError | RuntimeException failure) {
-            LOGGER.error("Item Group crashed while getting display items. JEI will skip {}", tab.getDisplayName(), failure);
+            LOGGER.error("Item Group crashed while collecting contents. JEI will skip {}", tab.getDisplayName(), failure);
             return;
         }
         if (displayItems.isEmpty() && searchItems.isEmpty()) {
