@@ -1,13 +1,18 @@
 package art.arcane.auram.mixin.minecraft;
 
+import art.arcane.auram.command.IncendiumTypeHint;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -16,7 +21,21 @@ import java.util.List;
 import java.util.RandomAccess;
 
 @Mixin(EntitySelector.class)
-abstract class EntitySelectorMixin {
+abstract class EntitySelectorMixin implements IncendiumTypeHint.Selector {
+    @Shadow @Final private static EntityTypeTest<Entity, ?> ANY_TYPE;
+    @Unique private IncendiumTypeHint auram$tag;
+
+    @Override
+    public void auram$typeHint(IncendiumTypeHint hint) {
+        auram$tag = hint;
+    }
+
+    @ModifyArg(method = "addEntities", index = 0, at = @At(value = "INVOKE", target =
+            "Lnet/minecraft/server/level/ServerLevel;getEntities(Lnet/minecraft/world/level/entity/EntityTypeTest;Ljava/util/function/Predicate;Ljava/util/List;I)V"))
+    private EntityTypeTest<Entity, ?> auram$unboundedCandidates(EntityTypeTest<Entity, ?> type) {
+        return type == ANY_TYPE && auram$tag != null ? auram$tag : type;
+    }
+
     @Unique private static final List<Entity> auram$emptySelection = Collections.unmodifiableList(Collections.emptyList());
 
     @Shadow protected abstract List<? extends Entity> findEntitiesRaw(CommandSourceStack source) throws CommandSyntaxException;
