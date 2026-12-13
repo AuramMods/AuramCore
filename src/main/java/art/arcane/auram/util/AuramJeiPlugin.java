@@ -1,6 +1,11 @@
 package art.arcane.auram.util;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.client.creative.CreativeSidebar;
+import art.arcane.auram.mixin.jei.CreativeJeiSearchAccess;
+import mezz.jei.api.runtime.IJeiRuntime;
+import mezz.jei.api.constants.VanillaTypes;
+import java.util.List;
 import art.arcane.auram.item.GearItem;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -18,6 +23,20 @@ public class AuramJeiPlugin implements IModPlugin {
     @Override
     public @NotNull ResourceLocation getPluginUid() {
         return Objects.requireNonNull(ResourceLocation.tryBuild(Auram.MODID, "jei_plugin"));
+    }
+
+    @Override
+    public void onRuntimeAvailable(IJeiRuntime runtime) {
+        var filter = runtime.getIngredientFilter();
+        CreativeSidebar.bindJei(filter::getFilterText, () -> filter.getFilteredIngredients(VanillaTypes.ITEM_STACK), () -> {
+            if (runtime.getIngredientListOverlay() instanceof CreativeJeiSearchAccess overlay)
+                overlay.auram$searchField().setFocused(false);
+        });
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        CreativeSidebar.bindJei(() -> "", List::of, () -> {});
     }
 
     @Override

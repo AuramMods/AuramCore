@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.jei;
 
+import art.arcane.auram.client.creative.CreativeSidebar;
 import art.arcane.auram.client.jei.JeiStartWork;
 import art.arcane.auram.client.jei.JeiSearchCatalog;
 import art.arcane.auram.client.jei.JeiSearchState;
@@ -23,6 +24,11 @@ import java.util.List;
 @Pseudo
 @Mixin(value = IngredientFilter.class, remap = false)
 abstract class DeferredJeiIngredientFilterMixin implements JeiSearchState.Filter {
+    @Inject(method = "notifyListenersOfChange", at = @At("TAIL"))
+    private void auram$refreshCreativeSidebar(CallbackInfo ci) {
+        CreativeSidebar.jeiChanged();
+    }
+
     @Shadow private IElementSearch elementSearch;
     @Unique private long auram$revision;
 
