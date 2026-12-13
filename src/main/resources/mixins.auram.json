@@ -1145,6 +1145,7 @@
     "ftbchunks.MinimapWidgetMixin",
     "voxy.RestrictedVoxyRenderingMixin",
     "menu.GuiLayerBlendMixin",
+    "menu.GuiLayerSeparateBlendMixin",
     "menu.AdaptBookScissorMixin",
     "ftbchunks.MinimapZoomMixin",
     "ftbchunks.DestinationMapIconsMixin",
