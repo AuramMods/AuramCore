@@ -1059,6 +1059,7 @@
     "tweak.WorldListProgressMixin",
     "tweak.WorldOpenProgressMixin",
     "join.JoinClientListenerMixin",
+    "join.JoinRecipeManagerMixin",
     "jei.PluginLoadingProgressMixin",
     "jei.DeferredJeiStartMixin",
     "jei.CreativeTabAccess",

@@ -11,12 +11,46 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagNetworkSerialization;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-record PortableTags(Map<ResourceLocation, List<ResourceLocation>> members) {
+final class PortableTags {
+    private final Map<ResourceLocation, List<ResourceLocation>> members;
+    private final List<ResourceLocation> names;
+    private final Map<ResourceLocation, int[]> layout;
+
+    private PortableTags(Map<ResourceLocation, List<ResourceLocation>> members) {
+        this.members = Map.copyOf(members);
+        var indices = new LinkedHashMap<ResourceLocation, Integer>();
+        var tags = new HashMap<ResourceLocation, int[]>();
+        members.forEach((tag, values) -> {
+            int[] positions = new int[values.size()];
+            for (int i = 0; i < positions.length; i++) {
+                positions[i] = indices.computeIfAbsent(values.get(i), ignored -> indices.size());
+            }
+            tags.put(tag, positions);
+        });
+        this.names = List.copyOf(indices.keySet());
+        this.layout = Map.copyOf(tags);
+    }
+
+    Map<ResourceLocation, List<ResourceLocation>> members() { return members; }
+
+    static <T> PortableTags capture(Registry<T> registry, TagNetworkSerialization.NetworkPayload payload) {
+        if (payload == null) return new PortableTags(Map.of());
+        var members = new HashMap<ResourceLocation, List<ResourceLocation>>();
+        wireMembers(payload).forEach((tag, ids) -> {
+            List<ResourceLocation> values = new ArrayList<>(ids.size());
+            ids.forEach((int id) -> values.add(registry.getKey(registry.byId(id))));
+            members.put(tag, List.copyOf(values));
+        });
+        return new PortableTags(members);
+    }
+
     static <T> byte[] write(Registry<T> registry, TagNetworkSerialization.NetworkPayload payload) {
         if (payload == null) return new byte[] {0};
         return write(registry, wireMembers(payload));
@@ -41,7 +75,7 @@ record PortableTags(Map<ResourceLocation, List<ResourceLocation>> members) {
     static PortableTags read(byte[] bytes) {
         var buffer = new FriendlyByteBuf(Unpooled.wrappedBuffer(bytes));
         try {
-            var tags = buffer.readMap(FriendlyByteBuf::readResourceLocation, in -> in.readList(FriendlyByteBuf::readResourceLocation));
+            var tags = buffer.readMap(FriendlyByteBuf::readResourceLocation, in -> List.copyOf(in.readList(FriendlyByteBuf::readResourceLocation)));
             if (buffer.isReadable()) throw new IllegalArgumentException("Invalid tag snapshot section");
             return new PortableTags(Map.copyOf(tags));
         } finally {
@@ -51,17 +85,16 @@ record PortableTags(Map<ResourceLocation, List<ResourceLocation>> members) {
 
     boolean isAvailable(ResourceKey<? extends Registry<?>> key) {
         var registry = BuiltInRegistries.REGISTRY.get(key.location());
-        return registry != null && members.values().stream().flatMap(List::stream).allMatch(registry::containsKey);
+        return registry != null && names.stream().allMatch(registry::containsKey);
     }
 
     <T> TagNetworkSerialization.NetworkPayload bind(Registry<T> registry) {
         var resolved = new HashMap<ResourceLocation, IntList>();
-        members.forEach((tag, names) -> {
-            var ids = new IntArrayList(names.size());
-            for (ResourceLocation name : names) {
-                T value = registry.getOptional(name).orElseThrow();
-                ids.add(registry.getId(value));
-            }
+        int[] numeric = new int[names.size()];
+        for (int i = 0; i < numeric.length; i++) numeric[i] = registry.getId(registry.getOptional(names.get(i)).orElseThrow());
+        layout.forEach((tag, positions) -> {
+            var ids = new IntArrayList(positions.length);
+            for (int position : positions) ids.add(numeric[position]);
             resolved.put(tag, ids);
         });
         return TagPayloadAccess.auram$create(resolved);

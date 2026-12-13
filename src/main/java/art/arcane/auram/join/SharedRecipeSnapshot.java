@@ -118,7 +118,8 @@ final class SharedRecipeSnapshot {
     }
 
     record ServerRecipes(List<List<Recipe<?>>> buckets, Map<ResourceLocation, Reference> indices) {
-        Partition partition(List<Recipe<?>> current, BitSet matchingBuckets) {
+        Partition partition(List<Recipe<?>> current, BitSet matchingBuckets,
+                            JoinRecipeGeneration generation, BitSet unavailable) {
             int[] layout = new int[current.size()];
             List<Recipe<?>> live = new ArrayList<>();
             boolean omitted = false;
@@ -130,7 +131,13 @@ final class SharedRecipeSnapshot {
                     layout[i] = reference.code();
                     omitted = true;
                 } else {
-                    live.add(recipe);
+                    int extra = generation == null ? 0 : generation.reference(recipe);
+                    if (extra < 0 && !unavailable.get(-1 - extra)) {
+                        layout[i] = extra;
+                        omitted = true;
+                    } else {
+                        live.add(recipe);
+                    }
                 }
             }
             return omitted ? new Partition(layout, live) : null;
@@ -140,12 +147,17 @@ final class SharedRecipeSnapshot {
     private record Reference(Recipe<?> recipe, int code) {}
 
     record Partition(int[] layout, List<Recipe<?>> live) {
-        static List<Recipe<?>> restore(int[] layout, List<List<Recipe<?>>> buckets, List<Recipe<?>> live) {
-            List<Recipe<?>> result = new ArrayList<>(layout.length);
+        static List<Recipe<?>> restore(int[] layout, SharedJoinSnapshot.ClientSnapshot snapshot, List<Recipe<?>> live,
+                                       JoinRecipeGeneration generation) {
+            var result = new BoundJoinRecipes(layout.length, snapshot, generation);
             int nextLive = 0;
-            for (int index : layout) {
-                if (index == 0) result.add(live.get(nextLive++));
-                else result.add(copy(buckets.get(index % BUCKET_COUNT).get(index / BUCKET_COUNT - 1)));
+            for (int code : layout) {
+                Recipe<?> recipe;
+                if (code == 0) recipe = live.get(nextLive++);
+                else if (code < 0 && generation != null) recipe = generation.bind(code);
+                else if (code > 0 && snapshot != null) recipe = copy(snapshot.buckets().get(code % BUCKET_COUNT).get(code / BUCKET_COUNT - 1));
+                else throw new IllegalArgumentException("Missing recipe generation");
+                result.bind(code, recipe);
             }
             if (nextLive != live.size()) throw new IllegalArgumentException("Recipe snapshot does not match the live recipe list");
             return result;
