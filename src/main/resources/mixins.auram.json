@@ -871,6 +871,7 @@
     "butcheryhud.HintProcedureMixin",
     "butcheryhud.HintHandlerMixin",
     "butcheryhud.HintEventMixin",
+    "lodestone.BatchMatricesMixin",
     "minecraft.SkyColorMixin",
     "twilightforest.CloudScanMixin",
     "twilightforest.CloudPrecipitationAccess",
