@@ -14,6 +14,7 @@
     "silentsgems.SoulEggMixin",
     "silentsgems.SoulBuildMixin",
     "redstoneflux.EnergyTermReplacerMixin",
+    "architectury.EventFactoryMixin",
     "moreworldcrafting.RecipeTypeMapAccess",
     "moreworldcrafting.ItemConversionScanMixin",
     "moreworldcrafting.JumpingItemsMixin",
