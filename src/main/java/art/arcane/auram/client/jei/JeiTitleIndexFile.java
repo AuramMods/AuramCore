@@ -52,8 +52,7 @@ final class JeiTitleIndexFile {
         }
     }
 
-    // Both callers perform file I/O on the worker. Live crafting still validates
-    // the resolved inputs and output of each recipe against the joined world.
+    // Live crafting also validates its resolved inputs and output against the joined world.
     private static String fingerprint() throws IOException {
         MessageDigest digest;
         try {

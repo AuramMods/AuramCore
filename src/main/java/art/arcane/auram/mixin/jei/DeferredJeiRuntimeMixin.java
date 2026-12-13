@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.jei;
 
+import art.arcane.auram.client.jei.PreparedJeiPlugins;
 import art.arcane.auram.client.jei.JeiStartWork;
 import art.arcane.auram.client.jei.JeiVanillaIngredients;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -48,6 +49,11 @@ abstract class DeferredJeiRuntimeMixin {
     @Shadow @Final private ModIdFormatConfig modIdFormatConfig;
     @Shadow @Final private RecipeCategorySortingConfig recipeCategorySortingConfig;
     @Shadow @Final private VanillaPlugin vanillaPlugin;
+
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void auram$discoverRegistrations(StartData data, CallbackInfo ci) {
+        PreparedJeiPlugins.discover(plugins);
+    }
 
     @Inject(method = "start", cancellable = true, at = @At(value = "INVOKE", target =
             "Lmezz/jei/library/load/PluginLoader;registerIngredients(Lmezz/jei/library/startup/StartData;"
