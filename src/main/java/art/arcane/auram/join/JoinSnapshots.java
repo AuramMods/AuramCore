@@ -11,6 +11,7 @@ import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.loading.FMLPaths;
 import org.slf4j.Logger;
@@ -41,7 +42,10 @@ public final class JoinSnapshots {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void reload(OnDatapackSyncEvent event) {
-        if (event.getPlayer() == null) prepare(event.getPlayerList().getServer());
+        if (event.getPlayer() == null) {
+            if (ModList.get().isLoaded("ftbquests")) QuestDefinitionNetwork.invalidate();
+            prepare(event.getPlayerList().getServer());
+        }
     }
 
     @SubscribeEvent
