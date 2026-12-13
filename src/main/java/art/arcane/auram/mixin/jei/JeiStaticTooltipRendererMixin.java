@@ -15,7 +15,10 @@ import org.spongepowered.asm.mixin.injection.At;
 @Pseudo
 @Mixin(value = SafeIngredientUtil.class, remap = false)
 abstract class JeiStaticTooltipRendererMixin {
-    @WrapOperation(method = "getTooltip", at = @At(value = "INVOKE", target =
+    // The four-argument overload only chooses a flag and delegates to this one.
+    @WrapOperation(method = "getTooltip(Lmezz/jei/api/gui/builder/ITooltipBuilder;Lmezz/jei/api/runtime/IIngredientManager;"
+            + "Lmezz/jei/api/ingredients/IIngredientRenderer;Lmezz/jei/api/ingredients/ITypedIngredient;"
+            + "Lnet/minecraft/world/item/TooltipFlag$Default;)V", at = @At(value = "INVOKE", target =
             "Lmezz/jei/api/ingredients/IIngredientRenderer;getTooltip(Lmezz/jei/api/gui/builder/ITooltipBuilder;Ljava/lang/Object;Lnet/minecraft/world/item/TooltipFlag;)V"))
     private static void auram$usePreparedLines(IIngredientRenderer<?> renderer, ITooltipBuilder tooltip, Object ingredient,
                                                TooltipFlag flag, Operation<Void> original) {
