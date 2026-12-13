@@ -285,6 +285,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             return "art.arcane.adapt.api.AdaptApi";
         }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.derenderpatcher.BlissTool")
+                || mixinClassName.equals("art.arcane.auram.mixin.derenderpatcher.BufferClassificationMixin")
+                || mixinClassName.equals("art.arcane.auram.mixin.derenderpatcher.PipelineReloadMixin")
                 || mixinClassName.equals("art.arcane.auram.mixin.derenderpatcher.ShaderCompatAccess")) {
             return "com.derenderpatcher.compat.ShaderCompat";
         }
