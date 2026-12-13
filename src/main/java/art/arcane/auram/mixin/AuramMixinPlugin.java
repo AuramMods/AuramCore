@@ -224,6 +224,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("art.arcane.auram.mixin.midnight.Ladder")) {
             return "com.crypticmushroom.minecraft.midnight.Midnight";
         }
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.lodestone.")) return "team.lodestar.lodestone.handlers.RenderHandler";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.horizon.")) return "fr.clixmods.livinghorizon.render.impostor.GlBake";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.itemparticles.")) return "net.lopymine.itp.family.generation.batch.ItemRenderBatcher";
         if (mixinClassName.endsWith(".EmberDepthMixin") || mixinClassName.endsWith(".ParticleQueues")) {
