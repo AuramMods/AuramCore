@@ -1,6 +1,7 @@
 package art.arcane.auram.mixin.chunkactivity;
 
 import art.arcane.auram.util.ChunkActivityTotal;
+import art.arcane.auram.util.ChunkActivityWindow;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Final;
@@ -32,7 +33,10 @@ abstract class ChunkActivityInfoMixin implements ChunkActivityTotal {
     @Inject(method = "getPlayerTimeMap", at = @At("HEAD"))
     private void auram$allowExternalEdits(CallbackInfoReturnable<ConcurrentHashMap<UUID, Long>> result) {
         // The public API exposes a mutable map whose callers can bypass updatePlayerTime.
-        auram$mapExposed = true;
+        if (!auram$mapExposed) {
+            auram$mapExposed = true;
+            ChunkActivityWindow.REVISION.incrementAndGet();
+        }
     }
 
     @WrapOperation(method = "updatePlayerTime", at = @At(value = "INVOKE", target =
@@ -42,8 +46,14 @@ abstract class ChunkActivityInfoMixin implements ChunkActivityTotal {
         synchronized (this) {
             Object result = original.call(map, player, increment, merge);
             auram$total += (Long) increment;
+            ChunkActivityWindow.REVISION.incrementAndGet();
             return result;
         }
+    }
+
+    @Override
+    public boolean auram$tracksAllTimeWrites() {
+        return !auram$mapExposed;
     }
 
     @Override
