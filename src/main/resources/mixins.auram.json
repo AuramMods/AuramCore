@@ -14,6 +14,8 @@
     "silentsgems.SoulEggMixin",
     "silentsgems.SoulBuildMixin",
     "redstoneflux.EnergyTermReplacerMixin",
+    "moreworldcrafting.RecipeTypeMapAccess",
+    "moreworldcrafting.FluidFusionMixin",
     "sable.EmptySubLevelQueriesMixin",
     "sable.PhysicsChunkTicketsMixin",
     "sable.MovementBatchesMixin",
