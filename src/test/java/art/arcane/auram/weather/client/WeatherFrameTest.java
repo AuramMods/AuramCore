@@ -3,9 +3,31 @@ package art.arcane.auram.weather.client;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class WeatherFrameTest {
+    @Test
+    public void glassOnlyGetsWetAboveHalfLocalRain() {
+        var rain = new float[WeatherClient.CELL_STRIDE];
+        rain[WeatherClient.RAIN] = 1f;
+        var forming = new WeatherClient.Frame(0, 0, new float[rain.length], 0, 1, false, rain, new int[0], null, null);
+        assertFalse(WeatherClient.sample(forming, 0, 0.01f).rainOnGlass());
+        assertFalse(WeatherClient.sample(forming, 0, 0.5f).rainOnGlass());
+        assertTrue(WeatherClient.sample(forming, 0, Math.nextUp(0.5f)).rainOnGlass());
+        assertEquals(0f, WeatherClient.sample(forming, 0, 1f).dust(), 0f);
+    }
+
+    @Test
+    public void glassUsesHaboobStrengthWithoutTurningItIntoRain() {
+        var storm = new float[WeatherClient.CELL_STRIDE];
+        storm[WeatherClient.RAIN] = 1f;
+        var weather = WeatherClient.sample(dustFrame(10, new float[storm.length], storm), 0, 14);
+        assertEquals(0.75f, weather.dust(), 0f);
+        assertFalse(weather.rainOnGlass());
+        assertEquals(0f, weather.snow(), 0f);
+    }
+
     @Test
     public void rainAndSnowKeepTheirTotalWhenTheTileReceivesAnUpdateMidBlend() {
         int saturated = (1 << 31) | (63 << 24) | (63 << 18);
@@ -24,6 +46,8 @@ public class WeatherFrameTest {
         assertEquals(0.5f, rebased[WeatherClient.RAIN], 0.0f);
         assertEquals(0.5f, rebased[WeatherClient.SNOW], 0.0f);
         assertEquals(1.0f, changing.precipitation(0, 11), 0.0f);
+        assertFalse(WeatherClient.sample(changing, 0, 11).rainOnGlass());
+        assertEquals(0.5f, WeatherClient.sample(changing, 0, 11).snow(), 0f);
         assertEquals(1.0f, changing.fraction(12), 0.0f);
         assertEquals(0.0f, changing.dustHalfLifeRate(), 0.0f);
         var next = new WeatherClient.Frame(0, 0, rebased, 11, 2, false, rain, new int[0], null, null);

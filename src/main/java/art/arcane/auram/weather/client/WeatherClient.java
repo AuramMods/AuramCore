@@ -17,6 +17,7 @@ import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -171,29 +172,46 @@ public final class WeatherClient {
         return frame.precipitation(offset, seconds());
     }
 
-    record AudioWeather(float rain, float snow, float wind, float dust) {
-        static final AudioWeather CLEAR = new AudioWeather(0f, 0f, 0f, 0f);
+    public record LocalWeather(float rain, float snow, float wind, float dust) {
+        static final LocalWeather CLEAR = new LocalWeather(0f, 0f, 0f, 0f);
+
+        public boolean rainOnGlass() {
+            return rain > 0.5f;
+        }
     }
 
-    static AudioWeather audioWeather(int blockX, int blockZ) {
-        if (!hasWeather() && !hasDustWeather()) return AudioWeather.CLEAR;
+    @Nullable
+    public static LocalWeather glassWeather(Minecraft client) {
+        if (!hasWeather() && !hasDustWeather()) return null;
+        var camera = client.gameRenderer.getMainCamera();
+        if (clear || !camera.isInitialized()) return LocalWeather.CLEAR;
+        var block = camera.getBlockPosition();
+        return localWeather(block.getX(), block.getZ());
+    }
+
+    static LocalWeather localWeather(int blockX, int blockZ) {
+        if (!hasWeather() && !hasDustWeather()) return LocalWeather.CLEAR;
         int chunkX = blockX >> 4;
         int chunkZ = blockZ >> 4;
         int tileX = Math.floorDiv(chunkX, TILE);
         int tileZ = Math.floorDiv(chunkZ, TILE);
         Frame frame = FRAMES.get(key(tileX, tileZ));
-        if (frame == null) return AudioWeather.CLEAR;
+        if (frame == null) return LocalWeather.CLEAR;
         int slot = (Math.floorMod(chunkZ, TILE) * TILE + Math.floorMod(chunkX, TILE)) * CELL_STRIDE;
-        float blend = frame.fraction(seconds());
-        float windX = audioField(frame, slot, blend);
-        float windZ = audioField(frame, slot + 1, blend);
-        float wind = (float) Math.hypot(windX, windZ);
-        float amount = audioField(frame, slot + RAIN, blend);
-        return frame.dust() ? new AudioWeather(0f, 0f, wind, amount)
-                : new AudioWeather(amount, audioField(frame, slot + SNOW, blend), wind, 0f);
+        return sample(frame, slot, seconds());
     }
 
-    private static float audioField(Frame frame, int slot, float blend) {
+    static LocalWeather sample(Frame frame, int slot, float time) {
+        float blend = frame.fraction(time);
+        float windX = field(frame, slot, blend);
+        float windZ = field(frame, slot + 1, blend);
+        float wind = (float) Math.hypot(windX, windZ);
+        float amount = field(frame, slot + RAIN, blend);
+        return frame.dust() ? new LocalWeather(0f, 0f, wind, amount)
+                : new LocalWeather(amount, field(frame, slot + SNOW, blend), wind, 0f);
+    }
+
+    private static float field(Frame frame, int slot, float blend) {
         return frame.previous()[slot] + (frame.values()[slot] - frame.previous()[slot]) * blend;
     }
 
