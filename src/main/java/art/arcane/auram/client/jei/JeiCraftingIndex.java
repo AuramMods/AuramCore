@@ -1,7 +1,16 @@
 package art.arcane.auram.client.jei;
 
-import art.arcane.auram.Auram;
+import art.arcane.auram.mixin.jei.JeiRecipeMapAccessor;
+import art.arcane.auram.mixin.jei.JeiRecipeTableAccessor;
+import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.library.recipes.collect.IngredientToRecipesMap;
+import mezz.jei.library.recipes.collect.RecipeMap;
 import art.arcane.auram.join.JoinSnapshots;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import java.util.BitSet;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumMap;
 import com.mojang.logging.LogUtils;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.ingredients.ITypedIngredient;
@@ -10,7 +19,6 @@ import mezz.jei.api.runtime.IIngredientManager;
 import mezz.jei.library.ingredients.IIngredientSupplier;
 import mezz.jei.library.plugins.vanilla.ingredients.ItemStackHelper;
 import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -18,32 +26,23 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
-@Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT)
 public final class JeiCraftingIndex {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final boolean ENABLED = !Boolean.getBoolean("auram.join.disableJeiScheduling");
     private static final String FILE = "jei-crafting-index.v2.gz";
     private static final int MAGIC = 0x4A435231;
     private static final int MAX_RECIPES = 150_000;
@@ -51,53 +50,64 @@ public final class JeiCraftingIndex {
     private static final int MAX_ONE_SLOT = 4096;
 
     private static final Map<ResourceLocation, Projection> prepared = new HashMap<>();
-    private static CompletableFuture<Map<String, Saved>> onDisk;
-    private static Iterator<Map.Entry<String, Saved>> diskEntries;
-    private static Iterator<Recipe<?>> snapshotRecipes;
-    private static int diskHits;
-    private static boolean warm;
+    private static Registration registration;
     private static boolean dirty;
     private static CompletableFuture<Void> writer = CompletableFuture.completedFuture(null);
 
     private JeiCraftingIndex() {}
 
-    @SubscribeEvent
-    public static void warmAtTitle(TickEvent.RenderTickEvent event) {
-        if (!ENABLED || warm || event.phase != TickEvent.Phase.END || !ModList.get().isLoaded("jei")) return;
-        var client = Minecraft.getInstance();
-        if (client.level != null || client.screen == null || client.getOverlay() != null) return;
-        if (onDisk == null) onDisk = CompletableFuture.supplyAsync(JeiCraftingIndex::read, Util.ioPool());
-        if (!onDisk.isDone()) return;
-        if (diskEntries == null) {
-            diskEntries = onDisk.join().entrySet().iterator();
-            snapshotRecipes = JoinSnapshots.portableClientRecipes().iterator();
-        }
-
-        long deadline = System.nanoTime() + 1_000_000L;
-        do {
-            if (diskEntries.hasNext()) {
-                var entry = diskEntries.next();
-                ResourceLocation id = ResourceLocation.tryParse(entry.getKey());
-                if (id != null) {
-                    Projection projection = entry.getValue().bind();
-                    if (projection != null && prepared.putIfAbsent(id, projection) == null) diskHits++;
-                }
-            } else if (snapshotRecipes.hasNext()) {
-                Recipe<?> recipe = snapshotRecipes.next();
-                if (recipe instanceof CraftingRecipe crafting && !prepared.containsKey(recipe.getId())) {
-                    remember(crafting, RegistryAccess.EMPTY);
-                }
-            } else {
-                warm = true;
-                diskEntries = null;
-                snapshotRecipes = null;
-                onDisk = null;
-                LOGGER.info("Prepared {} static JEI crafting lookups at title ({} from disk)", prepared.size(), diskHits);
-                saveIfChanged();
-                return;
-            }
-        } while (System.nanoTime() < deadline);
+    static void invalidate() {
+        registration = null;
+        saveIfChanged();
+        prepared.clear();
     }
+
+    static void prepare() {
+        if (registration != null) return;
+        read().forEach((name, saved) -> {
+            var id = ResourceLocation.tryParse(name);
+            var projection = saved.bind();
+            if (id != null && projection != null) prepared.put(id, projection);
+        });
+        for (var recipe : JoinSnapshots.portableClientRecipes()) {
+            if (supports(recipe) && !prepared.containsKey(recipe.getId())) {
+                remember((CraftingRecipe) recipe, RegistryAccess.EMPTY);
+            }
+        }
+        // Each column is one JEI (role, ingredient UID, category) lookup. Encode the
+        // category membership and row-to-column edges once, while the pack is loading.
+        Map<Column, Integer> indices = new HashMap<>();
+        Map<ResourceLocation, Row> rows = new HashMap<>();
+        Map<RecipeIngredientRole, Map<Item, IntArrayList>> postings = new EnumMap<>(RecipeIngredientRole.class);
+        postings.put(RecipeIngredientRole.INPUT, new IdentityHashMap<>());
+        postings.put(RecipeIngredientRole.OUTPUT, new IdentityHashMap<>());
+        prepared.forEach((id, projection) -> {
+            int ordinal = rows.size();
+            int[] columns = new int[projection.inputs.size() + 1];
+            int i = 0;
+            for (var item : projection.inputs) {
+                columns[i++] = column(indices, RecipeIngredientRole.INPUT, item);
+                postings.get(RecipeIngredientRole.INPUT).computeIfAbsent(item, ignored -> new IntArrayList()).add(ordinal);
+            }
+            columns[i] = column(indices, RecipeIngredientRole.OUTPUT, projection.result);
+            postings.get(RecipeIngredientRole.OUTPUT).computeIfAbsent(projection.result, ignored -> new IntArrayList()).add(ordinal);
+            rows.put(id, new Row(ordinal, projection, columns));
+        });
+        Column[] columns = new Column[indices.size()];
+        indices.forEach((column, i) -> columns[i] = column);
+        registration = new Registration(rows, columns, postings);
+        LOGGER.info("Prepared {} JEI crafting registrations across {} lookup columns", rows.size(), columns.length);
+        saveIfChanged();
+    }
+
+    private static int column(Map<Column, Integer> indices, RecipeIngredientRole role, Item item) {
+        return indices.computeIfAbsent(new Column(role, item), ignored -> indices.size());
+    }
+
+    private record Column(RecipeIngredientRole role, Item item) {}
+    private record Row(int ordinal, Projection projection, int[] columns) {}
+    private record Registration(Map<ResourceLocation, Row> rows, Column[] columns,
+                                Map<RecipeIngredientRole, Map<Item, IntArrayList>> postings) {}
 
     public static boolean supports(Object value) {
         return (value != null && value.getClass() == ShapedRecipe.class && ((ShapedRecipe) value).getSerializer() == RecipeSerializer.SHAPED_RECIPE)
@@ -258,16 +268,124 @@ public final class JeiCraftingIndex {
         }
     }
 
+    // The pack owns the inverted index (item -> recipe ordinals). Each JEI manager
+    // binds ordinals to the real recipe objects and their registration order. Materialize
+    // only requested lookup lists, including interleaved dynamic and repeated submissions.
+    private static final class CraftingLookup extends IngredientToRecipesMap<CraftingRecipe> {
+        private final Map<Item, IntArrayList> postings;
+        private final int[] first;
+        private final Map<Integer, IntArrayList> repeats = new HashMap<>();
+        private final List<CraftingRecipe> ordered = new ArrayList<>();
+        private final Map<Object, IntArrayList> dynamic = new HashMap<>();
+        private final Map<Object, ArrayList<CraftingRecipe>> queried = new HashMap<>();
+
+        CraftingLookup(Registration pack, RecipeIngredientRole role) {
+            postings = pack.postings.get(role);
+            first = new int[pack.rows.size()];
+        }
+
+        void bind(int row, CraftingRecipe recipe, Collection<Item> items) {
+            int position = ordered.size();
+            ordered.add(recipe);
+            if (first[row] == 0) first[row] = position + 1;
+            else repeats.computeIfAbsent(row, ignored -> new IntArrayList()).add(position);
+            if (!queried.isEmpty()) {
+                for (Item item : items) {
+                    var existing = queried.get(item);
+                    if (existing != null) existing.add(recipe);
+                }
+            }
+        }
+
+        @Override
+        public void add(CraftingRecipe recipe, Collection<Object> uids) {
+            int position = ordered.size();
+            ordered.add(recipe);
+            for (Object uid : uids) {
+                dynamic.computeIfAbsent(uid, ignored -> new IntArrayList()).add(position);
+                var existing = queried.get(uid);
+                if (existing != null) existing.add(recipe);
+            }
+        }
+
+        @Override
+        public List<CraftingRecipe> get(Object uid) {
+            var list = queried.get(uid);
+            if (list != null) return Collections.unmodifiableList(list);
+            var positions = new IntArrayList();
+            var rows = postings.get(uid);
+            if (rows != null) {
+                for (int i = 0; i < rows.size(); i++) {
+                    int row = rows.getInt(i);
+                    if (first[row] == 0) continue;
+                    positions.add(first[row] - 1);
+                    var other = repeats.get(row);
+                    if (other != null) positions.addAll(other);
+                }
+            }
+            var extra = dynamic.get(uid);
+            if (extra != null) positions.addAll(extra);
+            if (positions.isEmpty()) return List.of();
+            positions.sort((it.unimi.dsi.fastutil.ints.IntComparator) null);
+            list = new ArrayList<>(positions.size());
+            for (int i = 0; i < positions.size(); i++) list.add(ordered.get(positions.getInt(i)));
+            queried.put(uid, list);
+            return Collections.unmodifiableList(list);
+        }
+
+        @Override
+        public void compact() {
+            queried.values().forEach(ArrayList::trimToSize);
+            dynamic.values().forEach(IntArrayList::trim);
+        }
+    }
+
     public static final class RecipeBindings {
         private final IIngredientManager manager;
         private final ItemStackHelper helper;
         private final Map<Item, Optional<ITypedIngredient<ItemStack>>> bound = new IdentityHashMap<>();
+        private final Registration generation = registration;
+        private final BitSet liveColumns = new BitSet();
+        private final Map<RecipeIngredientRole, CraftingLookup> lookups = new EnumMap<>(RecipeIngredientRole.class);
         private int hits;
 
         public RecipeBindings(IIngredientManager manager) {
             this.manager = manager;
             var candidate = manager.getIngredientHelper(VanillaTypes.ITEM_STACK);
             helper = candidate.getClass() == ItemStackHelper.class ? (ItemStackHelper) candidate : null;
+        }
+
+        public void attach(Map<RecipeIngredientRole, RecipeMap> maps) {
+            if (generation == null || helper == null) return;
+            for (var role : generation.postings.keySet()) {
+                var map = (JeiRecipeMapAccessor) maps.get(role);
+                var table = (JeiRecipeTableAccessor) map.auram$table();
+                var lookup = new CraftingLookup(generation, role);
+                table.auram$types().put(RecipeTypes.CRAFTING, lookup);
+                lookups.put(role, lookup);
+            }
+        }
+
+        public boolean bind(CraftingRecipe recipe, RegistryAccess registries, Map<RecipeIngredientRole, RecipeMap> maps) {
+            if (lookups.isEmpty() || generation != registration) return false;
+            var row = generation.rows.get(recipe.getId());
+            if (row == null || !row.projection.matches(recipe, registries)) return false;
+            // Validate the entire row before publishing an entry. A custom subtype or a
+            // missing server item must go through JEI's ordinary ingredient/layout path.
+            for (int index : row.columns) {
+                if (!liveColumns.get(index) && typed(generation.columns[index].item).isEmpty()) return false;
+            }
+            for (int index : row.columns) {
+                if (!liveColumns.get(index)) {
+                    var column = generation.columns[index];
+                    ((JeiRecipeMapAccessor) maps.get(column.role)).auram$categories().put(column.item, RecipeTypes.CRAFTING);
+                    liveColumns.set(index);
+                }
+            }
+            lookups.get(RecipeIngredientRole.INPUT).bind(row.ordinal, recipe, row.projection.inputs);
+            lookups.get(RecipeIngredientRole.OUTPUT).bind(row.ordinal, recipe, List.of(row.projection.result));
+            hits++;
+            return true;
         }
 
         public IIngredientSupplier lookup(CraftingRecipe recipe, RegistryAccess registries) {
@@ -292,6 +410,7 @@ public final class JeiCraftingIndex {
         public void finish() {
             LOGGER.info("JEI reused {} validated static crafting lookups", hits);
             bound.clear();
+            liveColumns.clear();
             saveIfChanged();
         }
 

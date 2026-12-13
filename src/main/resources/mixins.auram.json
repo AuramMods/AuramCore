@@ -1089,6 +1089,8 @@
     "jei.JeiTranslatorAccessor",
     "jei.JeiCraftingCategoryAccessor",
     "jei.JeiCraftingIndexMixin",
+    "jei.JeiRecipeMapAccessor",
+    "jei.JeiRecipeTableAccessor",
     "jei.RecipeLoadingProgressMixin",
     "jei.IngredientLoadingProgressMixin",
     "tweak.ToastInstanceTransitionMixin",

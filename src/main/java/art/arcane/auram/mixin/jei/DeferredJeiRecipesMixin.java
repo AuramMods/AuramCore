@@ -1,6 +1,9 @@
 package art.arcane.auram.mixin.jei;
 
 import art.arcane.auram.client.jei.JeiStartWork;
+import art.arcane.auram.client.jei.PreparedJeiPlugins;
+import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import mezz.jei.api.IModPlugin;
@@ -30,6 +33,18 @@ abstract class DeferredJeiRecipesMixin {
             "net.yiran.jei_enchants.jei.JeiEnchantsPlugin",
             "appeng.integration.modules.jei.JEIPlugin",
             "jeresources.jei.JEIConfig");
+    @WrapOperation(method = "lambda$createRecipeManager$11", at = @At(value = "INVOKE",
+            target = "Lmezz/jei/api/IModPlugin;registerRecipeCatalysts(Lmezz/jei/api/registration/IRecipeCatalystRegistration;)V"))
+    private static void auram$bindCatalysts(IModPlugin plugin, IRecipeCatalystRegistration registration, Operation<Void> original) {
+        if (!PreparedJeiPlugins.bindCatalysts(plugin, registration)) original.call(plugin, registration);
+    }
+
+    @WrapOperation(method = "lambda$createRecipeManager$13", at = @At(value = "INVOKE",
+            target = "Lmezz/jei/api/IModPlugin;registerRecipes(Lmezz/jei/api/registration/IRecipeRegistration;)V"))
+    private static void auram$bindRecipes(IModPlugin plugin, IRecipeRegistration registration, Operation<Void> original) {
+        if (!PreparedJeiPlugins.bindRecipes(plugin, registration)) original.call(plugin, registration);
+    }
+
     @WrapOperation(method = "createRecipeManager", slice = @Slice(from = @At(value = "NEW",
             target = "mezz/jei/library/load/registration/RecipeRegistration")), at = @At(value = "INVOKE",
             target = "Lmezz/jei/library/load/PluginCaller;callOnPlugins(Ljava/lang/String;Ljava/util/List;Ljava/util/function/Consumer;)V"))
