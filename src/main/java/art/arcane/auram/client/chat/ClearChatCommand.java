@@ -18,7 +18,7 @@ public final class ClearChatCommand {
     public static void register(RegisterClientCommandsEvent event) {
         event.getDispatcher().register(literal("clearchat").executes(context -> {
             var chat = Minecraft.getInstance().gui.getChat();
-            chat.clearMessages(true);
+            chat.clearMessages(false);
             chat.resetChatScroll();
             return Command.SINGLE_SUCCESS;
         }));
