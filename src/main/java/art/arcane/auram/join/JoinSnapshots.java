@@ -41,14 +41,14 @@ public final class JoinSnapshots {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void started(ServerStartedEvent event) {
-        prepare(event.getServer());
+        prepare(event.getServer(), false);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void reload(OnDatapackSyncEvent event) {
         if (event.getPlayer() == null) {
             if (ModList.get().isLoaded("ftbquests")) QuestDefinitionNetwork.invalidate();
-            prepare(event.getPlayerList().getServer());
+            prepare(event.getPlayerList().getServer(), false);
         }
     }
 
@@ -65,6 +65,7 @@ public final class JoinSnapshots {
 
     public static void loadClientSnapshot() {
         if (!ENABLED) return;
+        JoinRecipeGeneration.bundled();
         Path file = FMLPaths.GAMEDIR.get().resolve("config").resolve("auram").resolve(FILE_NAME);
         if (!Files.isRegularFile(file)) return;
         try {
@@ -100,19 +101,32 @@ public final class JoinSnapshots {
         return clientSnapshot;
     }
 
-    private static void prepare(MinecraftServer server) {
+    static SharedJoinSnapshot.ServerSnapshot offer(MinecraftServer server, boolean memory) {
+        var snapshot = server(server);
+        if (snapshot != null && snapshot.local() != null && !memory) {
+            // A world opened to LAN needs a content-addressed wire export.
+            prepare(server, true);
+            snapshot = server(server);
+        }
+        return snapshot;
+    }
+
+    private static void prepare(MinecraftServer server, boolean network) {
         String export = System.getProperty("auram.join.exportSnapshot");
-        if (!ENABLED || (!server.isDedicatedServer() && export == null)) return;
+        if (!ENABLED) return;
         serverData = null;
         try {
             long start = System.nanoTime();
             var tags = TagNetworkSerialization.serializeTagsToNetwork(server.registries());
-            var snapshot = SharedJoinSnapshot.capture(server.getRecipeManager().getRecipes(),
-                    server.registries().getLayer(RegistryLayer.STATIC), tags);
+            var recipes = server.getRecipeManager().getRecipes();
+            var registries = server.registries().getLayer(RegistryLayer.STATIC);
+            var snapshot = !network && !server.isDedicatedServer() && export == null
+                    ? SharedJoinSnapshot.local(recipes, registries, tags)
+                    : SharedJoinSnapshot.capture(recipes, registries, tags);
             serverData = new ServerData(server, snapshot);
             LOGGER.info("Auram server join snapshot {} ({} recipes, {} tag registries, {} bytes) in {} ms",
                     SharedJoinSnapshot.display(snapshot.digest()), snapshot.recipes().indices().size(),
-                    SharedJoinSnapshot.STATIC_TAG_REGISTRIES.size(), snapshot.data().length, elapsedMs(start));
+                    SharedJoinSnapshot.STATIC_TAG_REGISTRIES.size(), snapshot.data() == null ? 0 : snapshot.data().length, elapsedMs(start));
             if (export != null) write(Path.of(export).toAbsolutePath(), snapshot.data());
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("Could not prepare or export the Auram join snapshot", e);

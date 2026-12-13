@@ -22,10 +22,13 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.IntSupplier;
 
@@ -35,6 +38,8 @@ public final class JoinSnapshotNetwork {
     private static final AttributeKey<SharedJoinSnapshot.ServerSnapshot> OFFERED = AttributeKey.valueOf("auram.join.offered");
     private static final AttributeKey<Match> ACCEPTED = AttributeKey.valueOf("auram.join.accepted");
     private static final AttributeKey<SharedJoinSnapshot.ClientSnapshot> SNAPSHOT = AttributeKey.valueOf("auram.join.snapshot");
+    private static final AttributeKey<JoinRecipeGeneration> GENERATION = AttributeKey.valueOf("auram.join.generation");
+    private static final AttributeKey<ExtraTagLayout> EXTRA_TAGS = AttributeKey.valueOf("auram.join.extendedTags");
     private static final AttributeKey<int[]> RECIPES = AttributeKey.valueOf("auram.join.recipes");
     private static final AttributeKey<Integer> TAGS = AttributeKey.valueOf("auram.join.tags");
     private static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder.named(ID)
@@ -47,8 +52,19 @@ public final class JoinSnapshotNetwork {
 
     public static void register() {
         CHANNEL.messageBuilder(Offer.class, 0, NetworkDirection.LOGIN_TO_CLIENT)
-                .encoder((message, buffer) -> buffer.writeBytes(message.sections))
-                .decoder(buffer -> new Offer(readBytes(buffer, SharedJoinSnapshot.SECTIONS * SharedJoinSnapshot.DIGEST_SIZE)))
+                .encoder((message, buffer) -> {
+                    // Protocol 1 clients read only the existing fixed-size prefix.
+                    buffer.writeBytes(message.sections);
+                    if (message.digest != null) {
+                        buffer.writeBytes(message.digest);
+                        buffer.writeBytes(message.bundled);
+                    }
+                })
+                .decoder(buffer -> {
+                    var sections = readBytes(buffer, SharedJoinSnapshot.SECTIONS * SharedJoinSnapshot.DIGEST_SIZE);
+                    return buffer.isReadable() ? new Offer(sections, readBytes(buffer, 32), readBytes(buffer, 32))
+                            : new Offer(sections, null, null);
+                })
                 .loginIndex(Offer::getAsInt, Offer::setIndex)
                 .consumerNetworkThread((message, context) -> {
                     context.get().enqueueWork(() -> acceptOffer(message, context.get()));
@@ -56,14 +72,36 @@ public final class JoinSnapshotNetwork {
                 })
                 .add();
         CHANNEL.messageBuilder(Answer.class, 1, NetworkDirection.LOGIN_TO_SERVER)
-                .encoder((message, buffer) -> buffer.writeByteArray(message.matches))
-                .decoder(buffer -> new Answer(buffer.readByteArray(SharedJoinSnapshot.MATCH_BYTES)))
+                .encoder((message, buffer) -> {
+                    buffer.writeByteArray(message.matches);
+                    if (message.mode != 0) {
+                        buffer.writeByte(message.mode);
+                        buffer.writeByteArray(message.unavailable.toByteArray());
+                        buffer.writeByteArray(message.tagMatches.toByteArray());
+                    }
+                })
+                .decoder(buffer -> {
+                    var matches = buffer.readByteArray(SharedJoinSnapshot.MATCH_BYTES);
+                    if (!buffer.isReadable()) return new Answer(matches, 0, new BitSet(), new BitSet());
+                    int mode = buffer.readUnsignedByte();
+                    if (mode != 1 && mode != 2) throw new IllegalArgumentException("Unknown recipe generation");
+                    return new Answer(matches, mode, BitSet.valueOf(buffer.readByteArray((SharedJoinSnapshot.MAX_RECIPES + 7) / 8)),
+                            BitSet.valueOf(buffer.readByteArray(512)));
+                })
                 .loginIndex(Answer::getAsInt, Answer::setIndex)
                 .consumerNetworkThread(HandshakeHandler.indexFirst((handler, message, context) -> {
                     var channel = context.get().getNetworkManager().channel();
                     var offered = channel.attr(OFFERED).getAndSet(null);
                     if (offered != null) {
-                        channel.attr(ACCEPTED).set(new Match(offered, BitSet.valueOf(message.matches)));
+                        var generation = switch (message.mode) {
+                            case 1 -> offered.generation();
+                            case 2 -> JoinRecipeGeneration.bundled();
+                            default -> null;
+                        };
+                        var sections = BitSet.valueOf(message.matches);
+                        if (message.mode == 1 && message.matches.length == 0) sections.set(0, SharedJoinSnapshot.SECTIONS);
+                        channel.attr(ACCEPTED).set(new Match(offered, sections, generation, message.unavailable,
+                                message.mode == 1 ? message.tagMatches : new BitSet()));
                     }
                     context.get().setPacketHandled(true);
                 })).add();
@@ -77,14 +115,21 @@ public final class JoinSnapshotNetwork {
                 .decoder(buffer -> new TagLayout(buffer.readVarInt()))
                 .consumerMainThread((message, context) -> context.get().getNetworkManager().channel().attr(TAGS)
                         .set(message.mask())).add();
+        CHANNEL.messageBuilder(ExtraTagLayout.class, 4, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, buf) -> {
+                    buf.writeCollection(m.keys, FriendlyByteBuf::writeResourceLocation);
+                    buf.writeCollection(m.order, FriendlyByteBuf::writeResourceLocation);
+                })
+                .decoder(buf -> new ExtraTagLayout(readKeys(buf), readKeys(buf)))
+                .consumerMainThread((m, ctx) -> ctx.get().getNetworkManager().channel().attr(EXTRA_TAGS).set(m)).add();
     }
 
     public static NetworkRegistry.LoginPayload offer(Connection connection) {
-        if (connection.isMemoryConnection() || !CHANNEL.isRemotePresent(connection)) return null;
-        var data = JoinSnapshots.server(ServerLifecycleHooks.getCurrentServer());
+        if (!connection.isMemoryConnection() && !CHANNEL.isRemotePresent(connection)) return null;
+        var data = JoinSnapshots.offer(ServerLifecycleHooks.getCurrentServer(), connection.isMemoryConnection());
         if (data == null) return null;
         var buffer = new FriendlyByteBuf(Unpooled.buffer(SharedJoinSnapshot.SECTIONS * SharedJoinSnapshot.DIGEST_SIZE + 1));
-        CHANNEL.encodeMessage(new Offer(data.sections()), buffer);
+        CHANNEL.encodeMessage(new Offer(data.sections(), data.digest(), JoinRecipeGeneration.bundled().digest), buffer);
         connection.channel().attr(OFFERED).set(data);
         return new NetworkRegistry.LoginPayload(buffer, ID, "Auram join snapshot");
     }
@@ -92,8 +137,39 @@ public final class JoinSnapshotNetwork {
     private static void acceptOffer(Offer message, NetworkEvent.Context context) {
         Connection connection = context.getNetworkManager();
         var snapshot = JoinSnapshots.client();
+        // LocalChannel bypasses the packet codecs. Only exchange a digest and read the
+        // frozen export bytes; the server's live recipes and registry holders stay on its side.
+        if (message.digest != null && connection.isMemoryConnection()
+                && (snapshot == null || !Arrays.equals(snapshot.digest(), message.digest))) {
+            var server = JoinSnapshots.server(ServerLifecycleHooks.getCurrentServer());
+            if (server != null && Arrays.equals(server.digest(), message.digest)) {
+                try {
+                    snapshot = server.local() != null ? server.local() : SharedJoinSnapshot.open(server.data());
+                } catch (IOException | RuntimeException ex) {
+                    JoinSnapshots.LOGGER.warn("Could not prepare the integrated join generation", ex);
+                }
+            }
+        }
+        int mode = 0;
+        JoinRecipeGeneration generation = null;
+        var tagMatches = new BitSet();
+        if (message.digest != null) {
+            if (snapshot != null && snapshot.generation() != null && Arrays.equals(snapshot.digest(), message.digest)
+                    && snapshot.available().cardinality() == SharedJoinSnapshot.SECTIONS) {
+                mode = 1;
+                generation = snapshot.generation();
+                int index = 0;
+                for (var entry : snapshot.extraTags().entrySet()) {
+                    if (entry.getValue().isAvailable(ResourceKey.createRegistryKey(entry.getKey()))) tagMatches.set(index);
+                    index++;
+                }
+            } else if (Arrays.equals(JoinRecipeGeneration.bundled().digest, message.bundled)) {
+                mode = 2;
+                generation = JoinRecipeGeneration.bundled();
+            }
+        }
         var matches = new BitSet(SharedJoinSnapshot.SECTIONS);
-        if (snapshot != null) {
+        if (mode != 1 && snapshot != null) {
             var available = snapshot.available();
             for (int i = available.nextSetBit(0); i >= 0; i = available.nextSetBit(i + 1)) {
                 int start = i * SharedJoinSnapshot.DIGEST_SIZE;
@@ -101,21 +177,22 @@ public final class JoinSnapshotNetwork {
                 if (Arrays.equals(message.sections, start, end, snapshot.sections(), start, end)) matches.set(i);
             }
         }
-        JoinSnapshots.LOGGER.info("Auram join snapshot matched {} of {} sections", matches.cardinality(), SharedJoinSnapshot.SECTIONS);
-        if (!matches.isEmpty()) connection.channel().attr(SNAPSHOT).set(snapshot);
-        CHANNEL.reply(new Answer(matches.toByteArray()), context);
+        JoinSnapshots.LOGGER.info("Auram join snapshot matched {} of {} sections (generation mode {})",
+                mode == 1 ? SharedJoinSnapshot.SECTIONS : matches.cardinality(), SharedJoinSnapshot.SECTIONS, mode);
+        if (mode == 1 || !matches.isEmpty()) connection.channel().attr(SNAPSHOT).set(snapshot);
+        if (generation != null) connection.channel().attr(GENERATION).set(generation);
+        CHANNEL.reply(new Answer(matches.toByteArray(), mode, generation == null ? new BitSet() : generation.unavailable(), tagMatches), context);
     }
 
     public static Packet<?> shrink(MinecraftServer server, Connection connection, Packet<?> packet) {
         if (!(packet instanceof ClientboundUpdateRecipesPacket) && !(packet instanceof ClientboundUpdateTagsPacket)) return packet;
-        if (connection.isMemoryConnection()) return packet;
         var snapshot = JoinSnapshots.server(server);
         var match = connection.channel().attr(ACCEPTED).get();
-        if (snapshot == null || match == null || match.snapshot() != snapshot || match.sections().isEmpty()) return packet;
+        if (snapshot == null || match == null || match.snapshot() != snapshot || (match.sections().isEmpty() && match.generation() == null)) return packet;
 
         if (packet instanceof ClientboundUpdateRecipesPacket recipes) {
             if (recipes.getRecipes().size() > SharedJoinSnapshot.MAX_RECIPES) return packet;
-            var partition = snapshot.recipes().partition(recipes.getRecipes(), match.sections());
+            var partition = snapshot.recipes().partition(recipes.getRecipes(), match.sections(), match.generation(), match.unavailable());
             if (partition == null) return packet;
             CHANNEL.sendTo(new RecipeLayout(partition.layout()), connection, NetworkDirection.PLAY_TO_CLIENT);
             JoinSnapshots.LOGGER.debug("Sending {} live recipes out of {}", partition.live().size(), recipes.getRecipes().size());
@@ -136,7 +213,22 @@ public final class JoinSnapshotNetwork {
                 live.remove(key);
             }
         }
-        if (mask == 0) return packet;
+        var extra = new ArrayList<ResourceLocation>();
+        for (int i = match.tagMatches.nextSetBit(0); i >= 0 && i < snapshot.extraTags().size(); i = match.tagMatches.nextSetBit(i + 1)) {
+            var name = snapshot.extraTags().get(i);
+            var key = ResourceKey.createRegistryKey(name);
+            var frozen = snapshot.tags().get(key);
+            var current = live.get(key);
+            if (frozen != null && current != null && PortableTags.wireMembers(frozen).equals(PortableTags.wireMembers(current))) {
+                live.remove(key);
+                extra.add(name);
+            }
+        }
+        if (mask == 0 && extra.isEmpty()) return packet;
+        if (match.generation != null) {
+            var order = tags.getTags().keySet().stream().map(ResourceKey::location).toList();
+            CHANNEL.sendTo(new ExtraTagLayout(extra, order), connection, NetworkDirection.PLAY_TO_CLIENT);
+        }
         CHANNEL.sendTo(new TagLayout(mask), connection, NetworkDirection.PLAY_TO_CLIENT);
         JoinSnapshots.LOGGER.debug("Sending {} live tag registries out of {}", live.size(), tags.getTags().size());
         return new ClientboundUpdateTagsPacket(live);
@@ -145,9 +237,10 @@ public final class JoinSnapshotNetwork {
     public static List<Recipe<?>> restoreRecipes(Connection connection, List<Recipe<?>> live) {
         int[] layout = connection.channel().attr(RECIPES).getAndSet(null);
         if (layout == null) return live;
-        var snapshot = requireSnapshot(connection);
+        var snapshot = connection.channel().attr(SNAPSHOT).get();
+        var generation = connection.channel().attr(GENERATION).get();
         long start = System.nanoTime();
-        var recipes = SharedRecipeSnapshot.Partition.restore(layout, snapshot.buckets(), live);
+        var recipes = SharedRecipeSnapshot.Partition.restore(layout, snapshot, live, generation);
         JoinSnapshots.LOGGER.info("Auram join reused {} recipes and received {} live recipes ({} ms to bind)",
                 recipes.size() - live.size(), live.size(), (System.nanoTime() - start) / 1_000_000);
         return recipes;
@@ -170,9 +263,35 @@ public final class JoinSnapshotNetwork {
                 }
             }
         }
+        var extra = connection.channel().attr(EXTRA_TAGS).getAndSet(null);
+        if (extra != null) {
+            for (var name : extra.keys) {
+                var key = ResourceKey.createRegistryKey(name);
+                var section = snapshot.extraTags().get(name);
+                if (section == null || tags.putIfAbsent(key, section.bind(registries.registryOrThrow(key))) != null) {
+                    throw new IllegalStateException("Invalid cached tag registry " + name);
+                }
+            }
+        }
         JoinSnapshots.LOGGER.info("Auram join reused {} tag registries and received {} live tag registries",
                 tags.size() - live.size(), live.size());
-        return tags;
+        if (extra == null) return tags;
+        Map<ResourceKey<? extends Registry<?>>, TagNetworkSerialization.NetworkPayload> ordered = new LinkedHashMap<>();
+        for (var name : extra.order) {
+            var key = ResourceKey.createRegistryKey(name);
+            var payload = tags.get(key);
+            if (payload == null || ordered.put(key, payload) != null) throw new IllegalStateException("Invalid tag order");
+        }
+        if (ordered.size() != tags.size()) throw new IllegalStateException("Incomplete tag order");
+        return ordered;
+    }
+
+    private static List<ResourceLocation> readKeys(FriendlyByteBuf buf) {
+        int n = buf.readVarInt();
+        if (n < 0 || n > 4096) throw new IllegalArgumentException("Invalid tag layout size");
+        var keys = new ArrayList<ResourceLocation>(n);
+        for (int i = 0; i < n; i++) keys.add(buf.readResourceLocation());
+        return List.copyOf(keys);
     }
 
     private static SharedJoinSnapshot.ClientSnapshot requireSnapshot(Connection connection) {
@@ -204,22 +323,32 @@ public final class JoinSnapshotNetwork {
     }
 
     private static final class Offer extends Indexed {
-        final byte[] sections;
+        final byte[] sections, digest, bundled;
 
-        Offer(byte[] sections) {
+        Offer(byte[] sections, byte[] digest, byte[] bundled) {
             this.sections = sections;
+            this.digest = digest;
+            this.bundled = bundled;
         }
     }
 
     private static final class Answer extends Indexed {
         final byte[] matches;
 
-        Answer(byte[] matches) {
+        final int mode;
+        final BitSet unavailable, tagMatches;
+
+        Answer(byte[] matches, int mode, BitSet unavailable, BitSet tagMatches) {
             this.matches = matches;
+            this.mode = mode;
+            this.unavailable = unavailable;
+            this.tagMatches = tagMatches;
         }
     }
 
-    private record Match(SharedJoinSnapshot.ServerSnapshot snapshot, BitSet sections) {}
+    private record Match(SharedJoinSnapshot.ServerSnapshot snapshot, BitSet sections, JoinRecipeGeneration generation,
+                         BitSet unavailable, BitSet tagMatches) {}
+    private record ExtraTagLayout(List<ResourceLocation> keys, List<ResourceLocation> order) {}
     private record RecipeLayout(int[] entries) {}
     private record TagLayout(int mask) {}
 }
