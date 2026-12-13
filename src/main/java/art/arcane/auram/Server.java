@@ -1,6 +1,7 @@
 package art.arcane.auram;
 
 import art.arcane.auram.client.launch.LaunchProgress;
+import art.arcane.auram.command.IncendiumTypeHint;
 import art.arcane.auram.join.RockLootFingerprint;
 import art.arcane.auram.util.CachedRecipe;
 import art.arcane.auram.util.LootHelper;
@@ -45,6 +46,7 @@ public class Server {
 
     @SubscribeEvent
     public static void onTagsUpdated(TagsUpdatedEvent event) {
+        IncendiumTypeHint.tagsUpdated();
         if (event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) {
             MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
             if (server != null) {

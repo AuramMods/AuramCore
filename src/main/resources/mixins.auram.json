@@ -842,6 +842,8 @@
     "minecraft.LocalMobCapMapsMixin",
     "forge.StatusPingChannelsMixin",
     "sereneseasons.MeltInChunkMixin",
+    "minecraft.EntitySelectorOptionsMixin",
+    "minecraft.EntitySelectorParserMixin",
     "minecraft.EntitySelectorMixin",
     "minecraft.SelectedItemSelectorMixin",
     "minecraft.EntityLookupTypeMixin",

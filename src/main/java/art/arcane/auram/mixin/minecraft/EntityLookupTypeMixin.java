@@ -1,5 +1,6 @@
 package art.arcane.auram.mixin.minecraft;
 
+import art.arcane.auram.command.IncendiumTypeHint;
 import art.arcane.auram.compat.moreworldcrafting.ConversionEntityView;
 import com.google.common.collect.Iterables;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -21,6 +22,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.EnumMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
@@ -31,6 +33,8 @@ abstract class EntityLookupTypeMixin<T extends EntityAccess> {
     @Unique private Map<EntityType<?>, Int2ObjectLinkedOpenHashMap<T>> auram$types;
 
     @Unique private ConversionEntityView<T> auram$visible;
+    @Unique private Map<IncendiumTypeHint, Int2ObjectLinkedOpenHashMap<T>> auram$tagBuckets;
+    @Unique private Object auram$tagGeneration;
 
     @Redirect(method = "getAllEntities", at = @At(value = "INVOKE", remap = false,
             target = "Lcom/google/common/collect/Iterables;unmodifiableIterable(Ljava/lang/Iterable;)Ljava/lang/Iterable;"))
@@ -43,23 +47,46 @@ abstract class EntityLookupTypeMixin<T extends EntityAccess> {
     @Inject(method = "getEntities", at = @At("HEAD"), cancellable = true)
     private <U extends T> void auram$queryExactType(EntityTypeTest<T, U> test,
                                                   AbortableIterationConsumer<U> consumer, CallbackInfo ci) {
-        if (!((Object) test instanceof EntityType<?> type) || byId.getClass() != Int2ObjectLinkedOpenHashMap.class) {
-            return;
-        }
-        if (auram$types == null) auram$types = new IdentityHashMap<>();
-        var entries = auram$types.get(type);
-        if (entries == null) {
-            entries = new Int2ObjectLinkedOpenHashMap<>();
-            for (T entity : byId.values()) {
-                if (entity instanceof Entity value && value.getType() == type) entries.put(entity.getId(), entity);
+        if (byId.getClass() != Int2ObjectLinkedOpenHashMap.class) return;
+        Int2ObjectLinkedOpenHashMap<T> entries;
+        if ((Object) test instanceof EntityType<?> type) {
+            if (auram$types == null) auram$types = new IdentityHashMap<>();
+            entries = auram$types.get(type);
+            if (entries == null) {
+                entries = new Int2ObjectLinkedOpenHashMap<>();
+                for (T entity : byId.values()) {
+                    if (entity instanceof Entity value && value.getType() == type) entries.put(entity.getId(), entity);
+                }
+                auram$types.put(type, entries);
             }
-            auram$types.put(type, entries);
+        } else if ((Object) test instanceof IncendiumTypeHint hint) {
+            entries = auram$tagBucket(hint);
+        } else {
+            return;
         }
         for (T entity : entries.values()) {
             U match = test.tryCast(entity);
             if (match != null && consumer.accept(match).shouldAbort()) break;
         }
         ci.cancel();
+    }
+
+    @Unique
+    private Int2ObjectLinkedOpenHashMap<T> auram$tagBucket(IncendiumTypeHint hint) {
+        Object generation = IncendiumTypeHint.generation();
+        if (auram$tagGeneration != generation) {
+            auram$tagBuckets = new EnumMap<>(IncendiumTypeHint.class);
+            auram$tagGeneration = generation;
+        }
+        var entries = auram$tagBuckets.get(hint);
+        if (entries == null) {
+            entries = new Int2ObjectLinkedOpenHashMap<>();
+            for (T entry : byId.values()) {
+                if (entry instanceof Entity entity && hint.includes(entity)) entries.put(entry.getId(), entry);
+            }
+            auram$tagBuckets.put(hint, entries);
+        }
+        return entries;
     }
 
     @WrapOperation(method = "add", at = @At(value = "INVOKE", target =
@@ -77,6 +104,15 @@ abstract class EntityLookupTypeMixin<T extends EntityAccess> {
                 if (sameType != null) sameType.put(id, entities.get(id));
             }
         }
+        if (auram$tagBuckets != null && previous != entry) {
+            if (previous != null) {
+                auram$tagBuckets.clear();
+            } else if (entry instanceof Entity entity) {
+                for (var bucket : auram$tagBuckets.entrySet()) {
+                    if (bucket.getKey().includes(entity)) bucket.getValue().put(id, entities.get(id));
+                }
+            }
+        }
         return previous;
     }
 
@@ -88,6 +124,9 @@ abstract class EntityLookupTypeMixin<T extends EntityAccess> {
         if (auram$types != null && removed instanceof Entity entity) {
             var sameType = auram$types.get(entity.getType());
             if (sameType != null) sameType.remove(id);
+        }
+        if (auram$tagBuckets != null && removed != null) {
+            for (var bucket : auram$tagBuckets.values()) bucket.remove(id);
         }
         return removed;
     }
