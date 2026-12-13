@@ -3,6 +3,7 @@ package art.arcane.auram.mixin;
 import art.arcane.auram.client.launch.LaunchProgress;
 import art.arcane.auram.compat.adapt.AdaptHookCheck;
 import art.arcane.auram.compat.butchery.ButcheryHintSetup;
+import art.arcane.auram.compat.butchery.InventoryContainsHooks;
 import art.arcane.auram.compat.horizon.DrawnGroundTransform;
 import com.bawnorton.mixinsquared.adjuster.MixinAnnotationAdjusterRegistrar;
 import net.minecraftforge.api.distmarker.Dist;
@@ -497,5 +498,10 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             DrawnGroundTransform.apply(targetClass);
         }
     }
-    @Override public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) { }
+    @Override
+    public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (mixinClassName.equals("art.arcane.auram.mixin.butchery.InventoryContainsMixin")) {
+            InventoryContainsHooks.markStandardLookup(targetClass);
+        }
+    }
 }
