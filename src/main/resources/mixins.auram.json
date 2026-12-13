@@ -883,6 +883,8 @@
     "fancymenu.McefPresenceMixin",
     "shouldersurfing.ConfigReloadMixin",
     "shouldersurfing.ExpressionMixin",
+    "shouldersurfing.ShoulderSwayMixin",
+    "holdmyitems.ProjectRedGripMixin",
     "fwa.SectionLookupMixin",
     "dsurround.SoundDiagnosticsMixin",
     "dsurround.WorkerDiagnosticsMixin",

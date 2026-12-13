@@ -224,6 +224,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String optionalTarget(String mixinClassName) {
+        if (mixinClassName.endsWith(".ShoulderSwayMixin")) return "com.github.exopandora.shouldersurfing.api.client.Perspective";
+        if (mixinClassName.endsWith(".ProjectRedGripMixin")) return "de.bene2212.holdmyitems.Holdmyitems";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.midnight.Ladder")) {
             return "com.crypticmushroom.minecraft.midnight.Midnight";
         }
