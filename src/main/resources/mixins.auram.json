@@ -1145,6 +1145,7 @@
     "ftbchunks.MinimapWidgetMixin",
     "voxy.RestrictedVoxyRenderingMixin",
     "lantern.WorldSliceMixin",
+    "naturesaura.HudEquipmentMixin",
     "menu.GuiLayerBlendMixin",
     "menu.GuiLayerSeparateBlendMixin",
     "menu.AdaptBookScissorMixin",
