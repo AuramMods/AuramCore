@@ -1,5 +1,7 @@
 package art.arcane.auram.mixin.minecraft;
 
+import art.arcane.auram.compat.moreworldcrafting.ConversionEntityView;
+import com.google.common.collect.Iterables;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
@@ -16,6 +18,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.IdentityHashMap;
@@ -26,6 +29,16 @@ import java.util.Map;
 abstract class EntityLookupTypeMixin<T extends EntityAccess> {
     @Shadow @Final private Int2ObjectMap<T> byId;
     @Unique private Map<EntityType<?>, Int2ObjectLinkedOpenHashMap<T>> auram$types;
+
+    @Unique private ConversionEntityView<T> auram$visible;
+
+    @Redirect(method = "getAllEntities", at = @At(value = "INVOKE", remap = false,
+            target = "Lcom/google/common/collect/Iterables;unmodifiableIterable(Ljava/lang/Iterable;)Ljava/lang/Iterable;"))
+    private Iterable<T> auram$visibleEntities(Iterable<T> original) {
+        if (byId.getClass() != Int2ObjectLinkedOpenHashMap.class) return Iterables.unmodifiableIterable(original);
+        if (auram$visible == null) auram$visible = new ConversionEntityView<>((Int2ObjectLinkedOpenHashMap<T>) byId);
+        return auram$visible;
+    }
 
     @Inject(method = "getEntities", at = @At("HEAD"), cancellable = true)
     private <U extends T> void auram$queryExactType(EntityTypeTest<T, U> test,
@@ -54,6 +67,7 @@ abstract class EntityLookupTypeMixin<T extends EntityAccess> {
     private Object auram$indexAddedEntity(Int2ObjectMap<T> entities, int id, Object entry,
                                           Operation<Object> original) {
         Object previous = original.call(entities, id, entry);
+        if (auram$visible != null) auram$visible.put(id, previous, entry);
         if (auram$types != null && previous != entry) {
             if (previous != null) {
                 // Replacing an ID retains its old position in the main map.
@@ -70,6 +84,7 @@ abstract class EntityLookupTypeMixin<T extends EntityAccess> {
             "Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;remove(I)Ljava/lang/Object;"))
     private Object auram$unindexRemovedEntity(Int2ObjectMap<T> entities, int id, Operation<Object> original) {
         Object removed = original.call(entities, id);
+        if (auram$visible != null) auram$visible.remove(id, removed);
         if (auram$types != null && removed instanceof Entity entity) {
             var sameType = auram$types.get(entity.getType());
             if (sameType != null) sameType.remove(id);
