@@ -15,6 +15,7 @@
     "silentsgems.SoulBuildMixin",
     "redstoneflux.EnergyTermReplacerMixin",
     "sable.PhysicsChunkTicketsMixin",
+    "sable.MovementBatchesMixin",
     "sable.ContraptionPosesMixin",
     "chunky.ImmediateCommandMixin",
     "chunky.ReplaceGenerationMixin",
