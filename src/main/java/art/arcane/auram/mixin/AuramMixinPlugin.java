@@ -4,6 +4,7 @@ import art.arcane.auram.client.launch.LaunchProgress;
 import art.arcane.auram.compat.adapt.AdaptHookCheck;
 import art.arcane.auram.compat.butchery.ButcheryHintSetup;
 import art.arcane.auram.compat.horizon.DrawnGroundTransform;
+import com.bawnorton.mixinsquared.adjuster.MixinAnnotationAdjusterRegistrar;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.loading.FMLLoader;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -226,6 +227,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             return "com.crypticmushroom.minecraft.midnight.Midnight";
         }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.lodestone.")) return "team.lodestar.lodestone.handlers.RenderHandler";
+        if (mixinClassName.equals("art.arcane.auram.mixin.lantern.WorldSliceMixin")) return "dev.rilith.swinginglanterns.client.util.ClientLanternChainHelper";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.horizon.")) return "fr.clixmods.livinghorizon.render.impostor.GlBake";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.itemparticles.")) return "net.lopymine.itp.family.generation.batch.ItemRenderBatcher";
         if (mixinClassName.endsWith(".EmberDepthMixin") || mixinClassName.endsWith(".ParticleQueues")) {
@@ -472,8 +474,16 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void onLoad(String mixinPackage) {
-        if (FMLLoader.getDist() == Dist.CLIENT) LaunchProgress.start(FMLPaths.GAMEDIR.get());
-        else LaunchProgress.startServer(FMLPaths.GAMEDIR.get(), false);
+        if (FMLLoader.getDist() == Dist.CLIENT) {
+            // Keep Swinging Lanterns' mixin application audit; replace only its two terrain callbacks.
+            MixinAnnotationAdjusterRegistrar.register((targets, mixin, method, annotation) ->
+                    mixin.equals("dev.rilith.swinginglanterns.mixin.client.sodium.SodiumWorldSliceMixin")
+                            && method.name.equals("swinginglanterns$hideChain")
+                            && annotation.desc.equals("Lorg/spongepowered/asm/mixin/injection/Inject;") ? null : annotation);
+            LaunchProgress.start(FMLPaths.GAMEDIR.get());
+        } else {
+            LaunchProgress.startServer(FMLPaths.GAMEDIR.get(), false);
+        }
     }
     @Override public String getRefMapperConfig() { return null; }
     @Override public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) { }

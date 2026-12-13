@@ -1144,6 +1144,7 @@
     "ftbchunks.RestrictedMapDimensionPickerMixin",
     "ftbchunks.MinimapWidgetMixin",
     "voxy.RestrictedVoxyRenderingMixin",
+    "lantern.WorldSliceMixin",
     "menu.GuiLayerBlendMixin",
     "menu.GuiLayerSeparateBlendMixin",
     "menu.AdaptBookScissorMixin",
