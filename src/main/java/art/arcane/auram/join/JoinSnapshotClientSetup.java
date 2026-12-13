@@ -40,7 +40,6 @@ public final class JoinSnapshotClientSetup {
         event.enqueueWork(JoinSnapshots::loadClientSnapshot);
         if (ModList.get().isLoaded("jei")) {
             MinecraftForge.EVENT_BUS.register(JeiSearchCatalog.class);
-            MinecraftForge.EVENT_BUS.register(PreparedJeiPlugins.class);
         }
         if (ModList.get().isLoaded("ftbquests")) {
             MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent tick) -> {

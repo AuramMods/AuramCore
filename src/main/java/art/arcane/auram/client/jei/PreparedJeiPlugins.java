@@ -12,15 +12,12 @@ import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.runtime.IIngredientManager;
 import mezz.jei.library.plugins.vanilla.VanillaPlugin;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.ItemLike;
-import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.lang.ref.WeakReference;
@@ -52,11 +49,6 @@ public final class PreparedJeiPlugins {
         catalysts = Map.of();
         recipes = List.of();
         JeiCraftingIndex.invalidate();
-    }
-
-    @SubscribeEvent
-    public static void opening(ScreenEvent.Opening event) {
-        if (event.getNewScreen() instanceof TitleScreen) prepare();
     }
 
     public static void prepare() {

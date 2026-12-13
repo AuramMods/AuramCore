@@ -22,7 +22,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -53,11 +52,6 @@ public final class JeiSearchCatalog {
     private JeiSearchCatalog() {}
 
     static JeiSearchDocuments prepared() { return prepared; }
-
-    @SubscribeEvent
-    public static void menu(ScreenEvent.Opening event) {
-        if (event.getNewScreen() instanceof TitleScreen && ModList.get().isLoaded("jei") && prepared == null) prepare();
-    }
 
     private static void prepare() {
         String context = context();
@@ -187,9 +181,17 @@ public final class JeiSearchCatalog {
 
     @SubscribeEvent
     public static void afterTick(TickEvent.ClientTickEvent event) {
-        if (!rebuild || event.phase != TickEvent.Phase.END || !ModList.get().isLoaded("jei")) return;
+        if (event.phase != TickEvent.Phase.END) return;
         var mc = Minecraft.getInstance();
-        if (active == null || mc.level == null || JeiStartWork.hasPendingStartup()) return;
+        if (mc.level == null) {
+            // clearLevel opens the title before the integrated server finishes restoring Forge registries.
+            if (mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
+                if (prepared == null) prepare();
+                PreparedJeiPlugins.prepare();
+            }
+            return;
+        }
+        if (!rebuild || active == null || JeiStartWork.hasPendingStartup()) return;
         rebuild = false;
         if (prepared == null) prepare();
         active.rebuildItemFilter();
