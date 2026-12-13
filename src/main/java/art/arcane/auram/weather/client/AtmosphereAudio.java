@@ -188,7 +188,7 @@ public final class AtmosphereAudio {
         var rainMix = RainMix.SILENT;
         if (listener != null && replacesRain(sounds)) {
             var block = listener.blockPosition();
-            var weather = WeatherClient.audioWeather(block.getX(), block.getZ());
+            var weather = WeatherClient.localWeather(block.getX(), block.getZ());
             rainMix = rain(weather.rain(), shelter, RainAudio.aboveRain(listener.getEyeY()));
         }
         SUBTLE_RAIN.mix(sounds, Track.RAIN_SUBTLE, Vec3.ZERO, rainMix.subtle());
@@ -199,7 +199,7 @@ public final class AtmosphereAudio {
 
     private static void mixBeds(SoundManager sounds, ClientLevel level, Ear ear) {
         var block = ear.block();
-        var weather = WeatherClient.audioWeather(block.getX(), block.getZ());
+        var weather = WeatherClient.localWeather(block.getX(), block.getZ());
         mixWind(sounds, level, ear, weather);
         mixBiome(sounds, level, ear);
         if (tick % STORM_SCAN_INTERVAL == 0) stormSources = findStormSources(ear);
@@ -207,13 +207,13 @@ public final class AtmosphereAudio {
         mixStormBed(sounds, ear, STORM_SECOND, stormSources == null ? null : stormSources.second());
     }
 
-    private static void mixWind(SoundManager sounds, ClientLevel level, Ear ear, WeatherClient.AudioWeather weather) {
+    private static void mixWind(SoundManager sounds, ClientLevel level, Ear ear, WeatherClient.LocalWeather weather) {
         float dust = weather.dust();
         boolean atum = level.dimension().equals(WeatherNetwork.ATUM);
         if (atum) {
             for (int step = -32; step <= 32; step += 32) {
-                dust = Math.max(dust, WeatherClient.audioWeather(ear.block().getX() + step, ear.block().getZ()).dust());
-                dust = Math.max(dust, WeatherClient.audioWeather(ear.block().getX(), ear.block().getZ() + step).dust());
+                dust = Math.max(dust, WeatherClient.localWeather(ear.block().getX() + step, ear.block().getZ()).dust());
+                dust = Math.max(dust, WeatherClient.localWeather(ear.block().getX(), ear.block().getZ() + step).dust());
             }
         }
 

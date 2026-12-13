@@ -978,6 +978,8 @@
     "weather.AtmosphereChannelMixin",
     "weather.PlanetBiomeSoundsMixin",
     "weather.AtumStormFogMixin",
+    "weather.WeatherGlassExposureMixin",
+    "weather.WeatherGlassFilmsMixin",
     "apotheosis.BossSpawnBeamMixin",
     "fastanim.AllayEntityModelMixin",
     "fastanim.ArmorStandArmorEntityModelMixin",
