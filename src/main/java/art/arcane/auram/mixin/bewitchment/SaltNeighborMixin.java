@@ -1,7 +1,6 @@
 package art.arcane.auram.mixin.bewitchment;
 
 import com.bawnorton.mixinsquared.TargetHandler;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
@@ -30,8 +29,10 @@ abstract class SaltNeighborMixin {
     @Redirect(method = "@MixinSquared:Handler", at = @At(value = "INVOKE", target =
             "Lnet/minecraft/world/level/BlockGetter;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"), require = 1)
     private BlockState auram$readBelow(BlockGetter view, BlockPos pos) {
+        // Mixin resolves class literals on the dedicated server even in client-only branches.
         if (!(view instanceof Level level)
-                || level.getClass() != (level.isClientSide() ? ClientLevel.class : ServerLevel.class)
+                || (level.isClientSide() ? !level.getClass().getName().equals("net.minecraft.client.multiplayer.ClientLevel")
+                                        : level.getClass() != ServerLevel.class)
                 || (pos.getClass() != BlockPos.class && pos.getClass() != BlockPos.MutableBlockPos.class)) {
             return view.getBlockState(pos.below());
         }
