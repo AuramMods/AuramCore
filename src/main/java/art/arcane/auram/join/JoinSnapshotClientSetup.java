@@ -1,6 +1,9 @@
 package art.arcane.auram.join;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.client.jei.StaticCreativeCategories;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
@@ -12,6 +15,11 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 @Mod.EventBusSubscriber(modid = Auram.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class JoinSnapshotClientSetup {
     private JoinSnapshotClientSetup() {}
+
+    @SubscribeEvent
+    public static void reloadListeners(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((ResourceManagerReloadListener) resources -> StaticCreativeCategories.resourcesChanged());
+    }
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
