@@ -332,6 +332,8 @@
     "join.LootFunctionSequenceAccess",
     "join.LootModifierEntriesAccess",
     "join.LootPredicateSequenceAccess",
+    "ftbquests.PackedQuestDefinitionsMixin",
+    "ftbquests.ServerQuestDefinitionsMixin",
     "join.JoinHandshakeMixin",
     "join.JoinPlayerListMixin",
     "kubejs.BotaniaBrewRegistryMixin",

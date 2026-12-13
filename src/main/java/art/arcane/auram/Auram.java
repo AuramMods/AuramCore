@@ -1,6 +1,7 @@
 package art.arcane.auram;
 
 import art.arcane.auram.join.JoinSnapshotNetwork;
+import art.arcane.auram.join.QuestDefinitionNetwork;
 import art.arcane.auram.join.RecipeReloadNetwork;
 import art.arcane.auram.books.BookNetwork;
 import art.arcane.auram.books.BookLibraryNetwork;
@@ -229,6 +230,7 @@ public class Auram {
         context.registerConfig(ModConfig.Type.CLIENT, AuramConfig.CLIENT_SPEC);
         context.registerConfig(ModConfig.Type.SERVER, AuramConfig.SERVER_SPEC);
         JoinSnapshotNetwork.register();
+        if (ModList.get().isLoaded("ftbquests")) QuestDefinitionNetwork.register();
         RecipeReloadNetwork.register();
         SurfaceMapNetwork.register();
         DestinationMapNetwork.register();
