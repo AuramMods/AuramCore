@@ -2,6 +2,7 @@ package art.arcane.auram.join;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.client.jei.StaticCreativeCategories;
+import art.arcane.auram.client.jei.JeiSearchCatalog;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.api.distmarker.Dist;
@@ -18,12 +19,16 @@ public final class JoinSnapshotClientSetup {
 
     @SubscribeEvent
     public static void reloadListeners(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener((ResourceManagerReloadListener) resources -> StaticCreativeCategories.resourcesChanged());
+        event.registerReloadListener((ResourceManagerReloadListener) resources -> {
+            StaticCreativeCategories.resourcesChanged();
+            if (ModList.get().isLoaded("jei")) JeiSearchCatalog.invalidate();
+        });
     }
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(JoinSnapshots::loadClientSnapshot);
+        if (ModList.get().isLoaded("jei")) MinecraftForge.EVENT_BUS.register(JeiSearchCatalog.class);
         if (ModList.get().isLoaded("ftbquests")) {
             MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent tick) -> {
                 if (tick.phase == TickEvent.Phase.END) QuestDefinitionClient.prepareAtTitle();

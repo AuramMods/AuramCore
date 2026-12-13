@@ -57,6 +57,8 @@ public final class JeiStartWork {
         if (pending != null) pending.fastRequested = true;
     }
 
+    static boolean hasPendingStartup() { return pending != null; }
+
     public static boolean isExecuting() {
         return executing != null;
     }

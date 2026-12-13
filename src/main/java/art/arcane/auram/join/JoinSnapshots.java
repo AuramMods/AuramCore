@@ -2,6 +2,9 @@ package art.arcane.auram.join;
 
 import art.arcane.auram.Auram;
 import com.mojang.logging.LogUtils;
+import net.minecraft.core.Registry;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.RegistryLayer;
 import net.minecraft.tags.TagNetworkSerialization;
@@ -23,6 +26,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.Collection;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.GZIPOutputStream;
 
 @Mod.EventBusSubscriber(modid = Auram.MODID)
@@ -78,6 +82,13 @@ public final class JoinSnapshots {
         var snapshot = clientSnapshot;
         if (snapshot == null) return List.of();
         return () -> snapshot.buckets().stream().flatMap(Collection::stream).iterator();
+    }
+
+    public static Map<ResourceLocation, List<ResourceLocation>> portableTagMembers(ResourceKey<? extends Registry<?>> key) {
+        var snapshot = clientSnapshot;
+        int index = SharedJoinSnapshot.STATIC_TAG_REGISTRIES.indexOf(key);
+        if (snapshot == null || index < 0 || !snapshot.available().get(SharedRecipeSnapshot.BUCKET_COUNT + index)) return Map.of();
+        return snapshot.tags().get(index).members();
     }
 
     public static String portableClientDigest() {
