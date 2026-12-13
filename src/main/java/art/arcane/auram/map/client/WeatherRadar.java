@@ -77,7 +77,9 @@ public final class WeatherRadar extends Widget {
             public boolean shouldDraw() {
                 var dimension = map.currentDimension();
                 boolean dust = WeatherNetwork.isDustDimension(dimension);
-                return (candidate == WeatherRadarLayer.FLUX || dust || WeatherNetwork.isPrecipitationDimension(dimension))
+                var view = WeatherClient.radarWindow(false);
+                boolean localWeather = view != null && view.dimension().equals(dimension);
+                return (candidate == WeatherRadarLayer.FLUX || dust || localWeather || WeatherNetwork.isPrecipitationDimension(dimension))
                         && candidate.available(dust) && WeatherRadarTexture.canUse(candidate);
             }
 
