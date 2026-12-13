@@ -10,19 +10,20 @@ import net.minecraft.world.level.levelgen.RandomSupport;
 
 import java.util.HashSet;
 import java.util.ServiceLoader;
+import java.util.function.LongFunction;
 import java.util.random.RandomGenerator;
 import java.util.random.RandomGeneratorFactory;
 
 public class FasterRandom implements BitRandomSource {
     private static final String ALGORITHM = "L64X128MixRandom";
-    private static final RandomGeneratorFactory<RandomGenerator> FACTORY = loadFactory();
+    private static final LongFunction<RandomGenerator> FACTORY = loadFactory();
 
     private long seed;
     private RandomGenerator generator;
 
     public FasterRandom(long seed) {
         this.seed = seed;
-        this.generator = FACTORY.create(seed);
+        this.generator = FACTORY.apply(seed);
     }
 
     public static boolean enabled() {
@@ -41,7 +42,7 @@ public class FasterRandom implements BitRandomSource {
         return enabled() ? new Shared(RandomSupport.generateUniqueSeed()) : null;
     }
 
-    private static RandomGeneratorFactory<RandomGenerator> loadFactory() {
+    private static LongFunction<RandomGenerator> loadFactory() {
         if (!TweakConfig.read("faster-random.json", Settings.class, new Settings()).enabled) return null;
         Thread thread = Thread.currentThread();
         ClassLoader context = thread.getContextClassLoader();
@@ -52,8 +53,13 @@ public class FasterRandom implements BitRandomSource {
                 if (!hasLxmProvider(loader)) continue;
                 thread.setContextClassLoader(loader);
                 var factory = RandomGeneratorFactory.<RandomGenerator>of(ALGORITHM);
-                factory.create(0L);
-                return factory;
+                Class<?> provider = factory.create(0L).getClass();
+                String module = provider.getModule().getName();
+                if (("jdk.random".equals(module) && provider.getName().equals("jdk.random.L64X128MixRandom"))
+                        || ("java.base".equals(module) && provider.getName().equals("jdk.internal.random.L64X128MixRandom"))) {
+                    return ReseedableLxm::new;
+                }
+                return factory::create;
             } catch (IllegalArgumentException | java.util.ServiceConfigurationError unavailable) {
                 LogUtils.getLogger().debug("Cannot load {} through {}", ALGORITHM, loader, unavailable);
             } finally {
@@ -86,7 +92,11 @@ public class FasterRandom implements BitRandomSource {
     @Override
     public void setSeed(long seed) {
         this.seed = seed;
-        this.generator = FACTORY.create(seed);
+        if (generator instanceof ReseedableLxm lxm) {
+            lxm.setSeed(seed);
+        } else {
+            generator = FACTORY.apply(seed);
+        }
     }
 
     @Override
