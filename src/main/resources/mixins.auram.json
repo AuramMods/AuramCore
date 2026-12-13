@@ -894,6 +894,7 @@
     "rendercost.ParticleQueues",
     "rendercost.EmberDepthMixin",
     "horizon.OctahedralKeyMixin",
+    "horizon.DrawnGroundMixin",
     "horizon.CullBoxMixin",
     "horizon.KeptBoundsMixin",
     "oculus.RenderOrderMixin",
