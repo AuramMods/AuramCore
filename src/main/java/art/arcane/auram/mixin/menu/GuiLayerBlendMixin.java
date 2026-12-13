@@ -20,15 +20,4 @@ abstract class GuiLayerBlendMixin {
             blend.call(source, destination);
         }
     }
-
-    @WrapMethod(method = "_blendFuncSeparate")
-    private static void auram$preserveWidgetAlpha(int source, int destination, int alphaSource, int alphaDestination,
-                                                  Operation<Void> blend) {
-        if (AdaptBookLayer.capturing() && source == GL14.GL_SRC_ALPHA
-                && destination == GL14.GL_ONE_MINUS_SRC_ALPHA) {
-            blend.call(source, destination, GL14.GL_ONE, GL14.GL_ONE_MINUS_SRC_ALPHA);
-        } else {
-            blend.call(source, destination, alphaSource, alphaDestination);
-        }
-    }
 }
