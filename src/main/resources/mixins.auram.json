@@ -893,6 +893,7 @@
     "performance.ParticleTimeMixin",
     "rendercost.ParticleQueues",
     "rendercost.EmberDepthMixin",
+    "horizon.OctahedralKeyMixin",
     "horizon.CullBoxMixin",
     "oculus.RenderOrderMixin",
     "horizon.GlBakeMixin",
