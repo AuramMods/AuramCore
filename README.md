@@ -10,6 +10,12 @@ You are authorized to push, open PRs, resolve conflicts, and follow required che
 
 See [AGENTS.md](AGENTS.md) for the repository's agent instructions.
 
+## Reporting a bug
+
+Type `/bug` in singleplayer or multiplayer to bring the Auram launcher forward with **Bug report** selected and the title ready to type. The command runs on the client. It sends nothing to the server and does not submit an issue.
+
+The launcher passes its executable path to the game in `AURAM_LAUNCHER_EXE`. AuramCore starts that executable with `--report-bug`. For other launchers, it asks macOS for the registered Auram app or uses the default per-user Windows installation.
+
 ## Version Compatibility
 
 | Component | Value |
