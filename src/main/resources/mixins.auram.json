@@ -938,6 +938,7 @@
     "controllable.ControllerMenuTabsMixin",
     "controllable.SdlControllerManagerMixin",
     "voxy.VoxyPackedRegionImporterMixin",
+    "minecraft.BaseResourcePacksMixin",
     "minecraft.StartupAssetRepairMixin",
     "clientmodel.ParallelAtlasMipmapsMixin",
     "clientmodel.LeafPileAssetMixin",

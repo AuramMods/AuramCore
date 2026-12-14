@@ -34,6 +34,16 @@ Source of truth: `gradle.properties` and `build.gradle`.
 
 ## What The Mod Does
 
+### Base resource packs
+
+Put ZIPs or unpacked pack directories next to `oresourcepacks/packs.json` in the game directory. List only the packs to load, from lowest to highest priority:
+
+```json
+{"enabled": ["Base.zip", "Extra textures"]}
+```
+
+AuramCore reads the list at client startup and on resource reload (F3+T). It inserts the packs after the vanilla and Forge defaults, before player packs. The client hook runs before KubeJS chooses where to insert its generated assets so the bundled ZIPs retain their usual priority. Base packs never enter the selection screen or `options.txt`. Players can add overrides to `resourcepacks` as usual. Unlisted packs stay disabled.
+
 ### Background terrain compression
 
 Background region compression runs automatically on dedicated servers and in single-player worlds using Voxy's **Allow distant generation in single player**. Older `backgroundRegionCompression` values no longer apply. Back up existing worlds before upgrading.
