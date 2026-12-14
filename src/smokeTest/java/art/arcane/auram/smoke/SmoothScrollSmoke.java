@@ -11,6 +11,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.GameType;
 
 import java.nio.file.Files;
@@ -45,17 +46,20 @@ final class SmoothScrollSmoke {
     private static Map<String, Object> renderWidgets(Minecraft client) throws Exception {
         GuiGraphics graphics = new GuiGraphics(client, client.renderBuffers().bufferSource());
         double[] listPositions = selectionList(client, graphics);
+        var selector = new HotbarGraphics(client);
         var hotbar = client.player.getInventory();
         int oldSlot = hotbar.selected;
         try {
             hotbar.selected = 0;
-            client.gui.renderHotbar(0, graphics);
+            selector.checkFrame(client);
             hotbar.swapPaint(1);
             require(hotbar.selected == 8, "hotbar wheel selection did not wrap");
-            client.gui.renderHotbar(0, graphics);
+            selector.checkFrame(client);
             hotbar.swapPaint(-1);
             require(hotbar.selected == 0, "reverse hotbar wheel selection did not wrap");
-            client.gui.renderHotbar(0, graphics);
+            selector.checkFrame(client);
+            hotbar.swapPaint(-1);
+            selector.checkFrame(client);
         } finally {
             hotbar.selected = oldSlot;
         }
@@ -127,6 +131,35 @@ final class SmoothScrollSmoke {
 
     private static void require(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
+    }
+
+    private static final class HotbarGraphics extends GuiGraphics {
+        private int start;
+        private int drawn;
+
+        HotbarGraphics(Minecraft client) {
+            super(client, client.renderBuffers().bufferSource());
+        }
+
+        void checkFrame(Minecraft client) {
+            drawn = 0;
+            client.gui.renderHotbar(0, this);
+            require(drawn == 24, "expected a complete hotbar selector, got " + drawn + " pixels");
+        }
+
+        @Override
+        public void blit(ResourceLocation texture, int left, int top, int sourceX, int sourceY, int width, int height) {
+            if (sourceY == 0 && width == 182 && height == 22) start = left - 1;
+            if (sourceY == 22 && sourceX < 24 && height == 22) {
+                require(sourceX == drawn && width > 0, "missing or repeated selector texture");
+                require(left >= start && left + width <= start + 184, "selector escaped the hotbar");
+                if (width < 24) {
+                    require(sourceX == 0 ? left + width == start + 184 : left == start, "selector split away from edge");
+                }
+                drawn += width;
+            }
+            super.blit(texture, left, top, sourceX, sourceY, width, height);
+        }
     }
 
     private static final class ListRow extends ObjectSelectionList.Entry<ListRow> {

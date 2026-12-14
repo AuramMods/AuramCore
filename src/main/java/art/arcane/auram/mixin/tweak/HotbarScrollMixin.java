@@ -16,10 +16,11 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(Gui.class)
 public abstract class HotbarScrollMixin {
-    @Unique private static final int AURAM_ROLL_WIDTH = 184;
+    @Unique private static final int AURAM_SLOT_STRIDE = 20;
     @Unique private double auram$selectedX;
     @Unique private Inventory auram$inventory;
 
+    @Shadow protected int screenWidth;
     @Shadow protected abstract Player getCameraPlayer();
 
     @WrapOperation(method = "renderHotbar", at = @At(value = "INVOKE", ordinal = 1, target =
@@ -33,31 +34,30 @@ public abstract class HotbarScrollMixin {
         }
         Inventory inventory = player.getInventory();
         int wraps = ((HotbarScrollInput) inventory).auram$consumeWraps();
-        int target = inventory.selected * 20;
         var settings = SmoothScrolling.settings();
         double smoothness = settings.hotbar();
-        if (inventory != auram$inventory || smoothness == 0) {
-            auram$inventory = inventory;
-            auram$selectedX = target;
+        if (smoothness == 0) {
+            auram$inventory = null;
             blit.call(graphics, texture, x, y, u, v, w, h);
             return;
         }
-        if (settings.rollover()) auram$selectedX -= (double) wraps * AURAM_ROLL_WIDTH;
-        auram$selectedX = SmoothScrolling.advance(auram$selectedX, target, smoothness);
-        int start = x - target;
-        int position = (int) Math.round(auram$selectedX);
-        if (position >= 0 && position <= 160) {
-            blit.call(graphics, texture, start + position, y, u, v, w, h);
-            return;
+
+        int trackWidth = (Inventory.getSelectionSize() - 1) * AURAM_SLOT_STRIDE + w;
+        int target = inventory.selected * AURAM_SLOT_STRIDE;
+        if (inventory != auram$inventory) {
+            auram$inventory = inventory;
+            auram$selectedX = target;
+        } else {
+            if (settings.rollover()) auram$selectedX -= (double) wraps * trackWidth;
+            auram$selectedX = SmoothScrolling.advance(auram$selectedX, target, smoothness);
         }
 
-        position = Math.floorMod(position, AURAM_ROLL_WIDTH);
-        SmoothScrolling.mask(graphics, start, y, start + AURAM_ROLL_WIDTH, y + h + 2);
-        try {
-            blit.call(graphics, texture, start + position, y, u, v, w, h);
-            blit.call(graphics, texture, start + position - AURAM_ROLL_WIDTH, y, u, v, w, h);
-        } finally {
-            graphics.disableScissor();
+        int start = screenWidth / 2 - trackWidth / 2;
+        int position = Math.floorMod(Math.round(auram$selectedX), trackWidth);
+        int firstWidth = Math.min(w, trackWidth - position);
+        blit.call(graphics, texture, start + position, y, u, v, firstWidth, h);
+        if (firstWidth < w) {
+            blit.call(graphics, texture, start, y, u + firstWidth, v, w - firstWidth, h);
         }
     }
 }
