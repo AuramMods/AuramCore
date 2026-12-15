@@ -8,6 +8,10 @@
   "refmap": "auram.refmap.json",
   "mixins": [
     "config.GlobalServerConfigDirectoryMixin",
+    "roadarchitect.VisibleChunks",
+    "roadarchitect.StructureManagerAccess",
+    "roadarchitect.StructureCheckAccess",
+    "roadarchitect.StructureLocatorMixin",
     "fallingtrees.MushroomTreeMixin",
     "softimprints.EnumConversionMixin",
     "softimprints.ConfigPathMixin",
