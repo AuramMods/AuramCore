@@ -880,6 +880,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "lightdust.WindProbeMixin",
     "fancymenu.McefPresenceMixin",
     "shouldersurfing.ConfigReloadMixin",
     "shouldersurfing.ExpressionMixin",
