@@ -98,6 +98,24 @@ public class OperationsTest {
         assertEquals("missing-endpoint", graph.resolve(near, 32).rejection());
     }
 
+    @Test public void relinkRemovesOneReverseEdgeForMultiplePorts() {
+        var graph = new Topology();
+        var source = new Endpoint(1, "overworld", 1, 1);
+        var target = new Endpoint(1, "nether", 2, 1);
+        var grid = new Resource("fixture", "grid", 1);
+        var store = new Resource("fixture", "store", 1);
+        Runnable settled = () -> {};
+        graph.publish(target, new Node(grid, 1, Set.of()), settled);
+        graph.publish(source, new Node(store, 42, Set.of(new Link(Relation.BRIDGE, target, Direction.READ),
+                new Link(Relation.SERVICE, target, Direction.WRITE))), settled);
+        assertEquals(42, graph.resolve(target, 32).priority());
+        graph.changed(source);
+        graph.publish(source, new Node(store, 42, Set.of()), settled);
+        assertEquals(Set.of(target), graph.resolve(target, 32).members());
+        assertEquals(1, graph.revision(source));
+        assertFalse(graph.permits(source, target, Direction.READ));
+    }
+
     @Test public void stableAndDetached() {
         var random = new Random(104729);
         for (int size = 0; size < 260; size++) {

@@ -15,6 +15,11 @@ public final class Topology {
     public record Link(Relation relation, Endpoint target, Direction access) {}
     public record Node(Resource resource, int priority, Set<Link> links) {
         public Node { links = Set.copyOf(links); }
+        private Set<Endpoint> targets() {
+            var targets = new HashSet<Endpoint>();
+            for (Link link : links) targets.add(link.target);
+            return targets;
+        }
     }
     public record Group(long generation, Set<Endpoint> members, Set<Resource> resources,
                         int priority, String rejection) {}
@@ -29,13 +34,16 @@ public final class Topology {
         generation++;
         Node previous = nodes.remove(endpoint);
         if (previous != null) {
-            if (unlink(aliases, previous.resource, endpoint)) revisions.remove(previous.resource);
-            for (Link link : previous.links) unlink(incoming, link.target, endpoint);
+            if (unlink(aliases, previous.resource, endpoint)
+                    && (replacement == null || !previous.resource.equals(replacement.resource))) {
+                revisions.remove(previous.resource);
+            }
+            for (Endpoint target : previous.targets()) unlink(incoming, target, endpoint);
         }
         if (replacement != null) {
             nodes.put(endpoint, replacement);
             aliases.computeIfAbsent(replacement.resource, ignored -> new HashSet<>()).add(endpoint);
-            for (Link link : replacement.links) incoming.computeIfAbsent(link.target, ignored -> new HashSet<>()).add(endpoint);
+            for (Endpoint target : replacement.targets()) incoming.computeIfAbsent(target, ignored -> new HashSet<>()).add(endpoint);
         }
     }
 
