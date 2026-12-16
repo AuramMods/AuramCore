@@ -28,7 +28,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.IdentityHashMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
@@ -124,7 +123,7 @@ public final class Chronos {
             art.arcane.auram.chronos.api.DistanceOrder.Order> items = SensorBinding.register(catalog, true),
             living = SensorBinding.register(catalog, false);
     private final String session = UUID.randomUUID().toString();
-    private final IdentityHashMap<Object, Subject> subjects = new IdentityHashMap<>();
+    private final Map<Long, Subject> subjects = new HashMap<>();
     private final EnumMap<Site, Stats> stats = new EnumMap<>(Site.class);
     private final EnumMap<Site, Mode> modes = new EnumMap<>(Site.class);
     private final ArrayList<Span> spans = new ArrayList<>();
@@ -198,7 +197,7 @@ public final class Chronos {
             if (limit != 0) dropped++;
             return;
         }
-        Subject subject = subjects.computeIfAbsent(key, ignored -> new Subject(++lifetime));
+        Subject subject = subjects.computeIfAbsent(((Lifetime) key).auram$chronosLifetime(), ignored -> new Subject(++lifetime));
         double distance = distance(level, pos);
         spans.add(new Span(server.getTickCount(), start, end, level.dimension().location().toString(),
                 pos.getX() >> 4, pos.getZ() >> 4, pos.asLong(), subject.lifetime, ++subject.slots[site.ordinal()],
@@ -212,9 +211,59 @@ public final class Chronos {
     }
 
     public void export(Path file) throws IOException {
+        write(file, snapshot());
+    }
+
+    static void write(Path file, Map<String, Object> snapshot) throws IOException {
         try (var writer = Files.newBufferedWriter(file)) {
-            new Gson().toJson(Map.of("session", session, "dropped", dropped, "stats", stats, "spans", spans, "lane", lane.status()), writer);
+            new Gson().toJson(snapshot, writer);
         }
+    }
+
+    Map<String, Object> snapshot() {
+        var totals = new EnumMap<Site, Object>(Site.class);
+        stats.forEach((site, counters) -> totals.put(site, Map.of("calls", counters.calls, "units", counters.units,
+                "nanos", counters.nanos, "outcomes", Map.copyOf(counters.outcomes))));
+        return Map.of("session", session, "dropped", dropped, "stats", totals, "spans", List.copyOf(spans),
+                "lane", lane.status(), "modes", Map.copyOf(modes));
+    }
+
+    static Chronos owner(MinecraftServer server) {
+        var current = OWNER.get();
+        return current != null && current.server == server ? current : null;
+    }
+
+    static void configure(MinecraftServer server, Site target, Mode mode, Integer concurrency, Integer capture) {
+        var old = owner(server);
+        var next = new EnumMap<Site, Mode>(Site.class);
+        for (Site site : Site.values()) {
+            Mode prior = old == null ? Mode.OFF : old.modes.get(site);
+            next.put(site, mode != null && (target == null || site == target) ? mode : prior);
+        }
+        int workers = concurrency != null ? concurrency : old == null ? 0 : old.workers;
+        int limit = capture != null ? capture : old == null ? 0 : old.limit;
+        Mode enabled = next.values().stream().filter(value -> value != Mode.OFF).findFirst().orElse(Mode.OFF);
+        var runtime = start(server, enabled, limit, PredictionLane.Limits.defaults(workers));
+        if (runtime != null) runtime.modes.putAll(next);
+    }
+
+    String status() {
+        var budget = lane.status();
+        var item = stats.get(Site.ITEMS);
+        return modes + " workers=" + workers + " queued/running/held=" + budget.queue() + "/" + budget.running() + "/"
+                + budget.held() + " bytes=" + budget.bytes() + " expired=" + budget.expired() + " declined=" + budget.declined()
+                + " capture=" + spans.size() + "/" + limit + " dropped=" + dropped + " item orders=" + item.outcomes;
+    }
+
+    String inspect(String dimension, int chunkX, int chunkZ) {
+        var found = new ArrayList<String>();
+        for (int index = spans.size() - 1; index >= 0 && found.size() < 6; index--) {
+            Span span = spans.get(index);
+            if (span.chunkX == chunkX && span.chunkZ == chunkZ && span.dimension.equals(dimension)) {
+                found.add(span.tick + " " + span.site + " #" + span.lifetime + "/" + span.slot + " " + span.reason);
+            }
+        }
+        return found.isEmpty() ? "No captured calls here. Use /chronos capture 8192 first." : String.join("\n", found);
     }
 
     private static String order(List<? extends Entity> candidates) {

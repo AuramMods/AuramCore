@@ -5,15 +5,14 @@ import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
-import java.util.concurrent.atomic.AtomicLong;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
-@Mixin(Entity.class)
+@Mixin({Entity.class, BlockEntity.class})
 abstract class ChronosLifetime implements Lifetime {
-    @Unique private static final AtomicLong auram$births = new AtomicLong();
     @Unique private long auram$birth;
 
     @Override public long auram$chronosLifetime() {
-        if (auram$birth == 0) auram$birth = auram$births.incrementAndGet();
+        if (auram$birth == 0) auram$birth = BIRTHS.incrementAndGet();
         return auram$birth;
     }
 }

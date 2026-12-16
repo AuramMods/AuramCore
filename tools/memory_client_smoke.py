@@ -156,8 +156,8 @@ def main():
                 native.join(timeout=5)
     passed = exit_code == 0 and (game / f"{args.mode}-pass.txt").is_file()
     summary = {"passed": passed, "exit_code": exit_code, "elapsed_seconds": time.monotonic() - start,
-               "core_sha256": hashlib.sha256(args.jar.read_bytes()).hexdigest(),
-               "smoke_sha256": hashlib.sha256(smoke.read_bytes()).hexdigest(), "mode": args.mode,
+               "core_sha256": hashlib.sha256((game / "mods/AuramCore-memory-fixture.jar").read_bytes()).hexdigest(),
+               "smoke_sha256": hashlib.sha256((game / "mods/auram-memory-smoke.jar").read_bytes()).hexdigest(), "mode": args.mode,
                "heap": {"min": args.xms, "max": args.xmx}}
     (output / "run.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary), flush=True)

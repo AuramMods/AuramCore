@@ -46,9 +46,11 @@ public final class ChronosLab {
     private Chronos runtime;
     private final com.sun.management.OperatingSystemMXBean process = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
     private final com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-    private long start, owner, cpu, bytes, gc;
+    private long start, owner, cpu, bytes, gc, priorStart, priorCpu, wallNanos, intervalCpu;
 
-    private record Sample(int step, long nanos, long ownerCpu, long processCpu, long ownerBytes, long gcMillis, long usedHeap) {}
+    private record Sample(int step, long nanos, long ownerCpu, long processCpu, long ownerBytes, long gcMillis,
+                          long usedHeap, long wallNanos, long intervalCpu, long interactionNanos) {}
+    private long interaction;
     private record Probe(Villager villager, NearestItemSensor items, NearestLivingEntitySensor<Villager> living) {}
     private record Base(BlockPos pos, List<Probe> villagers, List<ItemEntity> carrots) {}
 
@@ -164,6 +166,20 @@ public final class ChronosLab {
     private void begin(MinecraftServer server) {
         var world = server.overworld();
         if (step == -20) for (var base : bases) setup(world, base);
+        if (Boolean.getBoolean("lab.controls") && step == -18) {
+            var source = server.createCommandSourceStack();
+            if (server.getCommands().performPrefixedCommand(source.withPermission(0).withSuppressedOutput(), "chronos apply") != 0) {
+                throw new AssertionError("Non-operator changed simulation");
+            }
+            commands(server, "observe", "apply items", "workers 2", "capture 2048");
+        }
+        if (Boolean.getBoolean("lab.controls") && step == -2) {
+            commands(server, "status", "inspect 20 0", "export", "reset", "off items", "off");
+            if (Chronos.current(world, Chronos.Site.ITEMS) != null) throw new AssertionError("Still active");
+        }
+        if (step > -18 && step < -2 && Boolean.getBoolean("lab.controls")) {
+            for (var base : bases) exercise(world, base);
+        }
         if (step < 0) return;
         if (step == 0 || step == warmup) {
             Chronos.start(server, Chronos.Mode.OFF, 0);
@@ -179,7 +195,25 @@ public final class ChronosLab {
         bytes = threads.getCurrentThreadAllocatedBytes();
         owner = threads.getCurrentThreadCpuTime();
         start = System.nanoTime();
+        wallNanos = start - priorStart;
+        intervalCpu = cpu - priorCpu;
+        priorStart = start;
+        priorCpu = cpu;
         for (var base : bases) exercise(world, base);
+        long probeStart = System.nanoTime();
+        if (machines > 0) {
+            var machine = (AbstractFurnaceBlockEntity) world.getBlockEntity(bases.get(0).pos.offset(-4, -5, 0));
+            machine.getItem(2).getCount();
+        }
+        interaction = System.nanoTime() - probeStart;
+    }
+
+    private static void commands(MinecraftServer server, String... commands) {
+        for (String command : commands) {
+            if (server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "chronos " + command) != 1) {
+                throw new AssertionError("Command failed: " + command);
+            }
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -191,7 +225,7 @@ public final class ChronosLab {
         if (step >= warmup) {
             samples.add(new Sample(step, System.nanoTime() - start, threads.getCurrentThreadCpuTime() - owner,
                     process.getProcessCpuTime() - cpu, threads.getCurrentThreadAllocatedBytes() - bytes, gcTime() - gc,
-                    Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()));
+                    Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory(), wallNanos, intervalCpu, interaction));
             if (Boolean.getBoolean("lab.parity")) for (var base : bases) observe(server.overworld(), base);
         }
         if (++step < warmup + ticks) return;
