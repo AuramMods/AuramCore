@@ -885,6 +885,7 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
+    "relics.ResearchKeyMixin",
     "lightdust.WindProbeMixin",
     "fancymenu.McefPresenceMixin",
     "shouldersurfing.ConfigReloadMixin",

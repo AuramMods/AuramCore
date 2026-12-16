@@ -2,13 +2,21 @@ package art.arcane.auram.smoke;
 
 import com.google.gson.GsonBuilder;
 import com.mojang.blaze3d.platform.NativeImage;
+import it.hurts.sskirillss.relics.client.handlers.DescriptionHandler;
+import it.hurts.sskirillss.relics.init.ItemRegistry;
+import net.createmod.ponder.enums.PonderKeybinds;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
@@ -77,10 +85,26 @@ public final class StartupClientSmoke {
             checkFoliageSections();
             result.put("foliage_section_scan", true);
         }
+        if (ModList.get().isLoaded("relics") && ModList.get().isLoaded("ponder")) {
+            result.put("relic_research_key", checkRelicResearchKey());
+        }
         if (Boolean.getBoolean("auram.smoke.tooltipLayout")) {
             result.put("tooltip_layout", TooltipLayoutSmoke.run(client));
         }
         return result;
+    }
+
+    private static String checkRelicResearchKey() {
+        var prompt = Component.translatable("tooltip.relics.researching.info").withStyle(ChatFormatting.GRAY);
+        var details = Component.translatable("tooltip.relics.researching.general.extra_info");
+        var lines = new ArrayList<Component>(List.of(prompt, details));
+        var belt = new ItemStack(ItemRegistry.LEATHER_BELT.get());
+        DescriptionHandler.onItemTooltip(new ItemTooltipEvent(belt, null, lines, TooltipFlag.Default.NORMAL));
+        String key = PonderKeybinds.PONDER.message().getString();
+        require(lines.get(0).getString().contains("[" + key + "]"), "Relic research shows the Ponder binding");
+        require(lines.get(0).getStyle().equals(prompt.getStyle()) && lines.get(1) == details && lines.size() == 3,
+                "Relic research keeps the hint style, Shift details and progress bar");
+        return key;
     }
 
     @SuppressWarnings("unchecked")
