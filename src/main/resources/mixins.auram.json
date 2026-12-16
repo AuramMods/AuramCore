@@ -940,6 +940,7 @@
     "performance.ProgramCleanupMixin",
     "performance.QuadTimeMixin",
     "performance.ComputeTimeMixin",
+    "controllable.BindingRegistryMixin",
     "controllable.ControllerMenuTabsMixin",
     "controllable.SdlControllerManagerMixin",
     "voxy.VoxyPackedRegionImporterMixin",
