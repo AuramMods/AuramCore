@@ -64,6 +64,11 @@ public final class PatchSmokeMod {
                 Files.writeString(Path.of("auram-naturalsnow-pass.txt"), "PASS winter, snowy biome, altitude, and snow coating cases\n");
                 return;
             }
+            if (smokeMode.equals("jadewires")) {
+                ProjectRedJadeSmoke.run(event.getServer());
+                Files.writeString(Path.of("auram-jadewires-pass.txt"), "PASS Project Red Jade server data for wires, bundled cables and other parts\n");
+                return;
+            }
             if (smokeMode.equals("multipart")) {
                 ProjectRedMultipartSmoke.run(event.getServer());
                 Files.writeString(Path.of("auram-multipart-pass.txt"), "PASS Project Red multipart pick block, creative reach, drops and misses\n");
