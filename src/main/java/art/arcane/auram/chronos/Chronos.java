@@ -2,6 +2,11 @@ package art.arcane.auram.chronos;
 
 import art.arcane.auram.Auram;
 import art.arcane.auram.chronos.api.Operations;
+import art.arcane.auram.chronos.api.Quiet;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.DaylightDetectorBlockEntity;
+import net.minecraft.world.item.crafting.Recipe;
+import java.util.function.IntConsumer;
 import com.google.gson.Gson;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -41,6 +46,70 @@ public final class Chronos {
     private static final ThreadLocal<Chronos> OWNER = new ThreadLocal<>();
     private final MinecraftServer server;
     private final Operations catalog = new Operations();
+    private final BlockBindings blocks = new BlockBindings(catalog);
+    private Frame active;
+    public static final class Frame {
+        private final Frame previous;
+        private final AbstractFurnaceBlockEntity machine;
+        private final int burn, progress;
+        private final Site site;
+        private String reason;
+        private Frame(Frame previous, AbstractFurnaceBlockEntity machine, int burn, int progress, Site site) {
+            this.previous = previous;
+            this.machine = machine;
+            this.burn = burn;
+            this.progress = progress;
+            this.site = site;
+            reason = burn == 0 && progress == 0 && machine.isEmpty() ? "idle-native-callback" : "native";
+        }
+        public String reason() { return reason; }
+    }
+
+    public Frame enter(AbstractFurnaceBlockEntity furnace, int burn, int progress, Site site) {
+        return active = new Frame(active, furnace, burn, progress, site);
+    }
+    public void leave(Frame frame) { active = frame.previous; }
+    public boolean advance(AbstractFurnaceBlockEntity machine, Recipe<?> recipe, int burn, int progress,
+                           int duration, int nativeValue, IntConsumer store) {
+        var frame = active;
+        if (frame == null || frame.machine != machine || modes.get(frame.site) == Mode.OBSERVE) return false;
+        if (frame.previous != null || frame.burn - 1 != burn || frame.progress != progress) {
+            frame.reason = "interrupted";
+            return false;
+        }
+        var operation = frame.site == Site.SMOKER ? blocks.smoker : blocks.furnace;
+        var view = new BlockBindings.Cook(machine, recipe, new Quiet.Recipe(frame.burn, progress, duration, 1, 1, true), nativeValue, store);
+        String rejection = operation.inspect(view);
+        if (rejection != null) {
+            frame.reason = rejection;
+            return false;
+        }
+        var snapshot = operation.binding().capture(view);
+        var delta = operation.compute(snapshot);
+        if (delta.steps() == 0) {
+            frame.reason = delta.stop().name();
+            return false;
+        }
+        if (!operation.binding().valid(view, snapshot, delta)) {
+            frame.reason = "mismatch";
+            modes.put(frame.site, Mode.OFF);
+            return false;
+        }
+        if (modes.get(frame.site) != Mode.APPLY) {
+            frame.reason = "matched";
+            return false;
+        }
+        frame.reason = "eager";
+        operation.binding().apply(view, delta);
+        return true;
+    }
+
+    public boolean sleep(DaylightDetectorBlockEntity detector, long time) {
+        var view = new BlockBindings.Detector(detector, time);
+        var entry = blocks.detector;
+        return modes.get(Site.DETECTOR) == Mode.APPLY && entry.inspect(view) == null
+                && entry.binding().valid(view, time, entry.compute(entry.binding().capture(view)));
+    }
     private final Operations.Bound<SensorBinding.View, art.arcane.auram.chronos.api.DistanceOrder.Input,
             art.arcane.auram.chronos.api.DistanceOrder.Order> items = SensorBinding.register(catalog, true),
             living = SensorBinding.register(catalog, false);

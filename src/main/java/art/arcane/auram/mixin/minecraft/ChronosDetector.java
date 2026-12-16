@@ -22,9 +22,10 @@ abstract class ChronosDetector {
         }
         long time = world.getGameTime();
         long start = System.nanoTime();
-        original.call(world, pos, state, detector);
+        boolean sleep = state.is(net.minecraft.world.level.block.Blocks.DAYLIGHT_DETECTOR) && runtime.sleep(detector, time);
+        if (!sleep) original.call(world, pos, state, detector);
         long end = System.nanoTime();
         runtime.record(world, pos, detector, Chronos.Site.DETECTOR, start, end, 1,
-                runtime.recording() ? Long.toString(time) : null, null, time % 20 == 0 ? "wake" : "native");
+                runtime.recording() ? Long.toString(time) : null, null, time % 20 == 0 ? "wake" : sleep ? "sleep" : "native");
     }
 }

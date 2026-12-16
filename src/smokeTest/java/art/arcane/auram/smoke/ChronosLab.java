@@ -169,6 +169,7 @@ public final class ChronosLab {
             for (var base : bases) reset(world, base);
             runtime = Chronos.start(server, Chronos.Mode.valueOf(modes[phase].toUpperCase(java.util.Locale.ROOT)),
                     step == warmup ? Integer.getInteger("lab.capture", 32768) : 0);
+            if (step == warmup && Boolean.getBoolean("lab.parity")) CookingReplay.run(world, bases.get(0).pos.above(20), states);
         }
         gc = gcTime();
         cpu = process.getProcessCpuTime();
