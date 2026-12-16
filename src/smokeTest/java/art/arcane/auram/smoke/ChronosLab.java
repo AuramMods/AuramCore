@@ -105,6 +105,10 @@ public final class ChronosLab {
     private void setup(ServerLevel world, Base base) {
         Random random = new Random(104729);
         BlockPos pos = base.pos;
+        ChunkPos center = new ChunkPos(pos);
+        for (int chunkX = center.x - 1; chunkX <= center.x + 1; chunkX++) {
+            for (int chunkZ = center.z - 1; chunkZ <= center.z + 1; chunkZ++) world.getChunk(chunkX, chunkZ);
+        }
         world.setBlockAndUpdate(pos.below(), Blocks.DAYLIGHT_DETECTOR.defaultBlockState());
         world.setBlockAndUpdate(pos.below().east(), Blocks.REDSTONE_LAMP.defaultBlockState());
         world.setBlockAndUpdate(pos.below().south(2), Blocks.HOPPER.defaultBlockState());
@@ -116,7 +120,7 @@ public final class ChronosLab {
             villager.setNoAi(true);
             villager.setNoGravity(true);
             villager.setPos(pos.getX() + index % 5 * 2, 84, pos.getZ() + index / 5 * 2);
-            world.addFreshEntity(villager);
+            if (!world.addFreshEntity(villager)) throw new AssertionError("Cannot spawn probe villager");
             base.villagers.add(new Probe(villager, new NearestItemSensor(), new NearestLivingEntitySensor<>()));
         }
         for (int index = 0; index < drops; index++) {
@@ -125,7 +129,7 @@ public final class ChronosLab {
             item.setNoGravity(true);
             item.setNeverPickUp();
             item.setUnlimitedLifetime();
-            world.addFreshEntity(item);
+            if (!world.addFreshEntity(item)) throw new AssertionError("Cannot spawn probe carrot");
             base.carrots.add(item);
         }
     }
@@ -296,12 +300,10 @@ public final class ChronosLab {
         }
         if (step < 0) return;
         if (step == 0 || step == warmup) {
-            Chronos.start(server, Chronos.Mode.OFF, 0);
+            boolean stock = modes[phase].equals("stock");
+            if (!stock) Chronos.start(server, Chronos.Mode.OFF, 0);
             for (var base : bases) reset(world, base);
-            String mode = modes[phase].replaceAll("[0-9]+$", "");
-            int workers = mode.equals(modes[phase]) ? 0 : Integer.parseInt(modes[phase].substring(mode.length()));
-            runtime = Chronos.start(server, Chronos.Mode.valueOf(mode.toUpperCase(java.util.Locale.ROOT)),
-                    step == warmup ? Integer.getInteger("lab.capture", 32768) : 0, PredictionLane.Limits.defaults(workers));
+            if (!stock) configure(server);
             if (step == warmup && Boolean.getBoolean("lab.parity")) CookingReplay.run(world, bases.get(0).pos.above(20), states);
             if (step == warmup) sensorCalls = combats = journeys = 0;
         }
@@ -323,6 +325,26 @@ public final class ChronosLab {
             machine.getItem(2).getCount();
         }
         interaction = System.nanoTime() - probeStart;
+    }
+
+    private void configure(MinecraftServer server) {
+        String mode = modes[phase].replaceAll("[0-9]+$", "");
+        int workers = mode.equals(modes[phase]) ? 0 : Integer.parseInt(modes[phase].substring(mode.length()));
+        int capture = step == warmup ? Integer.getInteger("lab.capture", 32768) : 0;
+        if (mode.equals("trace")) {
+            mode = "observe";
+            if (step == warmup) capture = 65536;
+        }
+        String site = System.getProperty("lab.site");
+        if (site != null && !mode.equals("off")) {
+            commands(server, mode + " " + site, "workers " + workers, "capture " + capture);
+            runtime = Chronos.current(server.overworld(), Chronos.Site.valueOf(site.toUpperCase(java.util.Locale.ROOT)));
+            return;
+        }
+        var limits = PredictionLane.Limits.defaults(workers);
+        runtime = Chronos.start(server, Chronos.Mode.valueOf(mode.toUpperCase(java.util.Locale.ROOT)), capture,
+                new PredictionLane.Limits(workers, Integer.getInteger("lab.jobs", limits.jobs()), limits.bytes(),
+                        limits.batch(), limits.areaJobs(), limits.copyNanos()));
     }
 
     private static void commands(MinecraftServer server, String... commands) {
@@ -367,7 +389,8 @@ public final class ChronosLab {
             Files.writeString(Path.of("checkpoint.txt"), checkpoint(server.overworld()));
         }
         boolean reopen = Boolean.getBoolean("lab.switch") && !server.isDedicatedServer() && phase == modes.length - 1;
-        if (!reopen) Chronos.start(server, Chronos.Mode.OFF, 0);
+        if (!reopen && runtime != null) Chronos.start(server, Chronos.Mode.OFF, 0);
+        runtime = null;
         if (Boolean.getBoolean("lab.retained")) System.gc();
         Files.writeString(Path.of(prefix + "-work.json"), new Gson().toJson(java.util.Map.of(
                 "sensorCalls", sensorCalls, "combats", combats, "journeys", journeys, "smelts", smelts, "areas", bases.size(),
