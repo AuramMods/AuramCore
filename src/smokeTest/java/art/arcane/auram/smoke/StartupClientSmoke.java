@@ -73,10 +73,37 @@ public final class StartupClientSmoke {
         var result = new LinkedHashMap<String, Object>(Map.of(
                 "phase", phase, "mods", ModList.get().size(), "packs", packs, "textures", textures,
                 "map_class", map.getClass().getName(), "sprites_present", true, "scheduling", SchedulingSmoke.capture()));
+        if (ModList.get().isLoaded("mc2_interactivefoliage")) {
+            checkFoliageSections();
+            result.put("foliage_section_scan", true);
+        }
         if (Boolean.getBoolean("auram.smoke.tooltipLayout")) {
             result.put("tooltip_layout", TooltipLayoutSmoke.run(client));
         }
         return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void checkFoliageSections() throws ReflectiveOperationException {
+        var renderer = Class.forName("net.karto.mc2.mc2_interactivefoliage.gpu.GpuFoliageRenderer");
+        var field = renderer.getDeclaredField("DIRTY");
+        field.setAccessible(true);
+        Set<Long> sections = (Set<Long>) field.get(null);
+        var original = new LinkedHashSet<>(sections);
+        try {
+            sections.clear();
+            sections.addAll(List.of(1L, 2L));
+            var pending = sections.iterator();
+            long stale = pending.next();
+            sections.add(3L);
+            pending.remove();
+            pending.next();
+            require(!sections.contains(stale) && sections.contains(3L) && sections.size() == 2,
+                    "MC2 prunes stale sections and retains updates during a scan");
+        } finally {
+            sections.clear();
+            sections.addAll(original);
+        }
     }
 
     private static void fail(Minecraft client, Throwable error) {

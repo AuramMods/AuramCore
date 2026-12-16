@@ -902,6 +902,7 @@
     "twilightforest.CloudScanMixin",
     "twilightforest.CloudPrecipitationAccess",
     "minecraft.SimulationDistanceOptionMixin",
+    "foliage.FoliageDirtySectionsMixin",
     "foliage.FoliageModelDataMixin",
     "embeddium.MeshRenderLayersMixin",
     "embeddium.SimulationDistanceSliderMixin",
