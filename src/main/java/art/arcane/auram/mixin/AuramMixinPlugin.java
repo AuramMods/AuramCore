@@ -93,6 +93,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.RegistryBlockEntityBridgeMixin")) {
                 provider.getClassNode("net.nikdo53.neobackports.extensions.IBlockEntityExtension");
             }
+            if (mixinClassName.equals("art.arcane.auram.mixin.fbp.MultipartParticlesMixin")) {
+                provider.getClassNode("codechicken.multipart.block.BlockMultipart");
+            }
             if (mixinClassName.endsWith(".FuelRodRadiationMixin") || mixinClassName.endsWith(".EmcHeatRadiationMixin")) {
                 provider.getClassNode("nc.radiation.ChunkRadiationSource");
             }
@@ -458,7 +461,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.plantwind.OculusPlantMaterialMixin" -> "net.irisshaders.iris.shaderpack.materialmap.BlockMaterialMapping";
             case "art.arcane.auram.mixin.botania.ManaPoolRendererMixin" -> "net.irisshaders.iris.api.v0.IrisApi";
             case "art.arcane.auram.mixin.smartparticles.SelectionHeapMixin" -> "sp.mixin.ParticleManagerMixin";
-            case "art.arcane.auram.mixin.fbp.BreakParticlesMixin" -> "hantonik.fbp.mixin.MixinParticleEngine";
+            case "art.arcane.auram.mixin.fbp.BreakParticlesMixin",
+                    "art.arcane.auram.mixin.fbp.MultipartParticlesMixin" -> "hantonik.fbp.mixin.MixinParticleEngine";
+            case "art.arcane.auram.mixin.multipart.BlockMultipartTargetingMixin" -> "codechicken.multipart.block.BlockMultipart";
             case "art.arcane.auram.mixin.inventoryparticles.ClickParticlesMixin",
                     "art.arcane.auram.mixin.inventoryparticles.CreativeSlotWrapperAccess" ->
                     "net.lopymine.ip.mixin.ScreenHandlerMixin";
