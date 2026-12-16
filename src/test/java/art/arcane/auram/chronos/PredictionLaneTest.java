@@ -1,0 +1,81 @@
+package art.arcane.auram.chronos;
+
+import art.arcane.auram.chronos.api.PredictionLane;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+import static art.arcane.auram.chronos.api.PredictionLane.*;
+import static org.junit.Assert.*;
+
+public class PredictionLaneTest {
+    private static Priority area(int chunk) { return new Priority(new Area("test", chunk, 0), 21, 0, chunk); }
+    private static int hold(CountDownLatch entered, CountDownLatch gate) {
+        entered.countDown();
+        try {
+            if (!gate.await(5, TimeUnit.SECONDS)) throw new IllegalStateException();
+        } catch (InterruptedException exception) { throw new AssertionError(exception); }
+        return 1;
+    }
+
+    @Test(timeout = 10000) public void reverseCompletionCancelAndStop() throws Exception {
+        var both = new CountDownLatch(2);
+        var first = new CountDownLatch(1);
+        var second = new CountDownLatch(1);
+        var lane = new PredictionLane(new Limits(2, 2, 200, 3, 1, Long.MAX_VALUE));
+        var slow = lane.offer(1, 1, area(1), 100, input -> hold(both, first), () -> 1);
+        var fast = lane.offer(2, 1, area(2), 100, input -> hold(both, second), () -> 2);
+        lane.dispatch();
+        assertTrue(both.await(3, TimeUnit.SECONDS));
+        assertNull(lane.offer(3, 1, area(3), 50, input -> input, () -> { throw new AssertionError(); }));
+        second.countDown();
+        while (fast.ready() == null) Thread.yield();
+        assertNull(slow.ready());
+        assertTrue(lane.retire(2, fast));
+        assertFalse(lane.retire(2, fast));
+        lane.close();
+        assertTrue(lane.status().bytes() >= 100);
+        first.countDown();
+        while (lane.status().held() != 0) Thread.yield();
+        assertNull(slow.ready());
+        assertEquals(0, lane.status().bytes());
+    }
+
+    @Test public void limitsAndFailures() {
+        try (var lane = new PredictionLane(new Limits(0, 3, 100, 3, 1, Long.MAX_VALUE))) {
+            assertNull(lane.offer(1, 1, area(1), 1, input -> input, () -> { throw new IllegalArgumentException(); }));
+            var job = lane.offer(1, 1, area(1), 80, input -> { throw new IllegalArgumentException(); }, () -> 5);
+            assertEquals("kernel-failed", job.ready().failure());
+            assertNull(lane.offer(1, 1, area(1), 5, input -> input, () -> 5));
+            assertNull(lane.offer(2, 1, area(1), 5, input -> input, () -> 5));
+            assertNull(lane.offer(2, 1, area(2), 21, input -> input, () -> 5));
+            assertNotNull(lane.offer(2, 1, area(2), 10, input -> input, () -> 5));
+            assertNull(lane.offer(3, 1, area(3), 5, input -> input, () -> 5));
+            assertEquals(5, lane.status().declined().size());
+            lane.expire(22);
+            assertEquals(0, lane.status().bytes());
+            assertNull(job.ready());
+        }
+    }
+
+    @Test(timeout = 10000) public void fairDispatchAndDependencyPriority() throws Exception {
+        var order = new ArrayList<Integer>();
+        var done = new CountDownLatch(4);
+        try (var lane = new PredictionLane(new Limits(1, 4, 100, 4, 4, Long.MAX_VALUE))) {
+            for (int index : List.of(1, 2, 3, 4)) {
+                var priority = index == 4 ? new Priority(area(4).area(), 21, 2, 999) : area(index == 2 ? 1 : index);
+                lane.offer(index, 1, priority, 10, value -> {
+                    order.add(value);
+                    done.countDown();
+                    return value;
+                }, () -> index);
+            }
+            lane.dispatch();
+            assertTrue(done.await(5, TimeUnit.SECONDS));
+            assertEquals(List.of(4, 1, 3, 2), order);
+        }
+    }
+}
