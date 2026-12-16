@@ -9,6 +9,8 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.LongAdder;
+import java.lang.management.ManagementFactory;
 import java.util.function.Supplier;
 
 public final class PredictionLane implements AutoCloseable {
@@ -28,10 +30,15 @@ public final class PredictionLane implements AutoCloseable {
     public record Timing(int submitted, int deadline, long queued, long start, long end, String worker) {}
     public record Answer<Result>(Result value, Timing timing, String failure) {}
     public record Status(int workers, int held, int bytes, int queue, int running, long copiedNanos,
-                         int highWater, long submitted, long expired, long cancelled, Map<String, Long> declined) {}
+                         int highWater, long submitted, long expired, long cancelled, Map<String, Long> declined,
+                         long completed, long queueNanos, long kernelNanos, Long kernelCpu, Long unusedCpu) {}
 
     private static final class Capacity {
         final AtomicInteger held = new AtomicInteger(), bytes = new AtomicInteger();
+        final LongAdder completed = new LongAdder(), queue = new LongAdder(), elapsed = new LongAdder(),
+                cpu = new LongAdder(), used = new LongAdder();
+        final java.lang.management.ThreadMXBean meter = ManagementFactory.getThreadMXBean();
+        final boolean metered = meter.isCurrentThreadCpuTimeSupported() && meter.isThreadCpuTimeEnabled();
     }
 
     public static final class Ticket<Input, Result> implements Runnable, Comparable<Ticket<?, ?>> {
@@ -51,6 +58,7 @@ public final class PredictionLane implements AutoCloseable {
         private final Input input;
         private volatile Answer<Result> answer;
         private volatile boolean retired;
+        private long cpu;
 
         private Ticket(Capacity capacity, int bytes, int tick, int round, long serial, Priority priority,
                        Operations.Behavior<Input, Result> kernel, Input input) {
@@ -84,6 +92,7 @@ public final class PredictionLane implements AutoCloseable {
             if (!started.compareAndSet(false, true)) return;
             try {
                 if (retired) return;
+                long before = capacity.metered ? capacity.meter.getCurrentThreadCpuTime() : 0;
                 long start = System.nanoTime();
                 Result value = null;
                 String failure = null;
@@ -94,6 +103,11 @@ public final class PredictionLane implements AutoCloseable {
                     failure = "kernel-failed";
                 }
                 var timing = new Timing(tick, priority.deadline, queued, start, System.nanoTime(), Thread.currentThread().getName());
+                cpu = capacity.metered ? Math.max(0, capacity.meter.getCurrentThreadCpuTime() - before) : 0;
+                capacity.cpu.add(cpu);
+                capacity.queue.add(start - queued);
+                capacity.elapsed.add(timing.end - start);
+                capacity.completed.increment();
                 answer = new Answer<>(value, timing, failure);
             } finally {
                 release();
@@ -192,6 +206,7 @@ public final class PredictionLane implements AutoCloseable {
         checkOwner();
         if (held.get(key) != ticket || ticket.ready() == null || ticket.ready().failure != null
                 || deadline <= ticket.deadline) return false;
+        if (!ticket.cached()) capacity.used.add(ticket.cpu);
         ticket.deadline = deadline;
         return true;
     }
@@ -222,7 +237,9 @@ public final class PredictionLane implements AutoCloseable {
         checkOwner();
         return new Status(limits.workers, capacity.held.get(), capacity.bytes.get(),
                 staged.size() + (executor == null ? 0 : executor.getQueue().size()), executor == null ? 0 : executor.getActiveCount(),
-                totalCopied, highWater, submitted, expired, cancelled, Map.copyOf(declined));
+                totalCopied, highWater, submitted, expired, cancelled, Map.copyOf(declined),
+                capacity.completed.sum(), capacity.queue.sum(), capacity.elapsed.sum(),
+                capacity.metered ? capacity.cpu.sum() : null, capacity.metered ? capacity.cpu.sum() - capacity.used.sum() : null);
     }
 
     @Override public void close() {

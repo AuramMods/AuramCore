@@ -56,6 +56,7 @@ public final class Chronos {
     private final Map<Long, PredictionLane.Ticket<Input, Order>> pending = new HashMap<>();
     private final Operations catalog = new Operations();
     private final BlockBindings blocks = new BlockBindings(catalog);
+    private final CookingForecast forecasts = new CookingForecast();
     private Frame active;
     public static final class Frame {
         private final Frame previous;
@@ -87,6 +88,7 @@ public final class Chronos {
             return false;
         }
         var operation = frame.site == Site.SMOKER ? blocks.smoker : blocks.furnace;
+        if (!catalog.active(operation)) return false;
         var view = new BlockBindings.Cook(machine, recipe, new Quiet.Recipe(frame.burn, progress, duration, 1, 1, true), nativeValue, store);
         String rejection = operation.inspect(view);
         if (rejection != null) {
@@ -106,6 +108,10 @@ public final class Chronos {
         }
         if (modes.get(frame.site) != Mode.APPLY) {
             frame.reason = "matched";
+            if (workers > 0 && !forecasts.sample(machine, server.getTickCount(), snapshot, delta)) {
+                frame.reason = "forecast-mismatch";
+                modes.put(frame.site, Mode.OFF);
+            }
             return false;
         }
         frame.reason = "eager";
@@ -116,7 +122,7 @@ public final class Chronos {
     public boolean sleep(DaylightDetectorBlockEntity detector, long time) {
         var view = new BlockBindings.Detector(detector, time);
         var entry = blocks.detector;
-        return modes.get(Site.DETECTOR) == Mode.APPLY && entry.inspect(view) == null
+        return modes.get(Site.DETECTOR) == Mode.APPLY && catalog.active(entry) && entry.inspect(view) == null
                 && entry.binding().valid(view, time, entry.compute(entry.binding().capture(view)));
     }
 
@@ -187,6 +193,7 @@ public final class Chronos {
         var runtime = OWNER.get();
         if (runtime == null || runtime.server != event.getServer() || event.phase != TickEvent.Phase.END) return;
         int now = runtime.server.getTickCount();
+        runtime.forecasts.dispatch(runtime.lane, now);
         runtime.pending.values().removeIf(job -> job.deadline() < now);
         runtime.lane.expire(now);
         runtime.lane.dispatch();
@@ -217,7 +224,7 @@ public final class Chronos {
                 site, modes.get(site), size, input, output, reason, Double.isFinite(distance) ? distance : null, timing));
     }
 
-    private static double distance(Level level, BlockPos pos) {
+    static double distance(Level level, BlockPos pos) {
         double distance = Double.POSITIVE_INFINITY;
         for (var player : level.players()) distance = Math.min(distance, player.distanceToSqr(pos.getCenter()));
         return Math.sqrt(distance);
@@ -238,7 +245,7 @@ public final class Chronos {
         stats.forEach((site, counters) -> totals.put(site, Map.of("calls", counters.calls, "units", counters.units,
                 "nanos", counters.nanos, "outcomes", Map.copyOf(counters.outcomes))));
         return Map.of("session", session, "dropped", dropped, "stats", totals, "spans", List.copyOf(spans),
-                "lane", lane.status(), "modes", Map.copyOf(modes));
+                "lane", lane.status(), "modes", Map.copyOf(modes), "forecasts", forecasts.status());
     }
 
     static Chronos owner(MinecraftServer server) {
