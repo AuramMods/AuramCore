@@ -42,6 +42,10 @@ public final class WorldStartupClientSmoke {
         boolean chronos = "chronos".equals(System.getProperty("auram.smoke"));
         if ((!chronos && !MODE.equals(System.getProperty("auram.smoke"))) || event.phase != TickEvent.Phase.END) return;
         Minecraft client = Minecraft.getInstance();
+        if (chronos && phase == 1 && client.level != null && Files.exists(Path.of("chronos-reopen.txt"))) {
+            reopen(client);
+            return;
+        }
         if (chronos && Files.exists(Path.of("chronos-pass.txt"))) {
             client.stop();
             return;

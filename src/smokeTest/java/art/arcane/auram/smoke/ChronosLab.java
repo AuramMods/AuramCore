@@ -15,6 +15,9 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DaylightDetectorBlock;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.DaylightDetectorBlockEntity;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.monster.Zombie;
@@ -57,6 +60,7 @@ public final class ChronosLab {
                           long usedHeap, long wallNanos, long intervalCpu, long interactionNanos) {}
     private long interaction;
     private long sensorCalls, combats, journeys;
+    private boolean reopened;
     private record Probe(Villager villager, NearestItemSensor items, NearestLivingEntitySensor<Villager> living) {}
     private record Base(BlockPos pos, List<Probe> villagers, List<ItemEntity> carrots) {}
 
@@ -65,6 +69,10 @@ public final class ChronosLab {
         if (!"chronos".equals(System.getProperty("auram.smoke"))) return;
         lab = new ChronosLab();
         ServerLevel world = event.getServer().overworld();
+        if (!event.getServer().isDedicatedServer() && Files.exists(Path.of("chronos-reopen.txt"))) {
+            lab.reopened = true;
+            return;
+        }
         if (System.getProperty("lab.verify") != null) {
             String expected = Files.readString(Path.of(System.getProperty("lab.verify")));
             String actual = checkpoint(world);
@@ -137,7 +145,8 @@ public final class ChronosLab {
     }
 
     private void exercise(ServerLevel world, Base base) {
-        if (step != 7) {
+        if (Boolean.getBoolean("lab.disturb") && step >= warmup) disturb(world, base);
+        if (step < 7 || step >= Math.min(27, warmup)) {
             for (Probe probe : base.villagers) {
                 for (int call = 0; call < calls; call++) {
                     probe.items.tick(world, probe.villager);
@@ -159,6 +168,41 @@ public final class ChronosLab {
                 AbstractFurnaceBlockEntity.serverTick(world, address, machine.getBlockState(), machine);
             }
         }
+    }
+
+    private void disturb(ServerLevel world, Base base) {
+        int elapsed = step - warmup;
+        if (!base.carrots.isEmpty()) {
+            int last = base.carrots.size() - 1;
+            var previous = base.carrots.get(last);
+            if (elapsed == 45) {
+                previous.discard();
+                var copy = new ItemEntity(world, previous.getX(), previous.getY(), previous.getZ(),
+                        previous.getItem().copy(), 0, 0, 0);
+                copy.setNoGravity(true);
+                copy.setNeverPickUp();
+                copy.setUnlimitedLifetime();
+                if (!world.addFreshEntity(copy)) throw new AssertionError("Cannot replace carrot");
+                base.carrots.set(last, copy);
+            }
+            if (elapsed == 80) previous.getItem().getOrCreateTag().putBoolean("fixture", true);
+            if (elapsed == 101) previous.getItem().setTag(null);
+        }
+        if (!base.villagers.isEmpty() && (elapsed == 110 || elapsed == 136)) {
+            var observer = base.villagers.get(base.villagers.size() - 1).villager;
+            observer.setPos(observer.getX() + (elapsed == 110 ? 16 : -16), observer.getY(), observer.getZ());
+        }
+        var address = base.pos.above(10);
+        if (elapsed == 0) world.setBlockAndUpdate(address, Blocks.DAYLIGHT_DETECTOR.defaultBlockState());
+        if (elapsed >= 42) return;
+        var detector = (DaylightDetectorBlockEntity) world.getBlockEntity(address);
+        var state = detector.getBlockState();
+        var ticker = state.getTicker(world, BlockEntityType.DAYLIGHT_DETECTOR);
+        int prior = state.getValue(DaylightDetectorBlock.POWER);
+        for (int repeat = 0; repeat < 2; repeat++) ticker.tick(world, address, detector.getBlockState(), detector);
+        int power = detector.getBlockState().getValue(DaylightDetectorBlock.POWER);
+        if (world.getGameTime() % 20 != 0 && power != prior) throw new AssertionError("Early detector change");
+        if (elapsed == 41) world.removeBlock(address, false);
     }
 
     private void mixed(MinecraftServer server) {
@@ -209,6 +253,12 @@ public final class ChronosLab {
 
     private void begin(MinecraftServer server) {
         var world = server.overworld();
+        if (reopened) {
+            for (var site : Chronos.Site.values()) {
+                if (Chronos.current(world, site) != null) throw new AssertionError("Runtime survived disconnect");
+            }
+            return;
+        }
         if (step == -20) for (var base : bases) setup(world, base);
         if (Boolean.getBoolean("lab.controls") && step == -18) {
             var source = server.createCommandSourceStack();
@@ -268,6 +318,16 @@ public final class ChronosLab {
     }
 
     private void finish(MinecraftServer server) throws IOException {
+        if (reopened) {
+            if (++step == 20) {
+                if (Thread.getAllStackTraces().keySet().stream().anyMatch(thread -> thread.getName().startsWith("Chronos-"))) {
+                    throw new AssertionError("Worker survived disconnect");
+                }
+                Files.writeString(Path.of("chronos-pass.txt"), "Reopened with all sites off after 60 ticks\n");
+                lab = null;
+            }
+            return;
+        }
         if (step >= warmup) {
             samples.add(new Sample(step, System.nanoTime() - start, threads.getCurrentThreadCpuTime() - owner,
                     process.getProcessCpuTime() - cpu, threads.getCurrentThreadAllocatedBytes() - bytes, gcTime() - gc,
@@ -283,7 +343,8 @@ public final class ChronosLab {
             server.overworld().getBlockEntity(new BlockPos(325, 75, 8)).setChanged();
             Files.writeString(Path.of("checkpoint.txt"), checkpoint(server.overworld()));
         }
-        Chronos.start(server, Chronos.Mode.OFF, 0);
+        boolean reopen = Boolean.getBoolean("lab.switch") && !server.isDedicatedServer() && phase == modes.length - 1;
+        if (!reopen) Chronos.start(server, Chronos.Mode.OFF, 0);
         if (Boolean.getBoolean("lab.retained")) System.gc();
         Files.writeString(Path.of(prefix + "-work.json"), new Gson().toJson(java.util.Map.of(
                 "sensorCalls", sensorCalls, "combats", combats, "journeys", journeys,
@@ -293,7 +354,8 @@ public final class ChronosLab {
         samples.clear();
         step = 0;
         if (++phase == modes.length) {
-            Files.writeString(Path.of("chronos-pass.txt"), "Completed " + phase + " phases on " + bases.size() + " bases\n");
+            Files.writeString(Path.of(reopen ? "chronos-reopen.txt" : "chronos-pass.txt"),
+                    "Completed " + phase + " phases on " + bases.size() + " bases\n");
             lab = null;
             if (server.isDedicatedServer()) server.halt(false);
         }
