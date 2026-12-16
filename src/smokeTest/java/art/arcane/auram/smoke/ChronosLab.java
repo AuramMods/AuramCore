@@ -1,6 +1,7 @@
 package art.arcane.auram.smoke;
 
 import art.arcane.auram.chronos.Chronos;
+import art.arcane.auram.chronos.api.PredictionLane;
 import com.google.gson.Gson;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -167,8 +168,10 @@ public final class ChronosLab {
         if (step == 0 || step == warmup) {
             Chronos.start(server, Chronos.Mode.OFF, 0);
             for (var base : bases) reset(world, base);
-            runtime = Chronos.start(server, Chronos.Mode.valueOf(modes[phase].toUpperCase(java.util.Locale.ROOT)),
-                    step == warmup ? Integer.getInteger("lab.capture", 32768) : 0);
+            String mode = modes[phase].replaceAll("[0-9]+$", "");
+            int workers = mode.equals(modes[phase]) ? 0 : Integer.parseInt(modes[phase].substring(mode.length()));
+            runtime = Chronos.start(server, Chronos.Mode.valueOf(mode.toUpperCase(java.util.Locale.ROOT)),
+                    step == warmup ? Integer.getInteger("lab.capture", 32768) : 0, PredictionLane.Limits.defaults(workers));
             if (step == warmup && Boolean.getBoolean("lab.parity")) CookingReplay.run(world, bases.get(0).pos.above(20), states);
         }
         gc = gcTime();

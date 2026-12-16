@@ -3,6 +3,10 @@ package art.arcane.auram.chronos;
 import art.arcane.auram.Auram;
 import art.arcane.auram.chronos.api.Operations;
 import art.arcane.auram.chronos.api.Quiet;
+import art.arcane.auram.chronos.api.PredictionLane;
+import art.arcane.auram.chronos.api.DistanceOrder.Input;
+import art.arcane.auram.chronos.api.DistanceOrder.Order;
+import net.minecraftforge.event.TickEvent;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.DaylightDetectorBlockEntity;
 import net.minecraft.world.item.crafting.Recipe;
@@ -25,6 +29,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.UUID;
 
@@ -34,7 +40,7 @@ public final class Chronos {
     public enum Mode { OFF, OBSERVE, SHADOW, APPLY }
     public record Span(int tick, long start, long end, String dimension, int chunkX, int chunkZ,
                        long position, int lifetime, int slot, Site site, Mode mode, int size,
-                       String input, String output, String reason, Double distance) {}
+                       String input, String output, String reason, Double distance, PredictionLane.Timing prediction) {}
     private static final class Subject {
         final int lifetime;
         final int[] slots = new int[Site.values().length];
@@ -42,9 +48,13 @@ public final class Chronos {
     }
     private static final class Stats {
         long calls, nanos, units;
+        final Map<String, Long> outcomes = new HashMap<>();
     }
     private static final ThreadLocal<Chronos> OWNER = new ThreadLocal<>();
     private final MinecraftServer server;
+    private final PredictionLane lane;
+    private final int workers;
+    private final Map<Long, PredictionLane.Ticket<Input, Order>> pending = new HashMap<>();
     private final Operations catalog = new Operations();
     private final BlockBindings blocks = new BlockBindings(catalog);
     private Frame active;
@@ -122,8 +132,10 @@ public final class Chronos {
     private long dropped;
     private int lifetime;
 
-    private Chronos(MinecraftServer server, Mode mode, int limit) {
+    private Chronos(MinecraftServer server, Mode mode, int limit, PredictionLane.Limits limits) {
         this.server = server;
+        this.lane = new PredictionLane(limits);
+        workers = limits.workers();
         this.limit = Math.min(65536, Math.max(0, limit));
         for (Site site : Site.values()) {
             modes.put(site, mode);
@@ -132,10 +144,16 @@ public final class Chronos {
     }
 
     public static Chronos start(MinecraftServer server, Mode mode, int limit) {
+        return start(server, mode, limit, PredictionLane.Limits.defaults(0));
+    }
+
+    public static Chronos start(MinecraftServer server, Mode mode, int limit, PredictionLane.Limits limits) {
         if (!server.isSameThread()) throw new IllegalStateException("Not server owner");
+        var old = OWNER.get();
+        if (old != null) old.lane.close();
         OWNER.remove();
         if (mode == Mode.OFF) return null;
-        Chronos runtime = new Chronos(server, mode, limit);
+        Chronos runtime = new Chronos(server, mode, limit, limits);
         OWNER.set(runtime);
         return runtime;
     }
@@ -148,15 +166,32 @@ public final class Chronos {
 
     @SubscribeEvent
     public static void stop(ServerStoppingEvent event) {
-        OWNER.remove();
+        var runtime = OWNER.get();
+        if (runtime != null && runtime.server == event.getServer()) start(runtime.server, Mode.OFF, 0);
+    }
+
+    @SubscribeEvent
+    public static void dispatch(TickEvent.ServerTickEvent event) {
+        var runtime = OWNER.get();
+        if (runtime == null || runtime.server != event.getServer() || event.phase != TickEvent.Phase.END) return;
+        int now = runtime.server.getTickCount();
+        runtime.pending.values().removeIf(job -> job.priority().deadline() < now);
+        runtime.lane.expire(now);
+        runtime.lane.dispatch();
     }
 
     public boolean recording() { return spans.size() < limit; }
 
     public void record(Level level, BlockPos pos, Object key, Site site, long start, long end,
                        int size, String input, String output, String reason) {
+        record(level, pos, key, site, start, end, size, input, output, reason, null);
+    }
+
+    private void record(Level level, BlockPos pos, Object key, Site site, long start, long end,
+                        int size, String input, String output, String reason, PredictionLane.Timing timing) {
         Stats totals = stats.get(site);
         totals.calls++;
+        totals.outcomes.merge(reason, 1L, Long::sum);
         totals.units += size;
         totals.nanos += end - start;
         if (!recording()) {
@@ -164,16 +199,21 @@ public final class Chronos {
             return;
         }
         Subject subject = subjects.computeIfAbsent(key, ignored -> new Subject(++lifetime));
-        double distance = Double.POSITIVE_INFINITY;
-        for (var player : level.players()) distance = Math.min(distance, player.distanceToSqr(pos.getCenter()));
+        double distance = distance(level, pos);
         spans.add(new Span(server.getTickCount(), start, end, level.dimension().location().toString(),
                 pos.getX() >> 4, pos.getZ() >> 4, pos.asLong(), subject.lifetime, ++subject.slots[site.ordinal()],
-                site, modes.get(site), size, input, output, reason, Double.isFinite(distance) ? Math.sqrt(distance) : null));
+                site, modes.get(site), size, input, output, reason, Double.isFinite(distance) ? distance : null, timing));
+    }
+
+    private static double distance(Level level, BlockPos pos) {
+        double distance = Double.POSITIVE_INFINITY;
+        for (var player : level.players()) distance = Math.min(distance, player.distanceToSqr(pos.getCenter()));
+        return Math.sqrt(distance);
     }
 
     public void export(Path file) throws IOException {
         try (var writer = Files.newBufferedWriter(file)) {
-            new Gson().toJson(java.util.Map.of("session", session, "dropped", dropped, "stats", stats, "spans", spans), writer);
+            new Gson().toJson(Map.of("session", session, "dropped", dropped, "stats", stats, "spans", spans, "lane", lane.status()), writer);
         }
     }
 
@@ -189,7 +229,14 @@ public final class Chronos {
         long start = System.nanoTime();
         var entry = site == Site.ITEMS ? items : living;
         String reason = "native";
-        if (modes.get(site) == Mode.SHADOW && catalog.active(entry) && candidates.size() <= 2048) {
+        PredictionLane.Timing timing = null;
+        if (modes.get(site) == Mode.APPLY && site == Site.ITEMS && catalog.active(entry)) {
+            var view = new SensorBinding.View(observer, candidates, comparator);
+            var outcome = predict(view);
+            reason = outcome.reason;
+            timing = outcome.timing;
+            if (!outcome.applied) nativeSort.call(candidates, comparator);
+        } else if (modes.get(site) == Mode.SHADOW && catalog.active(entry) && candidates.size() <= 2048) {
             var view = new SensorBinding.View(observer, candidates, comparator);
             reason = entry.inspect(view);
             if (reason == null) {
@@ -209,6 +256,49 @@ public final class Chronos {
         } else nativeSort.call(candidates, comparator);
         long end = System.nanoTime();
         record(observer.level(), observer.blockPosition(), observer, site, start, end, candidates.size(),
-                before, recording() ? order(candidates) : null, reason);
+                before, recording() ? order(candidates) : null, reason, timing);
+    }
+
+    private record Outcome(boolean applied, String reason, PredictionLane.Timing timing) {}
+
+    private Outcome predict(SensorBinding.View view) {
+        var observer = view.observer();
+        long key = SensorBinding.id(observer);
+        int tick = server.getTickCount(), count = view.candidates().size();
+        var previous = pending.remove(key);
+        String rejection = count < 32 ? "small" : count > 2048 ? "large" : items.inspect(view);
+        if (rejection != null) {
+            if (previous != null) lane.retire(key, previous);
+            return new Outcome(false, rejection, null);
+        }
+        var pos = observer.blockPosition();
+        var area = new PredictionLane.Area(observer.level().dimension().location().toString(), pos.getX() >> 4, pos.getZ() >> 4);
+        var priority = new PredictionLane.Priority(area, tick + 20, 0, distance(observer.level(), pos));
+        int bytes = 1024 + count * 96;
+        var binding = items.binding();
+        var kernel = items.family().behavior();
+        if (workers == 0) {
+            var current = lane.offer(key, tick, priority, bytes, kernel, () -> binding.capture(view));
+            if (current == null) return new Outcome(false, "budget", null);
+            try {
+                var answer = current.ready();
+                if (answer.failure() != null) return new Outcome(false, answer.failure(), null);
+                if (!binding.valid(view, current.input(), answer.value())) return new Outcome(false, "stale", null);
+                binding.apply(view, answer.value());
+                return new Outcome(true, "sync", null);
+            } finally { lane.retire(key, current); }
+        }
+        var answer = previous == null ? null : previous.ready();
+        String reason = previous == null ? "cold" : previous.priority().deadline() != tick ? "unexpected-slot"
+                : !area.equals(previous.priority().area()) ? "moved" : answer == null ? "late"
+                : answer.failure() != null ? answer.failure()
+                : !binding.valid(view, previous.input(), answer.value()) ? "stale" : "accepted";
+        boolean accepted = reason.equals("accepted");
+        if (previous != null) lane.retire(key, previous);
+        var next = lane.offer(key, tick, priority, bytes, kernel, () -> accepted ? previous.input() : binding.capture(view));
+        if (next != null) pending.put(key, next);
+        else if (previous == null) reason = "budget";
+        if (accepted) binding.apply(view, answer.value());
+        return new Outcome(accepted, reason, answer == null ? null : answer.timing());
     }
 }
