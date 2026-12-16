@@ -5,6 +5,20 @@ import java.util.Set;
 import static art.arcane.auram.chronos.api.Operations.*;
 
 public final class Quiet {
+    public record Cooldown(int remaining, boolean locked, int eligible, long lastTime) {}
+    public record Countdown(int steps, int remaining, long lastTime) {}
+
+    public static Countdown countdown(Cooldown input) {
+        if (input.remaining < -1 || input.eligible <= 0) return new Countdown(0, input.remaining, input.lastTime);
+        int steps = input.locked ? input.eligible : Math.min(input.eligible, Math.max(0, input.remaining - 1));
+        return new Countdown(steps, steps == 0 ? input.remaining : Math.max(0, input.remaining - steps), input.lastTime);
+    }
+
+    public static final Family<Cooldown, Countdown> COOLDOWN = new Family<>("locked-countdown", Cooldown.class, Countdown.class,
+            new Traits(Clock.ELIGIBLE_CALL, Set.of(new Port("enabled", Direction.READ, Scope.LOCAL),
+                    new Port("cooldown and last tick", Direction.BOTH, Scope.LOCAL)), Set.of("hopper", "save"),
+                    Set.of(Effect.WRITE_COUNTER), Set.of(Wake.DEADLINE, Wake.INPUT, Wake.REMOVE),
+                    Set.of(Stop.CALLBACK, Stop.CONFLICT)), (Advance<Cooldown, Countdown>) Quiet::countdown);
     public record Recipe(int burn, int progress, int duration, int eligible, int cap, boolean canCook) {}
     public enum Boundary { UNSUPPORTED, ELAPSED, CAP, FUEL, COMPLETE, BOTH }
     public record Delta(int steps, int burn, int progress, Boundary stop) {}

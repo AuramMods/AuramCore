@@ -35,7 +35,7 @@ import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = Auram.MODID)
 public final class Chronos {
-    public enum Site { FURNACE, SMOKER, DETECTOR, ITEMS, LIVING }
+    public enum Site { FURNACE, SMOKER, DETECTOR, HOPPER, ITEMS, LIVING }
     public enum Mode { OFF, OBSERVE, SHADOW, APPLY }
     public record Span(int tick, long start, long end, String dimension, int chunkX, int chunkZ,
                        long position, int lifetime, int slot, Site site, Mode mode, int size,
@@ -119,6 +119,19 @@ public final class Chronos {
         return modes.get(Site.DETECTOR) == Mode.APPLY && entry.inspect(view) == null
                 && entry.binding().valid(view, time, entry.compute(entry.binding().capture(view)));
     }
+
+    public boolean countdown(net.minecraft.world.level.block.entity.HopperBlockEntity hopper, int cooldown, boolean locked,
+                             long time, java.util.function.Consumer<Quiet.Countdown> store) {
+        if (modes.get(Site.HOPPER) != Mode.APPLY || !catalog.active(blocks.hopper)) return false;
+        var view = new BlockBindings.Hopper(hopper, new Quiet.Cooldown(cooldown, locked, 1, time), store);
+        var operation = blocks.hopper;
+        if (operation.inspect(view) != null) return false;
+        var input = operation.binding().capture(view);
+        var delta = operation.compute(input);
+        if (!operation.binding().valid(view, input, delta)) return false;
+        operation.binding().apply(view, delta);
+        return true;
+    }
     private final Operations.Bound<SensorBinding.View, art.arcane.auram.chronos.api.DistanceOrder.Input,
             art.arcane.auram.chronos.api.DistanceOrder.Order> items = SensorBinding.register(catalog, true),
             living = SensorBinding.register(catalog, false);
@@ -174,7 +187,7 @@ public final class Chronos {
         var runtime = OWNER.get();
         if (runtime == null || runtime.server != event.getServer() || event.phase != TickEvent.Phase.END) return;
         int now = runtime.server.getTickCount();
-        runtime.pending.values().removeIf(job -> job.priority().deadline() < now);
+        runtime.pending.values().removeIf(job -> job.deadline() < now);
         runtime.lane.expire(now);
         runtime.lane.dispatch();
     }
@@ -322,32 +335,37 @@ public final class Chronos {
         }
         var pos = observer.blockPosition();
         var area = new PredictionLane.Area(observer.level().dimension().location().toString(), pos.getX() >> 4, pos.getZ() >> 4);
-        var priority = new PredictionLane.Priority(area, tick + 20, 0, distance(observer.level(), pos));
         int bytes = 1024 + count * 96;
         var binding = items.binding();
         var kernel = items.family().behavior();
-        if (workers == 0) {
-            var current = lane.offer(key, tick, priority, bytes, kernel, () -> binding.capture(view));
-            if (current == null) return new Outcome(false, "budget", null);
-            try {
-                var answer = current.ready();
-                if (answer.failure() != null) return new Outcome(false, answer.failure(), null);
-                if (!binding.valid(view, current.input(), answer.value())) return new Outcome(false, "stale", null);
-                binding.apply(view, answer.value());
-                return new Outcome(true, "sync", null);
-            } finally { lane.retire(key, current); }
-        }
         var answer = previous == null ? null : previous.ready();
-        String reason = previous == null ? "cold" : previous.priority().deadline() != tick ? "unexpected-slot"
+        var timing = answer == null || previous.cached() || workers == 0 ? null : answer.timing();
+        String reason = previous == null ? "cold" : previous.deadline() != tick ? "unexpected-slot"
                 : !area.equals(previous.priority().area()) ? "moved" : answer == null ? "late"
                 : answer.failure() != null ? answer.failure()
-                : !binding.valid(view, previous.input(), answer.value()) ? "stale" : "accepted";
-        boolean accepted = reason.equals("accepted");
+                : !binding.valid(view, previous.input(), answer.value()) ? "stale" : null;
+        if (reason == null) {
+            if (lane.retain(key, previous, tick + 20)) pending.put(key, previous);
+            else lane.retire(key, previous);
+            binding.apply(view, answer.value());
+            return new Outcome(true, timing == null ? "cached" : "accepted", timing);
+        }
         if (previous != null) lane.retire(key, previous);
-        var next = lane.offer(key, tick, priority, bytes, kernel, () -> accepted ? previous.input() : binding.capture(view));
-        if (next != null) pending.put(key, next);
-        else if (previous == null) reason = "budget";
-        if (accepted) binding.apply(view, answer.value());
-        return new Outcome(accepted, reason, answer == null ? null : answer.timing());
+        if (previous != null && (workers == 0 || !reason.equals("stale"))) return new Outcome(false, reason, timing);
+        var priority = new PredictionLane.Priority(area, tick + 20, 0, distance(observer.level(), pos));
+        var next = lane.offer(key, tick, priority, bytes, kernel, () -> binding.capture(view));
+        if (next == null) return new Outcome(false, previous == null ? "budget" : reason, timing);
+        if (workers == 0) {
+            var current = next.ready();
+            if (current.failure() != null || !binding.valid(view, next.input(), current.value())) {
+                lane.retire(key, next);
+                return new Outcome(false, current.failure() == null ? "stale" : current.failure(), null);
+            }
+            pending.put(key, next);
+            binding.apply(view, current.value());
+            return new Outcome(true, "sync", null);
+        }
+        pending.put(key, next);
+        return new Outcome(false, reason, timing);
     }
 }

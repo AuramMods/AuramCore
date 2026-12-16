@@ -46,6 +46,7 @@ public final class PredictionLane implements AutoCloseable {
         private final int bytes, tick, round;
         private final long serial, queued = System.nanoTime();
         private final Priority priority;
+        private int deadline;
         private final Operations.Behavior<Input, Result> kernel;
         private final Input input;
         private volatile Answer<Result> answer;
@@ -59,12 +60,15 @@ public final class PredictionLane implements AutoCloseable {
             this.round = round;
             this.serial = serial;
             this.priority = priority;
+            deadline = priority.deadline;
             this.kernel = kernel;
             this.input = input;
         }
 
         public Input input() { return input; }
         public Priority priority() { return priority; }
+        public int deadline() { return deadline; }
+        public boolean cached() { return deadline != priority.deadline; }
         public int tick() { return tick; }
         public Answer<Result> ready() { return retired ? null : answer; }
         @Override public int compareTo(Ticket<?, ?> other) { return ORDER.compare(this, other); }
@@ -184,6 +188,14 @@ public final class PredictionLane implements AutoCloseable {
         return true;
     }
 
+    public boolean retain(Object key, Ticket<?, ?> ticket, int deadline) {
+        checkOwner();
+        if (held.get(key) != ticket || ticket.ready() == null || ticket.ready().failure != null
+                || deadline <= ticket.deadline) return false;
+        ticket.deadline = deadline;
+        return true;
+    }
+
     private void releaseOwner(Ticket<?, ?> ticket) {
         ticket.retired = true;
         if (ticket.answer == null) cancelled++;
@@ -199,7 +211,7 @@ public final class PredictionLane implements AutoCloseable {
         while (iterator.hasNext()) {
             var entry = iterator.next();
             var ticket = entry.getValue();
-            if (ticket.priority.deadline >= tick) continue;
+            if (ticket.deadline >= tick) continue;
             iterator.remove();
             releaseOwner(ticket);
             expired++;

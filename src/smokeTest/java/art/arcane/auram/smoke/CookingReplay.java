@@ -8,6 +8,7 @@ import net.minecraft.world.inventory.AbstractFurnaceMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
@@ -46,6 +47,16 @@ final class CookingReplay {
             tick(world, machine);
         }
         if (!hopper.getItem(0).is(Items.IRON_INGOT)) throw new AssertionError("Hopper missed completion");
+        var locked = hopper.getBlockState().setValue(HopperBlock.ENABLED, false);
+        int remaining = hopper.saveWithoutMetadata().getInt("TransferCooldown");
+        var countdown = Quiet.countdown(new Quiet.Cooldown(remaining, true, 100, world.getGameTime()));
+        for (int call = 0; call < 100; call++) HopperBlockEntity.pushItemsTick(world, pos.below(), locked, hopper);
+        if (countdown.steps() != 100 || countdown.remaining() != hopper.saveWithoutMetadata().getInt("TransferCooldown")
+                || hopper.getItem(0).getCount() != 1) throw new AssertionError("Locked hopper diverged");
+        machine.setItem(2, new ItemStack(Items.IRON_INGOT));
+        HopperBlockEntity.pushItemsTick(world, pos.below(), hopper.getBlockState(), hopper);
+        observations.add("unlock," + hopper.getItem(0).getCount() + "," + hopper.saveWithoutMetadata().getInt("TransferCooldown"));
+        if (hopper.getItem(0).getCount() != 2) throw new AssertionError("Hopper did not wake");
         machine.getItem(0).shrink(1);
         for (int burn : new int[]{2, 1, 0}) {
             var state = machine.saveWithoutMetadata();

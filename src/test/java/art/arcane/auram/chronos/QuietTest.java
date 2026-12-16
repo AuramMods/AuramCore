@@ -9,6 +9,12 @@ import static art.arcane.auram.chronos.api.Quiet.*;
 import static org.junit.Assert.*;
 
 public class QuietTest {
+    @Test public void countdownStopsBeforeTransfer() {
+        assertEquals(new Countdown(100, 0, 500), countdown(new Cooldown(8, true, 100, 500)));
+        assertEquals(new Countdown(7, 1, 500), countdown(new Cooldown(8, false, 100, 500)));
+        assertEquals(0, countdown(new Cooldown(1, false, 1, 500)).steps());
+        assertEquals(0, countdown(new Cooldown(-1, true, 1, 500)).remaining());
+    }
     @Test public void everyInterruption() {
         var random = new Random(104729);
         for (int trial = 0; trial < 10000; trial++) {

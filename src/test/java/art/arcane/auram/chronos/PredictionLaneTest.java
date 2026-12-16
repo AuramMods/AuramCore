@@ -12,6 +12,20 @@ import static art.arcane.auram.chronos.api.PredictionLane.*;
 import static org.junit.Assert.*;
 
 public class PredictionLaneTest {
+    @Test public void cacheKeepsTheReservationButNotAnOldSlot() {
+        try (var lane = new PredictionLane(Limits.defaults(0))) {
+            var job = lane.offer(1, 1, area(1), 100, input -> input, () -> 123);
+            assertFalse(lane.retain(2, job, 41));
+            assertTrue(lane.retain(1, job, 41));
+            assertFalse(lane.retain(1, job, 41));
+            assertTrue(job.cached());
+            lane.expire(41);
+            assertEquals(100, lane.status().bytes());
+            lane.expire(42);
+            assertEquals(0, lane.status().bytes());
+            assertFalse(lane.retain(1, job, 61));
+        }
+    }
     private static Priority area(int chunk) { return new Priority(new Area("test", chunk, 0), 21, 0, chunk); }
     private static int hold(CountDownLatch entered, CountDownLatch gate) {
         entered.countDown();
