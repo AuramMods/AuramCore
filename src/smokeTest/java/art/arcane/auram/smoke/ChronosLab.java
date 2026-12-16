@@ -2,10 +2,14 @@ package art.arcane.auram.smoke;
 
 import art.arcane.auram.chronos.Chronos;
 import art.arcane.auram.chronos.api.PredictionLane;
+import art.arcane.auram.origin.OriginApi;
+import art.arcane.auram.origin.ZeroDimension;
 import com.google.gson.Gson;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.entity.EntityType;
@@ -42,6 +46,8 @@ import java.util.Random;
 public final class ChronosLab {
     private static final TicketType<Integer> BASE = TicketType.create("chronos_lab", Integer::compareTo);
     private static ChronosLab lab;
+    record Visit(int phase, String mode, int elapsed, BlockPos furnace) {}
+    static volatile Visit visit;
     private final int areas = Integer.getInteger("lab.areas", 3);
     private final int drops = Integer.getInteger("lab.drops", 160);
     private final int machines = Integer.getInteger("lab.machines", 16);
@@ -211,6 +217,31 @@ public final class ChronosLab {
         if (elapsed == 41) world.removeBlock(address, false);
     }
 
+    private void travel(MinecraftServer server) {
+        int elapsed = step - warmup;
+        if (elapsed < 0 || elapsed % 40 != 0 || server.getPlayerList().getPlayers().isEmpty()) return;
+        var player = server.getPlayerList().getPlayers().get(0);
+        if (ZeroDimension.contains(player.level())) {
+            try {
+                var select = OriginApi.class.getDeclaredMethod("select", ServerPlayer.class, ResourceLocation.class);
+                select.setAccessible(true);
+                select.invoke(null, player, OriginApi.KITCHEN_SINK);
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Could not select the disposable origin", error);
+            }
+        }
+        boolean local = Boolean.getBoolean("lab.local");
+        var furnace = bases.get(local ? 0 : elapsed / 200 % areas).pos.offset(-4, -5, 0);
+        if (elapsed == 0 || !local && elapsed % 200 == 0) {
+            player.teleportTo(server.overworld(), furnace.getX() + .5, furnace.getY() + 1, furnace.getZ() + .5, 0, 90);
+            if (player.level() != server.overworld()) throw new AssertionError("Player did not reach the base");
+        } else if (!local && elapsed % 600 == 560) {
+            player.teleportTo(server.getLevel(Level.NETHER), 8.5, 129, 8.5, 0, 0);
+        } else {
+            visit = new Visit(phase, modes[phase], elapsed, furnace);
+        }
+    }
+
     private void mixed(MinecraftServer server) {
         var dimension = journeys % 2 == 0 ? Level.OVERWORLD : Level.NETHER;
         var world = server.getLevel(dimension);
@@ -317,6 +348,7 @@ public final class ChronosLab {
         priorStart = start;
         priorCpu = cpu;
         if (mixedInterval > 0 && step >= warmup && (step - warmup) % mixedInterval == 0) mixed(server);
+        if (!server.isDedicatedServer() && Boolean.getBoolean("lab.interact")) travel(server);
         sensorNanos = 0;
         for (var base : bases) exercise(world, base);
         long probeStart = System.nanoTime();
