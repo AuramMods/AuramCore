@@ -1,0 +1,208 @@
+package art.arcane.auram.smoke;
+
+import art.arcane.auram.chronos.Chronos;
+import com.google.gson.Gson;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.sensing.NearestItemSensor;
+import net.minecraft.world.entity.ai.sensing.NearestLivingEntitySensor;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+@Mod.EventBusSubscriber(modid = "auram_patch_smoke")
+public final class ChronosLab {
+    private static ChronosLab lab;
+    private final int areas = Integer.getInteger("lab.areas", 3);
+    private final int drops = Integer.getInteger("lab.drops", 160);
+    private final int machines = Integer.getInteger("lab.machines", 16);
+    private final int ticks = Integer.getInteger("lab.ticks", 240);
+    private final int warmup = Integer.getInteger("lab.warmup", 80);
+    private final String[] modes = System.getProperty("lab.modes", "off,observe").split(",");
+    private final List<Base> bases = new ArrayList<>();
+    private final List<String> states = new ArrayList<>();
+    private final List<Sample> samples = new ArrayList<>();
+    private int step = -40, phase;
+    private Chronos runtime;
+    private final com.sun.management.OperatingSystemMXBean process = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+    private final com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+    private long start, owner, cpu, bytes, gc;
+
+    private record Sample(int step, long nanos, long ownerCpu, long processCpu, long ownerBytes, long gcMillis, long usedHeap) {}
+    private record Probe(Villager villager, NearestItemSensor items, NearestLivingEntitySensor<Villager> living) {}
+    private record Base(BlockPos pos, List<Probe> villagers, List<ItemEntity> carrots) {}
+
+    @SubscribeEvent
+    public static void started(ServerStartedEvent event) {
+        if (!"chronos".equals(System.getProperty("auram.smoke"))) return;
+        lab = new ChronosLab();
+        ServerLevel world = event.getServer().overworld();
+        for (int area = 0; area < lab.areas; area++) {
+            BlockPos pos = new BlockPos(328 + area * 96, 80, 8);
+            for (int chunkX = -1; chunkX <= 1; chunkX++) {
+                for (int chunkZ = -1; chunkZ <= 1; chunkZ++) {
+                    world.setChunkForced((pos.getX() >> 4) + chunkX, chunkZ, true);
+                }
+            }
+            lab.bases.add(new Base(pos, new ArrayList<>(), new ArrayList<>()));
+        }
+    }
+
+    private void setup(ServerLevel world, Base base) {
+        Random random = new Random(104729);
+        BlockPos pos = base.pos;
+        world.setBlockAndUpdate(pos.below(), Blocks.DAYLIGHT_DETECTOR.defaultBlockState());
+        world.setBlockAndUpdate(pos.below().east(), Blocks.REDSTONE_LAMP.defaultBlockState());
+        world.setBlockAndUpdate(pos.below(2).west(), Blocks.FARMLAND.defaultBlockState());
+        world.setBlockAndUpdate(pos.below().west(), Blocks.WHEAT.defaultBlockState());
+        for (int index = 0; index < Integer.getInteger("lab.villagers", 10); index++) {
+            Villager villager = new Villager(EntityType.VILLAGER, world);
+            villager.setNoAi(true);
+            villager.setNoGravity(true);
+            villager.setPos(pos.getX() + index % 5 * 2, 84, pos.getZ() + index / 5 * 2);
+            world.addFreshEntity(villager);
+            base.villagers.add(new Probe(villager, new NearestItemSensor(), new NearestLivingEntitySensor<>()));
+        }
+        for (int index = 0; index < drops; index++) {
+            var item = new ItemEntity(world, pos.getX() + random.nextDouble() * 26 - 13, 87 + random.nextDouble() * 6,
+                    pos.getZ() + random.nextDouble() * 26 - 13, new ItemStack(Items.CARROT, 64), 0, 0, 0);
+            item.setNoGravity(true);
+            item.setNeverPickUp();
+            item.setUnlimitedLifetime();
+            world.addFreshEntity(item);
+            base.carrots.add(item);
+        }
+    }
+
+    private void reset(ServerLevel world, Base base) {
+        for (int index = 0; index < machines; index++) {
+            BlockPos address = base.pos.offset(index % 8 - 4, -5, index / 8);
+            if (world.getBlockEntity(address) instanceof AbstractFurnaceBlockEntity previous) previous.clearContent();
+            world.removeBlock(address, false);
+            world.setBlockAndUpdate(address, (index % 3 == 1 ? Blocks.SMOKER : Blocks.FURNACE).defaultBlockState());
+            var machine = (AbstractFurnaceBlockEntity) world.getBlockEntity(address);
+            if (index % 3 != 2) {
+                machine.setItem(0, new ItemStack(index % 3 == 1 ? Items.BEEF : Items.IRON_ORE, 17));
+                machine.setItem(1, new ItemStack(Items.COAL, 26));
+            }
+        }
+    }
+
+    private void exercise(ServerLevel world, Base base) {
+        if (step != 7) {
+            for (Probe probe : base.villagers) {
+                for (int call = 0; call < Integer.getInteger("lab.sensorCalls", 1); call++) {
+                    probe.items.tick(world, probe.villager);
+                    probe.living.tick(world, probe.villager);
+                }
+            }
+        }
+        if ((step == warmup + 32 || step == warmup + 64) && !base.carrots.isEmpty()) {
+            var item = base.carrots.get(0);
+            item.setPos(item.getX() + (step == warmup + 32 ? 0.01 : -0.01), item.getY(), item.getZ());
+        }
+        if (step == warmup + 19 && machines > 0) {
+            BlockPos address = base.pos.offset(-4, -5, 0);
+            var machine = (AbstractFurnaceBlockEntity) world.getBlockEntity(address);
+            for (int bonus = 0; bonus < 18; bonus++) {
+                AbstractFurnaceBlockEntity.serverTick(world, address, machine.getBlockState(), machine);
+            }
+        }
+    }
+
+    private void observe(ServerLevel world, Base base) {
+        StringBuilder row = new StringBuilder().append(step).append(',').append(base.pos.getX());
+        for (int index = 0; index < machines; index++) {
+            var furnace = (AbstractFurnaceBlockEntity) world.getBlockEntity(base.pos.offset(index % 8 - 4, -5, index / 8));
+            var data = furnace.saveWithoutMetadata();
+            row.append(',').append(data.getShort("BurnTime")).append(':').append(data.getShort("CookTime"))
+                    .append(':').append(furnace.getItem(0).getCount()).append(':').append(furnace.getItem(1).getCount())
+                    .append(':').append(furnace.getItem(2).getCount());
+        }
+        for (Probe probe : base.villagers) {
+            var brain = probe.villager.getBrain();
+            row.append(',').append(brain.getMemory(MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM)
+                    .map(base.carrots::indexOf).orElse(-1));
+            brain.getMemory(MemoryModuleType.NEAREST_LIVING_ENTITIES).ifPresent(list -> {
+                for (var entity : list) row.append(':').append(entity.blockPosition().asLong());
+            });
+        }
+        states.add(row.toString());
+    }
+
+    private static long gcTime() {
+        long total = 0;
+        for (var collector : ManagementFactory.getGarbageCollectorMXBeans()) total += collector.getCollectionTime();
+        return total;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void before(TickEvent.ServerTickEvent event) {
+        if (lab != null && event.phase == TickEvent.Phase.START) lab.begin(event.getServer());
+    }
+
+    private void begin(MinecraftServer server) {
+        var world = server.overworld();
+        if (step == -20) for (var base : bases) setup(world, base);
+        if (step < 0) return;
+        if (step == 0 || step == warmup) {
+            Chronos.start(server, Chronos.Mode.OFF, 0);
+            for (var base : bases) reset(world, base);
+            runtime = Chronos.start(server, Chronos.Mode.valueOf(modes[phase].toUpperCase(java.util.Locale.ROOT)),
+                    step == warmup ? Integer.getInteger("lab.capture", 32768) : 0);
+        }
+        gc = gcTime();
+        cpu = process.getProcessCpuTime();
+        bytes = threads.getCurrentThreadAllocatedBytes();
+        owner = threads.getCurrentThreadCpuTime();
+        start = System.nanoTime();
+        for (var base : bases) exercise(world, base);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void after(TickEvent.ServerTickEvent event) throws IOException {
+        if (lab != null && event.phase == TickEvent.Phase.END) lab.finish(event.getServer());
+    }
+
+    private void finish(MinecraftServer server) throws IOException {
+        if (step >= warmup) {
+            samples.add(new Sample(step, System.nanoTime() - start, threads.getCurrentThreadCpuTime() - owner,
+                    process.getProcessCpuTime() - cpu, threads.getCurrentThreadAllocatedBytes() - bytes, gcTime() - gc,
+                    Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()));
+            if (Boolean.getBoolean("lab.parity")) for (var base : bases) observe(server.overworld(), base);
+        }
+        if (++step < warmup + ticks) return;
+        String prefix = phase + "-" + modes[phase];
+        Files.write(Path.of(prefix + ".csv"), states);
+        Files.writeString(Path.of(prefix + "-ticks.json"), new Gson().toJson(samples));
+        if (runtime != null) runtime.export(Path.of(prefix + "-trace.json"));
+        Chronos.start(server, Chronos.Mode.OFF, 0);
+        states.clear();
+        samples.clear();
+        step = 0;
+        if (++phase == modes.length) {
+            Files.writeString(Path.of("chronos-pass.txt"), "Completed " + phase + " phases on " + bases.size() + " bases\n");
+            lab = null;
+            if (server.isDedicatedServer()) server.halt(false);
+        }
+    }
+}

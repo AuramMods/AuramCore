@@ -49,7 +49,7 @@ def prepare(args, game, smoke):
     copy_private(args.jar, game / "mods" / "AuramCore-memory-fixture.jar")
     copy_private(smoke, game / "mods" / "auram-memory-smoke.jar")
 
-    for name in ("BSL_v10.1.zip", "BSL_v10.1.zip.txt"):
+    for name in (() if args.mode == 'chronos' else ("BSL_v10.1.zip", "BSL_v10.1.zip.txt")):
         target = game / "shaderpacks" / name
         if not target.exists():
             with target.open("wb") as stream:

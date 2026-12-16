@@ -39,8 +39,13 @@ public final class WorldStartupClientSmoke {
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
-        if (!MODE.equals(System.getProperty("auram.smoke")) || event.phase != TickEvent.Phase.END) return;
+        boolean chronos = "chronos".equals(System.getProperty("auram.smoke"));
+        if ((!chronos && !MODE.equals(System.getProperty("auram.smoke"))) || event.phase != TickEvent.Phase.END) return;
         Minecraft client = Minecraft.getInstance();
+        if (chronos && Files.exists(Path.of("chronos-pass.txt"))) {
+            client.stop();
+            return;
+        }
         if (phase != 0 || client.getOverlay() != null || client.screen == null) return;
         if (TITLE_WARMUP_NANOS > 0) {
             long now = System.nanoTime();
@@ -56,7 +61,7 @@ public final class WorldStartupClientSmoke {
                 client.createWorldOpenFlows().loadLevel(client.screen, SAVE);
                 return;
             }
-            boolean lan = Integer.getInteger("auram.smoke.lanPort", 0) != 0;
+            boolean lan = chronos || Integer.getInteger("auram.smoke.lanPort", 0) != 0;
             var settings = new LevelSettings("Auram Startup QA", GameType.CREATIVE, false,
                     Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT);
             client.createWorldOpenFlows().createFreshLevel(SAVE, settings,
