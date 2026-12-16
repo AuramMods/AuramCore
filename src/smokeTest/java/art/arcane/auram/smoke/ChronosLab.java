@@ -6,6 +6,8 @@ import com.google.gson.Gson;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.sensing.NearestItemSensor;
@@ -38,6 +40,7 @@ import java.util.Random;
 
 @Mod.EventBusSubscriber(modid = "auram_patch_smoke")
 public final class ChronosLab {
+    private static final TicketType<Integer> BASE = TicketType.create("chronos_lab", Integer::compareTo);
     private static ChronosLab lab;
     private final int areas = Integer.getInteger("lab.areas", 3);
     private final int drops = Integer.getInteger("lab.drops", 160);
@@ -57,8 +60,9 @@ public final class ChronosLab {
     private long start, owner, cpu, bytes, gc, priorStart, priorCpu, wallNanos, intervalCpu;
 
     private record Sample(int step, long nanos, long ownerCpu, long processCpu, long ownerBytes, long gcMillis,
-                          long usedHeap, long wallNanos, long intervalCpu, long interactionNanos) {}
-    private long interaction;
+                          long usedHeap, long wallNanos, long intervalCpu, long interactionNanos,
+                          long vanillaTickNanos, long sensorNanos) {}
+    private long interaction, sensorNanos;
     private long sensorCalls, combats, journeys;
     private boolean reopened;
     private record Probe(Villager villager, NearestItemSensor items, NearestLivingEntitySensor<Villager> living) {}
@@ -86,11 +90,7 @@ public final class ChronosLab {
         }
         for (int area = 0; area < lab.areas; area++) {
             BlockPos pos = new BlockPos(328 + area * 96, 80, 8);
-            for (int chunkX = -1; chunkX <= 1; chunkX++) {
-                for (int chunkZ = -1; chunkZ <= 1; chunkZ++) {
-                    world.setChunkForced((pos.getX() >> 4) + chunkX, chunkZ, true);
-                }
-            }
+            world.getChunkSource().addRegionTicket(BASE, new ChunkPos(pos), 3, area, true);
             lab.bases.add(new Base(pos, new ArrayList<>(), new ArrayList<>()));
         }
     }
@@ -147,6 +147,7 @@ public final class ChronosLab {
     private void exercise(ServerLevel world, Base base) {
         if (Boolean.getBoolean("lab.disturb") && step >= warmup) disturb(world, base);
         if (step < 7 || step >= Math.min(27, warmup)) {
+            long beforeSensors = System.nanoTime();
             for (Probe probe : base.villagers) {
                 for (int call = 0; call < calls; call++) {
                     probe.items.tick(world, probe.villager);
@@ -154,6 +155,7 @@ public final class ChronosLab {
                     sensorCalls += 2;
                 }
             }
+            sensorNanos += System.nanoTime() - beforeSensors;
         }
         if (step == warmup + 24) world.removeBlock(base.pos.below().south(3), false);
         if (step == warmup + 44) world.setBlockAndUpdate(base.pos.below().south(3), Blocks.REDSTONE_BLOCK.defaultBlockState());
@@ -246,6 +248,23 @@ public final class ChronosLab {
         return total;
     }
 
+    private int completed(ServerLevel world) {
+        int output = 0;
+        for (var base : bases) {
+            for (var probe : base.villagers) {
+                if (probe.villager.isRemoved()) throw new AssertionError("Lost villager at " + base.pos + ": " + probe.villager.getRemovalReason());
+            }
+            for (var item : base.carrots) {
+                if (item.isRemoved()) throw new AssertionError("Lost drop at " + base.pos + ": " + item.getRemovalReason());
+            }
+            for (int index = 0; index < machines; index++) {
+                var machine = (AbstractFurnaceBlockEntity) world.getBlockEntity(base.pos.offset(index % 8 - 4, -5, index / 8));
+                output += machine.getItem(2).getCount();
+            }
+        }
+        return output;
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void before(TickEvent.ServerTickEvent event) {
         if (lab != null && event.phase == TickEvent.Phase.START) lab.begin(event.getServer());
@@ -259,6 +278,7 @@ public final class ChronosLab {
             }
             return;
         }
+        world.resetEmptyTime();
         if (step == -20) for (var base : bases) setup(world, base);
         if (Boolean.getBoolean("lab.controls") && step == -18) {
             var source = server.createCommandSourceStack();
@@ -295,6 +315,7 @@ public final class ChronosLab {
         priorStart = start;
         priorCpu = cpu;
         if (mixedInterval > 0 && step >= warmup && (step - warmup) % mixedInterval == 0) mixed(server);
+        sensorNanos = 0;
         for (var base : bases) exercise(world, base);
         long probeStart = System.nanoTime();
         if (machines > 0) {
@@ -331,11 +352,13 @@ public final class ChronosLab {
         if (step >= warmup) {
             samples.add(new Sample(step, System.nanoTime() - start, threads.getCurrentThreadCpuTime() - owner,
                     process.getProcessCpuTime() - cpu, threads.getCurrentThreadAllocatedBytes() - bytes, gcTime() - gc,
-                    Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory(), wallNanos, intervalCpu, interaction));
+                    Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory(), wallNanos, intervalCpu, interaction,
+                    server.tickTimes[server.getTickCount() % server.tickTimes.length], sensorNanos));
             if (Boolean.getBoolean("lab.parity")) for (var base : bases) observe(server.overworld(), base);
         }
         if (++step < warmup + ticks) return;
         String prefix = phase + "-" + modes[phase];
+        int smelts = completed(server.overworld());
         Files.write(Path.of(prefix + ".csv"), states);
         Files.writeString(Path.of(prefix + "-ticks.json"), new Gson().toJson(samples));
         if (runtime != null) runtime.export(Path.of(prefix + "-trace.json"));
@@ -347,7 +370,7 @@ public final class ChronosLab {
         if (!reopen) Chronos.start(server, Chronos.Mode.OFF, 0);
         if (Boolean.getBoolean("lab.retained")) System.gc();
         Files.writeString(Path.of(prefix + "-work.json"), new Gson().toJson(java.util.Map.of(
-                "sensorCalls", sensorCalls, "combats", combats, "journeys", journeys,
+                "sensorCalls", sensorCalls, "combats", combats, "journeys", journeys, "smelts", smelts, "areas", bases.size(),
                 "processors", Runtime.getRuntime().availableProcessors(), "requestedGc", Boolean.getBoolean("lab.retained"),
                 "afterBytes", Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory())));
         states.clear();

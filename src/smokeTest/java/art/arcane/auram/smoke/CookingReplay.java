@@ -4,6 +4,7 @@ import art.arcane.auram.chronos.api.Quiet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -12,11 +13,37 @@ import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.furnace.FurnaceFuelBurnTimeEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.common.util.FakePlayerFactory;
 
 import java.util.List;
 
 final class CookingReplay {
+    public static final class Events {
+        private ItemStack denied;
+        private int cancellations, experience;
+
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public void denyFuel(FurnaceFuelBurnTimeEvent event) {
+            if (event.getItemStack() == denied) {
+                event.setBurnTime(0);
+                cancellations++;
+            }
+        }
+
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public void count(EntityJoinLevelEvent event) {
+            if (event.getEntity() instanceof ExperienceOrb orb && event.getLevel() instanceof ServerLevel world && world.getServer().isSameThread()) {
+                experience += orb.getValue();
+                event.setCanceled(true);
+            }
+        }
+    }
+
     static void run(ServerLevel world, BlockPos pos, List<String> observations) {
         var player = FakePlayerFactory.getMinecraft(world);
         world.setBlockAndUpdate(pos.below(), Blocks.HOPPER.defaultBlockState());
@@ -57,6 +84,31 @@ final class CookingReplay {
         HopperBlockEntity.pushItemsTick(world, pos.below(), hopper.getBlockState(), hopper);
         observations.add("unlock," + hopper.getItem(0).getCount() + "," + hopper.saveWithoutMetadata().getInt("TransferCooldown"));
         if (hopper.getItem(0).getCount() != 2) throw new AssertionError("Hopper did not wake");
+        var events = new Events();
+        MinecraftForge.EVENT_BUS.register(events);
+        try {
+            for (int completion = 1; completion < 10; completion++) {
+                var state = machine.saveWithoutMetadata();
+                state.putShort("CookTime", (short) (state.getShort("CookTimeTotal") - 1));
+                machine.load(state);
+                tick(world, machine);
+            }
+            var recipes = machine.getRecipesToAwardAndPopExperience(world, pos.getCenter());
+            if (recipes.size() != 1 || events.experience <= 0) throw new AssertionError("Missing recipe XP: " + recipes);
+            var empty = machine.saveWithoutMetadata();
+            empty.remove("RecipesUsed");
+            empty.putShort("BurnTime", (short) 0);
+            machine.load(empty);
+            events.denied = machine.getItem(1);
+            int count = events.denied.getCount();
+            tick(world, machine);
+            if (events.cancellations != 1 || machine.getItem(1).getCount() != count || machine.saveWithoutMetadata().getShort("BurnTime") != 0) {
+                throw new AssertionError("Fuel denial changed: " + events.cancellations);
+            }
+            observations.add("events," + events.experience + "," + events.cancellations + "," + count);
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(events);
+        }
         machine.getItem(0).shrink(1);
         for (int burn : new int[]{2, 1, 0}) {
             var state = machine.saveWithoutMetadata();
