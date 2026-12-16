@@ -11,6 +11,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -21,7 +22,9 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.DaylightDetectorBlock;
+import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.DaylightDetectorBlockEntity;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
@@ -67,8 +70,8 @@ public final class ChronosLab {
 
     private record Sample(int step, long nanos, long ownerCpu, long processCpu, long ownerBytes, long gcMillis,
                           long usedHeap, long wallNanos, long intervalCpu, long interactionNanos,
-                          long vanillaTickNanos, long sensorNanos) {}
-    private long interaction, sensorNanos;
+                          long vanillaTickNanos, long sensorNanos, long sensorCpu) {}
+    private long interaction, sensorNanos, sensorCpu;
     private long sensorCalls, combats, journeys;
     private boolean reopened;
     private record Probe(Villager villager, NearestItemSensor items, NearestLivingEntitySensor<Villager> living) {}
@@ -121,6 +124,10 @@ public final class ChronosLab {
         world.setBlockAndUpdate(pos.below().south(3), Blocks.REDSTONE_BLOCK.defaultBlockState());
         world.setBlockAndUpdate(pos.below(2).west(), Blocks.FARMLAND.defaultBlockState());
         world.setBlockAndUpdate(pos.below().west(), Blocks.WHEAT.defaultBlockState());
+        if (Boolean.getBoolean("lab.parity")) {
+            world.setBlockAndUpdate(pos.above(25), Blocks.FARMLAND.defaultBlockState());
+            world.setBlockAndUpdate(pos.above(26).east(), Blocks.GLOWSTONE.defaultBlockState());
+        }
         for (int index = 0; index < Integer.getInteger("lab.villagers", 10); index++) {
             Villager villager = new Villager(EntityType.VILLAGER, world);
             villager.setNoAi(true);
@@ -157,6 +164,7 @@ public final class ChronosLab {
     private void exercise(ServerLevel world, Base base) {
         if (Boolean.getBoolean("lab.disturb") && step >= warmup) disturb(world, base);
         if (step < 7 || step >= Math.min(27, warmup)) {
+            long cpuStart = threads.getCurrentThreadCpuTime();
             long beforeSensors = System.nanoTime();
             for (Probe probe : base.villagers) {
                 for (int call = 0; call < calls; call++) {
@@ -166,6 +174,7 @@ public final class ChronosLab {
                 }
             }
             sensorNanos += System.nanoTime() - beforeSensors;
+            sensorCpu += threads.getCurrentThreadCpuTime() - cpuStart;
         }
         if (step == warmup + 24) world.removeBlock(base.pos.below().south(3), false);
         if (step == warmup + 44) world.setBlockAndUpdate(base.pos.below().south(3), Blocks.REDSTONE_BLOCK.defaultBlockState());
@@ -257,8 +266,32 @@ public final class ChronosLab {
         journeys++;
     }
 
+    private void blockControls(ServerLevel world, BlockPos origin) {
+        var lamp = origin.above(30);
+        world.setBlockAndUpdate(lamp, Blocks.REDSTONE_LAMP.defaultBlockState());
+        world.setBlockAndUpdate(lamp.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        if (!world.getBlockState(lamp).getValue(RedstoneLampBlock.LIT)) throw new AssertionError("Unlit control");
+        world.removeBlock(lamp.east(), false);
+        var crop = origin.above(26);
+        world.setBlockAndUpdate(crop.below(), Blocks.FARMLAND.defaultBlockState());
+        world.setBlockAndUpdate(crop, Blocks.WHEAT.defaultBlockState());
+        var random = RandomSource.create(104729);
+        var growth = new StringBuilder("wheat,");
+        for (int attempt = 0; attempt < 100; attempt++) {
+            world.getBlockState(crop).randomTick(world, crop, random);
+            growth.append(world.getBlockState(crop).getValue(CropBlock.AGE));
+        }
+        states.add(growth.append(',').append(random.nextLong()).toString());
+        world.removeBlock(crop, false);
+    }
+
     private void observe(ServerLevel world, Base base) {
         StringBuilder row = new StringBuilder().append(step).append(',').append(base.pos.getX());
+        if (base == bases.get(0)) {
+            boolean lit = world.getBlockState(base.pos.above(30)).getValue(RedstoneLampBlock.LIT);
+            if (step == warmup + 8 && lit) throw new AssertionError("Lamp missed scheduled tick");
+            row.append(',').append(lit);
+        }
         for (int index = 0; index < machines; index++) {
             var furnace = (AbstractFurnaceBlockEntity) world.getBlockEntity(base.pos.offset(index % 8 - 4, -5, index / 8));
             var data = furnace.saveWithoutMetadata();
@@ -335,7 +368,10 @@ public final class ChronosLab {
             if (!stock) Chronos.start(server, Chronos.Mode.OFF, 0);
             for (var base : bases) reset(world, base);
             if (!stock) configure(server);
-            if (step == warmup && Boolean.getBoolean("lab.parity")) CookingReplay.run(world, bases.get(0).pos.above(20), states);
+            if (step == warmup && Boolean.getBoolean("lab.parity")) {
+                blockControls(world, bases.get(0).pos);
+                CookingReplay.run(world, bases.get(0).pos.above(20), states);
+            }
             if (step == warmup) sensorCalls = combats = journeys = 0;
         }
         gc = gcTime();
@@ -349,7 +385,7 @@ public final class ChronosLab {
         priorCpu = cpu;
         if (mixedInterval > 0 && step >= warmup && (step - warmup) % mixedInterval == 0) mixed(server);
         if (!server.isDedicatedServer() && Boolean.getBoolean("lab.interact")) travel(server);
-        sensorNanos = 0;
+        sensorNanos = sensorCpu = 0;
         for (var base : bases) exercise(world, base);
         long probeStart = System.nanoTime();
         if (machines > 0) {
@@ -407,7 +443,7 @@ public final class ChronosLab {
             samples.add(new Sample(step, System.nanoTime() - start, threads.getCurrentThreadCpuTime() - owner,
                     process.getProcessCpuTime() - cpu, threads.getCurrentThreadAllocatedBytes() - bytes, gcTime() - gc,
                     Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory(), wallNanos, intervalCpu, interaction,
-                    server.tickTimes[server.getTickCount() % server.tickTimes.length], sensorNanos));
+                    server.tickTimes[server.getTickCount() % server.tickTimes.length], sensorNanos, sensorCpu));
             if (Boolean.getBoolean("lab.parity")) for (var base : bases) observe(server.overworld(), base);
         }
         if (++step < warmup + ticks) return;

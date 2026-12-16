@@ -25,6 +25,7 @@ import java.util.List;
 final class CookingReplay {
     public static final class Events {
         private ItemStack denied;
+        private AbstractFurnaceBlockEntity nested;
         private int cancellations, experience;
 
         @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -32,6 +33,7 @@ final class CookingReplay {
             if (event.getItemStack() == denied) {
                 event.setBurnTime(0);
                 cancellations++;
+                tick((ServerLevel) nested.getLevel(), nested);
             }
         }
 
@@ -99,6 +101,11 @@ final class CookingReplay {
             empty.remove("RecipesUsed");
             empty.putShort("BurnTime", (short) 0);
             machine.load(empty);
+            world.setBlockAndUpdate(pos.east(), Blocks.SMOKER.defaultBlockState());
+            events.nested = (AbstractFurnaceBlockEntity) world.getBlockEntity(pos.east());
+            events.nested.setItem(0, new ItemStack(Items.BEEF));
+            events.nested.setItem(1, new ItemStack(Items.COAL));
+            tick(world, events.nested);
             events.denied = machine.getItem(1);
             int count = events.denied.getCount();
             tick(world, machine);
@@ -106,6 +113,11 @@ final class CookingReplay {
                 throw new AssertionError("Fuel denial changed: " + events.cancellations);
             }
             observations.add("events," + events.experience + "," + events.cancellations + "," + count);
+            var nested = events.nested.saveWithoutMetadata();
+            if (nested.getShort("CookTime") != 2) throw new AssertionError("Nested smoker: " + nested);
+            observations.add("nested," + nested.getShort("CookTime") + "," + nested.getShort("BurnTime"));
+            events.nested.clearContent();
+            world.removeBlock(pos.east(), false);
         } finally {
             MinecraftForge.EVENT_BUS.unregister(events);
         }
