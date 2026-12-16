@@ -54,6 +54,7 @@ public final class Chronos {
     private final PredictionLane lane;
     private final int workers;
     private final Map<Long, PredictionLane.Ticket<Input, Order>> pending = new HashMap<>();
+    private long orderChecks, orderCheckNanos;
     private final Operations catalog = new Operations();
     private final BlockBindings blocks = new BlockBindings(catalog);
     private final CookingForecast forecasts = new CookingForecast();
@@ -245,7 +246,8 @@ public final class Chronos {
         stats.forEach((site, counters) -> totals.put(site, Map.of("calls", counters.calls, "units", counters.units,
                 "nanos", counters.nanos, "outcomes", Map.copyOf(counters.outcomes))));
         return Map.of("session", session, "dropped", dropped, "stats", totals, "spans", List.copyOf(spans),
-                "lane", lane.status(), "modes", Map.copyOf(modes), "forecasts", forecasts.status());
+                "lane", lane.status(), "modes", Map.copyOf(modes), "forecasts", forecasts.status(),
+                "orderValidation", Map.of("calls", orderChecks, "nanos", orderCheckNanos));
     }
 
     static Chronos owner(MinecraftServer server) {
@@ -330,6 +332,14 @@ public final class Chronos {
 
     private record Outcome(boolean applied, String reason, PredictionLane.Timing timing) {}
 
+    private boolean validOrder(SensorBinding.View view, Input input, Order order) {
+        long start = System.nanoTime();
+        boolean valid = items.binding().valid(view, input, order);
+        orderCheckNanos += System.nanoTime() - start;
+        orderChecks++;
+        return valid;
+    }
+
     private Outcome predict(SensorBinding.View view) {
         var observer = view.observer();
         long key = SensorBinding.id(observer);
@@ -350,7 +360,7 @@ public final class Chronos {
         String reason = previous == null ? "cold" : previous.deadline() != tick ? "unexpected-slot"
                 : !area.equals(previous.priority().area()) ? "moved" : answer == null ? "late"
                 : answer.failure() != null ? answer.failure()
-                : !binding.valid(view, previous.input(), answer.value()) ? "stale" : null;
+                : !validOrder(view, previous.input(), answer.value()) ? "stale" : null;
         if (reason == null) {
             if (lane.retain(key, previous, tick + 20)) pending.put(key, previous);
             else lane.retire(key, previous);
@@ -364,7 +374,7 @@ public final class Chronos {
         if (next == null) return new Outcome(false, previous == null ? "budget" : reason, timing);
         if (workers == 0) {
             var current = next.ready();
-            if (current.failure() != null || !binding.valid(view, next.input(), current.value())) {
+            if (current.failure() != null || !validOrder(view, next.input(), current.value())) {
                 lane.retire(key, next);
                 return new Outcome(false, current.failure() == null ? "stale" : current.failure(), null);
             }
