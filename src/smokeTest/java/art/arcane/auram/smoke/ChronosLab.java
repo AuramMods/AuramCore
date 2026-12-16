@@ -62,6 +62,8 @@ public final class ChronosLab {
     private final List<Base> bases = new ArrayList<>();
     private final List<String> states = new ArrayList<>();
     private final List<Sample> samples = new ArrayList<>();
+    private final ChronosNavigation navigation = Boolean.getBoolean("lab.navigation") ? new ChronosNavigation() : null;
+    private final List<ChronosNavigation.Sample> routes = new ArrayList<>();
     private int step = -40, phase;
     private Chronos runtime;
     private final com.sun.management.OperatingSystemMXBean process = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
@@ -136,6 +138,7 @@ public final class ChronosLab {
             if (!world.addFreshEntity(villager)) throw new AssertionError("Cannot spawn probe villager");
             base.villagers.add(new Probe(villager, new NearestItemSensor(), new NearestLivingEntitySensor<>()));
         }
+        if (navigation != null) navigation.setup(world, base.villagers.get(0).villager.blockPosition());
         for (int index = 0; index < drops; index++) {
             var item = new ItemEntity(world, pos.getX() + random.nextDouble() * 26 - 13, 87 + random.nextDouble() * 6,
                     pos.getZ() + random.nextDouble() * 26 - 13, new ItemStack(Items.CARROT, 64), 0, 0, 0);
@@ -272,17 +275,26 @@ public final class ChronosLab {
         world.setBlockAndUpdate(lamp.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
         if (!world.getBlockState(lamp).getValue(RedstoneLampBlock.LIT)) throw new AssertionError("Unlit control");
         world.removeBlock(lamp.east(), false);
-        var crop = origin.above(26);
+        var crop = origin.above(26).west(3);
+        var roof = crop.above(2);
+        world.setBlockAndUpdate(roof, Blocks.GLASS.defaultBlockState());
         world.setBlockAndUpdate(crop.below(), Blocks.FARMLAND.defaultBlockState());
-        world.setBlockAndUpdate(crop, Blocks.WHEAT.defaultBlockState());
         var random = RandomSource.create(104729);
         var growth = new StringBuilder("wheat,");
+        int advances = 0;
         for (int attempt = 0; attempt < 100; attempt++) {
+            world.setBlockAndUpdate(crop, Blocks.WHEAT.defaultBlockState());
             world.getBlockState(crop).randomTick(world, crop, random);
-            growth.append(world.getBlockState(crop).getValue(CropBlock.AGE));
+            var result = world.getBlockState(crop);
+            if (!result.is(Blocks.WHEAT)) throw new AssertionError("Seedling replaced at " + attempt + ": " + result);
+            int age = result.getValue(CropBlock.AGE);
+            advances += age;
+            growth.append(age);
         }
+        if (advances == 0) throw new AssertionError("Wheat never grew");
         states.add(growth.append(',').append(random.nextLong()).toString());
         world.removeBlock(crop, false);
+        world.removeBlock(roof, false);
     }
 
     private void observe(ServerLevel world, Base base) {
@@ -387,6 +399,12 @@ public final class ChronosLab {
         if (!server.isDedicatedServer() && Boolean.getBoolean("lab.interact")) travel(server);
         sensorNanos = sensorCpu = 0;
         for (var base : bases) exercise(world, base);
+        if (navigation != null && step % 5 == 0) {
+            for (var base : bases) {
+                var route = navigation.measure(threads, world, base.villagers.get(0).villager, step % 10 == 0);
+                if (step >= warmup) routes.add(route);
+            }
+        }
         long probeStart = System.nanoTime();
         if (machines > 0) {
             var machine = (AbstractFurnaceBlockEntity) world.getBlockEntity(bases.get(0).pos.offset(-4, -5, 0));
@@ -451,6 +469,10 @@ public final class ChronosLab {
         int smelts = completed(server.overworld());
         Files.write(Path.of(prefix + ".csv"), states);
         Files.writeString(Path.of(prefix + "-ticks.json"), new Gson().toJson(samples));
+        if (navigation != null) {
+            Files.writeString(Path.of(prefix + "-navigation.json"), new Gson().toJson(routes));
+            routes.clear();
+        }
         if (runtime != null) runtime.export(Path.of(prefix + "-trace.json"));
         if (machines >= 2 && phase == modes.length - 1 && server.isDedicatedServer()) {
             server.overworld().getBlockEntity(new BlockPos(325, 75, 8)).setChanged();
