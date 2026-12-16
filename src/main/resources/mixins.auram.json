@@ -8,6 +8,7 @@
   "refmap": "auram.refmap.json",
   "mixins": [
     "minecraft.ChronosFurnace",
+    "minecraft.ChronosLifetime",
     "minecraft.ChronosDetector",
     "minecraft.ChronosSensors",
     "minecraft.ChronosLivingSensor",

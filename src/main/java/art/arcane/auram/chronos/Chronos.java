@@ -1,6 +1,7 @@
 package art.arcane.auram.chronos;
 
 import art.arcane.auram.Auram;
+import art.arcane.auram.chronos.api.Operations;
 import com.google.gson.Gson;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -8,7 +9,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -40,6 +40,10 @@ public final class Chronos {
     }
     private static final ThreadLocal<Chronos> OWNER = new ThreadLocal<>();
     private final MinecraftServer server;
+    private final Operations catalog = new Operations();
+    private final Operations.Bound<SensorBinding.View, art.arcane.auram.chronos.api.DistanceOrder.Input,
+            art.arcane.auram.chronos.api.DistanceOrder.Order> items = SensorBinding.register(catalog, true),
+            living = SensorBinding.register(catalog, false);
     private final String session = UUID.randomUUID().toString();
     private final IdentityHashMap<Object, Subject> subjects = new IdentityHashMap<>();
     private final EnumMap<Site, Stats> stats = new EnumMap<>(Site.class);
@@ -110,13 +114,32 @@ public final class Chronos {
         return Long.toHexString(hash);
     }
 
-    public <Type extends Entity> void sort(Site site, Villager observer, List<Type> candidates,
-                                          Comparator<Type> comparator, com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> nativeSort) {
+    public void sort(Site site, Villager observer, List<Entity> candidates,
+                     Comparator<Entity> comparator, com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> nativeSort) {
         String before = recording() ? order(candidates) : null;
         long start = System.nanoTime();
-        nativeSort.call(candidates, comparator);
+        var entry = site == Site.ITEMS ? items : living;
+        String reason = "native";
+        if (modes.get(site) == Mode.SHADOW && catalog.active(entry) && candidates.size() <= 2048) {
+            var view = new SensorBinding.View(observer, candidates, comparator);
+            reason = entry.inspect(view);
+            if (reason == null) {
+                var input = entry.binding().capture(view);
+                var proposed = entry.compute(input);
+                var copy = new ArrayList<>(candidates);
+                nativeSort.call(candidates, comparator);
+                reason = "matched";
+                for (int rank = 0; rank < candidates.size(); rank++) {
+                    if (candidates.get(rank) != copy.get(proposed.index(rank))) {
+                        reason = "mismatch";
+                        modes.put(site, Mode.OFF);
+                        break;
+                    }
+                }
+            } else nativeSort.call(candidates, comparator);
+        } else nativeSort.call(candidates, comparator);
         long end = System.nanoTime();
         record(observer.level(), observer.blockPosition(), observer, site, start, end, candidates.size(),
-                before, recording() ? order(candidates) : null, "native");
+                before, recording() ? order(candidates) : null, reason);
     }
 }
