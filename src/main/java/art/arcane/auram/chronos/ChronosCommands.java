@@ -75,7 +75,7 @@ public final class ChronosCommands {
         Path file = Path.of("chronos", UUID.randomUUID() + ".json");
         Map<String, Object> frozen = runtime.snapshot();
         exportStatus = "Writing " + file;
-        Thread writer = new Thread(() -> {
+        Thread writer = new Thread(null, () -> {
             try {
                 Files.createDirectories(file.getParent());
                 var partial = file.resolveSibling(file.getFileName() + ".part");
@@ -85,7 +85,7 @@ public final class ChronosCommands {
             } catch (IOException | RuntimeException failure) {
                 exportStatus = "Export failed: " + failure.getMessage();
             } finally { WRITING.set(false); }
-        }, "Chronos export");
+        }, "Chronos export", 0, false);
         writer.setDaemon(true);
         writer.start();
         return reply(source, exportStatus);

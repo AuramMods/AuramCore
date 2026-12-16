@@ -58,6 +58,7 @@ public final class PredictionLane implements AutoCloseable {
         private final Input input;
         private volatile Answer<Result> answer;
         private volatile boolean retired;
+        private boolean consumed;
         private long cpu;
 
         private Ticket(Capacity capacity, int bytes, int tick, int round, long serial, Priority priority,
@@ -122,17 +123,18 @@ public final class PredictionLane implements AutoCloseable {
     private final Map<Area, Integer> areas = new HashMap<>();
     private final Map<String, Long> declined = new HashMap<>();
     private final ArrayList<Ticket<?, ?>> staged = new ArrayList<>();
+    private final java.util.Set<Area> crowded = new java.util.HashSet<>();
     private final ThreadPoolExecutor executor;
     private long copied, totalCopied, submitted, expired, cancelled;
     private int frame, admitted, highWater;
-    private boolean closed;
+    private boolean closed, saturated;
 
     public PredictionLane(Limits limits) {
         this.limits = limits;
         var sequence = new AtomicInteger();
         executor = limits.workers == 0 ? null : new ThreadPoolExecutor(limits.workers, limits.workers,
                 0, TimeUnit.SECONDS, new PriorityBlockingQueue<>(), task -> {
-                    var thread = new Thread(task, "Chronos-" + sequence.incrementAndGet());
+                    var thread = new Thread(null, task, "Chronos-" + sequence.incrementAndGet(), 0, false);
                     thread.setDaemon(true);
                     thread.setPriority(Thread.MIN_PRIORITY);
                     return thread;
@@ -159,10 +161,20 @@ public final class PredictionLane implements AutoCloseable {
         }
         if (priority.deadline < tick) return decline("late");
         if (admitted >= limits.batch || copied >= limits.copyNanos) return decline("copy-budget");
-        if (capacity.held.get() >= limits.jobs) return decline("jobs");
-        if (bytes < 1 || bytes > limits.bytes - capacity.bytes.get()) return decline("bytes");
+        if (capacity.held.get() >= limits.jobs) {
+            saturated = true;
+            return decline("jobs");
+        }
+        if (bytes < 1 || bytes > limits.bytes) return decline("bytes");
+        if (bytes > limits.bytes - capacity.bytes.get()) {
+            saturated = true;
+            return decline("bytes");
+        }
         int round = areas.getOrDefault(priority.area, 0);
-        if (round >= limits.areaJobs) return decline("area");
+        if (round >= limits.areaJobs) {
+            crowded.add(priority.area);
+            return decline("area");
+        }
         capacity.held.incrementAndGet();
         capacity.bytes.addAndGet(bytes);
         long start = System.nanoTime();
@@ -202,16 +214,27 @@ public final class PredictionLane implements AutoCloseable {
         return true;
     }
 
+    public boolean consume(Object key, Ticket<?, ?> ticket) {
+        checkOwner();
+        if (held.get(key) != ticket || ticket.ready() == null || ticket.ready().failure != null) return false;
+        if (!ticket.consumed) {
+            capacity.used.add(ticket.cpu);
+            ticket.consumed = true;
+        }
+        return true;
+    }
+
     public boolean retain(Object key, Ticket<?, ?> ticket, int deadline) {
         checkOwner();
-        if (held.get(key) != ticket || ticket.ready() == null || ticket.ready().failure != null
-                || deadline <= ticket.deadline) return false;
-        if (!ticket.cached()) capacity.used.add(ticket.cpu);
+        if (deadline <= ticket.deadline || !consume(key, ticket)) return false;
+        if (saturated || crowded.contains(ticket.priority.area)) return false;
         ticket.deadline = deadline;
         return true;
     }
 
     private void releaseOwner(Ticket<?, ?> ticket) {
+        saturated = false;
+        crowded.remove(ticket.priority.area);
         ticket.retired = true;
         if (ticket.answer == null) cancelled++;
         if ((staged.remove(ticket) || executor != null && executor.remove(ticket))

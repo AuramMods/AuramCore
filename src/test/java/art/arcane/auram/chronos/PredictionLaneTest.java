@@ -12,6 +12,35 @@ import static art.arcane.auram.chronos.api.PredictionLane.*;
 import static org.junit.Assert.*;
 
 public class PredictionLaneTest {
+    @Test public void cacheYieldsOnPressure() {
+        try (var lane = new PredictionLane(new Limits(0, 2, 200, 10, 1, Long.MAX_VALUE))) {
+            var first = lane.offer(1, 1, area(1), 100, value -> value, () -> 1);
+            assertTrue(lane.consume(1, first));
+            assertTrue(lane.consume(1, first));
+            assertNull(lane.offer(2, 1, area(1), 100, value -> value, () -> 2));
+            assertFalse(lane.retain(1, first, 41));
+            lane.retire(1, first);
+            var other = lane.offer(2, 1, area(1), 100, value -> value, () -> 2);
+            assertTrue(lane.retain(2, other, 41));
+            assertNotNull(lane.offer(3, 1, area(2), 100, value -> value, () -> 3));
+            assertNull(lane.offer(4, 1, area(3), 100, value -> value, () -> 4));
+            assertFalse(lane.retain(2, other, 61));
+            lane.retire(2, other);
+            assertNotNull(lane.offer(4, 1, area(3), 100, value -> value, () -> 4));
+        }
+    }
+
+    @Test(timeout = 5000) public void workersDoNotInheritOwnerContext() {
+        var context = new InheritableThreadLocal<String>();
+        context.set("owner");
+        try (var lane = new PredictionLane(Limits.defaults(1))) {
+            var job = lane.offer(1, 1, area(1), 100, input -> context.get() == null, () -> 1);
+            lane.dispatch();
+            while (job.ready() == null) Thread.yield();
+            assertTrue(job.ready().value());
+        } finally { context.remove(); }
+    }
+
     @Test public void cacheKeepsTheReservationButNotAnOldSlot() {
         try (var lane = new PredictionLane(Limits.defaults(0))) {
             var job = lane.offer(1, 1, area(1), 100, input -> input, () -> 123);

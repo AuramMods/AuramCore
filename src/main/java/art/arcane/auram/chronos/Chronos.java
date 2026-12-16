@@ -368,6 +368,7 @@ public final class Chronos {
                 lane.retire(key, next);
                 return new Outcome(false, current.failure() == null ? "stale" : current.failure(), null);
             }
+            lane.consume(key, next);
             pending.put(key, next);
             binding.apply(view, current.value());
             return new Outcome(true, "sync", null);
