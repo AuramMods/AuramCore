@@ -77,7 +77,9 @@ final class GroundProducts {
         return demand.merge(tile, 1, Integer::sum) == 8;
     }
 
-    void dispatch() { lane.dispatch(); }
+    void dispatch() { lane.dispatch(kernel); }
+
+    boolean attempted(Tile tile, int tick) { return tick == frame && attempted.contains(tile); }
 
     boolean exhausted(Tile tile, int tick) {
         return tick == frame && (attempted.size() >= PER_TICK || attempted.contains(tile))
@@ -103,8 +105,8 @@ final class GroundProducts {
     }
 
     boolean use(Product product, long request, int tick) {
-        if (cache.get(product.tile) != product || tick > product.ticket.deadline()
-                || !lane.consume(product.tile, product.ticket)) return false;
+        if (cache.get(product.tile) != product || tick > product.ticket.deadline() || product.ticket.ready() == null
+                || product.uses == 0 && !lane.consume(product.tile, product.ticket)) return false;
         if (product.uses++ == 0) distinct++;
         if (product.lastRequest != request) {
             product.lastRequest = request;

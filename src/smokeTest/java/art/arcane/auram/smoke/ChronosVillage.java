@@ -100,6 +100,8 @@ final class ChronosVillage {
         }
     }
 
+    boolean closing(int step) { return edits > 0 && step > 0 && step % edits == 0 && changes % 2 == 1; }
+
     List<Goal> goals(int end) {
         var result = new ArrayList<>(goals);
         for (int index = 0; index < walkers.size(); index++) {

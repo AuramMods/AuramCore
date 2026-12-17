@@ -201,10 +201,18 @@ public final class PredictionLane implements AutoCloseable {
     }
 
     public void dispatch() {
+        dispatch(null);
+    }
+
+    public void dispatch(Operations.Behavior<?, ?> kernel) {
         checkOwner();
+        if (staged.isEmpty()) return;
         staged.sort(null);
-        for (var job : staged) executor.execute(job);
-        staged.clear();
+        staged.removeIf(job -> {
+            if (kernel != null && job.kernel != kernel) return false;
+            executor.execute(job);
+            return true;
+        });
     }
 
     public boolean retire(Object key, Ticket<?, ?> ticket) {

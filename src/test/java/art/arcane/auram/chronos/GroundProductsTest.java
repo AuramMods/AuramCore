@@ -20,6 +20,22 @@ public class GroundProductsTest {
 
     private static GroundHazards.Patch patch() { return new GroundHazards.Patch(address -> GroundHazards.AIR); }
 
+    @Test(timeout = 5000) public void demandDispatchDoesNotStartOtherSites() {
+        try (var lane = new PredictionLane(Limits.defaults(1))) {
+            var cache = new GroundProducts(lane, new GroundHazards(), 0);
+            var other = lane.offer("other", 1, new Priority(AWAY.area(), 2, 0, 0), 100, input -> input, () -> 1);
+            var terrain = cache.offer(HOME, SOURCE, 1, 1, 0, GroundProductsTest::patch);
+            cache.dispatch();
+            while (terrain.ticket.ready() == null) Thread.yield();
+            assertTrue(cache.use(terrain, 2, 1));
+            assertNull(other.ready());
+            assertEquals(1, lane.status().queue());
+            lane.dispatch();
+            while (other.ready() == null) Thread.yield();
+            assertTrue(lane.consume("other", other));
+        }
+    }
+
     @Test public void burstAdmissionIsBoundedAndForgetsColdDemand() {
         try (var lane = new PredictionLane(Limits.defaults(0))) {
             var cache = new GroundProducts(lane, new GroundHazards(), 0);

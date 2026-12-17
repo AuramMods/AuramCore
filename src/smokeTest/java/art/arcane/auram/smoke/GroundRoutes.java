@@ -35,6 +35,9 @@ final class GroundRoutes {
                 for (int east = -13; east <= 13; east++) for (int south = -6; south <= 6; south++) {
                     world.setBlock(center.offset(east, -1, south), Blocks.SMOOTH_STONE.defaultBlockState(), 18);
                 }
+                for (int east = -5; east <= 5; east++) for (int south = -5; south <= 5; south++) {
+                    world.setBlock(center.offset(east - 8, 15, south - 8), Blocks.SMOOTH_STONE.defaultBlockState(), 18);
+                }
             }
             ChronosLab.commands(server, "off");
             if (!mode.equals("off")) {
@@ -118,6 +121,16 @@ final class GroundRoutes {
         record(rows, "baby", replacement, replacement.getNavigation().createPath(Set.of(center.west(4)), 0));
         var high = probe(world, new BlockPos(center.getX(), world.getMaxBuildHeight() - 1, center.getZ()));
         record(rows, "height", high, high.getNavigation().createPath(Set.of(high.blockPosition().east(2)), 0));
+        var corner = center.offset(-8, 16, -8);
+        for (int side : List.of(-1, 1)) {
+            var diagonal = probe(world, corner.offset(-3, 0, side * 3));
+            var across = Set.of(corner.offset(3, 0, -side * 3));
+            for (var block : List.of(Blocks.SMOOTH_STONE, Blocks.MAGMA_BLOCK, Blocks.WATER)) {
+                world.setBlock(corner.below(), block.defaultBlockState(), 18);
+                record(rows, "corner-" + side + "-" + block, diagonal, diagonal.getNavigation().createPath(across, 0));
+            }
+            world.setBlock(corner.below(), Blocks.SMOOTH_STONE.defaultBlockState(), 18);
+        }
         return rows;
     }
 

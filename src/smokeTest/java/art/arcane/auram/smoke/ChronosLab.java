@@ -72,11 +72,12 @@ public final class ChronosLab {
     private CompletableFuture<Void> reload;
     private final com.sun.management.OperatingSystemMXBean process = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
     private final com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-    private long start, owner, cpu, bytes, gc, priorStart, priorCpu, wallNanos, intervalCpu;
+    private long start, owner, cpu, bytes, gc, priorStart, priorCpu, wallNanos, intervalCpu, priorOwner, intervalOwner;
 
     private record Sample(int step, int serverTick, boolean generation, boolean travel, long nanos, long ownerCpu, long processCpu, long ownerBytes, long gcMillis,
                           long usedHeap, long wallNanos, long intervalCpu, long interactionNanos,
-                          long vanillaTickNanos, long sensorNanos, long sensorCpu) {}
+                          long vanillaTickNanos, long sensorNanos, long sensorCpu, long intervalOwner, boolean closing,
+                          int nearbyPlayers) {}
     private long interaction, sensorNanos, sensorCpu;
     private boolean generation, travel;
     private final java.util.Set<Villager> observed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -463,6 +464,8 @@ public final class ChronosLab {
         cpu = process.getProcessCpuTime();
         bytes = threads.getCurrentThreadAllocatedBytes();
         owner = threads.getCurrentThreadCpuTime();
+        intervalOwner = owner - priorOwner;
+        priorOwner = owner;
         start = System.nanoTime();
         wallNanos = start - priorStart;
         intervalCpu = cpu - priorCpu;
@@ -550,7 +553,8 @@ public final class ChronosLab {
             samples.add(new Sample(step, server.getTickCount(), generation, travel, System.nanoTime() - start, threads.getCurrentThreadCpuTime() - owner,
                     process.getProcessCpuTime() - cpu, threads.getCurrentThreadAllocatedBytes() - bytes, gcTime() - gc,
                     Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory(), wallNanos, intervalCpu, interaction,
-                    server.tickTimes[server.getTickCount() % server.tickTimes.length], sensorNanos, sensorCpu));
+                    server.tickTimes[server.getTickCount() % server.tickTimes.length], sensorNanos, sensorCpu, intervalOwner,
+                    !villages.isEmpty() && villages.get(0).closing(step - warmup), nearbyPlayers(server.overworld())));
             if (Boolean.getBoolean("lab.parity")) for (var base : bases) observe(server.overworld(), base);
         }
         if (++step < warmup + ticks) return;
@@ -597,5 +601,16 @@ public final class ChronosLab {
             lab = null;
             if (server.isDedicatedServer()) server.halt(false);
         }
+    }
+
+    private int nearbyPlayers(ServerLevel world) {
+        int nearby = 0;
+        for (var player : world.players()) {
+            for (var base : bases) if (player.blockPosition().closerThan(base.pos.above(16), 80)) {
+                nearby++;
+                break;
+            }
+        }
+        return nearby;
     }
 }
