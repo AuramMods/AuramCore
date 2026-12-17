@@ -296,7 +296,9 @@ dependencies {
     compileOnly('auram.pack:ShoulderSurfing-Forge-1.20.1-5.3.1:04a262c78f6fba6d3283fa0de5e401b73fecbb62') { transitive = false }
     compileOnly('auram.pack:livinghorizon-0.20.0-mc1.20.1-forge:2c82d81c6db55837a16b69b417c4b18faae4c568') { transitive = false }
     compileOnly('auram.pack:DynamicSurroundings-Fabric-1.20.1-0.3.3:45418ead840e8146116c6b0b5346917c69aa8fde') { transitive = false }
-    compileOnly('auram.pack:softimprints-forge-1.20.1-2.8.0:84c5870db72aaf399d1d70233c374479576e8d51') { transitive = false }
+    def softImprints = 'auram.pack:softimprints-forge-1.20.1-2.8.0:84c5870db72aaf399d1d70233c374479576e8d51'
+    compileOnly(softImprints) { transitive = false }
+    testImplementation(softImprints) { transitive = false }
     compileOnly('auram.pack:astral_dimension-forge-1.20.1-3.1.0:9121d7f4eb910d2f5880c0b33aadc50d4247fe8a') { transitive = false }
     compileOnly('auram.pack:twilightforest-1.20.1-4.3.2508-universal:5759f2206e8151a1a501cc2f37cb508ca852dcd8') { transitive = false }
     compileOnly(fg.deobf('maven.modrinth:jade:LecuGude') { transitive = false })
