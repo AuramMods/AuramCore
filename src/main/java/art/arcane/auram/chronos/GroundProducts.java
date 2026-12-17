@@ -52,6 +52,8 @@ final class GroundProducts {
     private final Map<Tile, Product> cache = new LinkedHashMap<>();
     private final Map<Area, Integer> shares = new HashMap<>();
     private final Set<Tile> attempted = new HashSet<>();
+    private final Map<Tile, Integer> demand = new HashMap<>();
+    private int demandTick;
     private final List<Job> history = new ArrayList<>();
     private final Map<String, Long> retired = new HashMap<>();
     private final int limit;
@@ -65,6 +67,17 @@ final class GroundProducts {
     }
 
     Product get(Tile tile) { return cache.get(tile); }
+
+    boolean hot(Tile tile, int tick) {
+        if (tick != demandTick) {
+            demand.clear();
+            demandTick = tick;
+        }
+        if (demand.size() >= PER_TICK && !demand.containsKey(tile)) return false;
+        return demand.merge(tile, 1, Integer::sum) == 8;
+    }
+
+    void dispatch() { lane.dispatch(); }
 
     boolean exhausted(Tile tile, int tick) {
         return tick == frame && (attempted.size() >= PER_TICK || attempted.contains(tile))

@@ -29,6 +29,10 @@ public final class ChronosCommands {
         var root = literal("chronos").requires(source -> source.hasPermission(2))
                 .executes(context -> status(context.getSource()))
                 .then(literal("status").executes(context -> status(context.getSource())))
+                .then(literal("ground-burst").then(argument("enabled", BoolArgumentType.bool()).executes(context -> {
+                    burst(context.getSource().getServer(), BoolArgumentType.getBool(context, "enabled"));
+                    return status(context.getSource());
+                })))
                 .then(literal("ground-memo").then(argument("enabled", BoolArgumentType.bool()).executes(context -> {
                     memo(context.getSource().getServer(), BoolArgumentType.getBool(context, "enabled"));
                     return status(context.getSource());

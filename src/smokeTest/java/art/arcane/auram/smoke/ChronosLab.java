@@ -423,8 +423,8 @@ public final class ChronosLab {
         }
         world.resetEmptyTime();
         if (step == -20) for (var base : bases) setup(world, base);
-        if (step == -15 && Boolean.getBoolean("lab.groundReplay")) GroundReplay.run(world, bases.get(0).pos);
-        if (groundRoutes != null && step >= -14 && step <= -5) groundRoutes.tick(world, bases.get(0).pos, step + 14);
+        if (step == -17 && Boolean.getBoolean("lab.groundReplay")) GroundReplay.run(world, bases.get(0).pos);
+        if (groundRoutes != null && step >= -GroundRoutes.STEPS && step < 0) groundRoutes.tick(world, bases.get(0).pos, step + GroundRoutes.STEPS);
         if (!villages.isEmpty() && !server.isDedicatedServer() && step == -5) {
             var player = participant(server);
             BlockPos stand = bases.get(0).pos.offset((bases.get(areas - 1).pos.getX() - bases.get(0).pos.getX()) / 2, 18, 0);
@@ -504,7 +504,10 @@ public final class ChronosLab {
         String site = System.getProperty("lab.site");
         if (site != null && !mode.equals("off")) {
             boolean memo = mode.equals("memo");
-            commands(server, (memo ? "apply" : mode) + " " + site, "workers " + workers, "capture " + capture);
+            boolean burst = mode.equals("burst") || mode.equals("burstshadow");
+            String action = mode.equals("burstshadow") ? "shadow" : memo || burst ? "apply" : mode;
+            commands(server, action + " " + site, "workers " + workers, "capture " + capture);
+            if (burst) commands(server, "ground-burst true");
             if (memo) commands(server, "ground-memo true");
             runtime = Chronos.current(server.overworld(), Chronos.Site.valueOf(site.toUpperCase(java.util.Locale.ROOT)));
             return;

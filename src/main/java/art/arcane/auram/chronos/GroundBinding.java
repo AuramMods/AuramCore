@@ -128,7 +128,8 @@ final class GroundBinding implements Binding<GroundBinding.View, Patch, Table> {
         final Mob mob;
         final PathNavigationRegion region;
         final BlockPos.MutableBlockPos cursor;
-        final int east, height, south, center;
+        final int east, height, south, center, originX, originZ;
+        private LevelChunkSection[] halo;
         private LevelChunk chunk;
         private LevelChunkSection lower, upper;
         private boolean stone, smooth, magma;
@@ -140,7 +141,10 @@ final class GroundBinding implements Binding<GroundBinding.View, Patch, Table> {
             east = cursor.getX();
             height = cursor.getY();
             south = cursor.getZ();
-            center = (south & 15) * 16 + (east & 15);
+            int local = (south & 15) * 16 + (east & 15);
+            center = interior(local) ? local : 17;
+            originX = east - (center & 15);
+            originZ = south - (center >> 4);
         }
 
         Source source() {
@@ -150,9 +154,18 @@ final class GroundBinding implements Binding<GroundBinding.View, Patch, Table> {
 
         @Override public int applyAsInt(int address) {
             int vertical = height - 1 + (address >> 8);
-            var section = (vertical >> 4) == ((height - 1) >> 4) ? lower : upper;
+            boolean bottom = (vertical >> 4) == ((height - 1) >> 4);
+            if (halo != null) {
+                int blockX = originX + (address & 15), blockZ = originZ + (address >> 4 & 15);
+                int index = ((blockX >> 4) - (originX >> 4)) + 2 * ((blockZ >> 4) - (originZ >> 4));
+                return read(halo[bottom ? index : index + 4], blockX, vertical, blockZ);
+            }
+            return read(bottom ? lower : upper, address, vertical, address >> 4);
+        }
+
+        private int read(LevelChunkSection section, int blockX, int vertical, int blockZ) {
             if (section.hasOnlyAir()) return AIR;
-            var state = section.getBlockState(address & 15, vertical & 15, address >> 4 & 15);
+            var state = section.getBlockState(blockX & 15, vertical & 15, blockZ & 15);
             if (state == Blocks.AIR.defaultBlockState()) return AIR;
             if (smooth && state == Blocks.SMOOTH_STONE.defaultBlockState()) return SMOOTH_STONE;
             if (stone && state == Blocks.STONE.defaultBlockState()) return STONE;
@@ -165,30 +178,46 @@ final class GroundBinding implements Binding<GroundBinding.View, Patch, Table> {
 
         boolean matches(int decision, BlockPathTypes actual) {
             int last = decision == CLEAR ? center + 529 : decision;
-            return actual == result(decision) && cursor.getX() == (east & ~15) + (last & 15)
-                    && cursor.getY() == height - 1 + (last >> 8) && cursor.getZ() == (south & ~15) + (last >> 4 & 15);
+            return actual == result(decision) && cursor.getX() == originX + (last & 15)
+                    && cursor.getY() == height - 1 + (last >> 8) && cursor.getZ() == originZ + (last >> 4 & 15);
         }
 
         void move(int decision) {
             int last = decision == CLEAR ? center + 529 : decision;
-            cursor.set((east & ~15) + (last & 15), height - 1 + (last >> 8), (south & ~15) + (last >> 4 & 15));
+            cursor.set(originX + (last & 15), height - 1 + (last >> 8), originZ + (last >> 4 & 15));
         }
     }
 
     @Override public Class<View> type() { return View.class; }
 
     @Override public String reject(View view) {
-        if (!interior(view.center)) return "border";
         var mob = view.mob;
         if (mob.getClass() != Villager.class || mob.isRemoved() || mob.isNoAi()
                 || mob.getNavigation().getClass() != GroundPathNavigation.class) return "mob";
         if (!(mob.level() instanceof ServerLevel world) || world.dimension() != Level.OVERWORLD || world.isDebug()
                 || view.region.getClass() != PathNavigationRegion.class) return "world";
         var generator = world.getChunkSource().getGenerator().getClass();
-        int chunkX = view.east >> 4, chunkZ = view.south >> 4;
-        if (generator != FlatLevelSource.class && generator != NoiseBasedChunkGenerator.class
-                || sable && !Plots.fixed(mob, chunkX, chunkZ)) return "frame";
+        if (generator != FlatLevelSource.class && generator != NoiseBasedChunkGenerator.class) return "frame";
         if (view.height <= world.getMinBuildHeight() || view.height >= world.getMaxBuildHeight() - 1) return "height";
+        int west = (view.east - 1) >> 4, east = (view.east + 1) >> 4;
+        int north = (view.south - 1) >> 4, south = (view.south + 1) >> 4;
+        if (west != east || north != south) view.halo = new LevelChunkSection[8];
+        for (int chunkZ = north; chunkZ <= south; chunkZ++) {
+            for (int chunkX = west; chunkX <= east; chunkX++) {
+                String reason = resolve(view, world, chunkX, chunkZ);
+                if (reason != null) return reason;
+                if (view.halo != null) {
+                    int index = chunkX - west + 2 * (chunkZ - north);
+                    view.halo[index] = view.lower;
+                    view.halo[index + 4] = view.upper;
+                }
+            }
+        }
+        return policy(view);
+    }
+
+    private String resolve(View view, ServerLevel world, int chunkX, int chunkZ) {
+        if (sable && !Plots.fixed(view.mob, chunkX, chunkZ)) return "frame";
         var region = (ChronosRegionAccess) view.region;
         int column = chunkX - region.auram$centerX(), row = chunkZ - region.auram$centerZ();
         var chunks = region.auram$chunks();
@@ -200,10 +229,13 @@ final class GroundBinding implements Binding<GroundBinding.View, Patch, Table> {
         view.lower = chunk.getSection(chunk.getSectionIndex(view.height - 1));
         view.upper = chunk.getSection(chunk.getSectionIndex(view.height + 1));
         if (view.lower.getClass() != LevelChunkSection.class || view.upper.getClass() != LevelChunkSection.class) return "section";
-        return policy(view);
+        return null;
     }
 
-    @Override public Patch capture(View view) { return new Patch(view); }
+    @Override public Patch capture(View view) {
+        if (view.halo != null) throw new IllegalArgumentException("Cross-chunk scans are demand-only");
+        return new Patch(view);
+    }
     @Override public boolean valid(View view, Patch snapshot, Table table) { return table.current(snapshot, view.center, view); }
     @Override public void apply(View view, Table table) { view.move(table.answer(view.center)); }
 }

@@ -20,6 +20,20 @@ public class GroundProductsTest {
 
     private static GroundHazards.Patch patch() { return new GroundHazards.Patch(address -> GroundHazards.AIR); }
 
+    @Test public void burstAdmissionIsBoundedAndForgetsColdDemand() {
+        try (var lane = new PredictionLane(Limits.defaults(0))) {
+            var cache = new GroundProducts(lane, new GroundHazards(), 0);
+            for (int tick = 1; tick <= 10; tick++) assertFalse(cache.hot(HOME, tick));
+            for (int index = 0; index < 17; index++) {
+                var tile = new Tile(new Area("test", index, 0), 96);
+                for (int demand = 1; demand <= 12; demand++) {
+                    assertEquals(index < 16 && demand == 8, cache.hot(tile, 11));
+                }
+            }
+            assertEquals(0, lane.status().submitted());
+        }
+    }
+
     @Test public void sensorAndTerrainSharePressureButNotInvalidation() {
         try (var lane = new PredictionLane(new Limits(0, 2, 2 * RESERVATION, 8, 2, Long.MAX_VALUE))) {
             var cache = new GroundProducts(lane, new GroundHazards(), 0);

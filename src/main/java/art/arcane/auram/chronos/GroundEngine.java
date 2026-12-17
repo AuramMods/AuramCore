@@ -25,7 +25,8 @@ final class GroundEngine {
     private final Operations.Bound<View, Patch, Table> operation;
     private final GroundProducts products;
     private final Chronos runtime;
-    private final boolean lazy, shadow;
+    private final boolean lazy, shadow, burst;
+    private boolean staged;
     private final int limit;
     private final Map<String, long[]> outcomes = new HashMap<>();
     private final List<Use> uses = new ArrayList<>();
@@ -35,17 +36,24 @@ final class GroundEngine {
     record Search(long request, long subject, String caller, int tick) {}
     private record Use(Search search, int slot, long time, Tile tile, long job, Revision source, String reason, int calls) {}
 
-    GroundEngine(Chronos runtime, Operations catalog, PredictionLane lane, int limit, boolean lazy, boolean shadow) {
+    GroundEngine(Chronos runtime, Operations catalog, PredictionLane lane, int limit, boolean lazy, boolean shadow, boolean burst) {
         this.runtime = runtime;
         this.limit = limit;
         this.lazy = lazy;
         this.shadow = shadow;
+        this.burst = burst;
         operation = GroundBinding.register(catalog);
         if (!catalog.active(operation)) throw new IllegalStateException("Invalid ground operation");
         products = new GroundProducts(lane, operation.family().behavior(), limit);
     }
 
     void expire(int tick) { products.expire(tick); }
+    void searched() {
+        if (staged) {
+            products.dispatch();
+            staged = false;
+        }
+    }
     void edit(Area area, int height, int tick) { products.edit(area, height, tick); }
     void invalidate(Area area, int tick) {
         if (area == null) resources++;
@@ -60,6 +68,7 @@ final class GroundEngine {
         data.put("validations", validations);
         data.put("validationNanos", validationNanos);
         data.put("lazy", lazy);
+        data.put("burst", burst);
         if (mismatch != null) data.put("mismatch", mismatch);
         return Map.copyOf(data);
     }
@@ -107,8 +116,9 @@ final class GroundEngine {
         var tile = limit == 0 && (lazy || !interior(center)) ? null : new Tile(new Area(mob.level().dimension().location().toString(),
                 cursor.getX() >> 4, cursor.getZ() >> 4), cursor.getY());
         Product product = lazy || !interior(center) ? null : products.get(tile);
-        String reason = !interior(center) ? "border" : product != null && product.ticket.ready() == null ? "pending"
-                : !lazy && product == null && products.exhausted(tile, search.tick) ? "budget" : null;
+        boolean inline = lazy || burst && (!interior(center) || product != null && product.submittedBy == search.request);
+        String reason = !burst && !interior(center) ? "border" : !inline && product != null && product.ticket.ready() == null ? "pending"
+                : !inline && product == null && products.exhausted(tile, search.tick) ? "budget" : null;
         if (reason != null) {
             record(search, slot, tile, product, reason);
             return original.call(region, cursor, BlockPathTypes.WALKABLE);
@@ -117,7 +127,18 @@ final class GroundEngine {
         reason = operation.inspect(view);
         Table table = null;
         int decision = UNKNOWN;
-        if (reason == null && lazy) {
+        if (reason == null && burst && !inline && product == null) {
+            if (products.hot(tile, search.tick)) {
+                var source = view.source();
+                var revision = new Revision(source.chunk(), source.lower(), source.upper(), resources);
+                product = products.offer(tile, revision, search.tick, search.request, Chronos.distance(mob.level(), cursor),
+                        () -> operation.binding().capture(view));
+                if (product == null) reason = "budget";
+                else staged = true;
+            }
+            inline = true;
+        }
+        if (reason == null && inline) {
             decision = GroundHazards.scan(view.center, view);
             if (decision == UNKNOWN) reason = "unsupported";
         } else if (reason == null) {
@@ -169,8 +190,8 @@ final class GroundEngine {
             } else record(search, slot, tile, product, "matched");
             return result;
         }
-        if (lazy) view.move(decision); else operation.binding().apply(view, table);
-        record(search, slot, tile, product, lazy ? "lazy" : "applied");
+        if (inline) view.move(decision); else operation.binding().apply(view, table);
+        record(search, slot, tile, product, !interior(center) ? "seam" : inline ? "lazy" : "applied");
         return view.result(decision);
     }
 }

@@ -129,6 +129,7 @@ public final class NavigationCensus {
 
         public void search(NodeEvaluator nodes, long nanos) {
             if (--depth != 0) return;
+            if (terrain != null && Chronos.current(mob.level(), Chronos.Site.GROUND) == runtime) runtime.ground().searched();
             terrain = null;
             longestSearch = Math.max(longestSearch, nanos);
             evaluator = nodes.getClass().getName();

@@ -155,12 +155,13 @@ public final class Chronos {
 
     private NavigationCensus navigation;
     private GroundEngine ground;
-    private boolean memo;
+    private boolean memo, burst;
 
     Mode groundMode() { return modes.get(Site.GROUND); }
 
     GroundEngine ground() {
-        if (ground == null) ground = new GroundEngine(this, catalog, lane, limit, workers == 0 && !memo, groundMode() == Mode.SHADOW);
+        if (ground == null) ground = new GroundEngine(this, catalog, lane, limit, workers == 0 && !memo,
+                groundMode() == Mode.SHADOW, burst);
         return ground;
     }
 
@@ -318,6 +319,7 @@ public final class Chronos {
         if (runtime != null) {
             runtime.modes.putAll(next);
             runtime.memo = old != null && old.memo;
+            runtime.burst = old != null && old.burst;
         }
     }
 
@@ -327,6 +329,12 @@ public final class Chronos {
         if (runtime != null) runtime.memo = enabled;
     }
 
+    static void burst(MinecraftServer server, boolean enabled) {
+        configure(server, null, null, null, null);
+        var runtime = owner(server);
+        if (runtime != null) runtime.burst = enabled;
+    }
+
     String status() {
         var budget = lane.status();
         var item = stats.get(Site.ITEMS);
@@ -334,7 +342,7 @@ public final class Chronos {
                 + budget.held() + " bytes=" + budget.bytes() + " expired=" + budget.expired() + " declined=" + budget.declined()
                 + " capture=" + spans.size() + "/" + limit + " dropped=" + dropped + " item orders=" + item.outcomes
                 + (navigation == null ? "" : " ground=" + stats.get(Site.GROUND).outcomes)
-                + " memo=" + memo + (ground == null ? "" : " terrain=" + ground.status());
+                + " memo=" + memo + " burst=" + burst + (ground == null ? "" : " terrain=" + ground.status());
     }
 
     String inspect(String dimension, int chunkX, int chunkZ) {
