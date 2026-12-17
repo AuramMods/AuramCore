@@ -475,13 +475,17 @@ public final class ChronosLab {
             boolean stock = modes[phase].equals("stock");
             if (!stock) Chronos.start(server, Chronos.Mode.OFF, 0);
             for (var base : bases) reset(world, base);
-            if (workshop != null) {
+            if (workshop != null && step != 0 && Boolean.getBoolean("lab.settled")) {
+                workshop.startMeasurement();
+            } else if (workshop != null) {
                 workshop.clear();
                 for (var base : bases) workshop.reset(world, base.pos);
             }
             observed.clear();
             for (var village : villages) village.reset(world, observed);
             if (!stock) configure(server);
+            if (step == warmup && Boolean.getBoolean("lab.machineReplay"))
+                MachineReplay.run(world, bases.get(0).pos.above(22), states);
             if (step == warmup && Boolean.getBoolean("lab.parity")) {
                 blockControls(world, bases.get(0).pos);
                 CookingReplay.run(world, bases.get(0).pos.above(20), states);
@@ -536,6 +540,11 @@ public final class ChronosLab {
         }
         String site = System.getProperty("lab.site");
         if (site != null && !mode.equals("off")) {
+            if (site.equals("workshop")) {
+                commands(server, mode + " pickup", mode + " bottles", "workers " + workers, "capture " + capture);
+                runtime = Chronos.current(server.overworld(), Chronos.Site.PICKUP);
+                return;
+            }
             if (site.equals("poi") && mode.equals("ground")) {
                 commands(server, "apply ground", "capture " + capture);
                 runtime = Chronos.current(server.overworld(), Chronos.Site.GROUND);

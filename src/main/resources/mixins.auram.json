@@ -9,6 +9,7 @@
   "mixins": [
     "minecraft.ChronosFurnace",
     "minecraft.ChronosHopper",
+    "minecraft.ChronosBottles",
     "minecraft.ChronosLifetime",
     "minecraft.ChronosRegionAccess",
     "minecraft.ChronosChunkAccess",

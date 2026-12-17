@@ -38,8 +38,8 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = Auram.MODID)
 public final class Chronos {
     public enum Site {
-        FURNACE, SMOKER, DETECTOR, HOPPER, ITEMS, LIVING, GROUND, POI;
-        boolean explicit() { return this == GROUND || this == POI; }
+        FURNACE, SMOKER, DETECTOR, HOPPER, ITEMS, LIVING, GROUND, POI, PICKUP, BOTTLES;
+        boolean explicit() { return this == GROUND || this == POI || this == PICKUP || this == BOTTLES; }
     }
     public enum Mode { OFF, OBSERVE, SHADOW, APPLY }
     public record Span(int tick, long start, long end, String dimension, int chunkX, int chunkZ,
@@ -62,6 +62,11 @@ public final class Chronos {
     private long orderChecks, orderCheckNanos;
     private final Operations catalog = new Operations();
     private final BlockBindings blocks = new BlockBindings(catalog);
+    private final MachineReads reads = new MachineReads(this, catalog);
+
+    public MachineReads reads() { return reads; }
+    Mode mode(Site site) { return modes.get(site); }
+    void disable(Site site) { modes.put(site, Mode.OFF); }
     private final CookingForecast forecasts = new CookingForecast();
     private Frame active;
     public static final class Frame {

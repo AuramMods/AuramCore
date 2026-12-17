@@ -35,6 +35,7 @@ public final class ChronosWorkshop {
     private final int copies = Integer.getInteger("lab.workshop", 0);
     private static final boolean CENSUS = Boolean.getBoolean("lab.census");
     private final boolean replay = Boolean.getBoolean("lab.workshopReplay");
+    private final boolean stagger = Boolean.getBoolean("lab.stagger");
     private final EnumSet<Row> rows = EnumSet.noneOf(Row.class);
 
     ChronosWorkshop() {
@@ -64,6 +65,10 @@ public final class ChronosWorkshop {
         byMachine.clear();
         costs.clear();
         events.clear();
+    }
+
+    void startMeasurement() {
+        for (var cost : costs.values()) cost.calls = cost.nanos = 0;
     }
 
     void reset(ServerLevel world, BlockPos origin) {
@@ -109,8 +114,11 @@ public final class ChronosWorkshop {
     }
 
     void change(ServerLevel world, int tick) {
-        if (tick != 24 && tick != 64) return;
+        if (tick < 24 || tick > (stagger ? 95 : 64) || !stagger && tick != 24 && tick != 64) return;
+        int index = 0;
         for (var station : stations) {
+            int local = stagger ? tick - (index++ % 32) : tick;
+            if (local != 24 && local != 64) continue;
             var pos = station.machine.getBlockPos();
             switch (station.row) {
                 case OPEN -> {
@@ -121,10 +129,10 @@ public final class ChronosWorkshop {
                 }
                 case BLOCKED -> station.output.getItem(0).shrink(1);
                 case LOCKED -> {
-                    world.setBlockAndUpdate(pos.north(), (tick == 24 ? Blocks.AIR : Blocks.REDSTONE_BLOCK).defaultBlockState());
+                    world.setBlockAndUpdate(pos.north(), (local == 24 ? Blocks.AIR : Blocks.REDSTONE_BLOCK).defaultBlockState());
                     ((Container) station.machine).setItem(0, new ItemStack(Items.CARROT, 4));
                 }
-                case BOTTLES -> ((Container) station.machine).setItem(0, tick == 24 ? ItemStack.EMPTY :
+                case BOTTLES -> ((Container) station.machine).setItem(0, local == 24 ? ItemStack.EMPTY :
                         PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.WATER));
                 default -> { }
             }
