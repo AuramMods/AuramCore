@@ -36,6 +36,9 @@ def set_options(path, separator, overrides):
 
 def prepare(args, game, smoke):
     game.mkdir(parents=True)
+    if args.world:
+        shutil.copytree(args.world, game / 'saves/auram-world-startup-smoke', copy_function=copy_private,
+                        ignore=shutil.ignore_patterns('session.lock'))
     for name in ("mods", "config", "defaultconfigs", "kubejs", "scripts", "resourcepacks",
                  "globalresources", "moonlight-global-datapacks", "patchouli_books",
                  "modernfix", "quests_structures", "shaderpacks"):
@@ -97,6 +100,8 @@ def main():
     parser.add_argument("--jar", type=Path, required=True)
     parser.add_argument("--smoke-jar", type=Path, help="Use an explicitly built test jar for both sides of an A/B run")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--world", type=Path, help="Clone a stopped smoke save into this private launch")
+    parser.add_argument("--processors", type=int, help="Set JVM ActiveProcessorCount, not physical CPU affinity")
     parser.add_argument("--mode", required=True)
     parser.add_argument("--xmx", default="12G")
     parser.add_argument("--xms", default="2G")
@@ -117,6 +122,10 @@ def main():
     flags = [f"-Xms{args.xms}", f"-Xmx{args.xmx}", "-XX:+UseG1GC", "-XX:NativeMemoryTracking=summary",
              "-Xlog:gc*:file=gc.log:uptimemillis,tags", "-Dauram.smoke.hiddenWindow=true",
              f"-Dauram.smoke={args.mode}", *["-D" + pair for pair in args.property]]
+    if args.world:
+        flags.append("-Dauram.smoke.worldTemplate=true")
+    if args.processors:
+        flags.append(f"-XX:ActiveProcessorCount={args.processors}")
     if args.profile_bin:
         flags.append("-XX:StartFlightRecording=settings=profile,filename=memory-run.jfr,dumponexit=true")
     game_args = ["--username", "AuramQA", "--uuid", "c7dad607797a4dd7b7f41d6d187aa2bc", "--accessToken", "0",
@@ -159,6 +168,11 @@ def main():
                "core_sha256": hashlib.sha256((game / "mods/AuramCore-memory-fixture.jar").read_bytes()).hexdigest(),
                "smoke_sha256": hashlib.sha256((game / "mods/auram-memory-smoke.jar").read_bytes()).hexdigest(), "mode": args.mode,
                "heap": {"min": args.xms, "max": args.xmx}}
+    loaded = game / 'chronos-loaded.json'
+    if args.mode == 'chronos' and loaded.exists():
+        summary['runtime'] = runtime = json.loads(loaded.read_text())
+        passed = summary['passed'] = (passed and runtime['auram']['sha256'] == summary['core_sha256']
+                                      and runtime['auram_patch_smoke']['sha256'] == summary['smoke_sha256'])
     (output / "run.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary), flush=True)
     raise SystemExit(0 if passed else 1)

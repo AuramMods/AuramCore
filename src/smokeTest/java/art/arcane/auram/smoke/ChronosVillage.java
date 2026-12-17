@@ -37,7 +37,7 @@ final class ChronosVillage {
         }
     }
 
-    void reset(ServerLevel world) {
+    void reset(ServerLevel world, java.util.Set<Villager> observed) {
         for (Walker walker : walkers) walker.mob.discard();
         walkers.clear();
         arrivals = assigned = removed = changes = moving = ticks = 0;
@@ -50,6 +50,7 @@ final class ChronosVillage {
             mob.moveTo(spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 0, 0);
             if (!world.addFreshEntity(mob)) throw new AssertionError("Failed to spawn walker");
             walkers.add(new Walker(mob));
+            observed.add(mob);
         }
     }
 

@@ -27,7 +27,7 @@ final class GroundEngine {
     private final Chronos runtime;
     private final boolean lazy, shadow;
     private final int limit;
-    private final Map<String, Long> outcomes = new HashMap<>();
+    private final Map<String, long[]> outcomes = new HashMap<>();
     private final List<Use> uses = new ArrayList<>();
     private long resources, dropped, validations, validationNanos;
     private String mismatch;
@@ -54,7 +54,7 @@ final class GroundEngine {
 
     Map<String, Object> snapshot() {
         var data = new HashMap<>(products.snapshot());
-        data.put("outcomes", Map.copyOf(outcomes));
+        data.put("outcomes", totals());
         data.put("uses", List.copyOf(uses));
         data.put("droppedUses", dropped);
         data.put("validations", validations);
@@ -64,7 +64,13 @@ final class GroundEngine {
         return Map.copyOf(data);
     }
 
-    String status() { return (lazy ? "lazy " : "table ") + outcomes + (mismatch == null ? "" : " " + mismatch); }
+    private Map<String, Long> totals() {
+        var result = new HashMap<String, Long>();
+        outcomes.forEach((reason, count) -> result.put(reason, count[0]));
+        return Map.copyOf(result);
+    }
+
+    String status() { return (lazy ? "lazy " : "table ") + totals() + (mismatch == null ? "" : " " + mismatch); }
 
     String inspect(String dimension, int chunkX, int chunkZ) {
         for (int index = uses.size() - 1; index >= 0; index--) {
@@ -79,7 +85,7 @@ final class GroundEngine {
     }
 
     private void record(Search search, int slot, Tile tile, Product product, String reason) {
-        outcomes.merge(reason, 1L, Long::sum);
+        outcomes.computeIfAbsent(reason, ignored -> new long[1])[0]++;
         if (limit == 0) return;
         long job = product == null ? 0 : product.job;
         int index = uses.size() - 1;
@@ -96,10 +102,18 @@ final class GroundEngine {
 
     BlockPathTypes evaluate(Search search, int slot, Mob mob, PathNavigationRegion region, BlockPos.MutableBlockPos cursor,
                             Operation<BlockPathTypes> original) {
+        int center = (cursor.getZ() & 15) * 16 + (cursor.getX() & 15);
+        var tile = limit == 0 && (lazy || !interior(center)) ? null : new Tile(new Area(mob.level().dimension().location().toString(),
+                cursor.getX() >> 4, cursor.getZ() >> 4), cursor.getY());
+        Product product = lazy || !interior(center) ? null : products.get(tile);
+        String reason = !interior(center) ? "border" : product != null && product.ticket.ready() == null ? "pending"
+                : !lazy && product == null && products.exhausted(tile, search.tick) ? "budget" : null;
+        if (reason != null) {
+            record(search, slot, tile, product, reason);
+            return original.call(region, cursor, BlockPathTypes.WALKABLE);
+        }
         var view = new View(mob, region, cursor);
-        var tile = new Tile(new Area(mob.level().dimension().location().toString(), view.east >> 4, view.south >> 4), view.height);
-        String reason = operation.inspect(view);
-        Product product = null;
+        reason = operation.inspect(view);
         Table table = null;
         int decision = UNKNOWN;
         if (reason == null && lazy) {
@@ -108,7 +122,6 @@ final class GroundEngine {
         } else if (reason == null) {
             var source = view.source();
             var revision = new Revision(source.chunk(), source.lower(), source.upper(), resources);
-            product = products.get(tile);
             if (product == null) {
                 product = products.offer(tile, revision, search.tick, search.request, Chronos.distance(mob.level(), cursor),
                         () -> operation.binding().capture(view));

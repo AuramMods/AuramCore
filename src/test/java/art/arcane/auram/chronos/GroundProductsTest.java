@@ -30,8 +30,11 @@ public class GroundProductsTest {
             cache.edit(HOME.area(), 95, 2);
             assertFalse(cache.use(home, 3, 2));
             assertTrue(cache.use(away, 3, 2));
-            assertFalse(cache.use(away, 4, 163));
-            cache.expire(163);
+            assertTrue(cache.exhausted(AWAY, 2));
+            assertFalse(cache.exhausted(AWAY, 3));
+            assertTrue(cache.use(away, 4, 322));
+            assertFalse(cache.use(away, 5, 323));
+            cache.expire(323);
             assertEquals(0, lane.status().bytes());
         }
     }

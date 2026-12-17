@@ -18,7 +18,7 @@ import java.util.function.Supplier;
 
 final class GroundProducts {
     static final int RESERVATION = 3072;
-    private static final int CAPACITY = 96, HORIZON = 160, PER_TICK = 16, PER_AREA = 4;
+    private static final int CAPACITY = 96, HORIZON = 320, PER_TICK = 16, PER_AREA = 4;
     record Tile(Area area, int height) {}
     record Revision(long chunk, long lower, long upper, long resources) {}
     record Job(long job, Tile tile, Revision source, int tick, long request, PredictionLane.Timing timing,
@@ -65,6 +65,11 @@ final class GroundProducts {
     }
 
     Product get(Tile tile) { return cache.get(tile); }
+
+    boolean exhausted(Tile tile, int tick) {
+        return tick == frame && (attempted.size() >= PER_TICK || attempted.contains(tile))
+                || shares.getOrDefault(tile.area, 0) >= PER_AREA;
+    }
 
     Product offer(Tile tile, Revision source, int tick, long request, double distance, Supplier<Patch> capture) {
         if (tick != frame) {

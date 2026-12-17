@@ -76,6 +76,28 @@ public final class ChronosLab {
                           long usedHeap, long wallNanos, long intervalCpu, long interactionNanos,
                           long vanillaTickNanos, long sensorNanos, long sensorCpu) {}
     private long interaction, sensorNanos, sensorCpu;
+    private final java.util.Set<Villager> observed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    private final List<Requests> demand = new ArrayList<>();
+    private Requests observer;
+
+    public static final class Requests {
+        private int calls, reached, partial, missing;
+        private long nanos;
+
+        public void complete(net.minecraft.world.level.pathfinder.Path path, long elapsed) {
+            calls++;
+            nanos += elapsed;
+            if (path == null) missing++;
+            else if (path.canReach()) reached++;
+            else partial++;
+        }
+    }
+
+    public static Requests observer(net.minecraft.world.entity.Mob mob) {
+        var active = lab;
+        return active != null && mob instanceof Villager && mob.getServer() != null && mob.getServer().isSameThread()
+                && active.observed.contains(mob) ? active.observer : null;
+    }
     private long sensorCalls, combats, journeys;
     private boolean reopened;
     private record Probe(Villager villager, NearestItemSensor items, NearestLivingEntitySensor<Villager> living) {}
@@ -416,7 +438,8 @@ public final class ChronosLab {
             boolean stock = modes[phase].equals("stock");
             if (!stock) Chronos.start(server, Chronos.Mode.OFF, 0);
             for (var base : bases) reset(world, base);
-            for (var village : villages) village.reset(world);
+            observed.clear();
+            for (var village : villages) village.reset(world, observed);
             if (!stock) configure(server);
             if (step == warmup && Boolean.getBoolean("lab.parity")) {
                 blockControls(world, bases.get(0).pos);
@@ -433,6 +456,7 @@ public final class ChronosLab {
         intervalCpu = cpu - priorCpu;
         priorStart = start;
         priorCpu = cpu;
+        if (!observed.isEmpty() && step >= warmup) observer = new Requests();
         if (mixedInterval > 0 && step >= warmup && (step - warmup) % mixedInterval == 0) mixed(server);
         if (!server.isDedicatedServer() && Boolean.getBoolean("lab.interact")) travel(server);
         sensorNanos = sensorCpu = 0;
@@ -499,6 +523,10 @@ public final class ChronosLab {
             return;
         }
         if (step >= warmup) {
+            if (observer != null) {
+                demand.add(observer);
+                observer = null;
+            }
             samples.add(new Sample(step, System.nanoTime() - start, threads.getCurrentThreadCpuTime() - owner,
                     process.getProcessCpuTime() - cpu, threads.getCurrentThreadAllocatedBytes() - bytes, gcTime() - gc,
                     Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory(), wallNanos, intervalCpu, interaction,
@@ -510,6 +538,10 @@ public final class ChronosLab {
         int smelts = completed(server.overworld());
         Files.write(Path.of(prefix + ".csv"), states);
         Files.writeString(Path.of(prefix + "-ticks.json"), new Gson().toJson(samples));
+        if (!demand.isEmpty()) {
+            Files.writeString(Path.of(prefix + "-requests.json"), new Gson().toJson(demand));
+            demand.clear();
+        }
         if (!villages.isEmpty()) Files.writeString(Path.of(prefix + "-village.json"),
                 new Gson().toJson(villages.stream().map(ChronosVillage::result).toList()));
         if (navigation != null) {

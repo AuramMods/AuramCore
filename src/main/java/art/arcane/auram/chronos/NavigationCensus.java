@@ -81,7 +81,7 @@ public final class NavigationCensus {
             dimension = mob.level().dimension().location().toString();
             tick = mob.getServer().getTickCount();
             subject = ((Lifetime) mob).auram$chronosLifetime();
-            caller = StackWalker.getInstance().walk(frames -> frames.limit(32).map(StackWalker.StackFrame::getClassName)
+            caller = !profile && !runtime.recording() ? "unattributed" : StackWalker.getInstance().walk(frames -> frames.limit(32).map(StackWalker.StackFrame::getClassName)
                     .filter(name -> name.startsWith("net.minecraft.world.entity.ai.behavior.")
                             || name.startsWith("net.minecraft.world.entity.ai.goal."))
                     .findFirst().orElse("other"));
@@ -151,8 +151,8 @@ public final class NavigationCensus {
                 count("hazardNanos", hazard);
             }
             count("hazards", hazards);
-            runtime.record(mob.level(), mob.blockPosition(), mob, Chronos.Site.GROUND, start, end, visits,
-                    signature, "request=" + id + ",searches=" + searches + ",hazards=" + hazards + ",neighbors=" + neighbors, reason);
+            String output = runtime.recording() ? "request=" + id + ",searches=" + searches + ",hazards=" + hazards + ",neighbors=" + neighbors : "";
+            runtime.record(mob.level(), mob.blockPosition(), mob, Chronos.Site.GROUND, start, end, visits, signature, output, reason);
         }
 
         @Override public void close() {
