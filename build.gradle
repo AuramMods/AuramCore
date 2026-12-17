@@ -106,6 +106,7 @@ repositories {
             includeModule 'auram.pack', 'livinghorizon-0.20.0-mc1.20.1-forge'
             includeModule 'auram.pack', 'DynamicSurroundings-Fabric-1.20.1-0.3.3'
             includeModule 'auram.pack', 'softimprints-forge-1.20.1-2.8.0'
+            includeModule 'auram.pack', 'citadel-2.6.2-1.20.1'
             includeModule 'auram.pack', 'astral_dimension-forge-1.20.1-3.1.0'
             includeModule 'auram.pack', 'twilightforest-1.20.1-4.3.2508-universal'
         }
@@ -299,6 +300,9 @@ dependencies {
     def softImprints = 'auram.pack:softimprints-forge-1.20.1-2.8.0:84c5870db72aaf399d1d70233c374479576e8d51'
     compileOnly(softImprints) { transitive = false }
     testImplementation(softImprints) { transitive = false }
+    def citadel = 'auram.pack:citadel-2.6.2-1.20.1:912911ee722926a69ac1a49d673c3e33caf3e2d7'
+    compileOnly(citadel) { transitive = false }
+    testImplementation(citadel) { transitive = false }
     compileOnly('auram.pack:astral_dimension-forge-1.20.1-3.1.0:9121d7f4eb910d2f5880c0b33aadc50d4247fe8a') { transitive = false }
     compileOnly('auram.pack:twilightforest-1.20.1-4.3.2508-universal:5759f2206e8151a1a501cc2f37cb508ca852dcd8') { transitive = false }
     compileOnly(fg.deobf('maven.modrinth:jade:LecuGude') { transitive = false })

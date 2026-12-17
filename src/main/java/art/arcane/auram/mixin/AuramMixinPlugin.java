@@ -5,6 +5,7 @@ import art.arcane.auram.compat.adapt.AdaptHookCheck;
 import art.arcane.auram.compat.butchery.ButcheryHintSetup;
 import art.arcane.auram.compat.butchery.InventoryContainsHooks;
 import art.arcane.auram.compat.horizon.DrawnGroundTransform;
+import art.arcane.auram.compat.citadel.FluidLayerEventSkip;
 import art.arcane.auram.compat.softimprints.SnapshotBoxFinite;
 import com.bawnorton.mixinsquared.adjuster.MixinAnnotationAdjusterRegistrar;
 import net.minecraftforge.api.distmarker.Dist;
@@ -228,6 +229,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String optionalTarget(String mixinClassName) {
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.citadel.")) return "com.github.alexthe666.citadel.client.event.EventGetFluidRenderType";
         if (mixinClassName.endsWith(".ShoulderSwayMixin")) return "com.github.exopandora.shouldersurfing.api.client.Perspective";
         if (mixinClassName.endsWith(".ProjectRedGripMixin")) return "de.bene2212.holdmyitems.Holdmyitems";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.midnight.Ladder")) {
@@ -525,6 +527,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
         if (mixinClassName.equals("art.arcane.auram.mixin.butchery.InventoryContainsMixin")) {
             InventoryContainsHooks.markStandardLookup(targetClass);
+        } else if (mixinClassName.equals("art.arcane.auram.mixin.citadel.FluidLayerEventMixin")) {
+            FluidLayerEventSkip.apply(targetClass);
         }
     }
 }
