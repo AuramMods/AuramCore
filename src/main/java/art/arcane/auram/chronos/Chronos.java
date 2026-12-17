@@ -38,8 +38,8 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = Auram.MODID)
 public final class Chronos {
     public enum Site {
-        FURNACE, SMOKER, DETECTOR, HOPPER, ITEMS, LIVING, GROUND, POI, PICKUP, BOTTLES;
-        boolean explicit() { return this == GROUND || this == POI || this == PICKUP || this == BOTTLES; }
+        FURNACE, SMOKER, DETECTOR, HOPPER, ITEMS, LIVING, GROUND, POI, PICKUP, BOTTLES, FORAGE;
+        boolean explicit() { return this == GROUND || this == POI || this == PICKUP || this == BOTTLES || this == FORAGE; }
     }
     public enum Mode { OFF, OBSERVE, SHADOW, APPLY }
     public record Span(int tick, long start, long end, String dimension, int chunkX, int chunkZ,
@@ -163,6 +163,7 @@ public final class Chronos {
 
     private NavigationCensus navigation;
     private PoiColumns poi;
+    private ForageOrders forage;
 
     static boolean indexingPoi() {
         var runtime = OWNER.get();
@@ -202,8 +203,9 @@ public final class Chronos {
 
     @SubscribeEvent public static void reload(TagsUpdatedEvent event) {
         var runtime = OWNER.get();
-        if (runtime != null && runtime.ground != null && event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD)
-            runtime.ground.invalidate(null, runtime.server.getTickCount());
+        if (runtime == null || event.getUpdateCause() != TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) return;
+        if (runtime.ground != null) runtime.ground.invalidate(null, runtime.server.getTickCount());
+        if (runtime.forage != null) runtime.forage.clear();
     }
 
     public NavigationCensus navigation() {
@@ -238,6 +240,7 @@ public final class Chronos {
         var old = OWNER.get();
         if (old != null) {
             if (old.poi != null) old.poi.close();
+            if (old.forage != null) old.forage.clear();
             old.lane.close();
         }
         OWNER.remove();
@@ -265,6 +268,7 @@ public final class Chronos {
         if (runtime == null || runtime.server != event.getServer() || event.phase != TickEvent.Phase.END) return;
         int now = runtime.server.getTickCount();
         if (runtime.ground != null) runtime.ground.expire(now);
+        if (runtime.forage != null) runtime.forage.prepare(now);
         runtime.forecasts.dispatch(runtime.lane, now);
         runtime.pending.values().removeIf(job -> job.deadline() < now);
         runtime.lane.expire(now);
@@ -323,6 +327,7 @@ public final class Chronos {
                 "ground", navigation == null ? Map.of() : navigation.snapshot(),
                 "terrain", ground == null ? Map.of() : ground.snapshot()));
         if (poi != null) result.put("poi", poi.snapshot());
+        if (forage != null) result.put("forage", forage.snapshot());
         return result;
     }
 
@@ -364,7 +369,7 @@ public final class Chronos {
 
     String status() {
         var budget = lane.status();
-        var item = stats.get(Site.ITEMS);
+        var item = stats.get(mode(Site.FORAGE) == Mode.OFF ? Site.ITEMS : Site.FORAGE);
         return modes + " workers=" + workers + " queued/running/held=" + budget.queue() + "/" + budget.running() + "/"
                 + budget.held() + " bytes=" + budget.bytes() + " expired=" + budget.expired() + " declined=" + budget.declined()
                 + " capture=" + spans.size() + "/" + limit + " dropped=" + dropped + " item orders=" + item.outcomes
@@ -398,10 +403,21 @@ public final class Chronos {
                      Comparator<Entity> comparator, com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> nativeSort) {
         String before = recording() ? order(candidates) : null;
         long start = System.nanoTime();
-        var entry = site == Site.ITEMS ? items : living;
+        var entry = site == Site.LIVING ? living : items;
         String reason = "native";
         PredictionLane.Timing timing = null;
-        if (modes.get(site) == Mode.APPLY && site == Site.ITEMS && catalog.active(entry)) {
+        if (site == Site.FORAGE && mode(site) != Mode.OBSERVE && catalog.active(entry)) {
+            if (forage == null) forage = new ForageOrders(lane, items, workers > 0);
+            var outcome = forage.sort(new SensorBinding.View(observer, candidates, comparator), server.getTickCount(),
+                    mode(site) == Mode.SHADOW, nativeSort);
+            reason = outcome.reason();
+            timing = outcome.timing();
+            if (!outcome.applied()) nativeSort.call(candidates, comparator);
+            if (reason.equals("mismatch")) {
+                disable(site);
+                forage.clear();
+            }
+        } else if (modes.get(site) == Mode.APPLY && site == Site.ITEMS && catalog.active(entry)) {
             var view = new SensorBinding.View(observer, candidates, comparator);
             var outcome = predict(view);
             reason = outcome.reason;

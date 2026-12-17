@@ -208,8 +208,12 @@ public final class ChronosLab {
         }
         if (navigation != null) navigation.setup(world, base.villagers.get(0).villager.blockPosition());
         for (int index = 0; index < drops; index++) {
-            var item = new ItemEntity(world, pos.getX() + random.nextDouble() * 26 - 13, 87 + random.nextDouble() * 6,
-                    pos.getZ() + random.nextDouble() * 26 - 13, new ItemStack(Items.CARROT, 64), 0, 0, 0);
+            boolean scatter = Boolean.getBoolean("lab.scatter");
+            double east = random.nextDouble() * (scatter ? 34 : 26) - (scatter ? 17 : 13);
+            double height = (scatter && index % 2 == 0 ? 103 : 87) + random.nextDouble() * 6;
+            double south = random.nextDouble() * (scatter ? 42 : 26) - (scatter ? 21 : 13);
+            var item = new ItemEntity(world, pos.getX() + east, height, pos.getZ() + south,
+                    new ItemStack(Items.CARROT, 64), 0, 0, 0);
             item.setNoGravity(true);
             item.setNeverPickUp();
             item.setUnlimitedLifetime();
@@ -540,7 +544,20 @@ public final class ChronosLab {
         }
         String site = System.getProperty("lab.site");
         if (site != null && !mode.equals("off")) {
+            if (site.equals("forage") && mode.equals("legacy")) {
+                commands(server, "apply items", "workers " + workers, "capture " + capture);
+                runtime = Chronos.current(server.overworld(), Chronos.Site.ITEMS);
+                return;
+            }
+            if (site.equals("forage") && Boolean.getBoolean("lab.combined")) {
+                commands(server, "apply pickup", "apply bottles");
+            }
             if (site.equals("workshop")) {
+                if (mode.equals("pickup") || mode.equals("bottles")) {
+                    commands(server, "apply " + mode, "capture " + capture);
+                    runtime = Chronos.current(server.overworld(), Chronos.Site.valueOf(mode.toUpperCase(java.util.Locale.ROOT)));
+                    return;
+                }
                 commands(server, mode + " pickup", mode + " bottles", "workers " + workers, "capture " + capture);
                 runtime = Chronos.current(server.overworld(), Chronos.Site.PICKUP);
                 return;

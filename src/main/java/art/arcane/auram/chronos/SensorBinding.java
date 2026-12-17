@@ -34,7 +34,7 @@ final class SensorBinding implements Binding<SensorBinding.View, Input, Order> {
     }
 
     static long id(Entity entity) { return ((Lifetime) entity).auram$chronosLifetime(); }
-    private static Point point(Entity entity) {
+    static Point point(Entity entity) {
         return new Point(id(entity), entity.getX(), entity.getY(), entity.getZ());
     }
     private static boolean matches(Entity entity, Point point) {
@@ -60,11 +60,19 @@ final class SensorBinding implements Binding<SensorBinding.View, Input, Order> {
         return new Input(point(view.observer), points);
     }
     @Override public boolean valid(View view, Input input, Order order) {
+        return matches(view.observer, input.observer()) && sameCandidates(view, input) && ordered(view, order);
+    }
+    static boolean sameCandidates(View view, Input input) {
         int size = view.candidates.size();
-        if (size != input.candidates().size() || size != order.size() || !matches(view.observer, input.observer())) return false;
+        if (size != input.candidates().size()) return false;
         for (int index = 0; index < size; index++) {
             if (!matches(view.candidates.get(index), input.candidates().get(index))) return false;
         }
+        return true;
+    }
+    static boolean ordered(View view, Order order) {
+        int size = view.candidates.size();
+        if (size != order.size()) return false;
         for (int rank = 1; rank < size; rank++) {
             int left = order.index(rank - 1), right = order.index(rank);
             int compared = view.comparator.compare(view.candidates.get(left), view.candidates.get(right));

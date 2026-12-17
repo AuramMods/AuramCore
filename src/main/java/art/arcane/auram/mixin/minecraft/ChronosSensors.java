@@ -21,8 +21,12 @@ abstract class ChronosSensors {
     private void auram$order(List<Entity> candidates, Comparator<Entity> comparator, Operation<Void> original,
                              ServerLevel world, Mob observer) {
         if (observer instanceof Villager villager && observer.getClass() == Villager.class) {
-            var site = Chronos.Site.ITEMS;
+            var site = Chronos.Site.FORAGE;
             var runtime = Chronos.current(villager.level(), site);
+            if (runtime == null) {
+                site = Chronos.Site.ITEMS;
+                runtime = Chronos.current(villager.level(), site);
+            }
             if (runtime != null) {
                 runtime.sort(site, villager, candidates, comparator, original);
                 return;
