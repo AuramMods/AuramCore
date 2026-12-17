@@ -37,7 +37,10 @@ import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = Auram.MODID)
 public final class Chronos {
-    public enum Site { FURNACE, SMOKER, DETECTOR, HOPPER, ITEMS, LIVING, GROUND }
+    public enum Site {
+        FURNACE, SMOKER, DETECTOR, HOPPER, ITEMS, LIVING, GROUND, POI;
+        boolean explicit() { return this == GROUND || this == POI; }
+    }
     public enum Mode { OFF, OBSERVE, SHADOW, APPLY }
     public record Span(int tick, long start, long end, String dimension, int chunkX, int chunkZ,
                        long position, int lifetime, int slot, Site site, Mode mode, int size,
@@ -154,6 +157,20 @@ public final class Chronos {
     private int lifetime;
 
     private NavigationCensus navigation;
+    private PoiColumns poi;
+
+    static boolean indexingPoi() {
+        var runtime = OWNER.get();
+        if (runtime == null) return false;
+        Mode mode = runtime.modes.get(Site.POI);
+        return mode == Mode.SHADOW || mode == Mode.APPLY;
+    }
+
+    PoiColumns poi() {
+        if (poi == null) poi = new PoiColumns(this, server.overworld(), modes.get(Site.POI));
+        return poi;
+    }
+
     private GroundEngine ground;
     private boolean memo, burst;
 
@@ -202,7 +219,7 @@ public final class Chronos {
         workers = limits.workers();
         this.limit = Math.min(65536, Math.max(0, limit));
         for (Site site : Site.values()) {
-            modes.put(site, site == Site.GROUND ? Mode.OFF : mode);
+            modes.put(site, site.explicit() ? Mode.OFF : mode);
             stats.put(site, new Stats());
         }
     }
@@ -214,7 +231,10 @@ public final class Chronos {
     public static Chronos start(MinecraftServer server, Mode mode, int limit, PredictionLane.Limits limits) {
         if (!server.isSameThread()) throw new IllegalStateException("Not server owner");
         var old = OWNER.get();
-        if (old != null) old.lane.close();
+        if (old != null) {
+            if (old.poi != null) old.poi.close();
+            old.lane.close();
+        }
         OWNER.remove();
         if (mode == Mode.OFF) return null;
         Chronos runtime = new Chronos(server, mode, limit, limits);
@@ -292,11 +312,13 @@ public final class Chronos {
         var totals = new EnumMap<Site, Object>(Site.class);
         stats.forEach((site, counters) -> totals.put(site, Map.of("calls", counters.calls, "units", counters.units,
                 "nanos", counters.nanos, "outcomes", Map.copyOf(counters.outcomes))));
-        return Map.of("session", session, "dropped", dropped, "stats", totals, "spans", List.copyOf(spans),
+        var result = new HashMap<String, Object>(Map.of("session", session, "dropped", dropped, "stats", totals, "spans", List.copyOf(spans),
                 "lane", lane.status(), "modes", Map.copyOf(modes), "forecasts", forecasts.status(),
                 "orderValidation", Map.of("calls", orderChecks, "nanos", orderCheckNanos),
                 "ground", navigation == null ? Map.of() : navigation.snapshot(),
-                "terrain", ground == null ? Map.of() : ground.snapshot());
+                "terrain", ground == null ? Map.of() : ground.snapshot()));
+        if (poi != null) result.put("poi", poi.snapshot());
+        return result;
     }
 
     static Chronos owner(MinecraftServer server) {
@@ -309,7 +331,7 @@ public final class Chronos {
         var next = new EnumMap<Site, Mode>(Site.class);
         for (Site site : Site.values()) {
             Mode prior = old == null ? Mode.OFF : old.modes.get(site);
-            boolean select = target == site || target == null && (site != Site.GROUND || mode == Mode.OFF);
+            boolean select = target == site || target == null && (!site.explicit() || mode == Mode.OFF);
             next.put(site, mode != null && select ? mode : prior);
         }
         int workers = concurrency != null ? concurrency : old == null ? 0 : old.workers;
@@ -342,6 +364,7 @@ public final class Chronos {
                 + budget.held() + " bytes=" + budget.bytes() + " expired=" + budget.expired() + " declined=" + budget.declined()
                 + " capture=" + spans.size() + "/" + limit + " dropped=" + dropped + " item orders=" + item.outcomes
                 + (navigation == null ? "" : " ground=" + stats.get(Site.GROUND).outcomes)
+                + (poi == null ? "" : " poi=" + poi.snapshot())
                 + " memo=" + memo + " burst=" + burst + (ground == null ? "" : " terrain=" + ground.status());
     }
 

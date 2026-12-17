@@ -46,6 +46,15 @@ final class ChronosVillage {
         goals.clear();
         arrivals = assigned = removed = changes = moving = ticks = 0;
         gate(world, false);
+        if (Boolean.getBoolean("lab.workstations")) {
+            for (int side : new int[]{-1, 1}) {
+                for (int south : new int[]{-7, 0, 7}) {
+                    var position = center.offset(side * 13, 0, south);
+                    world.setBlockAndUpdate(position, Blocks.AIR.defaultBlockState());
+                    world.setBlockAndUpdate(position, Blocks.COMPOSTER.defaultBlockState());
+                }
+            }
+        }
         for (int index = 0; index < population; index++) {
             Villager mob = new Villager(EntityType.VILLAGER, world);
             mob.setPersistenceRequired();

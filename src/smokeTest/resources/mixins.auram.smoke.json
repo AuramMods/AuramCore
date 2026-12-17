@@ -6,6 +6,7 @@
   "refmap": "auram-smoke.refmap.json",
   "mixins": [
     "ChronosRequestProbe",
+    "ChronosPoiProbe",
     "NagaDestinationProbe",
     "ChunkCacheMixin",
     "PregenChunkAccess",

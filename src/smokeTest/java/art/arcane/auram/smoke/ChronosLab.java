@@ -86,12 +86,20 @@ public final class ChronosLab {
 
     public static final class Requests {
         private int calls, reached, partial, missing;
+        private int poiQueries, poiResults;
+        private long poiCpu;
         private long nanos, longest, cpu;
         private transient int depth;
 
         public long clock() { return lab.threads.getCurrentThreadCpuTime(); }
         public boolean enter() { return depth++ == 0; }
         public void leave() { depth--; }
+
+        public void collected(int records, long used) {
+            poiQueries++;
+            poiResults += records;
+            poiCpu += used;
+        }
 
         public void complete(net.minecraft.world.level.pathfinder.Path path, long elapsed, long used) {
             calls++;
@@ -424,6 +432,7 @@ public final class ChronosLab {
         }
         world.resetEmptyTime();
         if (step == -20) for (var base : bases) setup(world, base);
+        if (step == -18 && Boolean.getBoolean("lab.poiReplay")) PoiReplay.run(world, bases.get(0).pos);
         if (step == -17 && Boolean.getBoolean("lab.groundReplay")) GroundReplay.run(world, bases.get(0).pos);
         if (groundRoutes != null && step >= -GroundRoutes.STEPS && step < 0) groundRoutes.tick(world, bases.get(0).pos, step + GroundRoutes.STEPS);
         if (!villages.isEmpty() && !server.isDedicatedServer() && step == -5) {
@@ -506,6 +515,16 @@ public final class ChronosLab {
         }
         String site = System.getProperty("lab.site");
         if (site != null && !mode.equals("off")) {
+            if (site.equals("poi") && mode.equals("ground")) {
+                commands(server, "apply ground", "capture " + capture);
+                runtime = Chronos.current(server.overworld(), Chronos.Site.GROUND);
+                return;
+            }
+            if (site.equals("poi") && (mode.equals("lazy") || mode.equals("indexed"))) {
+                commands(server, "apply ground", mode.equals("lazy") ? "observe poi" : "apply poi", "capture " + capture);
+                runtime = Chronos.current(server.overworld(), Chronos.Site.POI);
+                return;
+            }
             boolean memo = mode.equals("memo");
             boolean burst = mode.equals("burst") || mode.equals("burstshadow");
             String action = mode.equals("burstshadow") ? "shadow" : memo || burst ? "apply" : mode;
