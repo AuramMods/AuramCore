@@ -2,6 +2,7 @@ package art.arcane.auram.chronos;
 
 import art.arcane.auram.Auram;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -28,6 +29,10 @@ public final class ChronosCommands {
         var root = literal("chronos").requires(source -> source.hasPermission(2))
                 .executes(context -> status(context.getSource()))
                 .then(literal("status").executes(context -> status(context.getSource())))
+                .then(literal("ground-memo").then(argument("enabled", BoolArgumentType.bool()).executes(context -> {
+                    memo(context.getSource().getServer(), BoolArgumentType.getBool(context, "enabled"));
+                    return status(context.getSource());
+                })))
                 .then(literal("reset").executes(context -> change(context.getSource(), null, null, null, null)))
                 .then(literal("workers").then(argument("count", IntegerArgumentType.integer(0, 32)).executes(context ->
                         change(context.getSource(), null, null, IntegerArgumentType.getInteger(context, "count"), null))))

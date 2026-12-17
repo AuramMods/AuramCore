@@ -22,7 +22,7 @@ final class GroundProducts {
     record Tile(Area area, int height) {}
     record Revision(long chunk, long lower, long upper, long resources) {}
     record Job(long job, Tile tile, Revision source, int tick, long request, PredictionLane.Timing timing,
-               int uses, int requests, int retired, String reason) {}
+               int uses, int requests, int retired, long retiredAt, String reason) {}
 
     static final class Product {
         final Tile tile;
@@ -43,7 +43,7 @@ final class GroundProducts {
         Job snapshot(int tick, String reason) {
             var answer = ticket.ready();
             return new Job(job, tile, source, ticket.tick(), submittedBy, answer == null ? null : answer.timing(),
-                    uses, requests, tick, reason);
+                    uses, requests, tick, tick < 0 ? -1 : System.nanoTime(), reason);
         }
     }
 

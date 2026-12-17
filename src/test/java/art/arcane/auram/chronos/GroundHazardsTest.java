@@ -56,7 +56,7 @@ public class GroundHazardsTest {
         int[] cells = new int[CELLS];
         IntUnaryOperator read = index -> cells[index];
         for (int trial = 0; trial < 500; trial++) {
-            for (int index = 0; index < cells.length; index++) cells[index] = random.nextInt(4);
+            for (int index = 0; index < cells.length; index++) cells[index] = random.nextInt(5);
             var patch = new Patch(read);
             var table = kernel.compute(patch);
             for (int center = 0; center < 256; center++) {

@@ -6,8 +6,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 
-@Mixin({Entity.class, BlockEntity.class})
+@Mixin({Entity.class, BlockEntity.class, LevelChunk.class, LevelChunkSection.class})
 abstract class ChronosLifetime implements Lifetime {
     @Unique private long auram$birth;
 

@@ -29,6 +29,7 @@ abstract class ChronosSearch {
                               float multiplier, Operation<Path> original) {
         var request = NavigationCensus.active();
         if (request == null) return original.call(region, mob, targets, range, tolerance, multiplier);
+        request.beginSearch(nodeEvaluator, region, mob);
         long start = System.nanoTime();
         try { return original.call(region, mob, targets, range, tolerance, multiplier); }
         finally { request.search(nodeEvaluator, System.nanoTime() - start); }

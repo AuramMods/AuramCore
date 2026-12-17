@@ -10,6 +10,8 @@
     "minecraft.ChronosFurnace",
     "minecraft.ChronosHopper",
     "minecraft.ChronosLifetime",
+    "minecraft.ChronosRegionAccess",
+    "minecraft.ChronosChunkAccess",
     "minecraft.ChronosDetector",
     "minecraft.ChronosSensors",
     "minecraft.ChronosLivingSensor",

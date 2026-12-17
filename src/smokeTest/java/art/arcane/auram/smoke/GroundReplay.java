@@ -16,15 +16,18 @@ final class GroundReplay {
     static void run(ServerLevel world, BlockPos base) {
         var random = new Random(104729);
         var kernel = new GroundHazards();
+        for (var block : java.util.List.of(Blocks.AIR, Blocks.STONE, Blocks.SMOOTH_STONE, Blocks.MAGMA_BLOCK)) {
+            System.out.println("Chronos dispatch " + block + " " + block.getClass().getName() + " " + block.defaultBlockState().getFluidState());
+        }
         int checked = 0, fire = 0;
         for (int trial = 0; trial < 16; trial++) {
             var origin = new BlockPos(base.getX() & ~15, trial < 8 ? 159 : world.getMaxBuildHeight() - 3, base.getZ() & ~15);
             var region = new PathNavigationRegion(world, origin, origin.offset(15, 2, 15));
             int[] cells = new int[CELLS];
             for (int address = 0; address < CELLS; address++) {
-                int code = random.nextInt(100) < trial * 2 ? MAGMA : random.nextBoolean() ? AIR : STONE;
+                int code = random.nextInt(100) < trial * 2 ? MAGMA : random.nextBoolean() ? AIR : SMOOTH_STONE;
                 cells[address] = code;
-                var state = (code == MAGMA ? Blocks.MAGMA_BLOCK : code == AIR ? Blocks.AIR : Blocks.STONE).defaultBlockState();
+                var state = (code == MAGMA ? Blocks.MAGMA_BLOCK : code == AIR ? Blocks.AIR : Blocks.SMOOTH_STONE).defaultBlockState();
                 world.setBlock(at(origin, address), state, 2);
             }
             var patch = new Patch(address -> cells[address]);

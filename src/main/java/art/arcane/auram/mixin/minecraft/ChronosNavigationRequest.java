@@ -24,7 +24,7 @@ abstract class ChronosNavigationRequest {
         var runtime = Chronos.current(mob.level(), Chronos.Site.GROUND);
         if (runtime == null) return original.call(targets, padding, above, tolerance, range);
         Path before = path;
-        try (var request = runtime.navigation().enter(mob)) {
+        try (var request = runtime.navigation().enter(mob, this)) {
             Path result = original.call(targets, padding, above, tolerance, range);
             request.finish(result, before);
             return result;

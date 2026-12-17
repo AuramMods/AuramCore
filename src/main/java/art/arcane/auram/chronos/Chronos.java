@@ -7,6 +7,8 @@ import art.arcane.auram.chronos.api.PredictionLane;
 import art.arcane.auram.chronos.api.DistanceOrder.Input;
 import art.arcane.auram.chronos.api.DistanceOrder.Order;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.TagsUpdatedEvent;
+import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.DaylightDetectorBlockEntity;
 import net.minecraft.world.item.crafting.Recipe;
@@ -152,6 +154,34 @@ public final class Chronos {
     private int lifetime;
 
     private NavigationCensus navigation;
+    private GroundEngine ground;
+    private boolean memo;
+
+    Mode groundMode() { return modes.get(Site.GROUND); }
+
+    GroundEngine ground() {
+        if (ground == null) ground = new GroundEngine(this, catalog, lane, limit, workers == 0 && !memo, groundMode() == Mode.SHADOW);
+        return ground;
+    }
+
+    void disableGround() {
+        modes.put(Site.GROUND, Mode.OFF);
+        if (ground != null) ground.invalidate(null, server.getTickCount());
+    }
+
+    @SubscribeEvent public static void unload(ChunkEvent.Unload event) {
+        var runtime = OWNER.get();
+        if (runtime == null || runtime.ground == null || !(event.getLevel() instanceof ServerLevel world)
+                || runtime.server != world.getServer() || world.dimension() != Level.OVERWORLD) return;
+        var pos = event.getChunk().getPos();
+        runtime.ground.invalidate(new PredictionLane.Area(world.dimension().location().toString(), pos.x, pos.z), runtime.server.getTickCount());
+    }
+
+    @SubscribeEvent public static void reload(TagsUpdatedEvent event) {
+        var runtime = OWNER.get();
+        if (runtime != null && runtime.ground != null && event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD)
+            runtime.ground.invalidate(null, runtime.server.getTickCount());
+    }
 
     public NavigationCensus navigation() {
         if (navigation == null) navigation = new NavigationCensus(this);
@@ -159,7 +189,10 @@ public final class Chronos {
     }
 
     public void terrainEdit(Level level, BlockPos pos) {
-        if (navigation != null) navigation.edit(level, pos);
+        if (ground != null && level.dimension() == Level.OVERWORLD) {
+            ground.edit(new PredictionLane.Area(level.dimension().location().toString(), pos.getX() >> 4, pos.getZ() >> 4),
+                    pos.getY(), server.getTickCount());
+        } else if (navigation != null && groundMode() == Mode.OBSERVE) navigation.edit(level, pos);
     }
 
     private Chronos(MinecraftServer server, Mode mode, int limit, PredictionLane.Limits limits) {
@@ -205,6 +238,7 @@ public final class Chronos {
         var runtime = OWNER.get();
         if (runtime == null || runtime.server != event.getServer() || event.phase != TickEvent.Phase.END) return;
         int now = runtime.server.getTickCount();
+        if (runtime.ground != null) runtime.ground.expire(now);
         runtime.forecasts.dispatch(runtime.lane, now);
         runtime.pending.values().removeIf(job -> job.deadline() < now);
         runtime.lane.expire(now);
@@ -259,7 +293,8 @@ public final class Chronos {
         return Map.of("session", session, "dropped", dropped, "stats", totals, "spans", List.copyOf(spans),
                 "lane", lane.status(), "modes", Map.copyOf(modes), "forecasts", forecasts.status(),
                 "orderValidation", Map.of("calls", orderChecks, "nanos", orderCheckNanos),
-                "ground", navigation == null ? Map.of() : navigation.snapshot());
+                "ground", navigation == null ? Map.of() : navigation.snapshot(),
+                "terrain", ground == null ? Map.of() : ground.snapshot());
     }
 
     static Chronos owner(MinecraftServer server) {
@@ -279,7 +314,16 @@ public final class Chronos {
         int limit = capture != null ? capture : old == null ? 0 : old.limit;
         Mode enabled = next.values().stream().filter(value -> value != Mode.OFF).findFirst().orElse(Mode.OFF);
         var runtime = start(server, enabled, limit, PredictionLane.Limits.defaults(workers));
-        if (runtime != null) runtime.modes.putAll(next);
+        if (runtime != null) {
+            runtime.modes.putAll(next);
+            runtime.memo = old != null && old.memo;
+        }
+    }
+
+    static void memo(MinecraftServer server, boolean enabled) {
+        configure(server, null, null, null, null);
+        var runtime = owner(server);
+        if (runtime != null) runtime.memo = enabled;
     }
 
     String status() {
@@ -288,11 +332,16 @@ public final class Chronos {
         return modes + " workers=" + workers + " queued/running/held=" + budget.queue() + "/" + budget.running() + "/"
                 + budget.held() + " bytes=" + budget.bytes() + " expired=" + budget.expired() + " declined=" + budget.declined()
                 + " capture=" + spans.size() + "/" + limit + " dropped=" + dropped + " item orders=" + item.outcomes
-                + (navigation == null ? "" : " ground=" + stats.get(Site.GROUND).outcomes);
+                + (navigation == null ? "" : " ground=" + stats.get(Site.GROUND).outcomes)
+                + " memo=" + memo + (ground == null ? "" : " terrain=" + ground.status());
     }
 
     String inspect(String dimension, int chunkX, int chunkZ) {
         var found = new ArrayList<String>();
+        if (ground != null) {
+            String detail = ground.inspect(dimension, chunkX, chunkZ);
+            if (detail != null) found.add(detail);
+        }
         for (int index = spans.size() - 1; index >= 0 && found.size() < 6; index--) {
             Span span = spans.get(index);
             if (span.chunkX == chunkX && span.chunkZ == chunkZ && span.dimension.equals(dimension)) {

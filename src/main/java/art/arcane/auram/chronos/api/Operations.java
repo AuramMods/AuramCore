@@ -13,7 +13,7 @@ public final class Operations {
     public enum Scope { LOCAL, NEIGHBOR, NETWORK, GLOBAL }
     public enum Wake { DEADLINE, INPUT, OUTPUT, RELOAD, REMOVE, OBSERVE, MOVE, RELINK }
     public enum Stop { CALLBACK, RNG, FUEL, COMPLETION, CONFLICT, UNKNOWN, LIMIT }
-    public enum Effect { ORDER_LIST, WRITE_COUNTER, SIGNAL, INVENTORY, EVENT, RNG }
+    public enum Effect { ORDER_LIST, WRITE_COUNTER, SIGNAL, INVENTORY, EVENT, RNG, MOVE_CURSOR }
     public record Key(Kind kind, String target, String operation) {}
     public record Port(String name, Direction direction, Scope scope) {}
     public record Traits(Clock clock, Set<Port> ports, Set<String> observers, Set<Effect> effects,

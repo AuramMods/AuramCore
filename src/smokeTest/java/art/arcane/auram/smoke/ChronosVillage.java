@@ -32,7 +32,7 @@ final class ChronosVillage {
         for (int east = -15; east <= 15; east++) for (int south = -11; south <= 11; south++) {
             for (int height = -1; height <= 3; height++) {
                 boolean wall = (Math.abs(east) == 15 || Math.abs(south) == 11 || east == 0 && Math.abs(south) <= 4) && height < 2;
-                world.setBlock(center.offset(east, height, south), (height < 0 || wall ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+                world.setBlock(center.offset(east, height, south), (height < 0 || wall ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState(), 2);
             }
         }
     }
@@ -56,7 +56,7 @@ final class ChronosVillage {
     private void gate(ServerLevel world, boolean closed) {
         for (int south = -10; south <= 10; south++) if (Math.abs(south) > 4) {
             for (int height = 0; height < 2; height++) {
-                world.setBlockAndUpdate(center.offset(0, height, south), (closed ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+                world.setBlockAndUpdate(center.offset(0, height, south), (closed ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState());
             }
         }
     }

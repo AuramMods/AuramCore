@@ -5,7 +5,7 @@ import java.util.function.IntUnaryOperator;
 public final class GroundHazards implements Operations.Kernel<GroundHazards.Patch, GroundHazards.Table> {
     public static final int CELLS = 3 * 256;
     public static final int UNKNOWN = -2, CLEAR = -1;
-    public static final int AIR = 1, STONE = 2, MAGMA = 3;
+    public static final int AIR = 1, STONE = 2, MAGMA = 3, SMOOTH_STONE = 4;
     private static final int[] OFFSETS = offsets();
 
     private static int[] offsets() {
@@ -31,7 +31,7 @@ public final class GroundHazards implements Operations.Kernel<GroundHazards.Patc
             int address = center + offset;
             int code = cells.applyAsInt(address);
             if (code == MAGMA) return address;
-            if (code != AIR && code != STONE) return UNKNOWN;
+            if (code != AIR && code != STONE && code != SMOOTH_STONE) return UNKNOWN;
         }
         return CLEAR;
     }
@@ -42,7 +42,7 @@ public final class GroundHazards implements Operations.Kernel<GroundHazards.Patc
         public Patch(IntUnaryOperator source) {
             for (int address = 0; address < CELLS; address++) {
                 int code = source.applyAsInt(address);
-                if (code >= AIR && code <= MAGMA) cells[address] = (byte) code;
+                if (code >= AIR && code <= SMOOTH_STONE) cells[address] = (byte) code;
             }
         }
 

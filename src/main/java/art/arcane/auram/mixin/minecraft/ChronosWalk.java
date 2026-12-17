@@ -1,6 +1,8 @@
 package art.arcane.auram.mixin.minecraft;
 
 import art.arcane.auram.chronos.NavigationCensus;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.pathfinder.BlockPathTypes;
@@ -14,38 +16,33 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class ChronosWalk {
     @Inject(method = "getBlockPathType(Lnet/minecraft/world/level/BlockGetter;IIILnet/minecraft/world/entity/Mob;)Lnet/minecraft/world/level/pathfinder/BlockPathTypes;", at = @At("HEAD"))
     private void auram$startType(CallbackInfoReturnable<BlockPathTypes> callback) {
-        var request = NavigationCensus.active();
+        var request = NavigationCensus.profiling();
         if (request != null) request.beginType();
     }
 
     @Inject(method = "getBlockPathType(Lnet/minecraft/world/level/BlockGetter;IIILnet/minecraft/world/entity/Mob;)Lnet/minecraft/world/level/pathfinder/BlockPathTypes;", at = @At("RETURN"))
     private void auram$endType(CallbackInfoReturnable<BlockPathTypes> callback) {
-        var request = NavigationCensus.active();
+        var request = NavigationCensus.profiling();
         if (request != null) request.endType();
     }
 
     @Inject(method = "getFloorLevel(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)D", at = @At("HEAD"))
     private static void auram$startFloor(CallbackInfoReturnable<Double> callback) {
-        var request = NavigationCensus.active();
+        var request = NavigationCensus.profiling();
         if (request != null) request.beginFloor();
     }
 
     @Inject(method = "getFloorLevel(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)D", at = @At("RETURN"))
     private static void auram$endFloor(CallbackInfoReturnable<Double> callback) {
-        var request = NavigationCensus.active();
+        var request = NavigationCensus.profiling();
         if (request != null) request.endFloor();
     }
 
-    @Inject(method = "checkNeighbourBlocks", at = @At("HEAD"))
-    private static void auram$startHazard(BlockGetter region, BlockPos.MutableBlockPos pos, BlockPathTypes initial,
-                                          CallbackInfoReturnable<BlockPathTypes> callback) {
+    @WrapOperation(method = "getBlockPathTypeStatic", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/pathfinder/WalkNodeEvaluator;checkNeighbourBlocks(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos$MutableBlockPos;Lnet/minecraft/world/level/pathfinder/BlockPathTypes;)Lnet/minecraft/world/level/pathfinder/BlockPathTypes;"))
+    private static BlockPathTypes auram$hazard(BlockGetter region, BlockPos.MutableBlockPos cursor, BlockPathTypes initial,
+                                               Operation<BlockPathTypes> original) {
         var request = NavigationCensus.active();
-        if (request != null) request.beginHazard(pos);
-    }
-
-    @Inject(method = "checkNeighbourBlocks", at = @At("RETURN"))
-    private static void auram$endHazard(CallbackInfoReturnable<BlockPathTypes> callback) {
-        var request = NavigationCensus.active();
-        if (request != null) request.endHazard();
+        return request == null ? original.call(region, cursor, initial) : request.hazard(region, cursor, initial, original);
     }
 }

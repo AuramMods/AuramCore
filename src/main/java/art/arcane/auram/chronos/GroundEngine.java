@@ -1,0 +1,160 @@
+package art.arcane.auram.chronos;
+
+import art.arcane.auram.chronos.GroundBinding.View;
+import art.arcane.auram.chronos.GroundProducts.Product;
+import art.arcane.auram.chronos.GroundProducts.Revision;
+import art.arcane.auram.chronos.GroundProducts.Tile;
+import art.arcane.auram.chronos.api.GroundHazards;
+import art.arcane.auram.chronos.api.Operations;
+import art.arcane.auram.chronos.api.PredictionLane;
+import art.arcane.auram.chronos.api.PredictionLane.Area;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.pathfinder.BlockPathTypes;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static art.arcane.auram.chronos.api.GroundHazards.*;
+
+final class GroundEngine {
+    private final Operations.Bound<View, Patch, Table> operation;
+    private final GroundProducts products;
+    private final Chronos runtime;
+    private final boolean lazy, shadow;
+    private final int limit;
+    private final Map<String, Long> outcomes = new HashMap<>();
+    private final List<Use> uses = new ArrayList<>();
+    private long resources, dropped, validations, validationNanos;
+    private String mismatch;
+
+    record Search(long request, long subject, String caller, int tick) {}
+    private record Use(Search search, int slot, long time, Tile tile, long job, Revision source, String reason, int calls) {}
+
+    GroundEngine(Chronos runtime, Operations catalog, PredictionLane lane, int limit, boolean lazy, boolean shadow) {
+        this.runtime = runtime;
+        this.limit = limit;
+        this.lazy = lazy;
+        this.shadow = shadow;
+        operation = GroundBinding.register(catalog);
+        if (!catalog.active(operation)) throw new IllegalStateException("Invalid ground operation");
+        products = new GroundProducts(lane, operation.family().behavior(), limit);
+    }
+
+    void expire(int tick) { products.expire(tick); }
+    void edit(Area area, int height, int tick) { products.edit(area, height, tick); }
+    void invalidate(Area area, int tick) {
+        if (area == null) resources++;
+        products.invalidate(area, tick);
+    }
+
+    Map<String, Object> snapshot() {
+        var data = new HashMap<>(products.snapshot());
+        data.put("outcomes", Map.copyOf(outcomes));
+        data.put("uses", List.copyOf(uses));
+        data.put("droppedUses", dropped);
+        data.put("validations", validations);
+        data.put("validationNanos", validationNanos);
+        data.put("lazy", lazy);
+        if (mismatch != null) data.put("mismatch", mismatch);
+        return Map.copyOf(data);
+    }
+
+    String status() { return (lazy ? "lazy " : "table ") + outcomes + (mismatch == null ? "" : " " + mismatch); }
+
+    String inspect(String dimension, int chunkX, int chunkZ) {
+        for (int index = uses.size() - 1; index >= 0; index--) {
+            var use = uses.get(index);
+            var area = use.tile.area();
+            if (area.chunkX() == chunkX && area.chunkZ() == chunkZ && area.dimension().equals(dimension)) {
+                return "terrain y=" + use.tile.height() + " #" + use.job + " request=" + use.search.request
+                        + " slot=" + use.slot + " " + use.reason + " x" + use.calls;
+            }
+        }
+        return null;
+    }
+
+    private void record(Search search, int slot, Tile tile, Product product, String reason) {
+        outcomes.merge(reason, 1L, Long::sum);
+        if (limit == 0) return;
+        long job = product == null ? 0 : product.job;
+        int index = uses.size() - 1;
+        if (index >= 0) {
+            var last = uses.get(index);
+            if (last.search == search && last.job == job && last.reason.equals(reason) && last.tile.equals(tile)) {
+                uses.set(index, new Use(search, last.slot, last.time, tile, job, last.source, reason, last.calls + 1));
+                return;
+            }
+        }
+        if (uses.size() >= limit) { dropped++; return; }
+        uses.add(new Use(search, slot, System.nanoTime(), tile, job, product == null ? null : product.source, reason, 1));
+    }
+
+    BlockPathTypes evaluate(Search search, int slot, Mob mob, PathNavigationRegion region, BlockPos.MutableBlockPos cursor,
+                            Operation<BlockPathTypes> original) {
+        var view = new View(mob, region, cursor);
+        var tile = new Tile(new Area(mob.level().dimension().location().toString(), view.east >> 4, view.south >> 4), view.height);
+        String reason = operation.inspect(view);
+        Product product = null;
+        Table table = null;
+        int decision = UNKNOWN;
+        if (reason == null && lazy) {
+            decision = GroundHazards.scan(view.center, view);
+            if (decision == UNKNOWN) reason = "unsupported";
+        } else if (reason == null) {
+            var source = view.source();
+            var revision = new Revision(source.chunk(), source.lower(), source.upper(), resources);
+            product = products.get(tile);
+            if (product == null) {
+                product = products.offer(tile, revision, search.tick, search.request, Chronos.distance(mob.level(), cursor),
+                        () -> operation.binding().capture(view));
+                if (product == null) reason = "budget";
+            }
+            if (product != null) {
+                var ticket = product.ticket;
+                var answer = ticket.ready();
+                if (!product.source.equals(revision)) reason = "lifetime";
+                else if (ticket.deadline() < search.tick) reason = "late";
+                else if (answer == null) reason = "pending";
+                else if (answer.failure() != null) reason = "failed";
+                else if (answer.value().answer(view.center) == UNKNOWN) reason = "unsupported";
+                else {
+                    long before = System.nanoTime();
+                    boolean valid = operation.binding().valid(view, ticket.input(), answer.value());
+                    validationNanos += System.nanoTime() - before;
+                    validations++;
+                    if (!valid) reason = "changed";
+                    else if (!products.use(product, search.request, search.tick)) reason = "retired";
+                    else {
+                        table = answer.value();
+                        decision = table.answer(view.center);
+                    }
+                }
+                if (reason != null && !reason.equals("pending") && !reason.equals("unsupported")) {
+                    products.retire(product, search.tick, reason);
+                }
+            }
+        }
+        if (reason != null) {
+            record(search, slot, tile, product, reason);
+            return original.call(region, cursor, BlockPathTypes.WALKABLE);
+        }
+        if (shadow) {
+            var result = original.call(region, cursor, BlockPathTypes.WALKABLE);
+            if (!view.matches(decision, result)) {
+                mismatch = "request=" + search.request + " slot=" + slot + " at=" + view.east + "," + view.height + "," + view.south
+                        + " decision=" + decision + " got=" + result + " cursor=" + cursor;
+                record(search, slot, tile, product, "mismatch");
+                runtime.disableGround();
+            } else record(search, slot, tile, product, "matched");
+            return result;
+        }
+        if (lazy) view.move(decision); else operation.binding().apply(view, table);
+        record(search, slot, tile, product, lazy ? "lazy" : "applied");
+        return view.result(decision);
+    }
+}

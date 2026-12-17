@@ -1,10 +1,16 @@
 package art.arcane.auram.chronos;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.pathfinder.BlockPathTypes;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -24,6 +30,11 @@ public final class NavigationCensus {
 
     public static Request active() { return ACTIVE.get(); }
 
+    public static Request profiling() {
+        var request = active();
+        return request != null && request.profile ? request : null;
+    }
+
     private void count(String key, long amount) {
         counts.merge(counts.size() < 256 || counts.containsKey(key) ? key : "other", amount, Long::sum);
     }
@@ -39,8 +50,8 @@ public final class NavigationCensus {
         }
     }
 
-    public Request enter(Mob mob) {
-        Request request = new Request(mob);
+    public Request enter(Mob mob, Object navigation) {
+        Request request = new Request(mob, navigation);
         ACTIVE.set(request);
         return request;
     }
@@ -53,13 +64,20 @@ public final class NavigationCensus {
         private final int tick;
         private final long start;
         private final String caller;
+        private final boolean profile = runtime.groundMode() == Chronos.Mode.OBSERVE;
+        private final boolean nativeNavigation;
+        private PathNavigationRegion terrain;
+        private GroundEngine.Search search;
+        private int depth, slot;
+        private boolean evaluating;
         private String evaluator = "none";
         private int searches, visits, expansions, types, floors, hazards;
         private boolean cancelled;
         private long searchTime, neighbors, classification, floor, hazard, typeStart, floorStart, hazardStart;
 
-        private Request(Mob mob) {
+        private Request(Mob mob, Object navigation) {
             this.mob = mob;
+            nativeNavigation = previous == null && mob.getClass() == Villager.class && mob.getNavigation() == navigation;
             dimension = mob.level().dimension().location().toString();
             tick = mob.getServer().getTickCount();
             subject = ((Lifetime) mob).auram$chronosLifetime();
@@ -70,7 +88,30 @@ public final class NavigationCensus {
             start = System.nanoTime();
         }
 
+        public void beginSearch(NodeEvaluator nodes, PathNavigationRegion region, Mob source) {
+            if (++depth == 1 && source == mob && nativeNavigation && nodes.getClass() == WalkNodeEvaluator.class && !profile) {
+                terrain = region;
+                search = new GroundEngine.Search(id, subject, caller, tick);
+            }
+        }
+
+        public BlockPathTypes hazard(BlockGetter region, BlockPos.MutableBlockPos cursor, BlockPathTypes initial,
+                                     Operation<BlockPathTypes> original) {
+            if (profile) {
+                beginHazard(cursor);
+                try { return original.call(region, cursor, initial); }
+                finally { endHazard(); }
+            }
+            hazards++;
+            if (depth != 1 || evaluating || terrain == null || terrain != region || initial != BlockPathTypes.WALKABLE
+                    || Chronos.current(mob.level(), Chronos.Site.GROUND) != runtime) return original.call(region, cursor, initial);
+            evaluating = true;
+            try { return runtime.ground().evaluate(search, ++slot, mob, terrain, cursor, original); }
+            finally { evaluating = false; }
+        }
+
         public void search(NodeEvaluator nodes, long nanos) {
+            if (--depth == 0) terrain = null;
             evaluator = nodes.getClass().getName();
             searches++;
             searchTime += nanos;
@@ -104,11 +145,14 @@ public final class NavigationCensus {
             count(signature, 1);
             count("searches", searches); count("searchNanos", searchTime); count("visits", visits);
             count("expansions", expansions); count("neighborNanos", neighbors);
-            count("types", types); count("typeNanos", classification);
-            count("floors", floors); count("floorNanos", floor);
-            count("hazards", hazards); count("hazardNanos", hazard);
+            if (profile) {
+                count("types", types); count("typeNanos", classification);
+                count("floors", floors); count("floorNanos", floor);
+                count("hazardNanos", hazard);
+            }
+            count("hazards", hazards);
             runtime.record(mob.level(), mob.blockPosition(), mob, Chronos.Site.GROUND, start, end, visits,
-                    signature, "searches=" + searches + ",hazards=" + hazards + ",neighbors=" + neighbors, reason);
+                    signature, "request=" + id + ",searches=" + searches + ",hazards=" + hazards + ",neighbors=" + neighbors, reason);
         }
 
         @Override public void close() {

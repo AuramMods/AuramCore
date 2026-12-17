@@ -61,6 +61,7 @@ public final class ChronosLab {
     private final String[] modes = System.getProperty("lab.modes", "off,observe").split(",");
     private final List<Base> bases = new ArrayList<>();
     private final List<ChronosVillage> villages = new ArrayList<>();
+    private final GroundRoutes groundRoutes = Boolean.getBoolean("lab.routes") ? new GroundRoutes() : null;
     private final List<String> states = new ArrayList<>();
     private final List<Sample> samples = new ArrayList<>();
     private final ChronosNavigation navigation = Boolean.getBoolean("lab.navigation") ? new ChronosNavigation() : null;
@@ -83,6 +84,26 @@ public final class ChronosLab {
     @SubscribeEvent
     public static void started(ServerStartedEvent event) throws IOException {
         if (!"chronos".equals(System.getProperty("auram.smoke"))) return;
+        var mods = net.minecraftforge.fml.ModList.get().getMods();
+        var artifacts = new java.util.LinkedHashMap<String, Object>();
+        artifacts.put("loaded", mods.size());
+        for (String id : List.of("auram", "auram_patch_smoke")) {
+            var matches = mods.stream().filter(mod -> mod.getModId().equals(id)).toList();
+            if (matches.size() != 1) throw new AssertionError(id + " loaded " + matches.size() + " times");
+            var info = matches.get(0);
+            var file = info.getOwningFile().getFile().getFilePath();
+            try {
+                var digest = java.security.MessageDigest.getInstance("SHA-256");
+                try (var stream = new java.security.DigestInputStream(Files.newInputStream(file), digest)) {
+                    stream.transferTo(java.io.OutputStream.nullOutputStream());
+                }
+                artifacts.put(id, java.util.Map.of("version", info.getVersion().toString(), "sha256",
+                        java.util.HexFormat.of().formatHex(digest.digest())));
+            } catch (java.security.NoSuchAlgorithmException error) {
+                throw new AssertionError(error);
+            }
+        }
+        Files.writeString(Path.of("chronos-loaded.json"), new Gson().toJson(artifacts));
         lab = new ChronosLab();
         ServerLevel world = event.getServer().overworld();
         if (!event.getServer().isDedicatedServer() && Files.exists(Path.of("chronos-reopen.txt"))) {
@@ -354,11 +375,11 @@ public final class ChronosLab {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void before(TickEvent.ServerTickEvent event) {
+    public static void before(TickEvent.ServerTickEvent event) throws IOException {
         if (lab != null && event.phase == TickEvent.Phase.START) lab.begin(event.getServer());
     }
 
-    private void begin(MinecraftServer server) {
+    private void begin(MinecraftServer server) throws IOException {
         var world = server.overworld();
         if (reopened) {
             for (var site : Chronos.Site.values()) {
@@ -369,6 +390,7 @@ public final class ChronosLab {
         world.resetEmptyTime();
         if (step == -20) for (var base : bases) setup(world, base);
         if (step == -15 && Boolean.getBoolean("lab.groundReplay")) GroundReplay.run(world, bases.get(0).pos);
+        if (groundRoutes != null && step >= -14 && step <= -5) groundRoutes.tick(world, bases.get(0).pos, step + 14);
         if (!villages.isEmpty() && !server.isDedicatedServer() && step == -5) {
             var player = participant(server);
             BlockPos stand = bases.get(0).pos.offset((bases.get(areas - 1).pos.getX() - bases.get(0).pos.getX()) / 2, 18, 0);
@@ -440,7 +462,9 @@ public final class ChronosLab {
         }
         String site = System.getProperty("lab.site");
         if (site != null && !mode.equals("off")) {
-            commands(server, mode + " " + site, "workers " + workers, "capture " + capture);
+            boolean memo = mode.equals("memo");
+            commands(server, (memo ? "apply" : mode) + " " + site, "workers " + workers, "capture " + capture);
+            if (memo) commands(server, "ground-memo true");
             runtime = Chronos.current(server.overworld(), Chronos.Site.valueOf(site.toUpperCase(java.util.Locale.ROOT)));
             return;
         }
@@ -450,7 +474,7 @@ public final class ChronosLab {
                         limits.batch(), limits.areaJobs(), limits.copyNanos()));
     }
 
-    private static void commands(MinecraftServer server, String... commands) {
+    static void commands(MinecraftServer server, String... commands) {
         for (String command : commands) {
             if (server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "chronos " + command) != 1) {
                 throw new AssertionError("Command failed: " + command);
