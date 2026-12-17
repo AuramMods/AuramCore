@@ -407,6 +407,7 @@ dependencies {
     compileOnly "curse.maven:lucent-493280:4951434"
     // Oculus exposes the Iris shader-pack state through a mapping-independent API.
     compileOnly 'curse.maven:oculus-581495:6020952'
+    testImplementation 'curse.maven:oculus-581495:6020952'
     
     compileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"))
     compileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}"))
