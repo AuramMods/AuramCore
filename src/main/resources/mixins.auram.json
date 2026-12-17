@@ -903,6 +903,7 @@
   ],
   "client": [
     "relics.ResearchKeyMixin",
+    "citadel.FluidLayerEventMixin",
     "lightdust.WindProbeMixin",
     "fancymenu.McefPresenceMixin",
     "shouldersurfing.ConfigReloadMixin",
