@@ -1,10 +1,16 @@
 package art.arcane.auram.mixin.oculus;
 
+import art.arcane.auram.compat.oculus.TranslucencyOrder;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import de.odysseus.ithaka.digraph.Digraph;
+import de.odysseus.ithaka.digraph.EdgeWeights;
+import de.odysseus.ithaka.digraph.util.fas.FeedbackArcSet;
+import de.odysseus.ithaka.digraph.util.fas.FeedbackArcSetPolicy;
+import de.odysseus.ithaka.digraph.util.fas.FeedbackArcSetProvider;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -23,5 +29,19 @@ abstract class RenderOrderMixin {
             used.add(graph);
         }
         return used == null ? List.of() : used;
+    }
+
+    // A used graph with one layer and no edges orders to that layer; skip the feedback arc set and sort for it.
+    @Redirect(method = "getRenderOrder", at = @At(value = "INVOKE",
+            target = "Lde/odysseus/ithaka/digraph/util/fas/FeedbackArcSetProvider;getFeedbackArcSet(Lde/odysseus/ithaka/digraph/Digraph;Lde/odysseus/ithaka/digraph/EdgeWeights;Lde/odysseus/ithaka/digraph/util/fas/FeedbackArcSetPolicy;)Lde/odysseus/ithaka/digraph/util/fas/FeedbackArcSet;"))
+    private <V> FeedbackArcSet<V> auram$feedbackArcSet(FeedbackArcSetProvider provider, Digraph<V> graph,
+                                                       EdgeWeights<? super V> weights, FeedbackArcSetPolicy policy) {
+        return TranslucencyOrder.feedbackArcSet(provider, graph, weights, policy);
+    }
+
+    @Redirect(method = "getRenderOrder", at = @At(value = "INVOKE",
+            target = "Lde/odysseus/ithaka/digraph/Digraphs;toposort(Lde/odysseus/ithaka/digraph/Digraph;Z)Ljava/util/List;"))
+    private <V> List<V> auram$toposort(Digraph<V> graph, boolean descending) {
+        return TranslucencyOrder.toposort(graph, descending);
     }
 }
