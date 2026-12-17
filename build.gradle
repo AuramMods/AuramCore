@@ -413,6 +413,7 @@ dependencies {
     compileOnly(fg.deobf('curse.maven:embers-rekindled-300777:7446478') { transitive = false })
     // Lucent stays optional at runtime. These mixins only use its own Java types.
     compileOnly "curse.maven:lucent-493280:4951434"
+    testImplementation "curse.maven:lucent-493280:4951434"
     // Oculus exposes the Iris shader-pack state through a mapping-independent API.
     compileOnly 'curse.maven:oculus-581495:6020952'
     testImplementation 'curse.maven:oculus-581495:6020952'
