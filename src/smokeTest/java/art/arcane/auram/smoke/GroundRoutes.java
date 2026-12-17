@@ -1,5 +1,7 @@
 package art.arcane.auram.smoke;
 
+import art.arcane.adapt.mod.event.ModEvents;
+import art.arcane.adapt.platform.event.entity.EntityPathfindEvent;
 import art.arcane.auram.chronos.Chronos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -66,6 +68,7 @@ final class GroundRoutes {
         var target = center.east(6);
         var single = Set.of(target);
         mob.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(target, 1, 0));
+        if (Boolean.getBoolean("lab.callbacks")) Cancellation.exercise(rows, mob, probe(world, center.west(5)), single);
         Path first = navigation.createPath(single, 0);
         if (first == null || !first.canReach()) throw new AssertionError("Open route missing");
         record(rows, "open", mob, first);
@@ -114,6 +117,32 @@ final class GroundRoutes {
         var high = probe(world, new BlockPos(center.getX(), world.getMaxBuildHeight() - 1, center.getZ()));
         record(rows, "height", high, high.getNavigation().createPath(Set.of(high.blockPosition().east(2)), 0));
         return rows;
+    }
+
+    private static final class Cancellation {
+        static void exercise(List<String> rows, Villager outer, Villager inner, Set<BlockPos> targets) {
+            var events = new ArrayList<String>();
+            var subscription = ModEvents.bus().register(events, EntityPathfindEvent.class, event -> {
+                if (event.entity().uuid().equals(inner.getUUID())) events.add("inner");
+                if (!event.entity().uuid().equals(outer.getUUID())) return;
+                events.add("outer");
+                event.setCancelled(true);
+                Path nested = inner.getNavigation().createPath(targets, 0);
+                if (nested != null && nested.canReach()) {
+                    record(rows, "callback", inner, nested);
+                    events.add("returned");
+                }
+            });
+            try {
+                Path result = outer.getNavigation().createPath(targets, 0);
+                if (result != null || !events.equals(List.of("outer", "inner", "returned"))) {
+                    throw new AssertionError("Expected one nested request and cancelled outer path: " + events + " " + result);
+                }
+                record(rows, "cancelled", outer, result);
+            } finally {
+                subscription.unregister();
+            }
+        }
     }
 
     private static void record(List<String> rows, String label, Villager mob, Path path) {

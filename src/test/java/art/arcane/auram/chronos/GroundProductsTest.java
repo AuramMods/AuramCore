@@ -1,9 +1,11 @@
 package art.arcane.auram.chronos;
 
+import art.arcane.auram.chronos.api.DistanceOrder;
 import art.arcane.auram.chronos.api.GroundHazards;
 import art.arcane.auram.chronos.api.PredictionLane;
 import org.junit.Test;
 
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -17,6 +19,26 @@ public class GroundProductsTest {
     private static final Tile AWAY = new Tile(new Area("test", 1, 3), 96);
 
     private static GroundHazards.Patch patch() { return new GroundHazards.Patch(address -> GroundHazards.AIR); }
+
+    @Test public void sensorAndTerrainSharePressureButNotInvalidation() {
+        try (var lane = new PredictionLane(new Limits(0, 2, 2 * RESERVATION, 8, 2, Long.MAX_VALUE))) {
+            var cache = new GroundProducts(lane, new GroundHazards(), 0);
+            var observer = new DistanceOrder.Point(1, 0, 0, 0);
+            var input = new DistanceOrder.Input(observer, List.of(new DistanceOrder.Point(2, 1, 0, 0), observer));
+            var order = lane.offer("items", 1, new Priority(HOME.area(), 21, 0, 0), RESERVATION,
+                    new DistanceOrder(), () -> input);
+            var tile = cache.offer(HOME, SOURCE, 1, 1, 0, GroundProductsTest::patch);
+            assertTrue(cache.use(tile, 2, 2));
+            assertNull(cache.offer(AWAY, SOURCE, 2, 3, 0, () -> { throw new AssertionError(); }));
+            cache.invalidate(null, 2);
+            assertTrue(lane.consume("items", order));
+            assertEquals(1, order.ready().value().index(0));
+            assertNotNull(cache.offer(AWAY, SOURCE, 3, 4, 0, GroundProductsTest::patch));
+            lane.retire("items", order);
+            cache.invalidate(null, 3);
+            assertEquals(0, lane.status().bytes());
+        }
+    }
 
     @Test public void editRetiresHaloButNotIndependentTile() {
         try (var lane = new PredictionLane(Limits.defaults(0))) {

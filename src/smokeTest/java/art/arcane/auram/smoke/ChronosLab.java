@@ -44,6 +44,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CompletableFuture;
 
 @Mod.EventBusSubscriber(modid = "auram_patch_smoke")
 public final class ChronosLab {
@@ -68,6 +69,7 @@ public final class ChronosLab {
     private final List<ChronosNavigation.Sample> routes = new ArrayList<>();
     private int step = -40, phase;
     private Chronos runtime;
+    private CompletableFuture<Void> reload;
     private final com.sun.management.OperatingSystemMXBean process = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
     private final com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
     private long start, owner, cpu, bytes, gc, priorStart, priorCpu, wallNanos, intervalCpu;
@@ -457,6 +459,9 @@ public final class ChronosLab {
         priorStart = start;
         priorCpu = cpu;
         if (!observed.isEmpty() && step >= warmup) observer = new Requests();
+        if (Boolean.getBoolean("lab.reload") && step == warmup + ticks / 2) {
+            reload = server.reloadResources(server.getPackRepository().getSelectedIds());
+        }
         if (mixedInterval > 0 && step >= warmup && (step - warmup) % mixedInterval == 0) mixed(server);
         if (!server.isDedicatedServer() && Boolean.getBoolean("lab.interact")) travel(server);
         sensorNanos = sensorCpu = 0;
@@ -534,6 +539,11 @@ public final class ChronosLab {
             if (Boolean.getBoolean("lab.parity")) for (var base : bases) observe(server.overworld(), base);
         }
         if (++step < warmup + ticks) return;
+        if (reload != null) {
+            if (!reload.isDone()) throw new AssertionError("Resource reload still in flight");
+            reload.getNow(null);
+            reload = null;
+        }
         String prefix = phase + "-" + modes[phase];
         int smelts = completed(server.overworld());
         Files.write(Path.of(prefix + ".csv"), states);
