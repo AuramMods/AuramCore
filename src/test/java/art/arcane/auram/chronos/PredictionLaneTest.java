@@ -1,5 +1,6 @@
 package art.arcane.auram.chronos;
 
+import art.arcane.auram.chronos.api.Operations;
 import art.arcane.auram.chronos.api.PredictionLane;
 import org.junit.Test;
 
@@ -12,6 +13,41 @@ import static art.arcane.auram.chronos.api.PredictionLane.*;
 import static org.junit.Assert.*;
 
 public class PredictionLaneTest {
+    @Test(timeout = 10000) public void groupedJobsRetireIndependentlyAndReleaseCapacity() throws Exception {
+        var started = new CountDownLatch(1);
+        var gate = new CountDownLatch(1);
+        var called = new java.util.concurrent.ConcurrentLinkedQueue<Integer>();
+        Operations.Kernel<Integer, Integer> kernel = input -> {
+            called.add(input);
+            if (input == 0) return hold(started, gate);
+            if (input == 2) throw new IllegalArgumentException();
+            return input;
+        };
+        try (var lane = new PredictionLane(new Limits(1, 8, 800, 8, 8, Long.MAX_VALUE))) {
+            var tickets = new ArrayList<Ticket<Integer, Integer>>();
+            for (int index = 0; index < 8; index++) {
+                int value = index;
+                tickets.add(lane.offer(index, 1, area(index < 6 ? 1 : 2), 100, kernel, () -> value));
+            }
+            assertEquals(3, lane.dispatchGrouped(kernel));
+            assertTrue(started.await(3, TimeUnit.SECONDS));
+            assertTrue(lane.retire(1, tickets.get(1)));
+            assertTrue(lane.retire(4, tickets.get(4)));
+            assertEquals(800, lane.status().bytes());
+            assertNull(tickets.get(3).ready());
+            gate.countDown();
+            while (tickets.get(5).ready() == null || tickets.get(7).ready() == null) Thread.yield();
+            assertFalse(called.contains(1));
+            assertFalse(called.contains(4));
+            assertEquals("kernel-failed", tickets.get(2).ready().failure());
+            assertEquals(Integer.valueOf(3), tickets.get(3).ready().value());
+            assertTrue(lane.consume(5, tickets.get(5)));
+            lane.expire(22);
+            while (lane.status().held() != 0) Thread.yield();
+            assertEquals(0, lane.status().bytes());
+        } finally { gate.countDown(); }
+    }
+
     @Test public void cacheYieldsOnPressure() {
         try (var lane = new PredictionLane(new Limits(0, 2, 200, 10, 1, Long.MAX_VALUE))) {
             var first = lane.offer(1, 1, area(1), 100, value -> value, () -> 1);

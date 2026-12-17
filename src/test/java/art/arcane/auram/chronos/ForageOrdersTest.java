@@ -15,6 +15,23 @@ import static art.arcane.auram.chronos.api.PredictionLane.*;
 import static org.junit.Assert.*;
 
 public class ForageOrdersTest {
+    @Test public void sharedMovementNeverChangesAnAlreadyDetachedOrder() {
+        var first = new Point(10, 0, 0, 0);
+        var second = new Point(11, 1, 0, 0);
+        var original = new Input(first, List.of(new Point(1, 0, 0, 0), new Point(2, 2, 0, 0)));
+        var cloud = new ForageOrders.Cloud(original);
+        var pending = cloud.forObserver(second);
+        assertSame(original.candidates(), pending.candidates());
+        var moved = new Input(first, List.of(new Point(1, 3, 0, 0), new Point(2, 2, 0, 0)));
+        assertTrue(cloud.refresh(moved));
+        assertEquals(0, new DistanceOrder().compute(pending).index(0));
+        assertEquals(1, new DistanceOrder().compute(cloud.forObserver(second)).index(0));
+        assertFalse(cloud.refresh(new Input(first, List.of(new Point(4, 3, 0, 0), new Point(2, 2, 0, 0)))));
+        assertFalse(cloud.refresh(new Input(first, List.of(new Point(2, 2, 0, 0), new Point(1, 3, 0, 0)))));
+        assertFalse(cloud.refresh(new Input(first, List.of())));
+        assertSame(moved.candidates(), cloud.forObserver(second).candidates());
+    }
+
     @Test public void refreshedOriginUsesDetachedPointsAndKeepsTiesStable() {
         var random = new Random(104729);
         var source = new ArrayList<Point>();

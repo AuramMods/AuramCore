@@ -18,24 +18,44 @@ final class ForageOrders {
     private final PredictionLane lane;
     private final Operations.Bound<SensorBinding.View, Input, Order> items;
     private final boolean async;
+    private WeakReference<Cloud> recent = new WeakReference<>(null);
     private int points;
-    private long prepared, captureNanos, dispatchNanos, validationNanos, inlineNanos, installNanos;
+    private long prepared, batches, shared, captureNanos, dispatchNanos, validationNanos, inlineNanos, installNanos;
 
     record Result(boolean applied, String reason, Timing timing) {}
+
+    static final class Cloud {
+        private Input latest;
+
+        Cloud(Input initial) { latest = initial; }
+
+        boolean refresh(Input fresh) {
+            if (fresh.candidates().size() != latest.candidates().size()) return false;
+            for (int index = 0; index < fresh.candidates().size(); index++) {
+                if (fresh.candidates().get(index).lifetime() != latest.candidates().get(index).lifetime()) return false;
+            }
+            latest = fresh;
+            return true;
+        }
+
+        Input forObserver(Point point) { return new Input(point, latest.candidates()); }
+    }
 
     private static final class Scan {
         final WeakReference<Villager> owner;
         final String dimension;
         final Input input;
+        final Cloud cloud;
         final Order order;
         final int due;
         Ticket<Input, Order> job;
         boolean declined;
 
-        Scan(Villager observer, Input input, Order order, int due) {
+        Scan(Villager observer, Input input, Cloud cloud, Order order, int due) {
             owner = new WeakReference<>(observer);
             dimension = observer.level().dimension().location().toString();
             this.input = input;
+            this.cloud = cloud;
             this.order = order;
             this.due = due;
         }
@@ -65,14 +85,15 @@ final class ForageOrders {
                 Villager observer = scan.owner.get();
                 if (observer == null || observer.isRemoved() || !scan.dimension.equals(observer.level().dimension().location().toString())) continue;
                 Point point = SensorBinding.point(observer);
-                if (point.equals(scan.input.observer())) continue;
+                if (point.equals(scan.input.observer()) && scan.input.candidates() == scan.cloud.latest.candidates()) continue;
                 Priority priority = new Priority(area(observer), scan.due, 0, Chronos.distance(observer.level(), observer.blockPosition()));
                 scan.job = lane.offer(point.lifetime(), now, priority, 1024 + scan.input.candidates().size() * 96,
-                        items.family().behavior(), () -> new Input(point, scan.input.candidates()));
+                        items.family().behavior(), () -> scan.cloud.forObserver(point));
                 scan.declined = scan.job == null;
                 if (!scan.declined) prepared++;
             }
         }
+        if (async) batches += lane.dispatchGrouped(items.family().behavior());
         dispatchNanos += System.nanoTime() - start;
     }
 
@@ -84,6 +105,7 @@ final class ForageOrders {
     void clear() {
         scans.values().forEach(this::release);
         scans.clear();
+        recent.clear();
     }
 
     static String miss(Ticket<Input, Order> job, Answer<Order> answer, int tick, Area area, Point observer, boolean same) {
@@ -105,10 +127,18 @@ final class ForageOrders {
             if (rejection != null) return new Result(false, rejection, null);
             long start = System.nanoTime();
             Point point = SensorBinding.point(observer);
-            boolean same = previous != null && previous.owner.get() == observer && previous.due == tick
-                    && previous.dimension.equals(observer.level().dimension().location().toString())
-                    && SensorBinding.sameCandidates(view, previous.input);
-            Input input = same ? new Input(point, previous.input.candidates()) : items.binding().capture(view);
+            boolean due = previous != null && previous.owner.get() == observer && previous.due == tick
+                    && previous.dimension.equals(observer.level().dimension().location().toString());
+            Cloud cloud = due ? previous.cloud : recent.get();
+            Input input;
+            if (cloud != null && SensorBinding.sameCandidates(view, cloud.latest)) {
+                input = cloud.forObserver(point);
+                if (!due || previous.input.candidates() != input.candidates()) shared++;
+            } else {
+                input = items.binding().capture(view);
+                if (cloud == null || !cloud.refresh(input)) cloud = new Cloud(input);
+            }
+            boolean same = due && previous.input.candidates() == input.candidates();
             captureNanos += System.nanoTime() - start;
             String reason = previous == null ? "cold" : previous.due != tick ? "unexpected-slot"
                     : !same ? "stale" : previous.declined ? "budget" : "sync";
@@ -119,7 +149,8 @@ final class ForageOrders {
                 reason = "cached";
             } else if (previous != null && previous.job != null) {
                 var answer = previous.job.ready();
-                reason = miss(previous.job, answer, tick, area(observer), point, same);
+                reason = miss(previous.job, answer, tick, area(observer), point,
+                        due && previous.job.input().candidates() == input.candidates());
                 if (reason == null) {
                     order = answer.value();
                     timing = answer.timing();
@@ -150,7 +181,8 @@ final class ForageOrders {
             installNanos += System.nanoTime() - start;
             int retained = points - (previous == null ? 0 : previous.input.candidates().size());
             if (scans.size() < MAX_OBSERVERS && retained + count <= MAX_POINTS) {
-                scans.put(key, new Scan(observer, input, order, tick + PERIOD));
+                scans.put(key, new Scan(observer, input, cloud, order, tick + PERIOD));
+                if (recent.get() != cloud) recent = new WeakReference<>(cloud);
                 points += count;
             }
             return new Result(true, reason, timing);
@@ -160,7 +192,7 @@ final class ForageOrders {
     }
 
     Map<String, Object> snapshot() {
-        return Map.of("observers", scans.size(), "points", points, "prepared", prepared, "captureNanos", captureNanos,
+        return Map.of("observers", scans.size(), "points", points, "prepared", prepared, "batches", batches, "shared", shared, "captureNanos", captureNanos,
                 "dispatchNanos", dispatchNanos, "validationNanos", validationNanos, "inlineNanos", inlineNanos, "installNanos", installNanos);
     }
 }
