@@ -1,7 +1,10 @@
 package art.arcane.auram.smoke;
 
+import com.google.gson.Gson;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -13,6 +16,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -23,6 +29,11 @@ import java.util.Map;
 public final class ChronosWorkshop {
     private enum Row { OPEN, LOCKED, BLOCKED, FEEDING, EMPTY_STAND, BOTTLES, BREW, SMOKE, CAMPFIRE }
     private record Station(Row row, BlockEntity machine, Container output) {}
+    private record Saved(long position, String block, String data) {
+        Saved(BlockEntity machine) {
+            this(machine.getBlockPos().asLong(), machine.getBlockState().toString(), machine.saveWithoutMetadata().toString());
+        }
+    }
     public static final class Cost {
         long calls, nanos;
         public void add(long elapsed) { calls++; nanos += elapsed; }
@@ -32,6 +43,7 @@ public final class ChronosWorkshop {
     private final Map<Row, Cost> costs = new EnumMap<>(Row.class);
     private final Map<BlockEntity, Cost> byMachine = new IdentityHashMap<>();
     private final List<String> events = new ArrayList<>();
+    private Map<Row, Integer> initial = Map.of();
     private final int copies = Integer.getInteger("lab.workshop", 0);
     private static final boolean CENSUS = Boolean.getBoolean("lab.census");
     private final boolean replay = Boolean.getBoolean("lab.workshopReplay");
@@ -69,6 +81,42 @@ public final class ChronosWorkshop {
 
     void startMeasurement() {
         for (var cost : costs.values()) cost.calls = cost.nanos = 0;
+        initial = totals();
+    }
+
+    void checkpoint() throws IOException {
+        if (!replay) return;
+        var saved = new ArrayList<Saved>();
+        for (var station : stations) {
+            saved.add(new Saved(station.machine));
+            if (station.output instanceof BlockEntity barrel) saved.add(new Saved(barrel));
+        }
+        Files.writeString(Path.of("checkpoint-workshop.json"), new Gson().toJson(saved));
+    }
+
+    static String restart(ServerLevel world, Path checkpoint, boolean recordBaseline) throws IOException {
+        Saved[] saved = new Gson().fromJson(Files.readString(checkpoint), Saved[].class);
+        if (saved.length == 0) throw new AssertionError("Empty workshop checkpoint");
+        var observed = new ArrayList<Saved>(saved.length);
+        int changed = 0;
+        for (var record : saved) {
+            var pos = BlockPos.of(record.position);
+            var machine = world.getBlockEntity(pos);
+            if (machine == null || !record.block.equals(machine.getBlockState().toString()))
+                throw new AssertionError("Workshop block mismatch at " + pos + ": " + record.block + " vs " + world.getBlockState(pos));
+            var actual = new Saved(machine);
+            observed.add(actual);
+            try {
+                if (!TagParser.parseTag(record.data).equals(TagParser.parseTag(actual.data))) {
+                    if (!recordBaseline) throw new AssertionError("Workshop restart mismatch at " + pos + ": " + record + " vs " + actual);
+                    changed++;
+                }
+            } catch (CommandSyntaxException invalid) {
+                throw new IOException("Invalid workshop checkpoint at " + pos, invalid);
+            }
+        }
+        Files.writeString(Path.of("restarted-workshop.json"), new Gson().toJson(observed));
+        return recordBaseline ? "recorded=" + saved.length + " changedNBT=" + changed : "verified=" + saved.length;
     }
 
     void reset(ServerLevel world, BlockPos origin) {
@@ -149,7 +197,7 @@ public final class ChronosWorkshop {
         }
     }
 
-    Map<String, Object> result() {
+    private Map<Row, Integer> totals() {
         var totals = new EnumMap<Row, Integer>(Row.class);
         for (var station : stations) {
             int count = switch (station.row) {
@@ -161,6 +209,10 @@ public final class ChronosWorkshop {
             };
             totals.merge(station.row, count, Integer::sum);
         }
-        return Map.of("stations", stations.size(), "completed", totals, "costs", costs, "events", events);
+        return totals;
+    }
+
+    Map<String, Object> result() {
+        return Map.of("stations", stations.size(), "initial", initial, "completed", totals(), "costs", costs, "events", events);
     }
 }

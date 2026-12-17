@@ -85,12 +85,14 @@ public final class MachineReads {
         List<ItemEntity> items = null;
         String reason = "native";
         if (eligible && mode == Mode.APPLY) {
-            items = new ArrayList<>();
             for (var local : Aperture.BOXES) {
                 var box = local.move(hopper.getLevelX() - .5, hopper.getLevelY() - .5, hopper.getLevelZ() - .5);
                 var hits = world.getEntitiesOfClass(ItemEntity.class, box, EntitySelector.ENTITY_STILL_ALIVE);
-                if (!hits.isEmpty()) items.addAll(hits);
+                if (hits.isEmpty()) continue;
+                if (items == null) items = new ArrayList<>(hits.size());
+                items.addAll(hits);
             }
+            if (items == null) items = List.of();
             reason = items.isEmpty() ? "reused-empty" : "reused-occupied";
         } else if (eligible && mode == Mode.SHADOW) {
             reason = hopper.getSuckShape().toAabbs().equals(List.of(Aperture.BOXES)) ? "matched" : "mismatch";

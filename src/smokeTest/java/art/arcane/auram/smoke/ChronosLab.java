@@ -157,10 +157,18 @@ public final class ChronosLab {
         if (System.getProperty("lab.verify") != null) {
             String expected = Files.readString(Path.of(System.getProperty("lab.verify")));
             String actual = checkpoint(world);
-            if (Chronos.current(world, Chronos.Site.SMOKER) != null || !expected.equals(actual)) {
+            for (var site : Chronos.Site.values()) {
+                if (Chronos.current(world, site) != null) throw new AssertionError("Active after restart: " + site);
+            }
+            if (!expected.equals(actual)) {
                 throw new AssertionError("Restart mismatch: " + expected + " vs " + actual);
             }
-            Files.writeString(Path.of("chronos-pass.txt"), "Restarted off: " + actual);
+            String workshopFile = System.getProperty("lab.verifyWorkshop");
+            String baseline = System.getProperty("lab.recordWorkshop");
+            if (baseline != null && workshopFile != null) throw new IllegalArgumentException("Choose recordWorkshop or verifyWorkshop");
+            String result = baseline != null ? " " + ChronosWorkshop.restart(world, Path.of(baseline), true)
+                    : workshopFile == null ? "" : " " + ChronosWorkshop.restart(world, Path.of(workshopFile), false);
+            Files.writeString(Path.of("chronos-pass.txt"), "Restarted off: " + actual + result);
             lab = null;
             event.getServer().halt(false);
             return;
@@ -479,12 +487,11 @@ public final class ChronosLab {
             boolean stock = modes[phase].equals("stock");
             if (!stock) Chronos.start(server, Chronos.Mode.OFF, 0);
             for (var base : bases) reset(world, base);
-            if (workshop != null && step != 0 && Boolean.getBoolean("lab.settled")) {
-                workshop.startMeasurement();
-            } else if (workshop != null) {
+            if (workshop != null && (step == 0 || !Boolean.getBoolean("lab.settled"))) {
                 workshop.clear();
                 for (var base : bases) workshop.reset(world, base.pos);
             }
+            if (workshop != null && step == warmup) workshop.startMeasurement();
             observed.clear();
             for (var village : villages) village.reset(world, observed);
             if (!stock) configure(server);
@@ -553,6 +560,11 @@ public final class ChronosLab {
                 commands(server, "apply pickup", "apply bottles");
             }
             if (site.equals("workshop")) {
+                if (mode.equals("prior")) {
+                    commands(server, "apply hopper", "capture " + capture);
+                    runtime = Chronos.current(server.overworld(), Chronos.Site.HOPPER);
+                    return;
+                }
                 if (mode.equals("pickup") || mode.equals("bottles")) {
                     commands(server, "apply " + mode, "capture " + capture);
                     runtime = Chronos.current(server.overworld(), Chronos.Site.valueOf(mode.toUpperCase(java.util.Locale.ROOT)));
@@ -651,6 +663,7 @@ public final class ChronosLab {
         if (machines >= 2 && phase == modes.length - 1 && server.isDedicatedServer()) {
             server.overworld().getBlockEntity(new BlockPos(325, 75, 8)).setChanged();
             Files.writeString(Path.of("checkpoint.txt"), checkpoint(server.overworld()));
+            if (workshop != null) workshop.checkpoint();
         }
         boolean reopen = Boolean.getBoolean("lab.switch") && !server.isDedicatedServer() && phase == modes.length - 1;
         if (!reopen && runtime != null) Chronos.start(server, Chronos.Mode.OFF, 0);
