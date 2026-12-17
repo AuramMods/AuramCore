@@ -50,6 +50,7 @@ import java.util.concurrent.CompletableFuture;
 public final class ChronosLab {
     private static final TicketType<Integer> BASE = TicketType.create("chronos_lab", Integer::compareTo);
     private static ChronosLab lab;
+    static ChronosWorkshop workshop() { return lab == null ? null : lab.workshop; }
     record Visit(int phase, String mode, int elapsed, BlockPos furnace) {}
     static volatile Visit visit;
     private final int areas = Integer.getInteger("lab.areas", 3);
@@ -62,6 +63,7 @@ public final class ChronosLab {
     private final String[] modes = System.getProperty("lab.modes", "off,observe").split(",");
     private final List<Base> bases = new ArrayList<>();
     private final List<ChronosVillage> villages = new ArrayList<>();
+    private final ChronosWorkshop workshop = Integer.getInteger("lab.workshop", 0) > 0 ? new ChronosWorkshop() : null;
     private final GroundRoutes groundRoutes = Boolean.getBoolean("lab.routes") ? new GroundRoutes() : null;
     private final List<String> states = new ArrayList<>();
     private final List<Sample> samples = new ArrayList<>();
@@ -436,7 +438,7 @@ public final class ChronosLab {
         if (step == -18 && Boolean.getBoolean("lab.poiReplay")) PoiReplay.run(world, bases.get(0).pos);
         if (step == -17 && Boolean.getBoolean("lab.groundReplay")) GroundReplay.run(world, bases.get(0).pos);
         if (groundRoutes != null && step >= -GroundRoutes.STEPS && step < 0) groundRoutes.tick(world, bases.get(0).pos, step + GroundRoutes.STEPS);
-        if (!villages.isEmpty() && !server.isDedicatedServer() && step == -5) {
+        if ((!villages.isEmpty() || workshop != null) && !server.isDedicatedServer() && step == -5) {
             var player = participant(server);
             BlockPos stand = bases.get(0).pos.offset((bases.get(areas - 1).pos.getX() - bases.get(0).pos.getX()) / 2, 18, 0);
             world.setBlockAndUpdate(stand.below(), Blocks.STONE.defaultBlockState());
@@ -473,6 +475,10 @@ public final class ChronosLab {
             boolean stock = modes[phase].equals("stock");
             if (!stock) Chronos.start(server, Chronos.Mode.OFF, 0);
             for (var base : bases) reset(world, base);
+            if (workshop != null) {
+                workshop.clear();
+                for (var base : bases) workshop.reset(world, base.pos);
+            }
             observed.clear();
             for (var village : villages) village.reset(world, observed);
             if (!stock) configure(server);
@@ -503,6 +509,7 @@ public final class ChronosLab {
         if (!server.isDedicatedServer() && Boolean.getBoolean("lab.interact")) travel(server);
         sensorNanos = sensorCpu = 0;
         for (var base : bases) exercise(world, base);
+        if (workshop != null) workshop.change(world, step - warmup);
         for (var village : villages) village.tick(world, step >= warmup ? step - warmup : step);
         if (navigation != null && step % 5 == 0) {
             for (var base : bases) {
@@ -511,6 +518,7 @@ public final class ChronosLab {
             }
         }
         long probeStart = System.nanoTime();
+        if (workshop != null) workshop.probe(world, step);
         if (machines > 0) {
             var machine = (AbstractFurnaceBlockEntity) world.getBlockEntity(bases.get(0).pos.offset(-4, -5, 0));
             machine.getItem(2).getCount();
@@ -588,6 +596,7 @@ public final class ChronosLab {
                     server.tickTimes[server.getTickCount() % server.tickTimes.length], sensorNanos, sensorCpu, intervalOwner,
                     !villages.isEmpty() && villages.get(0).closing(step - warmup), nearbyPlayers(server.overworld())));
             if (Boolean.getBoolean("lab.parity")) for (var base : bases) observe(server.overworld(), base);
+            if (workshop != null) workshop.observe(step - warmup);
         }
         if (++step < warmup + ticks) return;
         if (reload != null) {
@@ -599,6 +608,7 @@ public final class ChronosLab {
         int smelts = completed(server.overworld());
         Files.write(Path.of(prefix + ".csv"), states);
         Files.writeString(Path.of(prefix + "-ticks.json"), new Gson().toJson(samples));
+        if (workshop != null) Files.writeString(Path.of(prefix + "-workshop.json"), new Gson().toJson(workshop.result()));
         if (!demand.isEmpty()) {
             Files.writeString(Path.of(prefix + "-requests.json"), new Gson().toJson(demand));
             demand.clear();
