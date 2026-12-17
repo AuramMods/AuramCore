@@ -22,9 +22,16 @@ abstract class ChronosRequestProbe {
                                     Operation<Path> original) {
         var sample = ChronosLab.observer(mob);
         if (sample == null) return original.call(targets, padding, above, tolerance, range);
-        long start = System.nanoTime();
-        Path result = original.call(targets, padding, above, tolerance, range);
-        sample.complete(result, System.nanoTime() - start);
-        return result;
+        boolean outer = sample.enter();
+        try {
+            if (!outer) return original.call(targets, padding, above, tolerance, range);
+            long cpu = sample.clock();
+            long start = System.nanoTime();
+            Path result = original.call(targets, padding, above, tolerance, range);
+            sample.complete(result, System.nanoTime() - start, sample.clock() - cpu);
+            return result;
+        } finally {
+            sample.leave();
+        }
     }
 }

@@ -1,6 +1,7 @@
 package art.arcane.auram.chronos;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
@@ -12,6 +13,7 @@ import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 
+import java.lang.management.ManagementFactory;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -21,12 +23,18 @@ public final class NavigationCensus {
     private final Chronos runtime;
     private final Map<String, Long> counts = new HashMap<>();
     private final Map<Cell, Seen> recent = new LinkedHashMap<>();
+    private final NavigationBursts bursts;
+    private final com.sun.management.ThreadMXBean threads;
     private long sequence;
 
     private record Cell(String dimension, long position) {}
     private record Seen(long request, long subject, int tick) {}
 
-    NavigationCensus(Chronos runtime) { this.runtime = runtime; }
+    NavigationCensus(Chronos runtime) {
+        this.runtime = runtime;
+        bursts = runtime.capturing() ? new NavigationBursts() : null;
+        threads = bursts != null && ManagementFactory.getThreadMXBean() instanceof com.sun.management.ThreadMXBean bean ? bean : null;
+    }
 
     public static Request active() { return ACTIVE.get(); }
 
@@ -39,7 +47,9 @@ public final class NavigationCensus {
         counts.merge(counts.size() < 256 || counts.containsKey(key) ? key : "other", amount, Long::sum);
     }
 
-    Map<String, Object> snapshot() { return Map.of("counts", Map.copyOf(counts), "cells", recent.size()); }
+    Map<String, Object> snapshot() {
+        return Map.of("counts", Map.copyOf(counts), "cells", recent.size(), "bursts", bursts == null ? Map.of() : bursts.snapshot());
+    }
 
     void edit(Level level, BlockPos pos) {
         if (recent.isEmpty()) return;
@@ -62,9 +72,13 @@ public final class NavigationCensus {
         private final String dimension;
         private final long subject, id = ++sequence;
         private final int tick;
-        private final long start;
+        private final long start, cpuStart, bytesStart;
+        private final Map<String, Integer> decisions = bursts == null ? null : new HashMap<>();
         private final String caller;
         private final boolean profile = runtime.groundMode() == Chronos.Mode.OBSERVE;
+        private final LongOpenHashSet centers = profile ? new LongOpenHashSet() : null;
+        private int lookups, cells, repeatedCells, collisions;
+        private long longestSearch, collisionNanos, eventNanos, eventStart, validationNanos;
         private final boolean nativeNavigation;
         private PathNavigationRegion terrain;
         private GroundEngine.Search search;
@@ -81,14 +95,17 @@ public final class NavigationCensus {
             dimension = mob.level().dimension().location().toString();
             tick = mob.getServer().getTickCount();
             subject = ((Lifetime) mob).auram$chronosLifetime();
-            caller = !profile && !runtime.recording() ? "unattributed" : StackWalker.getInstance().walk(frames -> frames.limit(32).map(StackWalker.StackFrame::getClassName)
+            caller = !profile && bursts == null ? "unattributed" : StackWalker.getInstance().walk(frames -> frames.limit(32).map(StackWalker.StackFrame::getClassName)
                     .filter(name -> name.startsWith("net.minecraft.world.entity.ai.behavior.")
                             || name.startsWith("net.minecraft.world.entity.ai.goal."))
                     .findFirst().orElse("other"));
+            bytesStart = threads != null && threads.isThreadAllocatedMemorySupported() ? threads.getCurrentThreadAllocatedBytes() : -1;
+            cpuStart = threads != null && threads.isCurrentThreadCpuTimeSupported() ? threads.getCurrentThreadCpuTime() : -1;
             start = System.nanoTime();
         }
 
         public void beginSearch(NodeEvaluator nodes, PathNavigationRegion region, Mob source) {
+            if (profile) centers.clear();
             if (++depth == 1 && source == mob && nativeNavigation && nodes.getClass() == WalkNodeEvaluator.class && !profile) {
                 terrain = region;
                 search = new GroundEngine.Search(id, subject, caller, tick);
@@ -111,13 +128,28 @@ public final class NavigationCensus {
         }
 
         public void search(NodeEvaluator nodes, long nanos) {
-            if (--depth == 0) terrain = null;
+            if (--depth != 0) return;
+            terrain = null;
+            longestSearch = Math.max(longestSearch, nanos);
             evaluator = nodes.getClass().getName();
             searches++;
             searchTime += nanos;
         }
 
         public void visit() { visits++; }
+        public void lookup() { lookups++; }
+        public void cell(int east, int height, int south) {
+            cells++;
+            if (centers.size() < 16384 && !centers.add(BlockPos.asLong(east, height, south))) repeatedCells++;
+        }
+        public void collision(long nanos) { collisions++; collisionNanos += nanos; }
+        public void beginEvent() { if (bursts != null) eventStart = System.nanoTime(); }
+        public void endEvent() {
+            if (eventStart != 0) eventNanos += System.nanoTime() - eventStart;
+            eventStart = 0;
+        }
+        void decision(String reason) { if (decisions != null) decisions.merge(reason, 1, Integer::sum); }
+        void validated(long nanos) { validationNanos += nanos; }
         public void cancel(Mob source) { if (source == mob) cancelled = true; }
         public void neighbors(long nanos) { expansions++; neighbors += nanos; }
         public void beginType() { typeStart = System.nanoTime(); }
@@ -141,11 +173,21 @@ public final class NavigationCensus {
             long end = System.nanoTime();
             String reason = searches == 0 ? result == null ? cancelled ? "cancelled" : "withheld" : result == before ? "reuse" : "external"
                     : result == null ? "none" : result.canReach() ? "reached" : "partial";
+            if (bursts != null) {
+                long cpu = cpuStart < 0 ? -1 : threads.getCurrentThreadCpuTime() - cpuStart;
+                long allocated = bytesStart < 0 ? -1 : threads.getCurrentThreadAllocatedBytes() - bytesStart;
+                bursts.add(tick, new NavigationBursts.Call(id, previous == null ? 0 : previous.id, subject, dimension,
+                        mob.getBlockX() >> 4, mob.getBlockZ() >> 4, caller, reason, start, end - start, cpu, allocated,
+                        searches, searchTime, longestSearch, visits, expansions, neighbors, lookups, types, classification,
+                        cells, repeatedCells, collisions, collisionNanos, eventNanos, hazards, hazard, validationNanos, Map.copyOf(decisions)));
+            }
             String signature = caller + ":" + mob.getClass().getName() + ":" + evaluator;
             count(signature, 1);
             count("searches", searches); count("searchNanos", searchTime); count("visits", visits);
             count("expansions", expansions); count("neighborNanos", neighbors);
             if (profile) {
+                count("lookups", lookups); count("cells", cells); count("repeatedCells", repeatedCells);
+                count("collisions", collisions); count("collisionNanos", collisionNanos);
                 count("types", types); count("typeNanos", classification);
                 count("floors", floors); count("floorNanos", floor);
                 count("hazardNanos", hazard);

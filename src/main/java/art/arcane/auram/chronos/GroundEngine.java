@@ -87,6 +87,7 @@ final class GroundEngine {
     private void record(Search search, int slot, Tile tile, Product product, String reason) {
         outcomes.computeIfAbsent(reason, ignored -> new long[1])[0]++;
         if (limit == 0) return;
+        NavigationCensus.active().decision(reason);
         long job = product == null ? 0 : product.job;
         int index = uses.size() - 1;
         if (index >= 0) {
@@ -138,7 +139,9 @@ final class GroundEngine {
                 else {
                     long before = System.nanoTime();
                     boolean valid = operation.binding().valid(view, ticket.input(), answer.value());
-                    validationNanos += System.nanoTime() - before;
+                    long elapsed = System.nanoTime() - before;
+                    validationNanos += elapsed;
+                    if (limit != 0) NavigationCensus.active().validated(elapsed);
                     validations++;
                     if (!valid) reason = "changed";
                     else if (!products.use(product, search.request, search.tick)) reason = "retired";

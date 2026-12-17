@@ -1,12 +1,14 @@
 package art.arcane.auram.mixin.minecraft;
 
 import art.arcane.auram.chronos.NavigationCensus;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.pathfinder.BlockPathTypes;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
+import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -14,6 +16,27 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(WalkNodeEvaluator.class)
 abstract class ChronosWalk {
+    @Inject(method = "getCachedBlockType", at = @At("HEAD"))
+    private void auram$lookup(CallbackInfoReturnable<BlockPathTypes> callback) {
+        var request = NavigationCensus.profiling();
+        if (request != null) request.lookup();
+    }
+
+    @Inject(method = "getBlockPathType(Lnet/minecraft/world/level/BlockGetter;III)Lnet/minecraft/world/level/pathfinder/BlockPathTypes;", at = @At("HEAD"))
+    private void auram$cell(BlockGetter region, int east, int height, int south, CallbackInfoReturnable<BlockPathTypes> callback) {
+        var request = NavigationCensus.profiling();
+        if (request != null) request.cell(east, height, south);
+    }
+
+    @WrapMethod(method = "hasCollisions")
+    private boolean auram$collision(AABB box, Operation<Boolean> original) {
+        var request = NavigationCensus.profiling();
+        if (request == null) return original.call(box);
+        long start = System.nanoTime();
+        try { return original.call(box); }
+        finally { request.collision(System.nanoTime() - start); }
+    }
+
     @Inject(method = "getBlockPathType(Lnet/minecraft/world/level/BlockGetter;IIILnet/minecraft/world/entity/Mob;)Lnet/minecraft/world/level/pathfinder/BlockPathTypes;", at = @At("HEAD"))
     private void auram$startType(CallbackInfoReturnable<BlockPathTypes> callback) {
         var request = NavigationCensus.profiling();

@@ -246,6 +246,7 @@ public final class Chronos {
     }
 
     public boolean recording() { return spans.size() < limit; }
+    boolean capturing() { return limit > 0; }
 
     public void record(Level level, BlockPos pos, Object key, Site site, long start, long end,
                        int size, String input, String output, String reason) {

@@ -74,21 +74,29 @@ public final class ChronosLab {
     private final com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
     private long start, owner, cpu, bytes, gc, priorStart, priorCpu, wallNanos, intervalCpu;
 
-    private record Sample(int step, long nanos, long ownerCpu, long processCpu, long ownerBytes, long gcMillis,
+    private record Sample(int step, int serverTick, boolean generation, boolean travel, long nanos, long ownerCpu, long processCpu, long ownerBytes, long gcMillis,
                           long usedHeap, long wallNanos, long intervalCpu, long interactionNanos,
                           long vanillaTickNanos, long sensorNanos, long sensorCpu) {}
     private long interaction, sensorNanos, sensorCpu;
+    private boolean generation, travel;
     private final java.util.Set<Villager> observed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private final List<Requests> demand = new ArrayList<>();
     private Requests observer;
 
     public static final class Requests {
         private int calls, reached, partial, missing;
-        private long nanos;
+        private long nanos, longest, cpu;
+        private transient int depth;
 
-        public void complete(net.minecraft.world.level.pathfinder.Path path, long elapsed) {
+        public long clock() { return lab.threads.getCurrentThreadCpuTime(); }
+        public boolean enter() { return depth++ == 0; }
+        public void leave() { depth--; }
+
+        public void complete(net.minecraft.world.level.pathfinder.Path path, long elapsed, long used) {
             calls++;
             nanos += elapsed;
+            longest = Math.max(longest, elapsed);
+            cpu += used;
             if (path == null) missing++;
             else if (path.canReach()) reached++;
             else partial++;
@@ -298,9 +306,11 @@ public final class ChronosLab {
         boolean local = Boolean.getBoolean("lab.local");
         var furnace = bases.get(local ? 0 : elapsed / 200 % areas).pos.offset(-4, -5, 0);
         if (elapsed == 0 || !local && elapsed % 200 == 0) {
+            travel = true;
             player.teleportTo(server.overworld(), furnace.getX() + .5, furnace.getY() + 1, furnace.getZ() + .5, 0, 90);
             if (player.level() != server.overworld()) throw new AssertionError("Player did not reach the base");
         } else if (!local && elapsed % 600 == 560) {
+            travel = true;
             player.teleportTo(server.getLevel(Level.NETHER), 8.5, 129, 8.5, 0, 0);
         } else {
             visit = new Visit(phase, modes[phase], elapsed, furnace);
@@ -462,7 +472,9 @@ public final class ChronosLab {
         if (Boolean.getBoolean("lab.reload") && step == warmup + ticks / 2) {
             reload = server.reloadResources(server.getPackRepository().getSelectedIds());
         }
-        if (mixedInterval > 0 && step >= warmup && (step - warmup) % mixedInterval == 0) mixed(server);
+        travel = false;
+        generation = mixedInterval > 0 && step >= warmup && (step - warmup) % mixedInterval == 0;
+        if (generation) mixed(server);
         if (!server.isDedicatedServer() && Boolean.getBoolean("lab.interact")) travel(server);
         sensorNanos = sensorCpu = 0;
         for (var base : bases) exercise(world, base);
@@ -532,7 +544,7 @@ public final class ChronosLab {
                 demand.add(observer);
                 observer = null;
             }
-            samples.add(new Sample(step, System.nanoTime() - start, threads.getCurrentThreadCpuTime() - owner,
+            samples.add(new Sample(step, server.getTickCount(), generation, travel, System.nanoTime() - start, threads.getCurrentThreadCpuTime() - owner,
                     process.getProcessCpuTime() - cpu, threads.getCurrentThreadAllocatedBytes() - bytes, gcTime() - gc,
                     Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory(), wallNanos, intervalCpu, interaction,
                     server.tickTimes[server.getTickCount() % server.tickTimes.length], sensorNanos, sensorCpu));
@@ -554,6 +566,8 @@ public final class ChronosLab {
         }
         if (!villages.isEmpty()) Files.writeString(Path.of(prefix + "-village.json"),
                 new Gson().toJson(villages.stream().map(ChronosVillage::result).toList()));
+        if (!villages.isEmpty()) Files.writeString(Path.of(prefix + "-goals.json"),
+                new Gson().toJson(villages.stream().map(village -> village.goals(ticks)).toList()));
         if (navigation != null) {
             Files.writeString(Path.of(prefix + "-navigation.json"), new Gson().toJson(routes));
             routes.clear();

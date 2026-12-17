@@ -14,10 +14,17 @@ import java.util.Set;
 @Pseudo
 @Mixin(targets = "art.arcane.adapt.mod.event.entity.AiHooks", remap = false)
 abstract class ChronosCancellation {
+    @Inject(method = "pathfinding", at = @At("HEAD"), require = 0)
+    private static void auram$start(Mob mob, Set<BlockPos> targets, CallbackInfoReturnable<Boolean> callback) {
+        var request = NavigationCensus.active();
+        if (request != null) request.beginEvent();
+    }
+
     @Inject(method = "pathfinding", at = @At("RETURN"), require = 0)
     private static void auram$cancelled(Mob mob, Set<BlockPos> targets, CallbackInfoReturnable<Boolean> callback) {
-        if (!callback.getReturnValueZ()) return;
         var request = NavigationCensus.active();
-        if (request != null) request.cancel(mob);
+        if (request == null) return;
+        request.endEvent();
+        if (callback.getReturnValueZ()) request.cancel(mob);
     }
 }

@@ -18,12 +18,15 @@ final class ChronosVillage {
     private final int population = Integer.getInteger("lab.walkers", 0);
     private final int change = Integer.getInteger("lab.change", 100);
     private final int edits = Integer.getInteger("lab.edits", 0);
+    private final boolean shuttle = Boolean.getBoolean("lab.shuttle");
+    private final List<Goal> goals = new ArrayList<>();
     private int arrivals, assigned, removed, changes, moving, ticks;
+    record Goal(int walker, int assigned, int ended, String result) {}
 
     private static final class Walker {
         final Villager mob;
         BlockPos target;
-        int lastTick;
+        int lastTick, assignedAt;
         Walker(Villager mob) { this.mob = mob; }
     }
 
@@ -40,13 +43,15 @@ final class ChronosVillage {
     void reset(ServerLevel world, java.util.Set<Villager> observed) {
         for (Walker walker : walkers) walker.mob.discard();
         walkers.clear();
+        goals.clear();
         arrivals = assigned = removed = changes = moving = ticks = 0;
         gate(world, false);
         for (int index = 0; index < population; index++) {
             Villager mob = new Villager(EntityType.VILLAGER, world);
             mob.setPersistenceRequired();
             mob.getRandom().setSeed(104729L + index);
-            BlockPos spawn = center.offset((index % 2 == 0 ? -1 : 1) * (10 + index / 16 % 4), 0, index / 2 % 8 * 2 - 7);
+            BlockPos spawn = shuttle ? center.offset(-6 - index / 20 * 2, 0, index % 20 - 10)
+                    : center.offset((index % 2 == 0 ? -1 : 1) * (10 + index / 16 % 4), 0, index / 2 % 8 * 2 - 7);
             mob.moveTo(spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, 0, 0);
             if (!world.addFreshEntity(mob)) throw new AssertionError("Failed to spawn walker");
             walkers.add(new Walker(mob));
@@ -76,19 +81,32 @@ final class ChronosVillage {
             if (!mob.getNavigation().isDone()) moving++;
             if (walker.target != null && mob.blockPosition().distManhattan(walker.target) <= 1) {
                 arrivals++;
+                goals.add(new Goal(index, walker.assignedAt, step, "arrived"));
                 walker.target = null;
             }
             if (change == 0) continue;
-            if (step > 0 && step % (change * 4) == change * 4 - 6) {
+            if (!shuttle && step > 0 && step % (change * 4) == change * 4 - 6) {
                 mob.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
                 removed++;
             } else if (step % change == 0) {
                 int side = mob.getX() < center.getX() ? 1 : -1;
-                walker.target = center.offset(side * (9 + index / 16 % 4), 0, (index / 2 + step / change * 3) % 8 * 2 - 7);
+                if (walker.target != null) goals.add(new Goal(index, walker.assignedAt, step, "timeout"));
+                walker.assignedAt = step;
+                walker.target = shuttle ? center.offset(side * (6 + index / 20 * 2), 0, index % 20 - 10)
+                        : center.offset(side * (9 + index / 16 % 4), 0, (index / 2 + step / change * 3) % 8 * 2 - 7);
                 mob.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(walker.target, 1.0F, 1));
                 assigned++;
             }
         }
+    }
+
+    List<Goal> goals(int end) {
+        var result = new ArrayList<>(goals);
+        for (int index = 0; index < walkers.size(); index++) {
+            var walker = walkers.get(index);
+            if (walker.target != null) result.add(new Goal(index, walker.assignedAt, end, "unfinished"));
+        }
+        return result;
     }
 
     Map<String, Integer> result() {
