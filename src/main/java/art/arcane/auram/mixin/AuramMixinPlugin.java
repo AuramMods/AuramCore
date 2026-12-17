@@ -5,6 +5,7 @@ import art.arcane.auram.compat.adapt.AdaptHookCheck;
 import art.arcane.auram.compat.butchery.ButcheryHintSetup;
 import art.arcane.auram.compat.butchery.InventoryContainsHooks;
 import art.arcane.auram.compat.horizon.DrawnGroundTransform;
+import art.arcane.auram.compat.softimprints.SnapshotBoxFinite;
 import com.bawnorton.mixinsquared.adjuster.MixinAnnotationAdjusterRegistrar;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.loading.FMLLoader;
@@ -516,6 +517,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             ButcheryHintSetup.moveIntoDrawBranch(targetClass);
         } else if (mixinClassName.equals("art.arcane.auram.mixin.horizon.DrawnGroundMixin")) {
             DrawnGroundTransform.apply(targetClass);
+        } else if (mixinClassName.equals("art.arcane.auram.mixin.softimprints.SnapshotBoxFiniteMixin")) {
+            SnapshotBoxFinite.apply(targetClass);
         }
     }
     @Override
