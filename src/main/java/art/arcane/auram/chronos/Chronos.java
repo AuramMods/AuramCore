@@ -35,7 +35,7 @@ import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = Auram.MODID)
 public final class Chronos {
-    public enum Site { FURNACE, SMOKER, DETECTOR, HOPPER, ITEMS, LIVING }
+    public enum Site { FURNACE, SMOKER, DETECTOR, HOPPER, ITEMS, LIVING, GROUND }
     public enum Mode { OFF, OBSERVE, SHADOW, APPLY }
     public record Span(int tick, long start, long end, String dimension, int chunkX, int chunkZ,
                        long position, int lifetime, int slot, Site site, Mode mode, int size,
@@ -151,13 +151,24 @@ public final class Chronos {
     private long dropped;
     private int lifetime;
 
+    private NavigationCensus navigation;
+
+    public NavigationCensus navigation() {
+        if (navigation == null) navigation = new NavigationCensus(this);
+        return navigation;
+    }
+
+    public void terrainEdit(Level level, BlockPos pos) {
+        if (navigation != null) navigation.edit(level, pos);
+    }
+
     private Chronos(MinecraftServer server, Mode mode, int limit, PredictionLane.Limits limits) {
         this.server = server;
         this.lane = new PredictionLane(limits);
         workers = limits.workers();
         this.limit = Math.min(65536, Math.max(0, limit));
         for (Site site : Site.values()) {
-            modes.put(site, mode);
+            modes.put(site, site == Site.GROUND ? Mode.OFF : mode);
             stats.put(site, new Stats());
         }
     }
@@ -247,7 +258,8 @@ public final class Chronos {
                 "nanos", counters.nanos, "outcomes", Map.copyOf(counters.outcomes))));
         return Map.of("session", session, "dropped", dropped, "stats", totals, "spans", List.copyOf(spans),
                 "lane", lane.status(), "modes", Map.copyOf(modes), "forecasts", forecasts.status(),
-                "orderValidation", Map.of("calls", orderChecks, "nanos", orderCheckNanos));
+                "orderValidation", Map.of("calls", orderChecks, "nanos", orderCheckNanos),
+                "ground", navigation == null ? Map.of() : navigation.snapshot());
     }
 
     static Chronos owner(MinecraftServer server) {
@@ -260,7 +272,8 @@ public final class Chronos {
         var next = new EnumMap<Site, Mode>(Site.class);
         for (Site site : Site.values()) {
             Mode prior = old == null ? Mode.OFF : old.modes.get(site);
-            next.put(site, mode != null && (target == null || site == target) ? mode : prior);
+            boolean select = target == site || target == null && (site != Site.GROUND || mode == Mode.OFF);
+            next.put(site, mode != null && select ? mode : prior);
         }
         int workers = concurrency != null ? concurrency : old == null ? 0 : old.workers;
         int limit = capture != null ? capture : old == null ? 0 : old.limit;
@@ -274,7 +287,8 @@ public final class Chronos {
         var item = stats.get(Site.ITEMS);
         return modes + " workers=" + workers + " queued/running/held=" + budget.queue() + "/" + budget.running() + "/"
                 + budget.held() + " bytes=" + budget.bytes() + " expired=" + budget.expired() + " declined=" + budget.declined()
-                + " capture=" + spans.size() + "/" + limit + " dropped=" + dropped + " item orders=" + item.outcomes;
+                + " capture=" + spans.size() + "/" + limit + " dropped=" + dropped + " item orders=" + item.outcomes
+                + (navigation == null ? "" : " ground=" + stats.get(Site.GROUND).outcomes);
     }
 
     String inspect(String dimension, int chunkX, int chunkZ) {

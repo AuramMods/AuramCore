@@ -60,6 +60,7 @@ public final class ChronosLab {
     private final int mixedInterval = Integer.getInteger("lab.mixedInterval", 0);
     private final String[] modes = System.getProperty("lab.modes", "off,observe").split(",");
     private final List<Base> bases = new ArrayList<>();
+    private final List<ChronosVillage> villages = new ArrayList<>();
     private final List<String> states = new ArrayList<>();
     private final List<Sample> samples = new ArrayList<>();
     private final ChronosNavigation navigation = Boolean.getBoolean("lab.navigation") ? new ChronosNavigation() : null;
@@ -100,7 +101,8 @@ public final class ChronosLab {
             return;
         }
         for (int area = 0; area < lab.areas; area++) {
-            BlockPos pos = new BlockPos(328 + area * 96, 80, 8);
+            int spacing = Integer.getInteger("lab.walkers", 0) > 0 ? Integer.getInteger("lab.spacing", 64) : 96;
+            BlockPos pos = new BlockPos(328 + area * spacing, 80, 8);
             world.getChunkSource().addRegionTicket(BASE, new ChunkPos(pos), 3, area, true);
             lab.bases.add(new Base(pos, new ArrayList<>(), new ArrayList<>()));
         }
@@ -120,6 +122,7 @@ public final class ChronosLab {
         for (int chunkX = center.x - 1; chunkX <= center.x + 1; chunkX++) {
             for (int chunkZ = center.z - 1; chunkZ <= center.z + 1; chunkZ++) world.getChunk(chunkX, chunkZ);
         }
+        if (Integer.getInteger("lab.walkers", 0) > 0) villages.add(new ChronosVillage(world, pos));
         world.setBlockAndUpdate(pos.below(), Blocks.DAYLIGHT_DETECTOR.defaultBlockState());
         world.setBlockAndUpdate(pos.below().east(), Blocks.REDSTONE_LAMP.defaultBlockState());
         world.setBlockAndUpdate(pos.below().south(2), Blocks.HOPPER.defaultBlockState());
@@ -229,9 +232,7 @@ public final class ChronosLab {
         if (elapsed == 41) world.removeBlock(address, false);
     }
 
-    private void travel(MinecraftServer server) {
-        int elapsed = step - warmup;
-        if (elapsed < 0 || elapsed % 40 != 0 || server.getPlayerList().getPlayers().isEmpty()) return;
+    private ServerPlayer participant(MinecraftServer server) {
         var player = server.getPlayerList().getPlayers().get(0);
         if (ZeroDimension.contains(player.level())) {
             try {
@@ -242,6 +243,13 @@ public final class ChronosLab {
                 throw new IllegalStateException("Could not select the disposable origin", error);
             }
         }
+        return player;
+    }
+
+    private void travel(MinecraftServer server) {
+        int elapsed = step - warmup;
+        if (elapsed < 0 || elapsed % 40 != 0 || server.getPlayerList().getPlayers().isEmpty()) return;
+        var player = participant(server);
         boolean local = Boolean.getBoolean("lab.local");
         var furnace = bases.get(local ? 0 : elapsed / 200 % areas).pos.offset(-4, -5, 0);
         if (elapsed == 0 || !local && elapsed % 200 == 0) {
@@ -360,6 +368,12 @@ public final class ChronosLab {
         }
         world.resetEmptyTime();
         if (step == -20) for (var base : bases) setup(world, base);
+        if (!villages.isEmpty() && !server.isDedicatedServer() && step == -5) {
+            var player = participant(server);
+            BlockPos stand = bases.get(0).pos.offset((bases.get(areas - 1).pos.getX() - bases.get(0).pos.getX()) / 2, 18, 0);
+            world.setBlockAndUpdate(stand.below(), Blocks.STONE.defaultBlockState());
+            player.teleportTo(world, stand.getX() + .5, stand.getY(), stand.getZ() + .5, 0, 0);
+        }
         if (Boolean.getBoolean("lab.controls") && step == -18) {
             var source = server.createCommandSourceStack();
             if (server.getCommands().performPrefixedCommand(source.withPermission(0).withSuppressedOutput(), "chronos apply") != 0) {
@@ -379,6 +393,7 @@ public final class ChronosLab {
             boolean stock = modes[phase].equals("stock");
             if (!stock) Chronos.start(server, Chronos.Mode.OFF, 0);
             for (var base : bases) reset(world, base);
+            for (var village : villages) village.reset(world);
             if (!stock) configure(server);
             if (step == warmup && Boolean.getBoolean("lab.parity")) {
                 blockControls(world, bases.get(0).pos);
@@ -399,6 +414,7 @@ public final class ChronosLab {
         if (!server.isDedicatedServer() && Boolean.getBoolean("lab.interact")) travel(server);
         sensorNanos = sensorCpu = 0;
         for (var base : bases) exercise(world, base);
+        for (var village : villages) village.tick(world, step >= warmup ? step - warmup : step);
         if (navigation != null && step % 5 == 0) {
             for (var base : bases) {
                 var route = navigation.measure(threads, world, base.villagers.get(0).villager, step % 10 == 0);
@@ -469,6 +485,8 @@ public final class ChronosLab {
         int smelts = completed(server.overworld());
         Files.write(Path.of(prefix + ".csv"), states);
         Files.writeString(Path.of(prefix + "-ticks.json"), new Gson().toJson(samples));
+        if (!villages.isEmpty()) Files.writeString(Path.of(prefix + "-village.json"),
+                new Gson().toJson(villages.stream().map(ChronosVillage::result).toList()));
         if (navigation != null) {
             Files.writeString(Path.of(prefix + "-navigation.json"), new Gson().toJson(routes));
             routes.clear();
