@@ -368,6 +368,7 @@ public final class ChronosLab {
         }
         world.resetEmptyTime();
         if (step == -20) for (var base : bases) setup(world, base);
+        if (step == -15 && Boolean.getBoolean("lab.groundReplay")) GroundReplay.run(world, bases.get(0).pos);
         if (!villages.isEmpty() && !server.isDedicatedServer() && step == -5) {
             var player = participant(server);
             BlockPos stand = bases.get(0).pos.offset((bases.get(areas - 1).pos.getX() - bases.get(0).pos.getX()) / 2, 18, 0);
