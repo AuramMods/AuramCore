@@ -68,6 +68,7 @@ public final class ChronosLab {
     private final ChronosNavigation navigation = Boolean.getBoolean("lab.navigation") ? new ChronosNavigation() : null;
     private final List<ChronosNavigation.Sample> routes = new ArrayList<>();
     private int step = -40, phase;
+    private BlockPos observationStand;
     private Chronos runtime;
     private CompletableFuture<Void> reload;
     private final com.sun.management.OperatingSystemMXBean process = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
@@ -439,6 +440,13 @@ public final class ChronosLab {
             var player = participant(server);
             BlockPos stand = bases.get(0).pos.offset((bases.get(areas - 1).pos.getX() - bases.get(0).pos.getX()) / 2, 18, 0);
             world.setBlockAndUpdate(stand.below(), Blocks.STONE.defaultBlockState());
+            if (Boolean.getBoolean("lab.stationary")) {
+                observationStand = stand;
+                for (var pos : BlockPos.betweenClosed(stand.offset(-1, 0, -1), stand.offset(1, 2, 1))) {
+                    boolean inside = pos.equals(stand) || pos.equals(stand.above());
+                    world.setBlockAndUpdate(pos.immutable(), (inside ? Blocks.AIR : Blocks.GLASS).defaultBlockState());
+                }
+            }
             player.teleportTo(world, stand.getX() + .5, stand.getY(), stand.getZ() + .5, 0, 0);
         }
         if (Boolean.getBoolean("lab.controls") && step == -18) {
@@ -456,6 +464,11 @@ public final class ChronosLab {
             for (var base : bases) exercise(world, base);
         }
         if (step < 0) return;
+        if (observationStand != null) {
+            var player = server.getPlayerList().getPlayers().get(0);
+            if (player.level() != world || !player.blockPosition().equals(observationStand))
+                throw new AssertionError("Observer left " + observationStand + " at " + step + ": " + player.position());
+        }
         if (step == 0 || step == warmup) {
             boolean stock = modes[phase].equals("stock");
             if (!stock) Chronos.start(server, Chronos.Mode.OFF, 0);
@@ -610,6 +623,7 @@ public final class ChronosLab {
         Files.writeString(Path.of(prefix + "-work.json"), new Gson().toJson(java.util.Map.of(
                 "sensorCalls", sensorCalls, "combats", combats, "journeys", journeys, "smelts", smelts, "areas", bases.size(),
                 "processors", Runtime.getRuntime().availableProcessors(), "requestedGc", Boolean.getBoolean("lab.retained"),
+                "stationary", observationStand != null,
                 "afterBytes", Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory())));
         states.clear();
         samples.clear();
