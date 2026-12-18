@@ -38,8 +38,8 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = Auram.MODID)
 public final class Chronos {
     public enum Site {
-        FURNACE, SMOKER, DETECTOR, HOPPER, ITEMS, LIVING, GROUND, POI, PICKUP, BOTTLES, FORAGE;
-        boolean explicit() { return this == GROUND || this == POI || this == PICKUP || this == BOTTLES || this == FORAGE; }
+        FURNACE, SMOKER, DETECTOR, HOPPER, ITEMS, LIVING, GROUND, POI, PICKUP, BOTTLES, FORAGE, EXPLORER;
+        boolean explicit() { return this == GROUND || this == POI || this == PICKUP || this == BOTTLES || this == FORAGE || this == EXPLORER; }
     }
     public enum Mode { OFF, OBSERVE, SHADOW, APPLY }
     public record Span(int tick, long start, long end, String dimension, int chunkX, int chunkZ,
@@ -164,6 +164,12 @@ public final class Chronos {
     private NavigationCensus navigation;
     private PoiColumns poi;
     private ForageOrders forage;
+    private ExplorerBands.Cache maps;
+
+    ExplorerBands.Cache maps() {
+        if (maps == null) maps = new ExplorerBands.Cache(lane, workers);
+        return maps;
+    }
 
     static boolean indexingPoi() {
         var runtime = OWNER.get();
@@ -283,7 +289,7 @@ public final class Chronos {
         record(level, pos, key, site, start, end, size, input, output, reason, null);
     }
 
-    private void record(Level level, BlockPos pos, Object key, Site site, long start, long end,
+    void record(Level level, BlockPos pos, Object key, Site site, long start, long end,
                         int size, String input, String output, String reason, PredictionLane.Timing timing) {
         Stats totals = stats.get(site);
         totals.calls++;

@@ -60,6 +60,8 @@ public final class ChronosLab {
     private final int warmup = Integer.getInteger("lab.warmup", 80);
     private final int calls = Integer.getInteger("lab.sensorCalls", 1);
     private final int mixedInterval = Integer.getInteger("lab.mixedInterval", 0);
+    private final int mapInterval = Integer.getInteger("lab.mapInterval", 0);
+    private final List<ExplorerProbe> previews = new ArrayList<>();
     private final String[] modes = System.getProperty("lab.modes", "off,observe").split(",");
     private final List<Base> bases = new ArrayList<>();
     private final List<ChronosVillage> villages = new ArrayList<>();
@@ -521,6 +523,10 @@ public final class ChronosLab {
         travel = false;
         generation = mixedInterval > 0 && step >= warmup && (step - warmup) % mixedInterval == 0;
         if (generation) mixed(server);
+        if (mapInterval > 0 && (step - warmup) % mapInterval == 0) {
+            var preview = ExplorerProbe.render(world, threads, step - warmup, (step - warmup) / mapInterval);
+            if (step >= warmup) previews.add(preview);
+        }
         if (!server.isDedicatedServer() && Boolean.getBoolean("lab.interact")) travel(server);
         sensorNanos = sensorCpu = 0;
         for (var base : bases) exercise(world, base);
@@ -556,7 +562,7 @@ public final class ChronosLab {
                 runtime = Chronos.current(server.overworld(), Chronos.Site.ITEMS);
                 return;
             }
-            if (site.equals("forage") && Boolean.getBoolean("lab.combined")) {
+            if ((site.equals("forage") || site.equals("explorer")) && Boolean.getBoolean("lab.combined")) {
                 commands(server, "apply pickup", "apply bottles");
             }
             if (site.equals("workshop")) {
@@ -646,6 +652,10 @@ public final class ChronosLab {
         int smelts = completed(server.overworld());
         Files.write(Path.of(prefix + ".csv"), states);
         Files.writeString(Path.of(prefix + "-ticks.json"), new Gson().toJson(samples));
+        if (!previews.isEmpty()) {
+            Files.writeString(Path.of(prefix + "-maps.json"), new Gson().toJson(previews));
+            previews.clear();
+        }
         if (workshop != null) Files.writeString(Path.of(prefix + "-workshop.json"), new Gson().toJson(workshop.result()));
         if (!demand.isEmpty()) {
             Files.writeString(Path.of(prefix + "-requests.json"), new Gson().toJson(demand));
