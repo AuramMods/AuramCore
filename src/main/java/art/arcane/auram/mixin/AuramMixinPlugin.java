@@ -6,6 +6,7 @@ import art.arcane.auram.compat.butchery.ButcheryHintSetup;
 import art.arcane.auram.compat.butchery.InventoryContainsHooks;
 import art.arcane.auram.compat.horizon.DrawnGroundTransform;
 import art.arcane.auram.compat.citadel.FluidLayerEventSkip;
+import art.arcane.auram.compat.lucent.VisibilityOrder;
 import art.arcane.auram.compat.softimprints.SnapshotBoxFinite;
 import com.bawnorton.mixinsquared.adjuster.MixinAnnotationAdjusterRegistrar;
 import net.minecraftforge.api.distmarker.Dist;
@@ -434,6 +435,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             InventoryContainsHooks.markStandardLookup(targetClass);
         } else if (mixinClassName.equals("art.arcane.auram.mixin.citadel.FluidLayerEventMixin")) {
             FluidLayerEventSkip.apply(targetClass);
+        } else if (mixinClassName.equals("art.arcane.auram.mixin.lucent.VisibilityOrderMixin")) {
+            VisibilityOrder.apply(targetClass);
         }
     }
 }
