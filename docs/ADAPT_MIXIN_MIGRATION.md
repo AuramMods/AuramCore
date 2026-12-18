@@ -223,7 +223,6 @@ Mixins that still exist after the migration, with the reason each can't be an AP
 
 | Mixin | Target | Reason |
 |---|---|---|
-| `adapt/ChronosCancellation` | `AiHooks` | The navigation census reads the final `pathfinding` return value to distinguish cancellation from other null paths. An event listener can run before later listeners change the decision. The hook never changes the result. |
 | `adapt/InsightHudMixin` | `InsightHud` | Uses Minecraft's picked entity, draws Auram's world-space entity bars, and swaps in a local readout when the Auram focus channel is negotiated. A target callback alone cannot replace the render and state changes. |
 | `adapt/DiscoveryInsightMixin` | `DiscoveryInsight` | Pairs with the Auram focus channel to resolve a Forge entity, check server line of sight before XP credit, and redact target details by rank. Replacing it needs a coordinated targeting and trust model for both sides, not a server hook that exposes native entity handles. |
 | `adapt/AdaptUiThemeMixin` | `UiTheme` | Replaces the light-tone token set and changes how skill accents tint the panel. Publishing a palette shaped like `UiTheme` would tie the API to its 29-field widget record. |

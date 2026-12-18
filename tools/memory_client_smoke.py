@@ -52,7 +52,7 @@ def prepare(args, game, smoke):
     copy_private(args.jar, game / "mods" / "AuramCore-memory-fixture.jar")
     copy_private(smoke, game / "mods" / "auram-memory-smoke.jar")
 
-    for name in (() if args.mode == 'chronos' else ("BSL_v10.1.zip", "BSL_v10.1.zip.txt")):
+    for name in ("BSL_v10.1.zip", "BSL_v10.1.zip.txt"):
         target = game / "shaderpacks" / name
         if not target.exists():
             with target.open("wb") as stream:
@@ -168,11 +168,6 @@ def main():
                "core_sha256": hashlib.sha256((game / "mods/AuramCore-memory-fixture.jar").read_bytes()).hexdigest(),
                "smoke_sha256": hashlib.sha256((game / "mods/auram-memory-smoke.jar").read_bytes()).hexdigest(), "mode": args.mode,
                "heap": {"min": args.xms, "max": args.xmx}}
-    loaded = game / 'chronos-loaded.json'
-    if args.mode == 'chronos' and loaded.exists():
-        summary['runtime'] = runtime = json.loads(loaded.read_text())
-        passed = summary['passed'] = (passed and runtime['auram']['sha256'] == summary['core_sha256']
-                                      and runtime['auram_patch_smoke']['sha256'] == summary['smoke_sha256'])
     (output / "run.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary), flush=True)
     raise SystemExit(0 if passed else 1)
