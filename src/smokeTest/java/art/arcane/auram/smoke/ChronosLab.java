@@ -63,7 +63,7 @@ public final class ChronosLab {
     private final String[] modes = System.getProperty("lab.modes", "off,observe").split(",");
     private final List<Base> bases = new ArrayList<>();
     private final List<ChronosVillage> villages = new ArrayList<>();
-    private final ChronosWorkshop workshop = Integer.getInteger("lab.workshop", 0) > 0 ? new ChronosWorkshop() : null;
+    private final ChronosWorkshop workshop = Integer.getInteger("lab.workshop", 0) > 0 ? new ChronosWorkshop(modes.length) : null;
     private final GroundRoutes groundRoutes = Boolean.getBoolean("lab.routes") ? new GroundRoutes() : null;
     private final List<String> states = new ArrayList<>();
     private final List<Sample> samples = new ArrayList<>();
@@ -488,7 +488,7 @@ public final class ChronosLab {
             if (!stock) Chronos.start(server, Chronos.Mode.OFF, 0);
             for (var base : bases) reset(world, base);
             if (workshop != null && (step == 0 || !Boolean.getBoolean("lab.settled"))) {
-                workshop.clear();
+                workshop.clear(phase);
                 for (var base : bases) workshop.reset(world, base.pos);
             }
             if (workshop != null && step == warmup) workshop.startMeasurement();

@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.IdentityHashMap;
@@ -46,21 +47,32 @@ public final class ChronosWorkshop {
     private Map<Row, Integer> initial = Map.of();
     private final int copies = Integer.getInteger("lab.workshop", 0);
     private static final boolean CENSUS = Boolean.getBoolean("lab.census");
+    private static final boolean SELECTIVE = System.getProperty("lab.censusWindows") != null;
+    private final BitSet censusWindows = new BitSet();
+    private boolean measuring;
     private final boolean replay = Boolean.getBoolean("lab.workshopReplay");
     private final boolean stagger = Boolean.getBoolean("lab.stagger");
     private final EnumSet<Row> rows = EnumSet.noneOf(Row.class);
 
-    ChronosWorkshop() {
+    ChronosWorkshop(int windows) {
         if (copies < 1 || copies > 256) throw new IllegalArgumentException("lab.workshop must be 1..256");
+        if (SELECTIVE) {
+            if (CENSUS) throw new IllegalArgumentException("Choose census or censusWindows");
+            for (String index : System.getProperty("lab.censusWindows").split(",", -1)) {
+                int phase = Integer.parseInt(index);
+                if (phase < 0 || phase >= windows) throw new IllegalArgumentException("Unknown census window " + phase);
+                censusWindows.set(phase);
+            }
+        }
         String selection = System.getProperty("lab.rows", "all");
         if (selection.equals("all")) rows.addAll(EnumSet.allOf(Row.class));
         else for (String name : selection.split(",", -1)) rows.add(Row.valueOf(name));
     }
 
     public static Cost cost(ServerLevel world, BlockEntity machine) {
-        if (!CENSUS || !world.getServer().isSameThread()) return null;
+        if ((!CENSUS && !SELECTIVE) || !world.getServer().isSameThread()) return null;
         var workshop = ChronosLab.workshop();
-        return workshop == null ? null : workshop.byMachine.get(machine);
+        return workshop == null || !workshop.measuring ? null : workshop.byMachine.get(machine);
     }
 
     void probe(ServerLevel world, int tick) {
@@ -70,7 +82,8 @@ public final class ChronosWorkshop {
         if (current instanceof Container inventory) inventory.getItem(0).getCount();
     }
 
-    void clear() {
+    void clear(int phase) {
+        measuring = CENSUS || censusWindows.get(phase);
         for (var drop : drops) drop.discard();
         drops.clear();
         stations.clear();
@@ -156,7 +169,7 @@ public final class ChronosWorkshop {
                     ((Container) machine).setItem(1, new ItemStack(Items.COAL, 26));
                 }
                 stations.add(new Station(row, machine, output));
-                if (CENSUS) byMachine.put(machine, costs.computeIfAbsent(row, ignored -> new Cost()));
+                if (measuring) byMachine.put(machine, costs.computeIfAbsent(row, ignored -> new Cost()));
             }
         }
     }
