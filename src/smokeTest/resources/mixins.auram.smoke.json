@@ -8,6 +8,7 @@
     "ChronosRequestProbe",
     "ChronosPoiProbe",
     "ChronosWorkshopProbe",
+    "ChronosContactProbe",
     "ChronosSectionProbe",
     "NagaDestinationProbe",
     "ChunkCacheMixin",

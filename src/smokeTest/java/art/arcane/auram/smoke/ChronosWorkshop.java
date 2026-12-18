@@ -15,6 +15,7 @@ import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -28,8 +29,8 @@ import java.util.List;
 import java.util.Map;
 
 public final class ChronosWorkshop {
-    private enum Row { OPEN, LOCKED, BLOCKED, FEEDING, EMPTY_STAND, BOTTLES, BREW, SMOKE, CAMPFIRE }
-    private record Station(Row row, BlockEntity machine, Container output) {}
+    private enum Row { OPEN, LOCKED, BLOCKED, FEEDING, EMPTY_STAND, BOTTLES, BREW, SMOKE, CAMPFIRE, TRAPPED }
+    private record Station(Row row, BlockEntity machine, Container output, ItemEntity trapped) {}
     private record Saved(long position, String block, String data) {
         Saved(BlockEntity machine) {
             this(machine.getBlockPos().asLong(), machine.getBlockState().toString(), machine.saveWithoutMetadata().toString());
@@ -37,6 +38,14 @@ public final class ChronosWorkshop {
     }
     public static final class Cost {
         long calls, nanos;
+        long joins, lockedJoins, lockedHits, lockedNanos, unlocks, tickedDrops, insideDrops;
+        public void contact(boolean locked, boolean hit, long elapsed) {
+            joins++;
+            if (!locked) return;
+            lockedJoins++;
+            if (hit) lockedHits++;
+            lockedNanos += elapsed;
+        }
         SectionProbe sections;
         public void add(long elapsed) { calls++; nanos += elapsed; }
         public SectionProbe sections() {
@@ -70,7 +79,7 @@ public final class ChronosWorkshop {
             }
         }
         String selection = System.getProperty("lab.rows", "all");
-        if (selection.equals("all")) rows.addAll(EnumSet.allOf(Row.class));
+        if (selection.equals("all")) rows.addAll(EnumSet.range(Row.OPEN, Row.CAMPFIRE));
         else for (String name : selection.split(",", -1)) rows.add(Row.valueOf(name));
     }
 
@@ -100,6 +109,7 @@ public final class ChronosWorkshop {
     void startMeasurement() {
         for (var cost : costs.values()) {
             cost.calls = cost.nanos = 0;
+            cost.joins = cost.lockedJoins = cost.lockedHits = cost.lockedNanos = 0;
             cost.sections = null;
         }
         initial = totals();
@@ -160,7 +170,8 @@ public final class ChronosWorkshop {
                 if (state.is(Blocks.HOPPER)) {
                     world.setBlockAndUpdate(pos.east(), Blocks.BARREL.defaultBlockState());
                     output = (Container) world.getBlockEntity(pos.east());
-                    if (row == Row.LOCKED) world.setBlockAndUpdate(pos.north(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+                    if (row == Row.LOCKED || row == Row.TRAPPED)
+                        world.setBlockAndUpdate(pos.north(), Blocks.REDSTONE_BLOCK.defaultBlockState());
                     if (row == Row.BLOCKED || row == Row.FEEDING)
                         ((Container) machine).setItem(0, new ItemStack(Items.CARROT, 64));
                     if (row == Row.BLOCKED) for (int slot = 0; slot < output.getContainerSize(); slot++)
@@ -176,10 +187,25 @@ public final class ChronosWorkshop {
                     ((Container) machine).setItem(0, new ItemStack(Items.BEEF, 17));
                     ((Container) machine).setItem(1, new ItemStack(Items.COAL, 26));
                 }
-                stations.add(new Station(row, machine, output));
+                ItemEntity trapped = row == Row.TRAPPED ? drop(world, pos, 64) : null;
+                stations.add(new Station(row, machine, output, trapped));
                 if (measuring) byMachine.put(machine, costs.computeIfAbsent(row, ignored -> new Cost()));
+                if (measuring && trapped != null && index == 0) {
+                    var cost = byMachine.get(machine);
+                    long before = cost.lockedHits;
+                    HopperBlockEntity.entityInside(world, pos, machine.getBlockState(), trapped, (HopperBlockEntity) machine);
+                    if (cost.lockedHits != before + 1 || trapped.isRemoved()) throw new AssertionError("Contact calibration failed");
+                }
             }
         }
+    }
+
+    private ItemEntity drop(ServerLevel world, BlockPos pos, int count) {
+        var drop = new ItemEntity(world, pos.getX() + .5, pos.getY() + 1.125, pos.getZ() + .5,
+                new ItemStack(Items.CARROT, count), 0, 0, 0);
+        if (!world.addFreshEntity(drop)) throw new AssertionError("Missing workshop drop");
+        drops.add(drop);
+        return drop;
     }
 
     void change(ServerLevel world, int tick) {
@@ -190,11 +216,18 @@ public final class ChronosWorkshop {
             if (local != 24 && local != 64) continue;
             var pos = station.machine.getBlockPos();
             switch (station.row) {
-                case OPEN -> {
-                    var drop = new ItemEntity(world, pos.getX() + .5, pos.getY() + 1.125, pos.getZ() + .5,
-                            new ItemStack(Items.CARROT), 0, 0, 0);
-                    if (!world.addFreshEntity(drop)) throw new AssertionError("Missing workshop drop");
-                    drops.add(drop);
+                case OPEN -> drop(world, pos, 1);
+                case TRAPPED -> {
+                    if (local != 64) continue;
+                    if (measuring) {
+                        var cost = byMachine.get(station.machine);
+                        cost.unlocks++;
+                        if (station.trapped.tickCount > 0) cost.tickedDrops++;
+                        if (!station.trapped.isRemoved() && station.trapped.blockPosition().equals(pos)) cost.insideDrops++;
+                    }
+                    station.trapped.setPos(pos.getX() + .5, pos.getY() + 1.125, pos.getZ() + .5);
+                    station.trapped.setDeltaMovement(0, 0, 0);
+                    world.removeBlock(pos.north(), false);
                 }
                 case BLOCKED -> station.output.getItem(0).shrink(1);
                 case LOCKED -> {
@@ -213,8 +246,9 @@ public final class ChronosWorkshop {
         for (var station : stations) {
             var machine = station.machine;
             var state = machine.saveWithoutMetadata();
+            String drop = station.trapped == null ? "" : ":drop=" + (station.trapped.isRemoved() ? 0 : station.trapped.getItem().getCount());
             events.add(tick + ":" + station.row + ":" + machine.getBlockPos().asLong() + ":" + machine.getBlockState()
-                    + ":" + state + ":" + (station.output == null ? "" : station.output.getItem(0).getCount()));
+                    + ":" + state + ":" + (station.output == null ? "" : station.output.getItem(0).getCount()) + drop);
         }
     }
 
