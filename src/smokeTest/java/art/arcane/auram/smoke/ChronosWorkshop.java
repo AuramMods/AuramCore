@@ -37,7 +37,12 @@ public final class ChronosWorkshop {
     }
     public static final class Cost {
         long calls, nanos;
+        SectionProbe sections;
         public void add(long elapsed) { calls++; nanos += elapsed; }
+        public SectionProbe sections() {
+            if (sections == null) sections = new SectionProbe();
+            return sections;
+        }
     }
     private final List<Station> stations = new ArrayList<>();
     private final List<ItemEntity> drops = new ArrayList<>();
@@ -93,7 +98,10 @@ public final class ChronosWorkshop {
     }
 
     void startMeasurement() {
-        for (var cost : costs.values()) cost.calls = cost.nanos = 0;
+        for (var cost : costs.values()) {
+            cost.calls = cost.nanos = 0;
+            cost.sections = null;
+        }
         initial = totals();
     }
 

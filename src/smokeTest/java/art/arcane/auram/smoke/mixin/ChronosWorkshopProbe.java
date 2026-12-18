@@ -1,6 +1,7 @@
 package art.arcane.auram.smoke.mixin;
 
 import art.arcane.auram.smoke.ChronosWorkshop;
+import art.arcane.auram.smoke.SectionProbe;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
@@ -19,7 +20,15 @@ abstract class ChronosWorkshopProbe {
                                    BlockEntity machine, Operation<Void> original) {
         var cost = level instanceof ServerLevel world ? ChronosWorkshop.cost(world, machine) : null;
         long start = cost == null ? 0 : System.nanoTime();
-        original.call(ticker, level, pos, state, machine);
+        if (SectionProbe.ENABLED && cost != null) {
+            var previous = SectionProbe.active();
+            SectionProbe.set(cost.sections());
+            try {
+                original.call(ticker, level, pos, state, machine);
+            } finally {
+                SectionProbe.set(previous);
+            }
+        } else original.call(ticker, level, pos, state, machine);
         if (cost != null) cost.add(System.nanoTime() - start);
     }
 }
