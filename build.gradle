@@ -414,6 +414,8 @@ dependencies {
     // Lucent stays optional at runtime. These mixins only use its own Java types.
     compileOnly "curse.maven:lucent-493280:4951434"
     testImplementation "curse.maven:lucent-493280:4951434"
+    compileOnly 'curse.maven:dark-mode-everywhere-574123:7204201'
+    testImplementation 'curse.maven:dark-mode-everywhere-574123:7204201'
     // Oculus exposes the Iris shader-pack state through a mapping-independent API.
     compileOnly 'curse.maven:oculus-581495:6020952'
     testImplementation 'curse.maven:oculus-581495:6020952'

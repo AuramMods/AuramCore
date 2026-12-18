@@ -6,6 +6,7 @@ import art.arcane.auram.compat.butchery.ButcheryHintSetup;
 import art.arcane.auram.compat.butchery.InventoryContainsHooks;
 import art.arcane.auram.compat.horizon.DrawnGroundTransform;
 import art.arcane.auram.compat.citadel.FluidLayerEventSkip;
+import art.arcane.auram.compat.darkmode.OverlayCallerTransform;
 import art.arcane.auram.compat.lucent.VisibilityOrder;
 import art.arcane.auram.compat.softimprints.SnapshotBoxFinite;
 import com.bawnorton.mixinsquared.adjuster.MixinAnnotationAdjusterRegistrar;
@@ -213,6 +214,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
 
     private static String optionalTarget(String mixinClassName) {
         if (mixinClassName.startsWith("art.arcane.auram.mixin.citadel.")) return "com.github.alexthe666.citadel.client.event.EventGetFluidRenderType";
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.darkmode.")) return "com.buuz135.darkmodeeverywhere.ClassUtil";
         if (mixinClassName.endsWith(".ShoulderSwayMixin")) return "com.github.exopandora.shouldersurfing.api.client.Perspective";
         if (mixinClassName.endsWith(".ProjectRedGripMixin")) return "de.bene2212.holdmyitems.Holdmyitems";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.midnight.Ladder")) {
@@ -437,6 +439,12 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             FluidLayerEventSkip.apply(targetClass);
         } else if (mixinClassName.equals("art.arcane.auram.mixin.lucent.VisibilityOrderMixin")) {
             VisibilityOrder.apply(targetClass);
+        } else if (mixinClassName.equals("art.arcane.auram.mixin.darkmode.OverlayWindowMixin")) {
+            OverlayCallerTransform.markWindow(targetClass);
+        } else if (mixinClassName.equals("art.arcane.auram.mixin.darkmode.ShaderInvocationMixin")) {
+            OverlayCallerTransform.markInvocations(targetClass);
+        } else if (mixinClassName.equals("art.arcane.auram.mixin.darkmode.CallerNameMixin")) {
+            OverlayCallerTransform.shortcutLookup(targetClass);
         }
     }
 }
