@@ -1,5 +1,7 @@
 package art.arcane.auram.map.client;
 
+import art.arcane.auram.ui.motion.MapAnimation;
+
 /** The displayed zoom uses fractions of a GUI pixel while FTB lays out integer-sized regions. */
 public final class FullscreenMapZoom {
     private double size;

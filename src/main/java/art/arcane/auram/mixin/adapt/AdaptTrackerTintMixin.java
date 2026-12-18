@@ -4,7 +4,7 @@ import art.arcane.adapt.client.hud.HudOptions;
 import art.arcane.adapt.client.hud.HudWidget;
 import art.arcane.adapt.client.hud.HudXpLine;
 import art.arcane.adapt.client.ui.UiDraw;
-import art.arcane.auram.client.adapt.AdaptDarkPalette;
+import art.arcane.auram.ui.adapt.AdaptDarkPalette;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;

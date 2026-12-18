@@ -15,6 +15,8 @@ import time
 import tomllib
 import zipfile
 
+from core_dependencies import SPLIT_MODS, required_splits
+
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--java', required=True, help='Java 17 executable')
@@ -71,9 +73,6 @@ if args.world_template:
     shutil.copytree(args.world_template, runtime/'world', copy_function=copy_private)
 (runtime/'mods').mkdir(exist_ok=True)
 artifact = args.baseline_jar or ROOT/f'build/libs/auram-{version}-all.jar'
-with zipfile.ZipFile(artifact) as archive:
-    dependencies = tomllib.loads(archive.read('META-INF/mods.toml').decode())['dependencies']['auram']
-needs_atmos = any(dep['modId'] == 'auramatmos' and dep['mandatory'] for dep in dependencies)
 # Remove the distributed core by mod ID; renamed/versioned jars must not leave
 # a second auram mod in a full-server fixture.
 if args.server_template:
@@ -83,7 +82,7 @@ if args.server_template:
                 mods=tomllib.loads(archive.read('META-INF/mods.toml').decode()).get('mods', [])
             except KeyError:
                 mods=[]
-            if any(mod.get('modId') in {'auram', 'auramatmos'} for mod in mods):
+            if any(mod.get('modId') in {'auram', *SPLIT_MODS} for mod in mods):
                 jar.unlink()
 (runtime/'libraries').symlink_to(args.libraries.resolve(), target_is_directory=True)
 mod_index = {}
@@ -108,9 +107,7 @@ def index_jar(source, label, nested=False):
 # Resolve actual installed dependencies, including libraries bundled by other mods.
 for jar in Path(properties['modpack_deploy']).glob('*.jar'):
     index_jar(jar, str(jar))
-wanted = {'projecte', *args.extra_mods}
-if needs_atmos:
-    wanted.add('auramatmos')
+wanted = {'projecte', *args.extra_mods, *required_splits(artifact)}
 done = set()
 copied = set()
 fixture = {}

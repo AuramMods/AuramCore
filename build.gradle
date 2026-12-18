@@ -67,6 +67,8 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 def localAtmos = providers.gradleProperty('auramAtmosDir')
 def atmosGroup = localAtmos.isPresent() ? 'auram.local' : 'auram.releases'
+def localInterface = providers.gradleProperty('auramInterfaceDir')
+def interfaceGroup = localInterface.isPresent() ? 'auram.local' : 'auram.releases'
 
 repositories {
     ivy {
@@ -79,18 +81,13 @@ repositories {
         content { includeModule atmosGroup, 'AuramAtmos' }
     }
     ivy {
-        name = 'Controllable Forge releases'
-        url = 'https://github.com/MrCrayfish/Controllable/releases/download'
-        patternLayout { artifact 'v1.20.1-[revision]/controllable-forge-1.20.1-[revision]-release.[ext]' }
+        name = 'AuramInterface'
+        url = localInterface.isPresent() ? uri(localInterface.get()) : 'https://github.com/AuramMods/AuramInterface/releases/download'
+        patternLayout {
+            artifact (localInterface.isPresent() ? '[artifact]-[revision].[ext]' : 'v[revision]/[artifact]-[revision].[ext]')
+        }
         metadataSources { artifact() }
-        content { includeModule 'mrcrayfish.releases', 'controllable-forge' }
-    }
-    ivy {
-        name = 'Controllable SDL releases'
-        url = 'https://github.com/MrCrayfish/ControllableSDL/releases/download'
-        patternLayout { artifact 'v[revision]/controllable-sdl-[revision].[ext]' }
-        metadataSources { artifact() }
-        content { includeModule 'mrcrayfish.releases', 'controllable-sdl' }
+        content { includeModule interfaceGroup, 'AuramInterface' }
     }
     ivy {
         name = 'NuclearCraft Overhauled Forge releases'
@@ -109,7 +106,7 @@ repositories {
         }
         metadataSources { artifact() }
         content {
-            includeModule 'auram.pack', 'AuramAdapt-3.0.7'
+            includeModule 'auram.pack', 'AuramAdapt-3.0.13'
             includeModule 'auram.pack', 'sable-forge-1.20.1-2.0.5-port.1'
             includeModule 'auram.pack', 'chunkactivitytracker-forge-1.0.1-1.20.1'
             includeModule 'auram.pack', 'NaturesAura-39.4'
@@ -279,13 +276,12 @@ dependencies {
     compileOnly('maven.modrinth:item-particles:oruu1dyL') { transitive = false }
     compileOnly('maven.modrinth:chunky:4FTDk9wv') { transitive = false }
     compileOnly('maven.modrinth:enhanced-falling-trees:rgO0bdwf') { transitive = false }
-    compileOnly 'mrcrayfish.releases:controllable-forge:0.21.9'
-    compileOnly 'mrcrayfish.releases:controllable-sdl:2.30.12-1.1.0'
     implementation(jarJar('com.github.luben:zstd-jni:1.5.7-7')) {
         jarJar.ranged(it, '[1.5.7-7,1.7)')
     }
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     implementation(fg.deobf("${atmosGroup}:AuramAtmos:${atmos_version}") { transitive = false })
+    implementation(fg.deobf("${interfaceGroup}:AuramInterface:${interface_version}") { transitive = false })
     testImplementation 'junit:junit:4.13.2'
     compileOnly(fg.deobf('top.theillusivec4.curios:curios-forge:5.14.1+1.20.1:api') { transitive = false })
     // Optional runtime targets; compile against the pack's actual Malum/Lodestone APIs.
@@ -297,7 +293,7 @@ dependencies {
         testImplementation files(localAdapt)
         packAdaptHookTest files(localAdapt)
     } else {
-        def adaptForge = 'auram.pack:AuramAdapt-3.0.7:4a9b05e974e5f605c9b660c472aa65bc068ac683'
+        def adaptForge = 'auram.pack:AuramAdapt-3.0.13:8dcb2b237f89ab0dcb001f97ba9a04fc572a15b0'
         compileOnly(adaptForge) { transitive = false }
         testImplementation(adaptForge) { transitive = false }
         packAdaptHookTest(adaptForge) { transitive = false }
@@ -434,6 +430,7 @@ tasks.named('processResources', ProcessResources).configure {
             loader_version_range: loader_version_range,
             mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
             mod_authors: mod_authors, mod_description: mod_description, atmos_version: atmos_version,
+            interface_version: interface_version,
     ]
     inputs.properties replaceProperties
 

@@ -2,7 +2,7 @@ package art.arcane.auram.mixin.adapt;
 
 import art.arcane.adapt.client.protocol.ToastKind;
 import art.arcane.adapt.client.ui.kit.UiEase;
-import art.arcane.auram.client.adapt.AdaptDarkPalette;
+import art.arcane.auram.ui.adapt.AdaptDarkPalette;
 import art.arcane.auram.client.adapt.AdaptToastStyle;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;

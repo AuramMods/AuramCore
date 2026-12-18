@@ -14,6 +14,8 @@ import sys
 import time
 import uuid
 
+from core_dependencies import SPLIT_MODS, excluded_prefixes
+
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--pack', type=Path, default=Path('/Users/cyberpwn/Library/Application Support/PrismLauncher/instances/Auram'))
@@ -139,12 +141,11 @@ for line in settings.splitlines():
 position = lines.index('[UI]') if '[UI]' in lines else len(lines)
 lines[position:position]=[key+'='+value for key,value in overrides.items()]
 (instance/'instance.cfg').write_text('\n'.join(lines)+'\n')
-for path in (game/'mods').glob('AuramCore-*.jar'): path.unlink()
-if (game/'mods/Auram.jar').exists(): (game/'mods/Auram.jar').unlink()
-if args.minimal_network:
-    for mod in (game/'mods').glob('*.jar'):
-        if not mod.name.startswith(('AuramAtmos-', 'ProjectE-', 'Patchouli-')):
-            mod.unlink()
+excluded = excluded_prefixes(artifact)
+minimal = (*SPLIT_MODS.values(), 'ProjectE-', 'Patchouli-')
+for mod in (game/'mods').glob('*.jar'):
+    if mod.name.startswith(excluded) or (args.minimal_network and not mod.name.startswith(minimal)):
+        mod.unlink()
 shutil.copy2(artifact, game/'mods'/f'AuramCore-{version}.jar')
 shutil.copy2(smoke, game/'mods/auram-startup-smoke.jar')
 if args.dh_companion:

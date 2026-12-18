@@ -1,7 +1,7 @@
 package art.arcane.auram.mixin;
 
 import art.arcane.auram.client.launch.LaunchProgress;
-import art.arcane.auram.compat.adapt.AdaptHookCheck;
+import art.arcane.auram.ui.compat.AdaptHookCheck;
 import art.arcane.auram.compat.butchery.ButcheryHintSetup;
 import art.arcane.auram.compat.butchery.InventoryContainsHooks;
 import art.arcane.auram.compat.horizon.DrawnGroundTransform;
@@ -27,24 +27,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     // Adapt hooks that only change how Adapt looks or when it applies edits. One that no longer matches Adapt is
     // left out with a warning; every other Adapt hook stays required.
     private static final Set<String> SOFT_ADAPT_HOOKS = Set.of(
-            "art.arcane.auram.mixin.adapt.AdaptBookBandMixin",
-            "art.arcane.auram.mixin.adapt.AdaptBookClipMixin",
-            "art.arcane.auram.mixin.adapt.AdaptBookDressingMixin",
-            "art.arcane.auram.mixin.adapt.AdaptBookLayoutMixin",
-            "art.arcane.auram.mixin.adapt.AdaptBookScreenMixin",
             "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin",
-            "art.arcane.auram.mixin.adapt.AdaptOverviewKitMixin",
-            "art.arcane.auram.mixin.adapt.AdaptOverviewPopoverMixin",
-            "art.arcane.auram.mixin.adapt.AdaptOverviewSearchMixin",
-            "art.arcane.auram.mixin.adapt.AdaptProgressColorsMixin",
-            "art.arcane.auram.mixin.adapt.AdaptSkillAccentMixin",
             "art.arcane.auram.mixin.adapt.AdaptTrackerTintMixin",
-            "art.arcane.auram.mixin.adapt.AdaptThemedBookMixin",
-            "art.arcane.auram.mixin.adapt.AdaptThemeKitMixin",
-            "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin",
-            "art.arcane.auram.mixin.adapt.AdaptTooltipPaletteMixin",
-            "art.arcane.auram.mixin.adapt.AdaptUiRampMixin",
-            "art.arcane.auram.mixin.adapt.AdaptUiThemeMixin");
+            "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin");
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
@@ -86,8 +71,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                 : (theurgy || thermodynamics) ? targetClassName : adventuring ? "net.mcreator.terramity.TerramityMod" : extremism ? "it.zerono.mods.extremereactors.ExtremeReactors" : druid ? "elucent.rootsclassic.Roots" : naturist ? "de.ellpeck.naturesaura.NaturesAura" : fishing ? "com.teammetallurgy.aquaculture.Aquaculture" : optimization ? "art.arcane.satiscraftory.Satiscraftory" : projecte ? "moze_intel.projecte.PECore" : occult ? "com.klikli_dev.occultism.Occultism" : nomadic ? "nomadictents.NomadicTents" : drugs ? "ivorius.psychedelicraft.Psychedelicraft" : quantum ? "com.acikek.qcraft.QCraft" : engineer ? targetClassName : arcane ? "com.stal111.forbidden_arcanus.ForbiddenArcanus" : networking ? "appeng.core.AppEng" : wicken ? "net.joefoxe.hexerei.Hexerei" : storagous ? "com.refinedmods.refinedstorage.RS" : chef ? "vectorwing.farmersdelight.FarmersDelight" : trinkster ? "com.mcjty.fancytrinkets.FancyTrinkets" : nuclear ? "nc.NuclearCraft" : pneumatics ? "me.desht.pneumaticcraft.PneumaticCraftRepressurized" : integrator ? "org.cyclops.integrateddynamics.IntegratedDynamics" : psionic ? "vazkii.psi.common.Psi" : mysticism ? "com.blakebr0.mysticalagriculture.MysticalAgriculture" : electrician
                 ? mixinClassName.endsWith(".MenuClickMixin") ? "mrtjp.projectred.core.ProjectRedCore" : targetClassName
                 : optionalTarget(mixinClassName);
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.imperium.")
-                || mixinClassName.startsWith("art.arcane.auram.mixin.controllable.")) optionalTarget = targetClassName;
+        if (mixinClassName.startsWith("art.arcane.auram.mixin.imperium.")) optionalTarget = targetClassName;
         if (optionalTarget == null) return true;
         try {
             var provider = MixinService.getService().getBytecodeProvider();
@@ -249,9 +233,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("art.arcane.auram.mixin.iceandfire.")) {
             return "com.github.alexthe666.iceandfire.world.gen.WorldGenMyrmexHive";
         }
-        if (mixinClassName.endsWith(".LegacyPatchouliBookMixin")) {
-            return "vazkii.patchouli.common.book.BookRegistry";
-        }
         if (mixinClassName.endsWith(".DeferTitleShaderPipelineMixin")) {
             return "net.irisshaders.iris.Iris";
         }
@@ -366,52 +347,15 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.jade.JadeOverlayMixin" -> "snownee.jade.overlay.OverlayRenderer";
             case "art.arcane.auram.mixin.insight.JadeEntityTooltipMixin" -> "snownee.jade.impl.EntityAccessorClientHandler";
             case "art.arcane.auram.mixin.insight.NeatHealthBarMixin" -> "vazkii.neat.HealthBarRenderer";
-            case "art.arcane.auram.mixin.adapt.AdaptScreenAccess", "art.arcane.auram.mixin.adapt.AdaptScreenMixin" ->
-                    "art.arcane.adapt.client.screen.AdaptScreen";
-            case "art.arcane.auram.mixin.adapt.AdaptSkillsAccess" -> "art.arcane.adapt.client.screen.SkillsScreen";
-            case "art.arcane.auram.mixin.adapt.AdaptSkillProgressionMixin" -> "art.arcane.adapt.client.screen.SkillScreen";
-            case "art.arcane.auram.mixin.adapt.AdaptOverviewKitMixin",
-                    "art.arcane.auram.mixin.adapt.AdaptTooltipPaletteMixin" -> "art.arcane.adapt.client.ui.kit.KitScreen";
-            case "art.arcane.auram.mixin.adapt.AdaptOverviewPopoverMixin" -> "art.arcane.adapt.client.ui.kit.Popover";
-            case "art.arcane.auram.mixin.adapt.AdaptOverviewSearchMixin" -> "art.arcane.adapt.client.ui.kit.TextField";
-            case "art.arcane.auram.mixin.adapt.AdaptUiThemeMixin" -> "art.arcane.adapt.client.ui.kit.UiTheme";
-            case "art.arcane.auram.mixin.adapt.AdaptUiRampMixin" -> "art.arcane.adapt.client.ui.kit.UiRamp";
-            case "art.arcane.auram.mixin.adapt.AdaptBookLayoutMixin" -> "art.arcane.adapt.client.screen.AdaptScreen";
-            case "art.arcane.auram.mixin.adapt.AdaptBookScreenMixin" -> "art.arcane.adapt.client.ui.MinecraftUiScreen";
-            case "art.arcane.auram.mixin.adapt.AdaptBookClipMixin" -> "art.arcane.adapt.client.ui.kit.KitScreen";
-            case "art.arcane.auram.mixin.adapt.AdaptBookDressingMixin" -> "art.arcane.adapt.client.theme.Dressing";
-            case "art.arcane.auram.mixin.adapt.AdaptBookBandMixin" -> "art.arcane.adapt.client.theme.BandStage";
-            case "art.arcane.auram.mixin.adapt.AdaptThemedBookMixin" -> "art.arcane.adapt.client.theme.ThemedBook";
-            case "art.arcane.auram.mixin.adapt.AdaptThemeKitMixin" -> "art.arcane.adapt.client.theme.ThemeKit";
-            case "art.arcane.auram.mixin.adapt.AdaptSkillAccentMixin" -> "art.arcane.adapt.client.screen.Palette";
-            case "art.arcane.auram.mixin.adapt.AdaptProgressColorsMixin" -> "art.arcane.adapt.client.ui.kit.ProgressBar";
             case "art.arcane.auram.mixin.adapt.AdaptToastLookMixin" -> "art.arcane.adapt.client.hud.ToastLook";
             case "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin" -> "art.arcane.adapt.client.hud.ToastWidget";
             case "art.arcane.auram.mixin.adapt.AdaptTrackerTintMixin" -> "art.arcane.adapt.client.hud.SkillTrackerWidget";
             case "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin" -> "art.arcane.adapt.client.hud.HudPaint";
-            case "art.arcane.auram.mixin.darkmodeeverywhere.AdaptOverviewContrastMixin" ->
-                    "com.buuz135.darkmodeeverywhere.ClientProxy";
             case "art.arcane.auram.mixin.ftbessentials.HomeManagerAccess" ->
                     "dev.ftb.mods.ftbessentials.util.SavedTeleportManager$HomeManager";
             case "art.arcane.auram.mixin.ftbessentials.SavedTeleportManagerAccess",
                     "art.arcane.auram.mixin.ftbessentials.SavedTeleportManagerSyncMixin" ->
                     "dev.ftb.mods.ftbessentials.util.SavedTeleportManager";
-            case "art.arcane.auram.mixin.menu.FtbJournalNavigationMixin" ->
-                    "dev.ftb.mods.ftbquests.client.gui.quests.QuestScreen";
-            case "art.arcane.auram.mixin.menu.FtbJournalPanelMixin" ->
-                    "dev.ftb.mods.ftbquests.client.gui.quests.QuestPanel";
-            case "art.arcane.auram.mixin.menu.FtbJournalLayoutMixin" ->
-                    "dev.ftb.mods.ftbquests.client.gui.quests.QuestScreen";
-            case "art.arcane.auram.mixin.menu.FtbSocialLayoutMixin",
-                 "art.arcane.auram.mixin.menu.FtbSocialPageMixin",
-                 "art.arcane.auram.mixin.menu.FtbScreenFocusAccess" ->
-                    "dev.ftb.mods.ftbteams.client.gui.MyTeamScreen";
-            case "art.arcane.auram.mixin.menu.FtbSocialChatBoxMixin" ->
-                    "dev.ftb.mods.ftbteams.client.gui.MyTeamScreen$ChatBox";
-            case "art.arcane.auram.mixin.menu.FtbSocialChatPanelMixin" ->
-                    "dev.ftb.mods.ftbteams.client.gui.MyTeamScreen$ChatPanel";
-            case "art.arcane.auram.mixin.menu.FtbSidebarButtonMixin" ->
-                    "dev.ftb.mods.ftblibrary.sidebar.SidebarButton";
             case "art.arcane.auram.mixin.supplementaries.CartographerPreviewMixin",
                     "art.arcane.auram.mixin.supplementaries.AdventurerMapPreviewMixin" ->
                     "jeresources.collection.TradeList";

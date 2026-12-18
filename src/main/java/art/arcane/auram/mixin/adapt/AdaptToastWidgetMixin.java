@@ -6,7 +6,7 @@ import art.arcane.adapt.client.hud.HudWidget;
 import art.arcane.adapt.client.hud.HudWidgetConfig;
 import art.arcane.adapt.client.theme.PageTheme;
 import art.arcane.adapt.client.ui.UiDraw;
-import art.arcane.auram.client.adapt.AdaptDarkPalette;
+import art.arcane.auram.ui.adapt.AdaptDarkPalette;
 import art.arcane.auram.client.adapt.AdaptToastStyle;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;

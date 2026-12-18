@@ -1,7 +1,7 @@
 package art.arcane.auram.mixin.adapt;
 
 import art.arcane.adapt.client.hud.HudPaint;
-import art.arcane.auram.client.adapt.AdaptDarkPalette;
+import art.arcane.auram.ui.adapt.AdaptDarkPalette;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

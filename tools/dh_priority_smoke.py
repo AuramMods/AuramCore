@@ -14,6 +14,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from core_dependencies import SPLIT_MODS, excluded_prefixes
+
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = "DistantHorizons.toml"
@@ -80,12 +82,13 @@ def prepare(args, server, client, port):
         copy_entries(args.pack, client, CLIENT_DIRS)
     for target, source in [(server, args.server_template), (client, args.pack if args.full_client else None)]:
         installed = source / "mods" if source else args.pack / "mods"
-        for jar in sorted(installed.glob("*.jar")):
-            if jar.name.startswith(("AuramCore-", "Auram.jar")):
-                continue
-            if source or jar.name.startswith(("AuramAtmos-", "DistantHorizons-", "ProjectE-", "Patchouli-", "AkashicTome-")):
-                shutil.copy2(jar, target / "mods" / jar.name)
         core = (args.server_core if target == server else args.client_core) or ROOT / f"build/libs/auram-{version}-all.jar"
+        excluded = excluded_prefixes(core)
+        for jar in sorted(installed.glob("*.jar")):
+            if jar.name.startswith(excluded):
+                continue
+            if source or jar.name.startswith((*SPLIT_MODS.values(), "DistantHorizons-", "ProjectE-", "Patchouli-", "AkashicTome-")):
+                shutil.copy2(jar, target / "mods" / jar.name)
         smoke = args.smoke_jar or ROOT / f"build/libs/auram-{version}-smoke-test.jar"
         shutil.copy2(core, target / "mods/AuramCore.jar")
         shutil.copy2(smoke, target / "mods/AuramSmoke.jar")

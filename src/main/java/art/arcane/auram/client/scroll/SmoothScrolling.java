@@ -1,7 +1,7 @@
 package art.arcane.auram.client.scroll;
 
+import art.arcane.auram.ui.motion.ScrollMotion;
 import art.arcane.auram.tweak.TweakConfig;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.api.distmarker.Dist;
@@ -30,9 +30,7 @@ public final class SmoothScrolling {
     }
 
     public static double advance(double current, double target, double smoothness) {
-        if (smoothness <= 0 || Math.abs(current - target) < 0.01) return target;
-        double elapsedTicks = Math.max(0, Minecraft.getInstance().getDeltaFrameTime());
-        return target + (current - target) * Math.pow(smoothness, elapsedTicks);
+        return ScrollMotion.advance(current, target, smoothness);
     }
 
     public static void mask(GuiGraphics graphics, int x1, int y1, int x2, int y2) {

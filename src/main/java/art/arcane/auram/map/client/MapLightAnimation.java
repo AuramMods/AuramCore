@@ -1,5 +1,7 @@
 package art.arcane.auram.map.client;
 
+import art.arcane.auram.ui.motion.MapAnimation;
+
 final class MapLightAnimation {
     private static final long DURATION = 10_000_000_000L;
 

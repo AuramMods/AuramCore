@@ -23,7 +23,7 @@ The launcher passes its executable path to the game in `AURAM_LAUNCHER_EXE`. Aur
 | Mod ID | `auram` |
 | Mod Name | `Auram` |
 | Mod Version | See `mod_version` in `gradle.properties` |
-| Required on both sides | [AuramAtmos](https://github.com/AuramMods/AuramAtmos) `>=1.0.0, <2.0.0` |
+| Required on both sides | [AuramAtmos](https://github.com/AuramMods/AuramAtmos) and [AuramInterface](https://github.com/AuramMods/AuramInterface), each `>=1.0.0, <2.0.0` |
 | Minecraft Version | `1.20.1` |
 | Forge Version | `47.4.10` |
 | Forge Loader Range | `[47,)` |
@@ -34,6 +34,12 @@ The launcher passes its executable path to the game in `AURAM_LAUNCHER_EXE`. Aur
 Source of truth: `gradle.properties` and `build.gradle`.
 
 Starting with Core 1.0.427, install AuramAtmos separately on both client and server. Do not combine Atmos with an earlier Core. Atmos owns weather, vapor, wind, light, RF, portal fields, their networks and the field benchmark. Core retains the map UI, progression, EMC and terrain systems. It supplies radar permissions, the rain biome sampler, frame timings and EnderIO progression callbacks. Core composes the Atmos weather section into `auram-server.toml` and forwards legacy `auram` IMC requests for the field APIs and Cubism frames. Existing saves and radar preferences need no conversion.
+
+### Interface boundary
+
+Starting with Core 1.0.428, install AuramInterface on both client and server. Never combine Interface with Core 1.0.427 or earlier: those jars already contain its classes. Interface owns the tab shell, Journal, Skills book, controls, settings, readers and server-backed book library. Existing control profiles, saved libraries, guide tags and book channels keep their names and formats.
+
+Author guides in Core's `src/main/resources/auram/journal-guides.json`. `GuidePolicy` supplies that resource, origin reset state and skill eligibility to Interface. Core still owns registered items, Patchouli content, quest and skill progression, and the `CarriedGuideOpened` listeners. On the client, Core supplies the Zero and origin picker callbacks to `MenuServices` and implements `MenuMap` in `FtbMapMenu`. Map data, travel and claims stay in Core.
 
 ## What The Mod Does
 
@@ -260,7 +266,7 @@ These measure local workloads, not full-pack throughput or the hosted server. De
 
 ### 29. Starter Guidebooks
 
-- Suppress the automatic Terramity Guidebook, Crystalopedia and Logicraft Recipe Guide grants. Advancement progress, recipe unlocks and manual crafting still use their original paths.
+- AuramInterface suppresses the automatic Terramity Guidebook, Crystalopedia and Logicraft Recipe Guide grants. Advancement progress, recipe unlocks and manual crafting still use their original paths.
 
 ## Commands
 
@@ -313,7 +319,9 @@ Primary output:
 
 - `build/libs/auram-<version>-all.jar` (reobfuscated, includes MixinSquared; install as `AuramCore-<version>.jar`)
 
-Gradle resolves the pinned Atmos release from GitHub without bundling it. To test an unpublished pair, build Atmos first and pass `-PauramAtmosDir=/path/to/AuramAtmos/build/libs` with the matching `atmos_version`. The exclusion above prevents a local build from installing Core alone.
+Gradle resolves the pinned Atmos and Interface releases from GitHub without bundling them. To test an unpublished Atmos build, pass `-PauramAtmosDir=/path/to/AuramAtmos/build/libs` with the matching `atmos_version`. The exclusion above prevents a local build from installing Core alone.
+
+For a local Interface pair, build Interface first, match `interface_version` to its version and run `./gradlew clean build smokeTestJar -x deployToModpack --no-daemon -PauramInterfaceDir=/path/to/AuramInterface/build/libs` here. Run Interface's `tools/verify_split.py` against both production jars and the pack's AuramFlow jar. Compatible Interface updates can ship independently. When Core needs new API, release Interface first, update the pin and minimum version, then build Core without the local override before running `$deploy-to-modpack`.
 
 The plain `jar`/`reobfJar` output does not include the bundled dependency. Use the `-all.jar` for installation and releases. `deployToModpack` uses this bundled artifact.
 
@@ -331,7 +339,7 @@ The plain `jar`/`reobfJar` output does not include the bundled dependency. Use t
 
 `./gradlew reobfSmokeTestJar` builds a separate test mod at `build/libs/auram-<version>-smoke-test.jar`. It is never included in the release jar.
 
-Run this test mod alongside the release jar, AuramAtmos, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
+Run this test mod alongside the release jar, AuramAtmos, AuramInterface, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
 
 Start that server twice in the same disposable directory:
 

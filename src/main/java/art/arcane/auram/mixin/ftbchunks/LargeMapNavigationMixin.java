@@ -2,7 +2,7 @@ package art.arcane.auram.mixin.ftbchunks;
 
 import art.arcane.auram.client.menu.AuramMenu;
 import art.arcane.auram.map.client.FullscreenChunkClaims;
-import art.arcane.auram.map.client.FullscreenMapFling;
+import art.arcane.auram.ui.motion.FullscreenMapFling;
 import art.arcane.auram.map.client.RegionMapSurfaceAccess;
 import art.arcane.auram.weather.WeatherRadarLayer;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;

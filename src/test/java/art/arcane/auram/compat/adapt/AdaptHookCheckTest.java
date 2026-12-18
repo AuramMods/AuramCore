@@ -1,5 +1,6 @@
 package art.arcane.auram.compat.adapt;
 
+import art.arcane.auram.ui.compat.AdaptHookCheck;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;

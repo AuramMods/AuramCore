@@ -1,7 +1,7 @@
 package art.arcane.auram.mixin.origin;
 
 import art.arcane.auram.client.menu.AuramMenu;
-import art.arcane.auram.client.menu.OriginClient;
+import art.arcane.auram.client.origin.OriginClient;
 import art.arcane.auram.origin.ZeroDimension;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;

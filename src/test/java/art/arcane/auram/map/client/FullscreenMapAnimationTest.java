@@ -1,5 +1,6 @@
 package art.arcane.auram.map.client;
 
+import art.arcane.auram.ui.motion.MapAnimation;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;

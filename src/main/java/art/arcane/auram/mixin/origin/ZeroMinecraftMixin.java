@@ -1,6 +1,6 @@
 package art.arcane.auram.mixin.origin;
 
-import art.arcane.auram.client.menu.OriginClient;
+import art.arcane.auram.client.origin.OriginClient;
 import art.arcane.auram.origin.ZeroDimension;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;

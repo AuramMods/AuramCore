@@ -14,6 +14,8 @@ import sys
 import threading
 import time
 
+from core_dependencies import excluded_prefixes
+
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK = Path("/Users/cyberpwn/Library/Application Support/PrismLauncher/instances/Auram")
@@ -46,9 +48,10 @@ def prepare(args, game, smoke):
         if source.is_dir():
             shutil.copytree(source, game / name, copy_function=copy_private,
                             ignore=shutil.ignore_patterns("spark", "crash-reports"))
-    for path in (game / "mods").glob("AuramCore-*.jar"):
-        path.unlink()
-    (game / "mods" / "Auram.jar").unlink(missing_ok=True)
+    excluded = excluded_prefixes(args.jar)
+    for path in (game / "mods").glob("*.jar"):
+        if path.name.startswith(excluded):
+            path.unlink()
     copy_private(args.jar, game / "mods" / "AuramCore-memory-fixture.jar")
     copy_private(smoke, game / "mods" / "auram-memory-smoke.jar")
 

@@ -2,12 +2,16 @@ package art.arcane.auram;
 
 import art.arcane.auram.atmos.client.AtmosClient;
 import art.arcane.auram.client.adapt.InsightVisibility;
+import art.arcane.auram.client.menu.MenuServices;
 import art.arcane.auram.client.model.StaticFaceCache;
+import art.arcane.auram.client.origin.OriginClient;
 import art.arcane.auram.client.performance.FrameActivity;
 import art.arcane.auram.compat.adapt.OverlayPreference;
 import art.arcane.auram.compat.embers.CodexDiscoveryClient;
 import art.arcane.auram.compat.thaumcraft.ThaumicSightClient;
+import art.arcane.auram.map.client.FtbMapMenu;
 import art.arcane.auram.mixin.minecraft.BiomeManagerAccess;
+import art.arcane.auram.origin.ZeroDimension;
 import art.arcane.auram.util.SurfaceBiomeSampler;
 import art.arcane.auram.vapor.client.VaporPlanet;
 import art.arcane.auram.weather.WeatherRadarLayer;
@@ -46,6 +50,8 @@ public class Client {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
+        MenuServices.install(ZeroDimension::contains, OriginClient::resumePicker,
+                ModList.get().isLoaded("ftbchunks") ? new FtbMapMenu() : null);
         AtmosClient.install(FrameActivity::start,
                 (lane, start) -> FrameActivity.finish(switch (lane) {
                     case WEATHER -> FrameActivity.Lane.WEATHER;
