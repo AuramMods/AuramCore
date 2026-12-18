@@ -1,7 +1,6 @@
 package art.arcane.auram.mixin.minecraft;
 
 import art.arcane.auram.map.SurfaceMaps;
-import art.arcane.auram.weather.OverworldWeather;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -22,6 +21,5 @@ abstract class SurfaceMapGenerationMixin {
     private static void auram$captureDecoratedSurface(ChunkStatus status, ServerLevel level, ChunkGenerator generator,
                                                      List<ChunkAccess> neighbors, ChunkAccess chunk, CallbackInfo ci) {
         SurfaceMaps.generated(level, chunk);
-        OverworldWeather.capture(level, chunk);
     }
 }

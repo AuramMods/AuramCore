@@ -88,7 +88,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                 : optionalTarget(mixinClassName);
         if (mixinClassName.startsWith("art.arcane.auram.mixin.imperium.")
                 || mixinClassName.startsWith("art.arcane.auram.mixin.controllable.")) optionalTarget = targetClassName;
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.reactors.")) optionalTarget = targetClassName;
         if (optionalTarget == null) return true;
         try {
             var provider = MixinService.getService().getBytecodeProvider();
@@ -98,7 +97,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             if (mixinClassName.equals("art.arcane.auram.mixin.fbp.MultipartParticlesMixin")) {
                 provider.getClassNode("codechicken.multipart.block.BlockMultipart");
             }
-            if (mixinClassName.endsWith(".FuelRodRadiationMixin") || mixinClassName.endsWith(".EmcHeatRadiationMixin")) {
+            if (mixinClassName.endsWith(".EmcHeatRadiationMixin")) {
                 provider.getClassNode("nc.radiation.ChunkRadiationSource");
             }
             if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")
@@ -128,8 +127,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     && !optionalTarget.equals(targetClassName)) {
                 provider.getClassNode(targetClassName);
             }
-            if (mixinClassName.equals("art.arcane.auram.mixin.weather.AtumStormFogMixin")
-                    || mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.FluxRiftRendererMixin")
+            if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.FluxRiftRendererMixin")
                     || mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.EldritchObeliskRendererMixin")) {
                 provider.getClassNode("net.irisshaders.iris.api.v0.IrisApi");
             }
@@ -301,21 +299,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.equals("art.arcane.auram.mixin.derenderpatcher.ShaderCompatAccess")) {
             return "com.derenderpatcher.compat.ShaderCompat";
         }
-        if (mixinClassName.equals("art.arcane.auram.mixin.weather.TwilightWeatherRendererMixin")) {
-            return "twilightforest.client.renderer.TFWeatherRenderer";
-        }
-        if (mixinClassName.equals("art.arcane.auram.mixin.weather.AtumStormFogMixin")) {
-            return "com.teammetallurgy.atum.client.ClientEvents";
-        }
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.vapor.")
-                || mixinClassName.startsWith("art.arcane.auram.mixin.weather.Iris")) {
-            return "net.irisshaders.iris.api.v0.IrisApi";
-        }
         if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.RegistryBlockEntityBridgeMixin")) {
             return "com.leclowndu93150.thaumaturge.content.blockentity.RegistryBlockEntity";
-        }
-        if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.AtmosphericFluxMixin")) {
-            return "com.leclowndu93150.thaumaturge.content.aura.AuraTickHandler";
         }
         if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.FluxRiftRendererMixin")) {
             return "com.leclowndu93150.thaumaturge.client.entity.FluxRiftRenderer";
@@ -323,20 +308,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.EldritchObeliskRendererMixin")) {
             return "com.leclowndu93150.thaumaturge.client.render.blockentity.EldritchObeliskRenderer";
         }
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.") && mixinClassName.endsWith("VaporMixin")) {
-            return "com.leclowndu93150.thaumaturge.content.crucible.BlockEntityCrucible";
-        }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")) {
             return "com.leclowndu93150.thaumaturge.api.capability.PlayerResearchAccess";
-        }
-        if (mixinClassName.equals("art.arcane.auram.mixin.tconstruct.BlissCastingPreviewMixin")) {
-            return "net.irisshaders.iris.uniforms.CapturedRenderingState";
-        }
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.tconstruct.")) {
-            return "slimeknights.tconstruct.smeltery.block.entity.HeaterBlockEntity";
-        }
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.mekanism.Rf")) {
-            return "mekanism.common.content.network.EnergyNetwork";
         }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.journeymap.")) {
             return "journeymap.client.JourneymapClient";
@@ -362,20 +335,12 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.arcane.FlightTimerOverlayMixin" ->
                     "com.stal111.forbidden_arcanus.client.gui.overlay.FlightTimerOverlay";
             case "art.arcane.auram.mixin.projecte.UnitFractionArithmeticMixin" -> "moze_intel.projecte.PECore";
-            case "art.arcane.auram.mixin.mekanism.WindGeneratorWeatherMixin" ->
-                    "mekanism.generators.common.tile.TileEntityWindGenerator";
             case "art.arcane.auram.mixin.mekanism.EnergyCubeShadowMixin" ->
                     "mekanism.client.render.tileentity.RenderEnergyCube";
-            case "art.arcane.auram.mixin.mekanism.WindGeneratorScreenWeatherMixin" ->
-                    "mekanism.generators.client.gui.GuiWindGenerator";
-            case "art.arcane.auram.mixin.immersiveengineering.WindmillWeatherMixin" ->
-                    "blusunrize.immersiveengineering.common.blocks.wooden.WindmillBlockEntity";
             case "art.arcane.auram.mixin.createnewage.GeneratorCoilOutputMixin" ->
                     "org.antarcticgardens.cna.content.electricity.generation.coil.GeneratorCoilBlockEntity";
             case "art.arcane.auram.mixin.createaddition.AlternatorBalanceMixin" ->
                     "com.mrh0.createaddition.blocks.alternator.AlternatorBlockEntity";
-            case "art.arcane.auram.mixin.create.WindmillWeatherMixin" ->
-                    "com.simibubi.create.content.contraptions.bearing.WindmillBearingBlockEntity";
             case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
             case "art.arcane.auram.mixin.jei.JeiStaticItemHintMixin" -> "mezz.jei.common.util.SafeIngredientUtil";
             case "art.arcane.auram.mixin.jei.ModernFixSearchRevisionMixin" ->
@@ -457,10 +422,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "art.arcane.auram.mixin.mekanism.JeiReplicatorRecipeMixin",
                     "art.arcane.auram.mixin.psychedelicraft.JeiFluidFocusMixin" ->
                     "mezz.jei.api.gui.builder.IRecipeLayoutBuilder";
-            case "art.arcane.auram.mixin.botania.ManaPoolVaporMixin" ->
-                    "vazkii.botania.common.block.block_entity.mana.ManaPoolBlockEntity";
-            case "art.arcane.auram.mixin.botania.EndoflameEffectsMixin" ->
-                    "vazkii.botania.common.block.flower.generating.EndoflameBlockEntity";
             case "art.arcane.auram.mixin.plantwind.OculusPlantMaterialMixin" -> "net.irisshaders.iris.shaderpack.materialmap.BlockMaterialMapping";
             case "art.arcane.auram.mixin.botania.ManaPoolRendererMixin" -> "net.irisshaders.iris.api.v0.IrisApi";
             case "art.arcane.auram.mixin.smartparticles.SelectionHeapMixin" -> "sp.mixin.ParticleManagerMixin";

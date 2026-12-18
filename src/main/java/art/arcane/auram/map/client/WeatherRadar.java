@@ -1,6 +1,6 @@
 package art.arcane.auram.map.client;
 
-import art.arcane.auram.AuramConfig;
+import art.arcane.auram.weather.WeatherConfig;
 import art.arcane.auram.weather.WeatherNetwork;
 import art.arcane.auram.weather.WeatherRadarLayer;
 import art.arcane.auram.weather.client.WeatherClient;
@@ -90,7 +90,7 @@ public final class WeatherRadar extends Widget {
 
             @Override
             public void draw(GuiGraphics graphics, Theme theme, int x, int y, int w, int h) {
-                boolean selected = AuramConfig.CLIENT.weatherRadarLayer.get() == candidate;
+                boolean selected = WeatherConfig.RADAR_LAYER.get() == candidate;
                 int border = selected ? candidate.accent : 0xff596d82;
                 int fill = selected ? 0xed29495b : isMouseOver() ? 0xe9293749 : 0xd1202a38;
                 graphics.fill(x, y, x + w, y + h, border);

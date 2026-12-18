@@ -143,7 +143,7 @@ for path in (game/'mods').glob('AuramCore-*.jar'): path.unlink()
 if (game/'mods/Auram.jar').exists(): (game/'mods/Auram.jar').unlink()
 if args.minimal_network:
     for mod in (game/'mods').glob('*.jar'):
-        if not mod.name.startswith(('ProjectE-', 'Patchouli-')):
+        if not mod.name.startswith(('AuramAtmos-', 'ProjectE-', 'Patchouli-')):
             mod.unlink()
 shutil.copy2(artifact, game/'mods'/f'AuramCore-{version}.jar')
 shutil.copy2(smoke, game/'mods/auram-startup-smoke.jar')

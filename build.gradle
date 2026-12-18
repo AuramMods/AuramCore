@@ -65,7 +65,19 @@ minecraft {
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
+def localAtmos = providers.gradleProperty('auramAtmosDir')
+def atmosGroup = localAtmos.isPresent() ? 'auram.local' : 'auram.releases'
+
 repositories {
+    ivy {
+        name = 'AuramAtmos'
+        url = localAtmos.isPresent() ? uri(localAtmos.get()) : 'https://github.com/AuramMods/AuramAtmos/releases/download'
+        patternLayout {
+            artifact (localAtmos.isPresent() ? '[artifact]-[revision].[ext]' : 'v[revision]/[artifact]-[revision].[ext]')
+        }
+        metadataSources { artifact() }
+        content { includeModule atmosGroup, 'AuramAtmos' }
+    }
     ivy {
         name = 'Controllable Forge releases'
         url = 'https://github.com/MrCrayfish/Controllable/releases/download'
@@ -273,6 +285,7 @@ dependencies {
         jarJar.ranged(it, '[1.5.7-7,1.7)')
     }
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation(fg.deobf("${atmosGroup}:AuramAtmos:${atmos_version}") { transitive = false })
     testImplementation 'junit:junit:4.13.2'
     compileOnly(fg.deobf('top.theillusivec4.curios:curios-forge:5.14.1+1.20.1:api') { transitive = false })
     // Optional runtime targets; compile against the pack's actual Malum/Lodestone APIs.
@@ -289,7 +302,6 @@ dependencies {
         testImplementation(adaptForge) { transitive = false }
         packAdaptHookTest(adaptForge) { transitive = false }
     }
-    // Ship fields read Sable's client sub-level poses. Runtime use is guarded by the mod being present.
     compileOnly(fg.deobf('auram.pack:sable-forge-1.20.1-2.0.5-port.1:4ca464af7702b9dc926ffe69a95b394f643eb001') { transitive = false })
     compileOnly('auram.pack:chunkactivitytracker-forge-1.0.1-1.20.1:f9d478133352b6600360614e420e6aad9ebb3958') { transitive = false }
     compileOnly('auram.pack:NaturesAura-39.4:2622217364020ea643970cd194b533bdbd47fe9c') { transitive = false }
@@ -421,7 +433,7 @@ tasks.named('processResources', ProcessResources).configure {
             forge_version: forge_version, forge_version_range: forge_version_range,
             loader_version_range: loader_version_range,
             mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
-            mod_authors: mod_authors, mod_description: mod_description,
+            mod_authors: mod_authors, mod_description: mod_description, atmos_version: atmos_version,
     ]
     inputs.properties replaceProperties
 

@@ -76,6 +76,13 @@ description='''${mod_description}'''
 config = "mixins.auram.json"
 
 [[dependencies.${mod_id}]]
+    modId="auramatmos"
+    mandatory=true
+    versionRange="[${atmos_version},2)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
     modId="patchouli"
     mandatory=false
     versionRange="[1,)"

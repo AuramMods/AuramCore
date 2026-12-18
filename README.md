@@ -22,7 +22,8 @@ The launcher passes its executable path to the game in `AURAM_LAUNCHER_EXE`. Aur
 | --- | --- |
 | Mod ID | `auram` |
 | Mod Name | `Auram` |
-| Mod Version | `1.0.14` |
+| Mod Version | See `mod_version` in `gradle.properties` |
+| Required on both sides | [AuramAtmos](https://github.com/AuramMods/AuramAtmos) `>=1.0.0, <2.0.0` |
 | Minecraft Version | `1.20.1` |
 | Forge Version | `47.4.10` |
 | Forge Loader Range | `[47,)` |
@@ -31,6 +32,8 @@ The launcher passes its executable path to the game in `AURAM_LAUNCHER_EXE`. Aur
 | Gradle Wrapper | `8.8` |
 
 Source of truth: `gradle.properties` and `build.gradle`.
+
+Starting with Core 1.0.427, install AuramAtmos separately on both client and server. Do not combine Atmos with an earlier Core. Atmos owns weather, vapor, wind, light, RF, portal fields, their networks and the field benchmark. Core retains the map UI, progression, EMC and terrain systems. It supplies radar permissions, the rain biome sampler, frame timings and EnderIO progression callbacks. Core composes the Atmos weather section into `auram-server.toml` and forwards legacy `auram` IMC requests for the field APIs and Cubism frames. Existing saves and radar preferences need no conversion.
 
 ## What The Mod Does
 
@@ -297,18 +300,20 @@ Build AuramCore, run its tests, and produce release jars locally with the Gradle
 macOS/Linux:
 
 ```bash
-./gradlew reobfJarJar
+./gradlew clean build -x deployToModpack
 ```
 
 Windows:
 
 ```bat
-gradlew.bat reobfJarJar
+gradlew.bat clean build -x deployToModpack
 ```
 
 Primary output:
 
-- `build/libs/auram-1.0.14-all.jar` (reobfuscated, includes MixinSquared; install as `AuramCore-1.0.14.jar`)
+- `build/libs/auram-<version>-all.jar` (reobfuscated, includes MixinSquared; install as `AuramCore-<version>.jar`)
+
+Gradle resolves the pinned Atmos release from GitHub without bundling it. To test an unpublished pair, build Atmos first and pass `-PauramAtmosDir=/path/to/AuramAtmos/build/libs` with the matching `atmos_version`. The exclusion above prevents a local build from installing Core alone.
 
 The plain `jar`/`reobfJar` output does not include the bundled dependency. Use the `-all.jar` for installation and releases. `deployToModpack` uses this bundled artifact.
 
@@ -324,9 +329,9 @@ The plain `jar`/`reobfJar` output does not include the bundled dependency. Use t
 
 ### Headless Chunk Patch Smoke Test
 
-`./gradlew reobfSmokeTestJar` builds a separate test mod at `build/libs/auram-1.0.14-smoke-test.jar`. It is never included in the release jar.
+`./gradlew reobfSmokeTestJar` builds a separate test mod at `build/libs/auram-<version>-smoke-test.jar`. It is never included in the release jar.
 
-Run this test mod alongside the release jar, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
+Run this test mod alongside the release jar, AuramAtmos, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
 
 Start that server twice in the same disposable directory:
 

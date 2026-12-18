@@ -1,7 +1,7 @@
 package art.arcane.auram;
 
 import art.arcane.auram.map.DimensionMapPolicy;
-import art.arcane.auram.weather.WeatherRadarLayer;
+import art.arcane.auram.weather.WeatherConfig;
 import net.minecraftforge.common.ForgeConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
 
@@ -10,10 +10,6 @@ import java.util.List;
 public class AuramConfig {
     public static final Common COMMON;
     public static final ForgeConfigSpec COMMON_SPEC;
-    private static final Pair<Client, ForgeConfigSpec> CLIENT_CONFIG =
-            new ForgeConfigSpec.Builder().configure(Client::new);
-    public static final Client CLIENT = CLIENT_CONFIG.getLeft();
-    public static final ForgeConfigSpec CLIENT_SPEC = CLIENT_CONFIG.getRight();
     private static final Pair<Server, ForgeConfigSpec> SERVER_CONFIG =
             new ForgeConfigSpec.Builder().configure(Server::new);
     public static final Server SERVER = SERVER_CONFIG.getLeft();
@@ -23,15 +19,6 @@ public class AuramConfig {
         final Pair<Common, ForgeConfigSpec> specPair = new ForgeConfigSpec.Builder().configure(Common::new);
         COMMON_SPEC = specPair.getRight();
         COMMON = specPair.getLeft();
-    }
-
-    public static final class Client {
-        public final ForgeConfigSpec.EnumValue<WeatherRadarLayer> weatherRadarLayer;
-
-        private Client(ForgeConfigSpec.Builder builder) {
-            weatherRadarLayer = builder.comment("Selected weather overlay for the fullscreen map and minimap.")
-                    .defineEnum("weatherRadarLayer", WeatherRadarLayer.OFF);
-        }
     }
 
     public static final class Server {
@@ -49,10 +36,7 @@ public class AuramConfig {
         public final ForgeConfigSpec.BooleanValue surfaceMapEnabled;
         public final ForgeConfigSpec.IntValue nearbyTilesPerSecond;
         public final ForgeConfigSpec.DoubleValue backgroundTilesPerSecond;
-        public final ForgeConfigSpec.BooleanValue weatherEnabled;
-        public final ForgeConfigSpec.IntValue weatherRadius;
-        public final ForgeConfigSpec.IntValue weatherIntervalMillis;
-        public final ForgeConfigSpec.IntValue weatherChasePercent;
+        public final WeatherConfig.Server weather;
 
         private Server(ForgeConfigSpec.Builder builder) {
             condenserMk1Yield = builder.comment("Fraction of incoming EMC retained by Energy Condensers MK1.")
@@ -92,15 +76,7 @@ public class AuramConfig {
                     .defineInRange("backgroundTilesPerSecond", 1.0, 0.05, 20.0);
             builder.pop();
 
-            builder.push("weather");
-            weatherEnabled = builder.define("enabled", true);
-            weatherRadius = builder.comment("Radius in chunks around each player in the Overworld, Twilight Forest, or Atum.")
-                    .defineInRange("radius", 64, 5, 256);
-            weatherIntervalMillis = builder.comment("Weather pass deadline and interval, in milliseconds.")
-                    .defineInRange("intervalMillis", 1000, 250, 10000);
-            weatherChasePercent = builder.comment("Percent of the distance to the target covered per second.")
-                    .defineInRange("chasePercent", 15, 1, 100);
-            builder.pop();
+            weather = new WeatherConfig.Server(builder);
         }
     }
 

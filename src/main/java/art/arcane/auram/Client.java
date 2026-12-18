@@ -1,7 +1,16 @@
 package art.arcane.auram;
 
+import art.arcane.auram.atmos.client.AtmosClient;
+import art.arcane.auram.client.adapt.InsightVisibility;
 import art.arcane.auram.client.model.StaticFaceCache;
+import art.arcane.auram.client.performance.FrameActivity;
+import art.arcane.auram.compat.adapt.OverlayPreference;
 import art.arcane.auram.compat.embers.CodexDiscoveryClient;
+import art.arcane.auram.compat.thaumcraft.ThaumicSightClient;
+import art.arcane.auram.mixin.minecraft.BiomeManagerAccess;
+import art.arcane.auram.util.SurfaceBiomeSampler;
+import art.arcane.auram.vapor.client.VaporPlanet;
+import art.arcane.auram.weather.WeatherRadarLayer;
 import art.arcane.auram.util.ColorHelper;
 import art.arcane.auram.util.ComponentItem;
 import art.arcane.auram.util.RockHost;
@@ -22,6 +31,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.fml.event.lifecycle.InterModProcessEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
@@ -36,10 +46,27 @@ public class Client {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
+        AtmosClient.install(FrameActivity::start,
+                (lane, start) -> FrameActivity.finish(switch (lane) {
+                    case WEATHER -> FrameActivity.Lane.WEATHER;
+                    case VAPOR -> FrameActivity.Lane.VAPOR;
+                }, start),
+                layer -> layer == WeatherRadarLayer.FLUX
+                        ? ThaumicSightClient.canSeeFluxRadar() && InsightVisibility.overlayEnabled(OverlayPreference.FLUX_RADAR)
+                        : InsightVisibility.permits(OverlayPreference.WEATHER_RADAR),
+                manager -> {
+                    var access = (BiomeManagerAccess) manager;
+                    return SurfaceBiomeSampler.forVapor(access.auram$biomeZoomSeed(), access.auram$noiseBiomeSource());
+                });
         StaticFaceCache.start();
         if (ModList.get().isLoaded("embers") && ModList.get().isLoaded("adapt")) {
             event.enqueueWork(() -> CodexDiscoveryClient.install(MinecraftForge.EVENT_BUS));
         }
+    }
+
+    @SubscribeEvent
+    public static void onPlanetFrames(InterModProcessEvent event) {
+        VaporPlanet.connect(event);
     }
 
     @SubscribeEvent

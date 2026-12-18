@@ -70,6 +70,10 @@ if args.server_template:
 if args.world_template:
     shutil.copytree(args.world_template, runtime/'world', copy_function=copy_private)
 (runtime/'mods').mkdir(exist_ok=True)
+artifact = args.baseline_jar or ROOT/f'build/libs/auram-{version}-all.jar'
+with zipfile.ZipFile(artifact) as archive:
+    dependencies = tomllib.loads(archive.read('META-INF/mods.toml').decode())['dependencies']['auram']
+needs_atmos = any(dep['modId'] == 'auramatmos' and dep['mandatory'] for dep in dependencies)
 # Remove the distributed core by mod ID; renamed/versioned jars must not leave
 # a second auram mod in a full-server fixture.
 if args.server_template:
@@ -79,7 +83,7 @@ if args.server_template:
                 mods=tomllib.loads(archive.read('META-INF/mods.toml').decode()).get('mods', [])
             except KeyError:
                 mods=[]
-            if any(mod.get('modId')=='auram' for mod in mods):
+            if any(mod.get('modId') in {'auram', 'auramatmos'} for mod in mods):
                 jar.unlink()
 (runtime/'libraries').symlink_to(args.libraries.resolve(), target_is_directory=True)
 mod_index = {}
@@ -105,6 +109,8 @@ def index_jar(source, label, nested=False):
 for jar in Path(properties['modpack_deploy']).glob('*.jar'):
     index_jar(jar, str(jar))
 wanted = {'projecte', *args.extra_mods}
+if needs_atmos:
+    wanted.add('auramatmos')
 done = set()
 copied = set()
 fixture = {}
@@ -132,7 +138,6 @@ if args.voxy_jar:
         jar.unlink()
     copy_private(args.voxy_jar, runtime/'mods'/args.voxy_jar.name)
 
-artifact = args.baseline_jar or ROOT/f'build/libs/auram-{version}-all.jar'
 shutil.copy2(artifact, runtime/'mods/Auram.jar')
 smoke_artifact = args.smoke_jar or ROOT/f'build/libs/auram-{version}-smoke-test.jar'
 shutil.copy2(smoke_artifact, runtime/'mods/auram-smoke.jar')

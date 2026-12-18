@@ -83,7 +83,7 @@ def prepare(args, server, client, port):
         for jar in sorted(installed.glob("*.jar")):
             if jar.name.startswith(("AuramCore-", "Auram.jar")):
                 continue
-            if source or jar.name.startswith(("DistantHorizons-", "ProjectE-", "Patchouli-", "AkashicTome-")):
+            if source or jar.name.startswith(("AuramAtmos-", "DistantHorizons-", "ProjectE-", "Patchouli-", "AkashicTome-")):
                 shutil.copy2(jar, target / "mods" / jar.name)
         core = (args.server_core if target == server else args.client_core) or ROOT / f"build/libs/auram-{version}-all.jar"
         smoke = args.smoke_jar or ROOT / f"build/libs/auram-{version}-smoke-test.jar"
