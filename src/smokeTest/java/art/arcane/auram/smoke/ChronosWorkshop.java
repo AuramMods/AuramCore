@@ -252,7 +252,7 @@ public final class ChronosWorkshop {
         }
     }
 
-    private Map<Row, Integer> totals() {
+    Map<Row, Integer> totals() {
         var totals = new EnumMap<Row, Integer>(Row.class);
         for (var station : stations) {
             int count = switch (station.row) {

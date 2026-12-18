@@ -66,6 +66,7 @@ public final class ChronosLab {
     private final List<Base> bases = new ArrayList<>();
     private final List<ChronosVillage> villages = new ArrayList<>();
     private final ChronosWorkshop workshop = Integer.getInteger("lab.workshop", 0) > 0 ? new ChronosWorkshop(modes.length) : null;
+    private WorkshopSwitchback switchback;
     private final GroundRoutes groundRoutes = Boolean.getBoolean("lab.routes") ? new GroundRoutes() : null;
     private final List<String> states = new ArrayList<>();
     private final List<Sample> samples = new ArrayList<>();
@@ -487,6 +488,9 @@ public final class ChronosLab {
         }
         if (step == 0 || step == warmup) {
             boolean stock = modes[phase].equals("stock");
+            if (step == 0 && modes[phase].startsWith("switch")) {
+                switchback = new WorkshopSwitchback(modes[phase], ticks, warmup);
+            }
             if (!stock) Chronos.start(server, Chronos.Mode.OFF, 0);
             for (var base : bases) reset(world, base);
             if (workshop != null && (step == 0 || !Boolean.getBoolean("lab.settled"))) {
@@ -496,7 +500,7 @@ public final class ChronosLab {
             if (workshop != null && step == warmup) workshop.startMeasurement();
             observed.clear();
             for (var village : villages) village.reset(world, observed);
-            if (!stock) configure(server);
+            if (!stock && switchback == null) configure(server);
             if (step == warmup && Boolean.getBoolean("lab.machineReplay"))
                 MachineReplay.run(world, bases.get(0).pos.above(22), states);
             if (step == warmup && Boolean.getBoolean("lab.parity")) {
@@ -506,6 +510,7 @@ public final class ChronosLab {
             if (step == warmup) sensorCalls = combats = journeys = 0;
             if (step == warmup && ChronosSaves.ENABLED) ChronosSaves.begin();
         }
+        if (switchback != null && step >= warmup) switchback.select(server, step - warmup);
         gc = gcTime();
         cpu = process.getProcessCpuTime();
         bytes = threads.getCurrentThreadAllocatedBytes();
@@ -642,6 +647,7 @@ public final class ChronosLab {
                     !villages.isEmpty() && villages.get(0).closing(step - warmup), nearbyPlayers(server.overworld())));
             if (Boolean.getBoolean("lab.parity")) for (var base : bases) observe(server.overworld(), base);
             if (workshop != null) workshop.observe(step - warmup);
+            if (switchback != null) switchback.verify(server.overworld(), step - warmup);
         }
         if (++step < warmup + ticks) return;
         if (reload != null) {
@@ -650,6 +656,11 @@ public final class ChronosLab {
             reload = null;
         }
         String prefix = phase + "-" + modes[phase];
+        if (switchback != null) {
+            Chronos.start(server, Chronos.Mode.OFF, 0);
+            Files.writeString(Path.of(prefix + "-arms.json"), new Gson().toJson(switchback.blocks));
+            switchback = null;
+        }
         if (ChronosSaves.ENABLED) ChronosSaves.finish(prefix);
         int smelts = completed(server.overworld());
         Files.write(Path.of(prefix + ".csv"), states);
