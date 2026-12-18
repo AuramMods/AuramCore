@@ -504,6 +504,7 @@ public final class ChronosLab {
                 CookingReplay.run(world, bases.get(0).pos.above(20), states);
             }
             if (step == warmup) sensorCalls = combats = journeys = 0;
+            if (step == warmup && ChronosSaves.ENABLED) ChronosSaves.begin();
         }
         gc = gcTime();
         cpu = process.getProcessCpuTime();
@@ -649,6 +650,7 @@ public final class ChronosLab {
             reload = null;
         }
         String prefix = phase + "-" + modes[phase];
+        if (ChronosSaves.ENABLED) ChronosSaves.finish(prefix);
         int smelts = completed(server.overworld());
         Files.write(Path.of(prefix + ".csv"), states);
         Files.writeString(Path.of(prefix + "-ticks.json"), new Gson().toJson(samples));

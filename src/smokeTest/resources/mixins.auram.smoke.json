@@ -10,6 +10,8 @@
     "ChronosWorkshopProbe",
     "ChronosContactProbe",
     "ChronosSectionProbe",
+    "ChronosSaveProbe",
+    "ChronosPackProbe",
     "NagaDestinationProbe",
     "ChunkCacheMixin",
     "PregenChunkAccess",
