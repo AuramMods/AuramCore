@@ -1,32 +1,7 @@
 package art.arcane.auram.origin;
 
+import art.arcane.auramprogression.api.Families;
 import art.arcane.auram.books.BookLibraryNetwork;
-import art.arcane.auram.compat.accounting.AccountingProgress;
-import art.arcane.auram.compat.apotheology.ApotheologyProgress;
-import art.arcane.auram.compat.arcanearchives.ArchiveProgress;
-import art.arcane.auram.compat.ars.ArsProgress;
-import art.arcane.auram.compat.arsnouveau.NouveauProgress;
-import art.arcane.auram.compat.astral.AstralProgress;
-import art.arcane.auram.compat.bewitchment.progression.WickedProgress;
-import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
-import art.arcane.auram.compat.create.progression.CreationistProgress;
-import art.arcane.auram.compat.embers.EmbersProgress;
-import art.arcane.auram.compat.enderio.EnderProgress;
-import art.arcane.auram.compat.engineer.EngineerProgress;
-import art.arcane.auram.compat.extremereactors.ExtremismProgress;
-import art.arcane.auram.compat.forging.ForgingProgress;
-import art.arcane.auram.compat.imperium.AlterationProgress;
-import art.arcane.auram.compat.malum.MalumProgress;
-import art.arcane.auram.compat.mekanism.MekanistProgress;
-import art.arcane.auram.compat.networking.NetworkingProgress;
-import art.arcane.auram.compat.occultism.OccultProgress;
-import art.arcane.auram.compat.projecte.EquivalenceProgress;
-import art.arcane.auram.compat.satiscraftory.OptimizationProgress;
-import art.arcane.auram.compat.storagous.StoragousProgress;
-import art.arcane.auram.compat.terramity.AdventuringProgress;
-import art.arcane.auram.compat.thaumcraft.ThaumcraftProgress;
-import art.arcane.auram.compat.wicken.WickenProgress;
-import art.arcane.auram.compat.witchery.WitcheryProgress;
 import dev.ftb.mods.ftbquests.quest.ServerQuestFile;
 import dev.ftb.mods.ftbquests.quest.TeamData;
 import net.minecraft.resources.ResourceLocation;
@@ -82,11 +57,11 @@ final class OriginProgression {
 
     static void dune(ServerPlayer player) {
         var mods = ModList.get();
-        if (mods.isLoaded("create")) CreationistProgress.discover(player);
-        if (mods.isLoaded("tconstruct")) ForgingProgress.discover(player);
-        if (mods.isLoaded("immersiveengineering")) EngineerProgress.discover(player);
-        if (mods.isLoaded("satiscraftory")) OptimizationProgress.discover(player);
-        if (mods.isLoaded("toms_storage")) AccountingProgress.discover(player);
+        Families.discover("auram:creationist", player);
+        Families.discover("auram:forging", player);
+        Families.discover("auram:engineer", player);
+        Families.discover("auram:optimization", player);
+        Families.discover("auram:accounting", player);
 
         BookLibraryNetwork.grantJournalGuides(player, DUNE_GUIDES);
         if (mods.isLoaded("ftbquests")) Journal.startChapters(player, Journal.DUNE_DISCOVERY_TASKS);
@@ -94,11 +69,11 @@ final class OriginProgression {
 
     static void hell(ServerPlayer player) {
         var mods = ModList.get();
-        if (mods.isLoaded("bloodmagic")) BloodMagicProgress.discover(player);
-        if (mods.isLoaded("embers")) EmbersProgress.discover(player);
-        if (mods.isLoaded("arcanearchives")) ArchiveProgress.discover(player);
-        if (mods.isLoaded("terramity")) AdventuringProgress.work(player, "discovery", 0, "origin", 0, 0);
-        if (mods.isLoaded("hexerei")) WickenProgress.discover(player);
+        Families.discover("auram:demonic", player);
+        Families.discover("auram:pyrosmith", player);
+        Families.discover("auram:archival", player);
+        Families.discover("auram:adventuring", player);
+        Families.discover("auram:wicken", player);
 
         BookLibraryNetwork.grantJournalGuides(player, HELL_GUIDES);
         if (mods.isLoaded("ftbquests")) Journal.startChapters(player, Journal.HELL_DISCOVERY_TASKS);
@@ -108,19 +83,19 @@ final class OriginProgression {
         BookLibraryNetwork.grantJournalGuides(player, ARCANE_GUIDES);
         var mods = ModList.get();
         if (!mods.isLoaded("thaumaturge")) return;
-        ThaumcraftProgress.startWithThaumonomicon(player);
+        Families.discover("auram:thaumaturge", player);
         if (mods.isLoaded("ftbquests")) Journal.startChapters(player, Journal.THAUMCRAFT_INTRO_TASKS);
     }
 
     static void umbral(ServerPlayer player) {
         var mods = ModList.get();
-        if (mods.isLoaded("projecte")) EquivalenceProgress.discover(player);
-        if (mods.isLoaded("malum")) MalumProgress.discover(player);
-        if (mods.isLoaded("witchery")) WitcheryProgress.discover(player);
-        if (mods.isLoaded("bewitchment")) WickedProgress.discover(player);
-        if (mods.isLoaded("occultism")) OccultProgress.discover(player);
-        if (mods.isLoaded("ae2")) NetworkingProgress.discover(player);
-        if (mods.isLoaded("enderio")) EnderProgress.discover(player);
+        Families.discover("auram:equivalence", player);
+        Families.discover("auram:malyk", player);
+        Families.discover("auram:witchery", player);
+        Families.discover("auram:wicked", player);
+        Families.discover("auram:occult", player);
+        Families.discover("auram:networking", player);
+        Families.discover("auram:enderneering", player);
 
         BookLibraryNetwork.grantJournalGuides(player, UMBRAL_GUIDES);
         if (mods.isLoaded("ftbquests")) Journal.startChapters(player, Journal.UMBRAL_DISCOVERY_TASKS);
@@ -128,13 +103,13 @@ final class OriginProgression {
 
     static void cloud(ServerPlayer player) {
         var mods = ModList.get();
-        if (mods.isLoaded("apotheosis")) ApotheologyProgress.discover(player);
-        if (mods.isLoaded("arsmagicalegacy")) ArsProgress.discover(player);
-        if (mods.isLoaded("ars_nouveau")) NouveauProgress.discover(player);
-        if (mods.isLoaded("astralsorcery")) AstralProgress.discover(player);
-        if (mods.isLoaded("mekanism")) MekanistProgress.discover(player);
-        if (mods.isLoaded("refinedstorage")) StoragousProgress.discover(player);
-        if (mods.isLoaded("bigreactors")) ExtremismProgress.work(player, "discovery", 0, "origin", 0, 0);
+        Families.discover("auram:apotheology", player);
+        Families.discover("auram:archmage", player);
+        Families.discover("auram:nouveoua", player);
+        Families.discover("auram:astrosorcerer", player);
+        Families.discover("auram:mekanist", player);
+        Families.discover("auram:storagous", player);
+        Families.discover("auram:extremism", player);
 
         BookLibraryNetwork.grantJournalGuides(player, CLOUD_GUIDES);
         if (mods.isLoaded("ftbquests")) Journal.startChapters(player, Journal.CLOUD_DISCOVERY_TASKS);
@@ -142,9 +117,9 @@ final class OriginProgression {
 
     static void aristocrat(ServerPlayer player) {
         var mods = ModList.get();
-        if (mods.isLoaded("imperium")) AlterationProgress.discover(player);
-        if (mods.isLoaded("apotheosis")) ApotheologyProgress.discover(player);
-        if (mods.isLoaded("toms_storage")) AccountingProgress.discover(player);
+        Families.discover("auram:alteration", player);
+        Families.discover("auram:apotheology", player);
+        Families.discover("auram:accounting", player);
 
         BookLibraryNetwork.grantJournalGuides(player, ARISTOCRAT_GUIDES);
         if (mods.isLoaded("ftbquests")) Journal.startChapters(player, Journal.ARISTOCRAT_DISCOVERY_TASKS);

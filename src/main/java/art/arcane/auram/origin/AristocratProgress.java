@@ -1,6 +1,6 @@
 package art.arcane.auram.origin;
 
-import art.arcane.auram.compat.drugs.DrugsProgress;
+import art.arcane.auramprogression.api.Families;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -41,7 +41,7 @@ public final class AristocratProgress {
             case "garden" -> has(player, "PeyotePlanted") && has(player, "PeyoteHarvested");
             case "dry" -> ModList.get().isLoaded("psychedelicraft")
                     && crafted(player, "psychedelicraft:drying_table") && crafted(player, "psychedelicraft:peyote_joint")
-                    && DrugsProgress.has(player, "dry/dried_peyote");
+                    && Families.has("auram:drugs", player, "dry/dried_peyote");
             case "flight" -> has(player, "PeyoteFlight");
             case "hybrid" -> rohTotal(player) >= HYBRID_WORK
                     && java.util.Arrays.stream(REQUIREMENTS).allMatch(proof -> qualifies(player, proof));

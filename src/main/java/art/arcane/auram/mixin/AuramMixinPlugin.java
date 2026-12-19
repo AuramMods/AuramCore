@@ -1,14 +1,11 @@
 package art.arcane.auram.mixin;
 
 import art.arcane.auram.client.launch.LaunchProgress;
-import art.arcane.auram.ui.compat.AdaptHookCheck;
 import art.arcane.auram.compat.butchery.ButcheryHintSetup;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.loading.FMLLoader;
 import net.minecraftforge.fml.loading.FMLPaths;
 import org.objectweb.asm.tree.ClassNode;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.service.MixinService;
@@ -18,14 +15,6 @@ import java.util.List;
 import java.util.Set;
 
 public final class AuramMixinPlugin implements IMixinConfigPlugin {
-    private static final Logger LOGGER = LoggerFactory.getLogger("Auram");
-    // Adapt hooks that only change how Adapt looks or when it applies edits. One that no longer matches Adapt is
-    // left out with a warning; every other Adapt hook stays required.
-    private static final Set<String> SOFT_ADAPT_HOOKS = Set.of(
-            "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin",
-            "art.arcane.auram.mixin.adapt.AdaptTrackerTintMixin",
-            "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin");
-
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         boolean electrician = mixinClassName.startsWith("art.arcane.auram.mixin.projectred.");
@@ -66,7 +55,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             var provider = MixinService.getService().getBytecodeProvider();
             if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")
                     || mixinClassName.startsWith("art.arcane.auram.mixin.astral.")
-                    || mixinClassName.equals("art.arcane.auram.mixin.insight.JadeEntityTooltipMixin")
                     || isElvenMixin(mixinClassName)
                     || mixinClassName.startsWith("art.arcane.auram.mixin.bloodmagic.")
                     || mixinClassName.startsWith("art.arcane.auram.mixin.embers.")
@@ -86,33 +74,16 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || isButcherMixin(mixinClassName) || electrician || mysticism || psionic || integrator || pneumatics || nuclear || trinkster || chef || storagous || wicken || networking || arcane || engineer || quantum || drugs || nomadic || occult || equivalence || optimization || fishing || naturist || druid || extremism || adventuring || thermodynamics || theurgy || witchery) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
-            if ((mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
-                    || mixinClassName.startsWith("art.arcane.auram.mixin.questadapt.") || mysticism || psionic || integrator || pneumatics || nuclear || trinkster || chef || storagous || wicken || networking || arcane || extremism || adventuring)
+            if ((mysticism || psionic || integrator || pneumatics || nuclear || trinkster || chef || storagous || wicken || networking || arcane || extremism || adventuring)
                     && !optionalTarget.equals(targetClassName)) {
                 provider.getClassNode(targetClassName);
             }
             provider.getClassNode(optionalTarget);
-            if (SOFT_ADAPT_HOOKS.contains(mixinClassName)) {
-                String mismatch = AdaptHookCheck.mismatch(provider.getClassNode(mixinClassName),
-                        provider.getClassNode(targetClassName), AuramMixinPlugin::classNode);
-                if (mismatch != null) {
-                    LOGGER.warn("Skipping {}: {}", mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1), mismatch);
-                    return false;
-                }
-            }
             return true;
         } catch (ClassNotFoundException e) {
             return false;
         } catch (IOException e) {
             throw new IllegalStateException("Cannot read " + optionalTarget, e);
-        }
-    }
-
-    private static ClassNode classNode(String name) {
-        try {
-            return MixinService.getService().getBytecodeProvider().getClassNode(name);
-        } catch (ClassNotFoundException | IOException e) {
-            return null;
         }
     }
 
@@ -210,9 +181,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("art.arcane.auram.mixin.astral.")) {
             return "hellfirepvp.astralsorcery.common.research.ResearchManager";
         }
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.skillassign.")) {
-            return "art.arcane.adapt.api.AdaptApi";
-        }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")) {
             return "com.leclowndu93150.thaumaturge.api.capability.PlayerResearchAccess";
         }
@@ -222,25 +190,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.arcane.FlightTimerOverlayMixin" ->
                     "com.stal111.forbidden_arcanus.client.gui.overlay.FlightTimerOverlay";
             case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
-            case "art.arcane.auram.mixin.questadapt.QuestRewardClaimMixin" ->
-                    "dev.ftb.mods.ftbquests.quest.TeamData";
-            case "art.arcane.auram.mixin.questadapt.QuestRewardOwnershipMixin" ->
-                    "dev.ftb.mods.ftbquests.quest.reward.Reward";
-            case "art.arcane.auram.mixin.questadapt.DimensionChapterVisibilityMixin" ->
-                    "dev.ftb.mods.ftbquests.quest.Chapter";
-            case "art.arcane.auram.mixin.felling.PlayerTreeCutMixin", "art.arcane.auram.mixin.felling.TreeRemovalMixin" ->
-                    "art.arcane.adapt.content.skill.SkillAxes";
-            case "art.arcane.auram.mixin.adapt.DiscoveryInsightMixin" ->
-                    "art.arcane.adapt.content.adaptation.discovery.DiscoveryInsight";
-            case "art.arcane.auram.mixin.adapt.InsightHudMixin" -> "art.arcane.adapt.client.insight.InsightHud";
             case "art.arcane.auram.mixin.jade.AristocratToolHintMixin" -> "snownee.jade.impl.BlockAccessorClientHandler";
-            case "art.arcane.auram.mixin.jade.JadeOverlayMixin" -> "snownee.jade.overlay.OverlayRenderer";
-            case "art.arcane.auram.mixin.insight.JadeEntityTooltipMixin" -> "snownee.jade.impl.EntityAccessorClientHandler";
-            case "art.arcane.auram.mixin.insight.NeatHealthBarMixin" -> "vazkii.neat.HealthBarRenderer";
-            case "art.arcane.auram.mixin.adapt.AdaptToastLookMixin" -> "art.arcane.adapt.client.hud.ToastLook";
-            case "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin" -> "art.arcane.adapt.client.hud.ToastWidget";
-            case "art.arcane.auram.mixin.adapt.AdaptTrackerTintMixin" -> "art.arcane.adapt.client.hud.SkillTrackerWidget";
-            case "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin" -> "art.arcane.adapt.client.hud.HudPaint";
             case "art.arcane.auram.mixin.supplementaries.CartographerPreviewMixin",
                     "art.arcane.auram.mixin.supplementaries.AdventurerMapPreviewMixin" ->
                     "jeresources.collection.TradeList";

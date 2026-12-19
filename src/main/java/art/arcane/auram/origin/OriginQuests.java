@@ -1,17 +1,8 @@
 package art.arcane.auram.origin;
 
-import art.arcane.auram.compat.ars.ArsProgress;
-import art.arcane.auram.compat.astral.AstralProgress;
-import art.arcane.auram.compat.bloodmagic.BloodMagicProgress;
-import art.arcane.auram.compat.botania.BotaniaProgress;
-import art.arcane.auram.compat.create.progression.CreationistProgress;
+import art.arcane.auramprogression.api.Families;
 import art.arcane.auram.compat.dimensions.DimensionProgress;
-import art.arcane.auram.compat.enderio.EnderProgress;
-import art.arcane.auram.compat.engineer.EngineerProgress;
-import art.arcane.auram.compat.networking.NetworkingProgress;
 import art.arcane.auram.compat.quests.PersonalQuestReward;
-import art.arcane.auram.compat.terramity.AdventuringProgress;
-import art.arcane.auram.compat.thaumcraft.ThaumcraftProgress;
 import dev.ftb.mods.ftblibrary.icon.ItemIcon;
 import dev.ftb.mods.ftbquests.net.TogglePinnedResponseMessage;
 import dev.ftb.mods.ftbquests.quest.Quest;
@@ -123,11 +114,11 @@ public final class OriginQuests {
     }
 
     private static boolean botania(ServerPlayer player) {
-        return ModList.get().isLoaded("botania") && BotaniaProgress.hasCraftedRune(player);
+        return Families.has("auram:elven", player, "hasCraftedRune");
     }
 
     private static boolean thaumcraft(ServerPlayer player) {
-        return ModList.get().isLoaded("thaumaturge") && ThaumcraftProgress.hasInfused(player);
+        return Families.has("auram:thaumaturge", player, "hasInfused");
     }
 
     private static boolean forest(ServerPlayer player) {
@@ -143,23 +134,23 @@ public final class OriginQuests {
     }
 
     private static boolean altarTier(ServerPlayer player, int tier) {
-        return ModList.get().isLoaded("bloodmagic") && BloodMagicProgress.hasUsedAltarTier(player, tier);
+        return Families.has("auram:demonic", player, "altar_tier/" + tier);
     }
 
     private static boolean bloodMagic(ServerPlayer player) {
-        return altarTier(player, 3) && BloodMagicProgress.hasMadeImbuedSlate(player);
+        return altarTier(player, 3) && Families.has("auram:demonic", player, "hasMadeImbuedSlate");
     }
 
     private static boolean gundalf(ServerPlayer player) {
-        return ModList.get().isLoaded("terramity") && AdventuringProgress.has(player, "boss/gundalf");
+        return Families.has("auram:adventuring", player, "boss/gundalf");
     }
 
     private static boolean createWork(ServerPlayer player, String work) {
-        return ModList.get().isLoaded("create") && CreationistProgress.has(player, "work/" + work);
+        return Families.has("auram:creationist", player, "work/" + work);
     }
 
     private static boolean engineerWork(ServerPlayer player, String work) {
-        return ModList.get().isLoaded("immersiveengineering") && EngineerProgress.has(player, "work/" + work);
+        return Families.has("auram:engineer", player, "work/" + work);
     }
 
     private static boolean engineering(ServerPlayer player) {
@@ -175,7 +166,7 @@ public final class OriginQuests {
     }
 
     private static boolean networking(ServerPlayer player, String proof) {
-        return ModList.get().isLoaded("ae2") && NetworkingProgress.has(player, proof);
+        return Families.has("auram:networking", player, proof);
     }
 
     private static boolean storage(ServerPlayer player) {
@@ -183,7 +174,7 @@ public final class OriginQuests {
     }
 
     private static boolean enderIo(ServerPlayer player, String proof) {
-        return ModList.get().isLoaded("enderio") && EnderProgress.has(player, proof);
+        return Families.has("auram:enderneering", player, proof);
     }
 
     private static boolean enderWorkshop(ServerPlayer player) {
@@ -196,19 +187,19 @@ public final class OriginQuests {
     }
 
     private static boolean arsSpell(ServerPlayer player) {
-        return ModList.get().isLoaded("arsmagicalegacy") && ArsProgress.hasMadeAndCastSpell(player);
+        return Families.has("auram:archmage", player, "hasMadeAndCastSpell");
     }
 
     private static boolean arsWorkshop(ServerPlayer player) {
-        return ModList.get().isLoaded("arsmagicalegacy") && ArsProgress.hasAdvancedEtheriumWorkshop(player);
+        return Families.has("auram:archmage", player, "hasAdvancedEtheriumWorkshop");
     }
 
     private static boolean astralResonance(ServerPlayer player) {
-        return ModList.get().isLoaded("astralsorcery") && AstralProgress.hasReachedResonance(player);
+        return Families.has("auram:astrosorcerer", player, "hasReachedResonance");
     }
 
     private static boolean astralAttunement(ServerPlayer player) {
-        return astralResonance(player) && AstralProgress.hasAttuned(player);
+        return astralResonance(player) && Families.has("auram:astrosorcerer", player, "hasAttuned");
     }
 
     private static boolean aether(ServerPlayer player, String proof) {
@@ -372,7 +363,7 @@ public final class OriginQuests {
                     case "altar_2" -> altarTier(player, 2);
                     case "blood_magic" -> bloodMagic(player);
                     case "fabric" -> gundalf(player) || ModList.get().isLoaded("terramity")
-                            && AdventuringProgress.qualifies(player, "gear/terramity:occult_fabric");
+                            && Families.has("auram:adventuring", player, "gear/terramity:occult_fabric");
                     case "gundalf" -> gundalf(player);
                     default -> false;
                 };

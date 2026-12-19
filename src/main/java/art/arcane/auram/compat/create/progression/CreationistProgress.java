@@ -2,7 +2,6 @@ package art.arcane.auram.compat.create.progression;
 
 import art.arcane.adapt.api.addon.ContentRegistrar;
 import art.arcane.adapt.api.player.PlayerSection;
-import art.arcane.auram.Auram;
 import art.arcane.auram.books.CarriedGuideOpened;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
@@ -44,6 +43,7 @@ public final class CreationistProgress {
     private static final String OWNER = "auram.creationist.owner";
     private static final String RECEIPTS = "auram.creationist";
     public static final ResourceLocation SKILL = ResourceLocation.fromNamespaceAndPath("auram", "creationist");
+    private static final ResourceLocation GUIDE = ResourceLocation.fromNamespaceAndPath("auram", "create_inspiration_book");
     public static final ResourceLocation ICON = nativeId("wrench");
 
     private static final Set<String> STARTERS =
@@ -83,7 +83,7 @@ public final class CreationistProgress {
         AuramSkills.register(SKILL.getPath(), "Creationist",
                 "Build rotary machines, moving contraptions, working railways, and factories that serve each other.",
                 ICON, 0xDEAC63);
-        CarriedGuideOpened.listen(stack -> stack.is(Auram.CREATE_INSPIRATION_BOOK.get()), CreationistProgress::discover);
+        CarriedGuideOpened.listen(stack -> GUIDE.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())), CreationistProgress::discover);
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(CreationistProgress::login);
         bus.addListener(CreationistProgress::tick);

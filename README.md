@@ -23,7 +23,7 @@ The launcher passes its executable path to the game in `AURAM_LAUNCHER_EXE`. Aur
 | Mod ID | `auram` |
 | Mod Name | `Auram` |
 | Mod Version | See `mod_version` in `gradle.properties` |
-| Required on both sides | [AuramAtlas](https://github.com/AuramMods/AuramAtlas), [AuramEconomy](https://github.com/AuramMods/AuramEconomy), [AuramIndex](https://github.com/AuramMods/AuramIndex), [AuramTerrain](https://github.com/AuramMods/AuramTerrain), [AuramPatches](https://github.com/AuramMods/AuramPatches), [AuramChaos](https://github.com/AuramMods/AuramChaos), [AuramAtmos](https://github.com/AuramMods/AuramAtmos), [AuramInterface](https://github.com/AuramMods/AuramInterface) and [AuramRender](https://github.com/AuramMods/AuramRender), each `>=1.0.0, <2.0.0` |
+| Required on both sides | [AuramAtlas](https://github.com/AuramMods/AuramAtlas), [AuramEconomy](https://github.com/AuramMods/AuramEconomy), [AuramIndex](https://github.com/AuramMods/AuramIndex), [AuramTerrain](https://github.com/AuramMods/AuramTerrain), [AuramPatches](https://github.com/AuramMods/AuramPatches), [AuramChaos](https://github.com/AuramMods/AuramChaos), [AuramProgression](https://github.com/AuramMods/AuramProgression), [AuramAtmos](https://github.com/AuramMods/AuramAtmos), [AuramInterface](https://github.com/AuramMods/AuramInterface) and [AuramRender](https://github.com/AuramMods/AuramRender), each `>=1.0.0, <2.0.0` |
 | Minecraft Version | `1.20.1` |
 | Forge Version | `47.4.10` |
 | Forge Loader Range | `[47,)` |
@@ -60,6 +60,10 @@ Install AuramPatches 1.0.0 alongside Core 1.0.436 or later. AuramPatches owns th
 ### Chaos boundary
 
 Install AuramChaos 1.0.0 alongside Core 1.0.437 or later. AuramChaos owns the operator-only recipe and quest generators, EMC substitutions, gear and plate items and their client colors. For local builds, use `-PauramChaosDir=/path/to/AuramChaos/build/libs`.
+
+### Progression boundary
+
+Install AuramProgression 1.0.0 alongside Core 1.0.438 or later. AuramProgression owns the single `auram` Adapt addon, XP, access rules, Dimension skills, Insight, and shared quest tasks and rewards. For local builds, use `-PauramProgressionDir=/path/to/AuramProgression/build/libs`.
 
 ### Atlas boundary
 
@@ -126,7 +130,7 @@ Keep AuramCore installed for any save with `.auram` files. Tools that only read 
 ### 7. Supporting Items and Integrations
 
 Auram integrations can declare skill lines and manage player access using the
-[Auram skill line API](docs/SKILL_API.md).
+[Auram skill line API](https://github.com/AuramMods/AuramProgression/blob/main/docs/SKILL_API.md).
 
 - Custom items include `Ender Jade`, `Journey Map`, `Bundled Sticks`, and `Rock Catalyst`. AuramChaos registers `auram:gear` and `auram:plate`.
 - JEI subtype integration is included for NBT-based component variants.
@@ -300,7 +304,7 @@ The plain `jar`/`reobfJar` output does not include the bundled dependency. Use t
 
 `./gradlew reobfSmokeTestJar` builds a separate test mod at `build/libs/auram-<version>-smoke-test.jar`. It is never included in the release jar.
 
-Run this test mod alongside the release jar, AuramAtmos, AuramInterface, AuramRender, AuramAtlas, AuramEconomy, AuramIndex, AuramTerrain, AuramPatches, AuramChaos, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
+Run this test mod alongside the release jar, AuramAtmos, AuramInterface, AuramRender, AuramAtlas, AuramEconomy, AuramIndex, AuramTerrain, AuramPatches, AuramChaos, AuramProgression, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
 
 Start that server twice in the same disposable directory:
 

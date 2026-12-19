@@ -17,7 +17,7 @@ import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
 import art.arcane.auram.mixin.networking.StorageMenuAccess;
-import art.arcane.auram.origin.OriginApi;
+import art.arcane.auramprogression.api.OriginAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -38,6 +38,7 @@ public final class NetworkingProgress {
     public static final ResourceLocation SKILL = ResourceLocation.fromNamespaceAndPath("auram", "networking");
     public static final ResourceLocation ICON = id("guide");
     private static final String HISTORY = "auram.networking";
+    private static final ResourceLocation UMBRAL = id("auram:umbral");
     private static final ResourceLocation MIDNIGHT = id("midnight:the_midnight");
     private static final Set<String> STARTERS = Set.of("charger", "inscriber", "energy_acceptor",
             "cable_energy_acceptor", "chest", "drive", "terminal", "crafting_terminal", "vibration_chamber");
@@ -99,7 +100,7 @@ public final class NetworkingProgress {
 
     public static void umbralStorage(ServerPlayer player, IEnergySource power, String direction) {
         if (!GameplaySkillXp.eligible(player) || !MIDNIGHT.equals(player.level().dimension().location())
-                || OriginApi.currentOrigin(player).filter(OriginApi.UMBRAL::equals).isEmpty()
+                || !UMBRAL.equals(OriginAccess.selected(player))
                 || !(player.containerMenu instanceof CraftingTermMenu menu)) return;
         var node = menu.getNetworkNode();
         if (node == null || !node.isActive() || node.getLevel() != player.level()
