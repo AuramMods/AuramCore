@@ -1,6 +1,6 @@
 # AuramCore
 
-AuramCore is a Minecraft Forge mod for dynamically generated ore-rock gameplay, recipe chaos generation, and automated quest scaffolding.
+AuramCore is a Minecraft Forge mod for dynamically generated ore-rock gameplay and shared pack services.
 
 ## Landing changes
 
@@ -23,7 +23,7 @@ The launcher passes its executable path to the game in `AURAM_LAUNCHER_EXE`. Aur
 | Mod ID | `auram` |
 | Mod Name | `Auram` |
 | Mod Version | See `mod_version` in `gradle.properties` |
-| Required on both sides | [AuramAtlas](https://github.com/AuramMods/AuramAtlas), [AuramEconomy](https://github.com/AuramMods/AuramEconomy), [AuramIndex](https://github.com/AuramMods/AuramIndex), [AuramTerrain](https://github.com/AuramMods/AuramTerrain), [AuramPatches](https://github.com/AuramMods/AuramPatches), [AuramAtmos](https://github.com/AuramMods/AuramAtmos), [AuramInterface](https://github.com/AuramMods/AuramInterface) and [AuramRender](https://github.com/AuramMods/AuramRender), each `>=1.0.0, <2.0.0` |
+| Required on both sides | [AuramAtlas](https://github.com/AuramMods/AuramAtlas), [AuramEconomy](https://github.com/AuramMods/AuramEconomy), [AuramIndex](https://github.com/AuramMods/AuramIndex), [AuramTerrain](https://github.com/AuramMods/AuramTerrain), [AuramPatches](https://github.com/AuramMods/AuramPatches), [AuramChaos](https://github.com/AuramMods/AuramChaos), [AuramAtmos](https://github.com/AuramMods/AuramAtmos), [AuramInterface](https://github.com/AuramMods/AuramInterface) and [AuramRender](https://github.com/AuramMods/AuramRender), each `>=1.0.0, <2.0.0` |
 | Minecraft Version | `1.20.1` |
 | Forge Version | `47.4.10` |
 | Forge Loader Range | `[47,)` |
@@ -56,6 +56,10 @@ Install AuramTerrain 1.0.0 alongside Core 1.0.435 or later. AuramTerrain owns wo
 ### Patches boundary
 
 Install AuramPatches 1.0.0 alongside Core 1.0.436 or later. AuramPatches owns the targeted compatibility and balance patches, Project Red tooltips, combat and missed-swing sync, and environmental fixes. Skill and XP triggers remain separate. For local builds, use `-PauramPatchesDir=/path/to/AuramPatches/build/libs`.
+
+### Chaos boundary
+
+Install AuramChaos 1.0.0 alongside Core 1.0.437 or later. AuramChaos owns the operator-only recipe and quest generators, EMC substitutions, gear and plate items and their client colors. For local builds, use `-PauramChaosDir=/path/to/AuramChaos/build/libs`.
 
 ### Atlas boundary
 
@@ -119,31 +123,12 @@ Keep AuramCore installed for any save with `.auram` files. Tools that only read 
 - Converts sets of 4 matching rocks into their mapped ore-drop outputs.
 - Shift-right-click dumps buffered rock progress back to the player.
 
-### 5. Chaos Recipe Generation
-
-- Command: `/auram chaos gen <difficulty>`
-- Loads world recipes, applies random modifications, exports results as datapack JSON, and reloads.
-- Generated datapack path:
-  - `<world>/datapacks/auram_chaos_pack`
-- Current modifier types include:
-  - EMC-equivalent ingredient swaps
-  - Added ingredients
-  - Materialized component substitutions (custom gears/plates)
-
-### 6. Quest Generation
+### 7. Supporting Items and Integrations
 
 Auram integrations can declare skill lines and manage player access using the
 [Auram skill line API](docs/SKILL_API.md).
 
-- Command: `/auram chaos gen quests`
-- Generates FTB Quests SNBT chapters and reward tables from recipe graphs and mob-kill ladders.
-- Writes under:
-  - `config/ftbquests/quests`
-- Can optionally use an OpenAI-compatible chat endpoint (for example Ollama) to produce quest titles/descriptions.
-
-### 7. Supporting Items and Integrations
-
-- Custom items include `Ender Jade`, `Journey Map`, `Bundled Sticks`, `Rock Catalyst`, `Gear`, and `Plate`.
+- Custom items include `Ender Jade`, `Journey Map`, `Bundled Sticks`, and `Rock Catalyst`. AuramChaos registers `auram:gear` and `auram:plate`.
 - JEI subtype integration is included for NBT-based component variants.
 - With Patchouli installed, the purple **Auram Field Guide** is available in the Auram creative tab and can be crafted shapelessly from a book, cobblestone, and purple dye. Its five sections cover rocks, chaos/quest generation, configuration, integration items, and automatic compatibility patches. The book ID is `auram:auram`; Patchouli remains optional.
 
@@ -265,29 +250,6 @@ These measure local workloads, not full-pack throughput or the hosted server. De
 
 - AuramInterface suppresses the automatic Terramity Guidebook, Crystalopedia and Logicraft Recipe Guide grants. Advancement progress, recipe unlocks and manual crafting still use their original paths.
 
-## Commands
-
-All Auram commands require permission level 2 (`/op` or equivalent).
-
-- `/auram chaos gen <difficulty>`
-- `/auram chaos gen quests`
-- `/auram chaos clear`
-
-## Configuration
-
-Forge common config class: `art.arcane.auram.AuramConfig`
-
-Main settings include:
-
-- `llmBaseUrl` (default `http://localhost:11434/v1/`)
-- `llmModel` (default `gpt-oss-20b`)
-- `llmKey` (default `ollama`)
-- `questsUseLLM` (default `false`)
-- `questThreads` (default `0`, auto)
-- `defaultDifficulty` (default `50`)
-- `varianceMultiplier` (default `1.9`)
-- `debugMode` (default `false`)
-
 ## Build Instructions
 
 Build AuramCore, run its tests, and produce release jars locally with the Gradle wrapper. Use the local machine's CPU cores and Gradle cache. Do not add or run GitHub Actions workflows for this mod. When publishing a GitHub release, upload the jar built locally.
@@ -338,7 +300,7 @@ The plain `jar`/`reobfJar` output does not include the bundled dependency. Use t
 
 `./gradlew reobfSmokeTestJar` builds a separate test mod at `build/libs/auram-<version>-smoke-test.jar`. It is never included in the release jar.
 
-Run this test mod alongside the release jar, AuramAtmos, AuramInterface, AuramRender, AuramAtlas, AuramEconomy, AuramIndex, AuramTerrain, AuramPatches, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
+Run this test mod alongside the release jar, AuramAtmos, AuramInterface, AuramRender, AuramAtlas, AuramEconomy, AuramIndex, AuramTerrain, AuramPatches, AuramChaos, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
 
 Start that server twice in the same disposable directory:
 

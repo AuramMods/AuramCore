@@ -111,6 +111,13 @@ config = "mixins.auram.json"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
+    modId="auramchaos"
+    mandatory=true
+    versionRange="[${chaos_version},2)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
     modId="auramrender"
     mandatory=true
     versionRange="[${render_version},2)"

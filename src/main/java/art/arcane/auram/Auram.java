@@ -113,6 +113,7 @@ import art.arcane.auram.compat.thaumcraft.ThaumcraftAspectReward;
 import art.arcane.auram.compat.thaumcraft.ThaumcraftResearchTask;
 import art.arcane.auram.enchantment.ChiselEnchantment;
 import art.arcane.auram.item.*;
+import art.arcane.auramchaos.AuramChaos;
 import art.arcane.auram.field.FieldCoordinates;
 import art.arcane.auram.weather.WeatherConfig;
 import art.arcane.auram.light.LightInterop;
@@ -171,10 +172,9 @@ public class Auram {
     public static final RegistryObject<Item> CREATE_INSPIRATION_BOOK = ITEMS.register("create_inspiration_book", CreateInspirationBook::new);
     public static final RegistryObject<Item> ENDER_JADE = ITEMS.register("ender_jade", EnderJade::new);
     public static final RegistryObject<Item> ROCK_CRATE = ITEMS.register("rock_catalyst", RockCatalyst::new);
-    public static final RegistryObject<Item> GEAR = ITEMS.register("gear", GearItem::new);
-    public static final RegistryObject<Item> PLATE = ITEMS.register("plate", PlateItem::new);
-    @SuppressWarnings("rawtypes")
-    public static final RegistryObject[] COMPONENTS = new RegistryObject[]{GEAR, PLATE};
+    static {
+        AuramChaos.registerItems(ITEMS);
+    }
     public static final RegistryObject<Codec<RockLootModifier>> ROCK_MODIFIER = LOOT_MODIFIERS.register("rock_drops", RockLootModifier.CODEC);
     public static final RegistryObject<Codec<AristocratManorLoot>> MANOR_LOOT =
             LOOT_MODIFIERS.register("aristocrat_manor", AristocratManorLoot.CODEC);

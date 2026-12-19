@@ -17,14 +17,14 @@ import art.arcane.auramterrain.util.SurfaceBiomeSampler;
 import art.arcane.auram.vapor.client.VaporPlanet;
 import art.arcane.auram.weather.WeatherRadarLayer;
 import art.arcane.auram.internal.util.ColorHelper;
-import art.arcane.auram.internal.util.ComponentItem;
+import art.arcane.auramchaos.AuramChaos;
+import art.arcane.auramchaos.internal.util.ComponentItem;
 import art.arcane.auram.internal.util.RockHost;
 import art.arcane.auram.internal.util.RockSpriteLoader;
 import net.minecraft.client.color.item.ItemColor;
 import net.minecraft.client.renderer.block.BlockModelShaper;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.api.distmarker.Dist;
@@ -38,7 +38,6 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.event.lifecycle.InterModProcessEvent;
 import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -47,13 +46,12 @@ import java.util.Map;
 public class Client {
     private static final Map<Item, Integer> ROCK_COLOR_CACHE = new HashMap<>();
     private static volatile Map<Item, RockHost> ROCK_HOSTS = Map.of();
-    private static final Map<String, Integer> COMPONENT_COLOR_CACHE = new HashMap<>();
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         IndexClient.install((host, tab) -> host == Auram.class && tab == Auram.AURAM_TAB.get(),
                 () -> SmoothScrolling.settings().creative(), SmoothScrolling::mask,
-                java.util.List.of(Auram.GEAR, Auram.PLATE), ComponentItem.NBT_MATERIAL_KEY);
+                AuramChaos.components(), ComponentItem.NBT_MATERIAL_KEY);
         MenuServices.install(ZeroDimension::contains, OriginClient::resumePicker,
                 ModList.get().isLoaded("ftbchunks") ? new FtbMapMenu() : null);
         AtmosClient.install(FrameActivity::start,
@@ -112,23 +110,11 @@ public class Client {
     public static void onBakingCompleted(ModelEvent.BakingCompleted event) {
         // This event runs on the render thread, after the new models are installed.
         ROCK_COLOR_CACHE.clear();
-        COMPONENT_COLOR_CACHE.clear();
     }
 
     @SubscribeEvent
     public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
         ItemColor dynamicColorHandler = (stack, tintIndex) -> {
-            if(tintIndex == 0) {
-                if (stack.getItem() instanceof ComponentItem) {
-                    if (stack.hasTag() && stack.getTag().contains(ComponentItem.NBT_MATERIAL_KEY)) {
-                        String key = stack.getTag().getString(ComponentItem.NBT_MATERIAL_KEY);
-                        return COMPONENT_COLOR_CACHE.computeIfAbsent(key, k ->
-                                ColorHelper.computeColorFor(BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(key)))
-                        );
-                    }
-                }
-            }
-
             if (tintIndex == 1) {
                 if (Auram.ROCK_ITEM_TO_ORE_BLOCK.containsKey(stack.getItem())) {
                     Item item = stack.getItem();
@@ -152,11 +138,5 @@ public class Client {
                 event.register(dynamicColorHandler, ForgeRegistries.ITEMS.getValue(rockId));
             }
         }
-
-        for(RegistryObject i : Auram.COMPONENTS)
-        {
-            event.register(dynamicColorHandler, ((RegistryObject<Item>)i).get());
-        }   
-        
     }
 }
