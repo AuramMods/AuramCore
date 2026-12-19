@@ -65,7 +65,7 @@ minecraft {
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-def splitMods = [Atmos: atmos_version, Interface: interface_version, Render: render_version, Atlas: atlas_version, Economy: economy_version, Index: index_version, Terrain: terrain_version, Patches: patches_version, Chaos: chaos_version, Progression: progression_version, TechProgression: techprogression_version, MagicProgression: magicprogression_version, AdventureProgression: adventureprogression_version]
+def splitMods = [Atmos: atmos_version, Interface: interface_version, Render: render_version, Atlas: atlas_version, Economy: economy_version, Index: index_version, Terrain: terrain_version, Patches: patches_version, Chaos: chaos_version, Progression: progression_version, TechProgression: techprogression_version, MagicProgression: magicprogression_version, AdventureProgression: adventureprogression_version, Origins: origins_version]
 def splitGroup = { feature -> providers.gradleProperty("auram${feature}Dir").isPresent() ? 'auram.local' : 'auram.releases' }
 
 repositories {
@@ -89,19 +89,9 @@ repositories {
         }
         metadataSources { artifact() }
         content {
-            includeModule 'auram.pack', 'AuramAdapt-3.0.13'
             includeModule 'auram.pack', 'NaturesAura-39.4'
             includeModule 'auram.pack', 'DynamicSurroundings-Fabric-1.20.1-0.3.3'
         }
-    }
-    ivy {
-        name = 'Thaumaturge Forge releases'
-        url = 'https://github.com/AuramMods/Thaumaturge/releases/download'
-        patternLayout {
-            artifact 'v[revision]/[artifact]-[revision]-mc1.20.1-forge.[ext]'
-        }
-        metadataSources { artifact() }
-        content { includeModule 'auram.releases', 'thaumaturge' }
     }
     maven {
         url = "https://maven.ftb.dev/releases"
@@ -162,19 +152,8 @@ dependencies {
     }
     testImplementation 'junit:junit:4.13.2'
     compileOnly(fg.deobf('top.theillusivec4.curios:curios-forge:5.14.1+1.20.1:api') { transitive = false })
-    // -PauramAdaptJar=<path> builds against a local AuramAdapt jar instead of the one pinned in the pack.
-    def localAdapt = findProperty('auramAdaptJar')
-    if (localAdapt) {
-        compileOnly files(localAdapt)
-        testImplementation files(localAdapt)
-    } else {
-        def adaptForge = 'auram.pack:AuramAdapt-3.0.13:8dcb2b237f89ab0dcb001f97ba9a04fc572a15b0'
-        compileOnly(adaptForge) { transitive = false }
-        testImplementation(adaptForge) { transitive = false }
-    }
     compileOnly('auram.pack:NaturesAura-39.4:2622217364020ea643970cd194b533bdbd47fe9c') { transitive = false }
     compileOnly('auram.pack:DynamicSurroundings-Fabric-1.20.1-0.3.3:45418ead840e8146116c6b0b5346917c69aa8fde') { transitive = false }
-    compileOnly(fg.deobf('maven.modrinth:jade:LecuGude') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:create:8amzvn9x') { transitive = false })
     compileOnly(fg.deobf('net.createmod.ponder:Ponder-Forge-1.20.1:1.0.91') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:natures-aura:8UiPp0gC') { transitive = false })
@@ -183,14 +162,12 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:relics-mod:XuIK02kC') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:sound-physics-perfected:dbpekxcZ') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-chunks-forge:2001.3.6') { transitive = false })
-    compileOnly(fg.deobf('dev.ftb.mods:ftb-essentials-forge:2001.2.3') { transitive = false })
     def ftbLibrary = 'dev.ftb.mods:ftb-library-forge:2001.2.12'
     compileOnly(fg.deobf(ftbLibrary) { transitive = false })
     testImplementation(fg.deobf(ftbLibrary) { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-teams-forge:2001.3.1') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:chat-heads:kHywXsX0') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:architectury-api:1MKTLiiG') { transitive = false })
-    compileOnly(fg.deobf('dev.ftb.mods:ftb-quests-forge:2001.4.17') { transitive = false })
     compileOnly fg.deobf("curse.maven:patchouli-${patchouli_version}")
     runtimeOnly fg.deobf("curse.maven:patchouli-${patchouli_version}")
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
@@ -198,9 +175,7 @@ dependencies {
     implementation(jarJar('io.github.llamalad7:mixinextras-forge:0.5.0')) {
         jarJar.ranged(it, '[0.5.0,)')
     }
-    implementation fg.deobf("curse.maven:projecte-226410:4901949")
-    compileOnly fg.deobf('auram.releases:thaumaturge:1.1.17')
-    
+
     compileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"))
     compileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}"))
     compileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}"))
@@ -352,6 +327,8 @@ sourceSets {
 }
 configurations.smokeTestAnnotationProcessor.extendsFrom(configurations.annotationProcessor)
 dependencies {
+    smokeTestCompileOnly(fg.deobf('maven.modrinth:jade:LecuGude') { transitive = false })
+    smokeTestCompileOnly(fg.deobf('dev.ftb.mods:ftb-essentials-forge:2001.2.3') { transitive = false })
     smokeTestCompileOnly fg.deobf('curse.maven:malum-484064:6646111')
     smokeTestCompileOnly fg.deobf('curse.maven:lodestone-616457:6213794')
     smokeTestCompileOnly(fg.deobf('maven.modrinth:codechicken-lib:pxajg7Ob') { transitive = false })

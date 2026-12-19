@@ -17,26 +17,16 @@ import java.util.Set;
 public final class AuramMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        String group = mixinClassName.substring("art.arcane.auram.mixin.".length(), mixinClassName.lastIndexOf('.'));
-        String anchor = switch (group) {
-            case "drugs" -> "ivorius.psychedelicraft.Psychedelicraft";
-            case "imperium" -> targetClassName;
-            default -> switch (mixinClassName) {
-                case "art.arcane.auram.mixin.arcane.FlightTimerOverlayMixin" -> "com.stal111.forbidden_arcanus.client.gui.overlay.FlightTimerOverlay";
-                case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
-                case "art.arcane.auram.mixin.ftbessentials.OriginTeleportMixin" -> "dev.ftb.mods.ftbessentials.util.TeleportPos";
-                case "art.arcane.auram.mixin.jade.AristocratToolHintMixin" -> "snownee.jade.impl.BlockAccessorClientHandler";
-                case "art.arcane.auram.mixin.naturesaura.HudEquipmentMixin" -> "de.ellpeck.naturesaura.events.ClientEvents";
-                case "art.arcane.auram.mixin.supplementaries.CartographerPreviewMixin", "art.arcane.auram.mixin.supplementaries.AdventurerMapPreviewMixin" -> "jeresources.collection.TradeList";
-                default -> null;
-            };
+        String anchor = switch (mixinClassName) {
+            case "art.arcane.auram.mixin.arcane.FlightTimerOverlayMixin" -> "com.stal111.forbidden_arcanus.client.gui.overlay.FlightTimerOverlay";
+            case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
+            case "art.arcane.auram.mixin.naturesaura.HudEquipmentMixin" -> "de.ellpeck.naturesaura.events.ClientEvents";
+            case "art.arcane.auram.mixin.supplementaries.CartographerPreviewMixin", "art.arcane.auram.mixin.supplementaries.AdventurerMapPreviewMixin" -> "jeresources.collection.TradeList";
+            default -> null;
         };
         if (anchor == null) return true;
         try {
             var provider = MixinService.getService().getBytecodeProvider();
-            if (group.equals("drugs")) {
-                provider.getClassNode("art.arcane.adapt.api.AdaptApi");
-            }
             provider.getClassNode(anchor);
             return true;
         } catch (ClassNotFoundException missing) {

@@ -146,6 +146,13 @@ config = "mixins.auram.json"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
+    modId="auramorigins"
+    mandatory=true
+    versionRange="[${origins_version},2)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
     modId="auramrender"
     mandatory=true
     versionRange="[${render_version},2)"
@@ -177,12 +184,5 @@ config = "mixins.auram.json"
     modId="adapt"
     mandatory=false
     versionRange="[3.0.0,)"
-    ordering="AFTER"
-    side="BOTH"
-
-[[dependencies.${mod_id}]]
-    modId="thaumaturge"
-    mandatory=false
-    versionRange="[1.1.17,)"
     ordering="AFTER"
     side="BOTH"

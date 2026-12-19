@@ -23,7 +23,7 @@ The launcher passes its executable path to the game in `AURAM_LAUNCHER_EXE`. Aur
 | Mod ID | `auram` |
 | Mod Name | `Auram` |
 | Mod Version | See `mod_version` in `gradle.properties` |
-| Required on both sides | [AuramAtlas](https://github.com/AuramMods/AuramAtlas), [AuramEconomy](https://github.com/AuramMods/AuramEconomy), [AuramIndex](https://github.com/AuramMods/AuramIndex), [AuramTerrain](https://github.com/AuramMods/AuramTerrain), [AuramPatches](https://github.com/AuramMods/AuramPatches), [AuramChaos](https://github.com/AuramMods/AuramChaos), [AuramProgression](https://github.com/AuramMods/AuramProgression), [AuramTechProgression](https://github.com/AuramMods/AuramTechProgression), [AuramMagicProgression](https://github.com/AuramMods/AuramMagicProgression), [AuramAdventureProgression](https://github.com/AuramMods/AuramAdventureProgression), [AuramAtmos](https://github.com/AuramMods/AuramAtmos), [AuramInterface](https://github.com/AuramMods/AuramInterface) and [AuramRender](https://github.com/AuramMods/AuramRender), each `>=1.0.0, <2.0.0` |
+| Required on both sides | [AuramAtlas](https://github.com/AuramMods/AuramAtlas), [AuramEconomy](https://github.com/AuramMods/AuramEconomy), [AuramIndex](https://github.com/AuramMods/AuramIndex), [AuramTerrain](https://github.com/AuramMods/AuramTerrain), [AuramPatches](https://github.com/AuramMods/AuramPatches), [AuramChaos](https://github.com/AuramMods/AuramChaos), [AuramProgression](https://github.com/AuramMods/AuramProgression), [AuramTechProgression](https://github.com/AuramMods/AuramTechProgression), [AuramMagicProgression](https://github.com/AuramMods/AuramMagicProgression), [AuramAdventureProgression](https://github.com/AuramMods/AuramAdventureProgression), [AuramOrigins](https://github.com/AuramMods/AuramOrigins), [AuramAtmos](https://github.com/AuramMods/AuramAtmos), [AuramInterface](https://github.com/AuramMods/AuramInterface) and [AuramRender](https://github.com/AuramMods/AuramRender), each `>=1.0.0, <2.0.0` |
 | Minecraft Version | `1.20.1` |
 | Forge Version | `47.4.10` |
 | Forge Loader Range | `[47,)` |
@@ -39,7 +39,7 @@ Starting with Core 1.0.427, install AuramAtmos separately on both client and ser
 
 Starting with Core 1.0.428, install AuramInterface on both client and server. Never combine Interface with Core 1.0.427 or earlier: those jars already contain its classes. Interface owns the tab shell, Journal, Skills book, controls, settings, readers and server-backed book library. Existing control profiles, saved libraries, guide tags and book channels keep their names and formats.
 
-Author guides in Core's `src/main/resources/auram/journal-guides.json`. `GuidePolicy` supplies that resource, origin reset state and skill eligibility to Interface. Core still owns registered items, Patchouli content, quest and skill progression, and the `CarriedGuideOpened` listeners. On the client, Core supplies the Zero and origin picker callbacks to `MenuServices` and connects Atlas’s `FtbMapMenu` when FTB Chunks is present.
+Author guides in [AuramOrigins](https://github.com/AuramMods/AuramOrigins/blob/main/src/main/resources/auram/journal-guides.json). Its `GuidePolicy` supplies the catalog, reset state and skill eligibility to Interface. Core owns registered items and Patchouli content. The progression mods handle skill and quest events. Core connects the Zero, origin picker and Atlas callbacks to `MenuServices`.
 
 ### Economy boundary
 
@@ -76,6 +76,10 @@ Install AuramMagicProgression 1.0.0 alongside Core 1.0.440 or later. AuramMagicP
 ### AdventureProgression boundary
 
 Install AuramAdventureProgression 1.0.0 alongside Core 1.0.441 or later. AuramAdventureProgression contributes 10 adventure families to AuramProgression. It owns their Adapt content, game events, XP hooks, quest integration and icons. For local builds, use `-PauramAdventureProgressionDir=/path/to/AuramAdventureProgression/build/libs`.
+
+### Origins boundary
+
+Install AuramOrigins 1.0.0 alongside Core 1.0.442 or later. AuramOrigins owns Zero, origin selection, reset, spawn preparation, personal quests, travel rules, starter equipment and guide access. For local builds, use `-PauramOriginsDir=/path/to/AuramOrigins/build/libs`.
 
 ### Atlas boundary
 
@@ -316,7 +320,7 @@ The plain `jar`/`reobfJar` output does not include the bundled dependency. Use t
 
 `./gradlew reobfSmokeTestJar` builds a separate test mod at `build/libs/auram-<version>-smoke-test.jar`. It is never included in the release jar.
 
-Run this test mod alongside the release jar, AuramAtmos, AuramInterface, AuramRender, AuramAtlas, AuramEconomy, AuramIndex, AuramTerrain, AuramPatches, AuramChaos, AuramProgression, AuramTechProgression, AuramMagicProgression, AuramAdventureProgression, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
+Run this test mod alongside the release jar, AuramAtmos, AuramInterface, AuramRender, AuramAtlas, AuramEconomy, AuramIndex, AuramTerrain, AuramPatches, AuramChaos, AuramProgression, AuramTechProgression, AuramMagicProgression, AuramAdventureProgression, AuramOrigins, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
 
 Start that server twice in the same disposable directory:
 

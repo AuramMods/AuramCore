@@ -1,14 +1,7 @@
 package art.arcane.auram;
 
-import art.arcane.auram.origin.AristocratManorLoot;
-import art.arcane.auram.origin.CloudCitadelLoot;
-import art.arcane.auram.origin.GuidePolicy;
-import art.arcane.auram.origin.KitchenSinkCastleLoot;
+import art.arcane.auramorigins.AuramOrigins;
 import art.arcane.auramprogression.AuramProgression;
-import art.arcane.auram.origin.OriginIntegration;
-import art.arcane.auram.origin.OriginQuests;
-import art.arcane.auram.origin.OriginNetwork;
-import art.arcane.auram.origin.OriginResetNetwork;
 import art.arcane.auram.commands.AuramCommands;
 import art.arcane.auram.enchantment.ChiselEnchantment;
 import art.arcane.auram.item.*;
@@ -75,12 +68,9 @@ public class Auram {
         AuramChaos.registerItems(ITEMS);
     }
     public static final RegistryObject<Codec<RockLootModifier>> ROCK_MODIFIER = LOOT_MODIFIERS.register("rock_drops", RockLootModifier.CODEC);
-    public static final RegistryObject<Codec<AristocratManorLoot>> MANOR_LOOT =
-            LOOT_MODIFIERS.register("aristocrat_manor", AristocratManorLoot.CODEC);
-    public static final RegistryObject<Codec<KitchenSinkCastleLoot>> CASTLE_LOOT =
-            LOOT_MODIFIERS.register("kitchen_sink_castle", KitchenSinkCastleLoot.CODEC);
-    public static final RegistryObject<Codec<CloudCitadelLoot>> CITADEL_LOOT =
-            LOOT_MODIFIERS.register("cloud_citadel", CloudCitadelLoot.CODEC);
+    static {
+        AuramOrigins.registerLoot(LOOT_MODIFIERS);
+    }
     public static final Map<Item, Block> ROCK_ITEM_TO_ORE_BLOCK = new HashMap<>();
     public static final Map<ResourceLocation, ResourceLocation> ORE_BLOCK_ID_TO_ROCK_ID = new HashMap<>();
     public static final List<ResourceLocation> GENERATED_ROCKS = new ArrayList<>();
@@ -129,10 +119,7 @@ public class Auram {
         modEventBus.addListener(LightInterop::connect);
         modEventBus.addListener(RfInterop::connect);
         modEventBus.addListener(FieldCoordinates::connect);
-        GuidePolicy.install();
-        OriginNetwork.register();
-        OriginResetNetwork.register();
-        OriginIntegration.bind();
+        AuramOrigins.connect();
         AuramProgression.registerNetworks();
         MinecraftForge.EVENT_BUS.register(new AuramCommands());
     } 
@@ -142,7 +129,7 @@ public class Auram {
         if (ModList.get().isLoaded("adapt")) {
             event.enqueueWork(() -> {
                 AuramProgression.install();
-                if (ModList.get().isLoaded("ftbquests")) OriginQuests.register();
+                AuramOrigins.registerQuests();
             });
         }
     }
