@@ -1,8 +1,8 @@
 package art.arcane.auram.smoke;
 
-import art.arcane.auram.util.DitheringSurfaceAccess;
-import art.arcane.auram.util.SurfaceBiomeCache;
-import art.arcane.auram.util.SurfaceBiomeSampler;
+import art.arcane.auramterrain.util.DitheringSurfaceAccess;
+import art.arcane.auramterrain.util.SurfaceBiomeCache;
+import art.arcane.auramterrain.util.SurfaceBiomeSampler;
 import com.google.gson.GsonBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;

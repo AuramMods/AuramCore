@@ -1,7 +1,7 @@
 package art.arcane.auram.smoke;
 
 import art.arcane.auram.Auram;
-import art.arcane.auram.util.RockHost;
+import art.arcane.auram.internal.util.RockHost;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlas;

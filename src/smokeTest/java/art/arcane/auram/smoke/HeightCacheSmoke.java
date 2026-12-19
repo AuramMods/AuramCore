@@ -1,6 +1,6 @@
 package art.arcane.auram.smoke;
 
-import art.arcane.auram.util.StructureHeightCache;
+import art.arcane.auramterrain.util.StructureHeightCache;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.LevelHeightAccessor;

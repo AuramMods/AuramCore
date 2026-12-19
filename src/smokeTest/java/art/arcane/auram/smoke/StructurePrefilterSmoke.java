@@ -1,6 +1,6 @@
 package art.arcane.auram.smoke;
 
-import art.arcane.auram.util.TerrainBatch;
+import art.arcane.auramterrain.util.TerrainBatch;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;

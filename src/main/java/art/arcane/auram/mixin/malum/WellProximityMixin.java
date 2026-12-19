@@ -1,6 +1,6 @@
 package art.arcane.auram.mixin.malum;
 
-import art.arcane.auram.util.WellProximity;
+import art.arcane.auram.internal.util.WellProximity;
 import com.sammy.malum.core.handlers.TouchOfDarknessHandler;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;

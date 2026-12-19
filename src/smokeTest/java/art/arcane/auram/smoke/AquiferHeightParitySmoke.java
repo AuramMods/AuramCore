@@ -1,6 +1,6 @@
 package art.arcane.auram.smoke;
 
-import art.arcane.auram.mixin.minecraft.NoiseGeneratorAccess;
+import art.arcane.auramterrain.mixin.minecraft.NoiseGeneratorAccess;
 import art.arcane.auram.smoke.mixin.BlenderFactory;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;

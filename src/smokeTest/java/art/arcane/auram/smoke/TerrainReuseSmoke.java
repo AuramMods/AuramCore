@@ -1,8 +1,8 @@
 package art.arcane.auram.smoke;
 
-import art.arcane.auram.util.NoiseRouterCapabilities;
-import art.arcane.auram.util.TerrainCell;
-import art.arcane.auram.util.WorldgenToggles;
+import art.arcane.auramterrain.util.NoiseRouterCapabilities;
+import art.arcane.auramterrain.util.TerrainCell;
+import art.arcane.auramterrain.util.WorldgenToggles;
 import com.google.gson.GsonBuilder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;

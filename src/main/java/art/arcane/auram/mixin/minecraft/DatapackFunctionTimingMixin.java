@@ -1,6 +1,6 @@
 package art.arcane.auram.mixin.minecraft;
 
-import art.arcane.auram.util.DatapackFunctionEvent;
+import art.arcane.auram.internal.util.DatapackFunctionEvent;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.commands.CommandFunction;

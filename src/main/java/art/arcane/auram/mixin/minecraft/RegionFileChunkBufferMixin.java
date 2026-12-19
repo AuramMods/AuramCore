@@ -1,6 +1,6 @@
 package art.arcane.auram.mixin.minecraft;
 
-import art.arcane.auram.util.RegionWriteAbort;
+import art.arcane.auram.internal.util.RegionWriteAbort;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;

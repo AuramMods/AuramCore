@@ -1,6 +1,6 @@
 package art.arcane.auram;
 
-import art.arcane.auram.util.RecipeCache;
+import art.arcane.auram.internal.util.RecipeCache;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.network.chat.Component;

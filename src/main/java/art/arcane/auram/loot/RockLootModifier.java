@@ -1,7 +1,7 @@
 package art.arcane.auram.loot;
 
 import art.arcane.auram.Auram;
-import art.arcane.auram.util.RockHost;
+import art.arcane.auram.internal.util.RockHost;
 import com.google.common.base.Supplier;
 import com.google.common.base.Suppliers;
 import com.mojang.serialization.Codec;

@@ -1,6 +1,6 @@
 package art.arcane.auram.smoke;
 
-import art.arcane.auram.util.NoiseMappingScope;
+import art.arcane.auramterrain.util.NoiseMappingScope;
 import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.DensityFunctions;

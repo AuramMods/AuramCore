@@ -122,7 +122,7 @@ import art.arcane.auram.map.DimensionMapPolicy;
 import net.minecraftforge.fml.event.config.ModConfigEvent;
 import art.arcane.auram.tweak.LogRetention;
 import art.arcane.auram.tweak.NightConfigWatchers;
-import art.arcane.auram.util.RecipeCache;
+import art.arcane.auram.internal.util.RecipeCache;
 import art.arcane.auram.vapor.VaporInterop;
 import art.arcane.auram.wind.WindInterop;
 import art.arcane.auram.rf.RfInterop;
@@ -219,8 +219,9 @@ public class Auram {
         modEventBus.register(this);
         modEventBus.addListener(this::onCommonSetup);
         modEventBus.addListener(NightConfigWatchers::onLoadComplete);
-        modEventBus.addListener(art.arcane.auram.util.WorldgenToggles::onConfig);
+        modEventBus.addListener(art.arcane.auramterrain.util.WellFlatness::connect);
         modEventBus.addListener((ModConfigEvent event) -> {
+            if (event.getConfig().getSpec() == AuramConfig.COMMON_SPEC) AuramConfig.COMMON.worldgen.apply();
             if (event.getConfig().getSpec() == AuramConfig.SERVER_SPEC) DimensionMapPolicy.onConfig(event);
         });
         context.registerConfig(ModConfig.Type.COMMON, AuramConfig.COMMON_SPEC);
@@ -238,10 +239,6 @@ public class Auram {
         AdaptKnowledgeNetwork.register();
         InsightFocusNetwork.register();
         MinecraftForge.EVENT_BUS.register(new AuramCommands());
-        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppedEvent event) -> {
-            art.arcane.auram.util.TerrainNoisePool.invalidate();
-            art.arcane.auram.util.ChunkNoisePool.invalidate();
-        });
     } 
 
     private void onCommonSetup(FMLCommonSetupEvent event) {

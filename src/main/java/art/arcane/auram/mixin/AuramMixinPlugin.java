@@ -4,7 +4,6 @@ import art.arcane.auram.client.launch.LaunchProgress;
 import art.arcane.auram.ui.compat.AdaptHookCheck;
 import art.arcane.auram.compat.butchery.ButcheryHintSetup;
 import art.arcane.auram.compat.butchery.InventoryContainsHooks;
-import art.arcane.auram.compat.horizon.DrawnGroundTransform;
 import art.arcane.auram.compat.citadel.FluidLayerEventSkip;
 import art.arcane.auram.compat.softimprints.SnapshotBoxFinite;
 import net.minecraftforge.api.distmarker.Dist;
@@ -189,14 +188,9 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             return "com.crypticmushroom.minecraft.midnight.Midnight";
         }
         if (mixinClassName.equals("art.arcane.auram.mixin.naturesaura.HudEquipmentMixin")) return "de.ellpeck.naturesaura.events.ClientEvents";
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.horizon.")) return "fr.clixmods.livinghorizon.render.impostor.GlBake";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.fallingtrees.")) return "me.adda.enhanced_falling_trees.trees.DefaultTree";
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.chunky.")) return "org.popcraft.chunky.Chunky";
         if (mixinClassName.startsWith("art.arcane.auram.mixin.astraldimension.")) {
             return "net.mcreator.astraldimension.world.features.StructureFeature";
-        }
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.iceandfire.")) {
-            return "com.github.alexthe666.iceandfire.world.gen.WorldGenMyrmexHive";
         }
         if (isWickedMixin(mixinClassName)) return "moriyashiine.bewitchment.common.Bewitchment";
         if (isDraconicMixin(mixinClassName)) return "com.brandon3055.draconicevolution.DraconicEvolution";
@@ -233,17 +227,11 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("art.arcane.auram.mixin.skillassign.")) {
             return "art.arcane.adapt.api.AdaptApi";
         }
-        if (mixinClassName.equals("art.arcane.auram.mixin.chunkactivity.ActivityWindowMixin")) {
-            return "toni.chunkactivitytracker.data.ChunkActivityMap";
-        }
         if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.RegistryBlockEntityBridgeMixin")) {
             return "com.leclowndu93150.thaumaturge.content.blockentity.RegistryBlockEntity";
         }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")) {
             return "com.leclowndu93150.thaumaturge.api.capability.PlayerResearchAccess";
-        }
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.customnetherportals.")) {
-            return "com.leclowndu93150.custom_nether_portals.mixin.PortalForcerMixin";
         }
 
         // Some mixins depend on a second mod or target vanilla classes directly.
@@ -280,26 +268,12 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "art.arcane.auram.mixin.supplementaries.AdventurerMapPreviewMixin" ->
                     "jeresources.collection.TradeList";
             case "art.arcane.auram.mixin.multipart.BlockMultipartTargetingMixin" -> "codechicken.multipart.block.BlockMultipart";
-            case "art.arcane.auram.mixin.terrablender.BiomeFillMixin" -> "terrablender.worldgen.noise.Area";
             case "art.arcane.auram.mixin.bewitchment.SaltNeighborMixin" -> "moriyashiine.bewitchment.common.Bewitchment";
             case "art.arcane.auram.mixin.relics.FluidCollisionMixin" -> "it.hurts.sskirillss.relics.mixin.EntityMixin";
             case "art.arcane.auram.mixin.relics.ResearchKeyMixin" -> "net.createmod.ponder.enums.PonderKeybinds";
-            case "art.arcane.auram.mixin.tectonic.FluidPickerMixin" ->
-                    "dev.worldgen.tectonic.mixin.NoiseBasedChunkGeneratorMixin";
-            case "art.arcane.auram.mixin.bettercaves.AquiferPositionMixin" ->
-                    "com.yungnickyoung.minecraft.bettercaves.mixin.aquiferfix.AquiferMixin";
             case "art.arcane.auram.mixin.immersiveweathering.LeafPileSpeedMixin" ->
                     "com.ordana.immersive_weathering.blocks.LeafPileBlock";
-            case "art.arcane.auram.mixin.psychedelicraft.MashTubFluidReadinessMixin" ->
-                    "ivorius.psychedelicraft.mixin.EntityMashTubFluidMixin";
-            case "art.arcane.auram.mixin.dimdoors.PlayerCollisionMixin" -> "org.dimdev.dimdoors.mixin.ServerPlayNetworkHandlerMixin";
-            case "art.arcane.auram.mixin.distanthorizons.ChunkMapDemandMixin" ->
-                    "com.seibel.distanthorizons.core.generation.WorldGenerationQueue";
-            case "art.arcane.auram.mixin.voxy.LandingChunkDeliveryMixin" ->
-                    "me.cortex.voxy.server.ServerLodService";
             case "art.arcane.auram.mixin.ftbessentials.OriginTeleportMixin" -> "dev.ftb.mods.ftbessentials.util.TeleportPos";
-            case "art.arcane.auram.mixin.lithostitched.StructureStartTerrainMixin" ->
-                    "dev.worldgen.lithostitched.worldgen.structure.AlternateJigsawGenerator";
             case "art.arcane.auram.mixin.veinst.VeinstToolMixin" ->
                     "net.mcreator.oreminer.procedures.IsSneakingProcedure";
             default -> null;
@@ -321,8 +295,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
         if (mixinClassName.equals("art.arcane.auram.mixin.butcheryhud.HintHandlerMixin")) {
             ButcheryHintSetup.moveIntoDrawBranch(targetClass);
-        } else if (mixinClassName.equals("art.arcane.auram.mixin.horizon.DrawnGroundMixin")) {
-            DrawnGroundTransform.apply(targetClass);
         } else if (mixinClassName.equals("art.arcane.auram.mixin.softimprints.SnapshotBoxFiniteMixin")) {
             SnapshotBoxFinite.apply(targetClass);
         }

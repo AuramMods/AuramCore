@@ -1,6 +1,6 @@
 package art.arcane.auram.smoke;
 
-import art.arcane.auram.util.NaturalSnow;
+import art.arcane.auram.internal.util.NaturalSnow;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;

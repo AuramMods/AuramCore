@@ -1,6 +1,6 @@
 package art.arcane.auram.smoke;
 
-import art.arcane.auram.util.WellProximity;
+import art.arcane.auram.internal.util.WellProximity;
 import com.google.gson.GsonBuilder;
 import com.mojang.authlib.GameProfile;
 import com.sammy.malum.common.capability.MalumLivingEntityDataCapability;

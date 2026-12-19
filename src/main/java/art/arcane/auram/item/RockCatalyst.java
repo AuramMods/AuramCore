@@ -1,7 +1,7 @@
 package art.arcane.auram.item;
 
-import art.arcane.auram.util.CachedRecipe;
-import art.arcane.auram.util.RecipeCache;
+import art.arcane.auram.internal.util.CachedRecipe;
+import art.arcane.auram.internal.util.RecipeCache;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;

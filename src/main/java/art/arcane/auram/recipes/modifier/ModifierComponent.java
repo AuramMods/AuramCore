@@ -4,7 +4,7 @@ import art.arcane.auram.Auram;
 import art.arcane.auram.recipes.ChaosContext;
 import art.arcane.auram.recipes.RecipeModifier;
 import art.arcane.auram.recipes.VirtualRecipe;
-import art.arcane.auram.util.ComponentItem;
+import art.arcane.auram.internal.util.ComponentItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 

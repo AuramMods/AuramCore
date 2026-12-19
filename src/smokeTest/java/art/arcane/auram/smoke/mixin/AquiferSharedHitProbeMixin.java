@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Pseudo
-@Mixin(targets = "art.arcane.auram.util.PreliminarySurfaceCache", remap = false)
+@Mixin(targets = "art.arcane.auramterrain.util.PreliminarySurfaceCache", remap = false)
 public abstract class AquiferSharedHitProbeMixin {
     @Inject(method = "lookup", at = @At("RETURN"))
     private void auramSmoke$recordSharedLookup(long column, CallbackInfoReturnable<Object> cir) {

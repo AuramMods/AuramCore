@@ -1,6 +1,6 @@
 package art.arcane.auram.mixin.immersiveweathering;
 
-import art.arcane.auram.util.NaturalSnow;
+import art.arcane.auram.internal.util.NaturalSnow;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;

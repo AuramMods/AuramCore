@@ -1,6 +1,6 @@
 package art.arcane.auram.smoke;
 
-import art.arcane.auram.util.TerrainCell;
+import art.arcane.auramterrain.util.TerrainCell;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;

@@ -1,6 +1,7 @@
 package art.arcane.auram;
 
 import art.arcane.auram.map.AtlasConfig;
+import art.arcane.auramterrain.util.WorldgenToggles;
 import art.arcane.aurameconomy.EconomyConfig;
 import art.arcane.auram.weather.WeatherConfig;
 import net.minecraftforge.common.ForgeConfigSpec;
@@ -39,38 +40,10 @@ public class AuramConfig {
         public final ForgeConfigSpec.BooleanValue debugMode;
         public final ForgeConfigSpec.BooleanValue questsUseLLM;
         public final ForgeConfigSpec.IntValue questThreads;
-        public final ForgeConfigSpec.BooleanValue reuseTerrainNoise;
-        public final ForgeConfigSpec.BooleanValue reuseChunkNoise;
-        public final ForgeConfigSpec.BooleanValue parallelWorldgen;
-        public final ForgeConfigSpec.BooleanValue surfaceBiomeCache;
-        public final ForgeConfigSpec.BooleanValue protoChunkBounds;
-        public final ForgeConfigSpec.BooleanValue directLayerScan;
-        public final ForgeConfigSpec.BooleanValue reuseRouterWrappers;
+        public final WorldgenToggles.Config worldgen;
 
         public Common(ForgeConfigSpec.Builder builder) {
-            builder.push("Worldgen");
-            reuseTerrainNoise = builder
-                    .comment("Reuse each worker's mapped terrain samplers for structure height probes instead of rebuilding the noise router per probe.")
-                    .define("reuseTerrainNoise", true);
-            reuseChunkNoise = builder
-                    .comment("Reuse mapped noise samplers across chunks for biomes, terrain fill, surface and carvers.")
-                    .define("reuseChunkNoise", true);
-            parallelWorldgen = builder
-                    .comment("Run structure starts, structure references, surface and carvers on the worker pool instead of the single worldgen queue. Features stay serialized.")
-                    .define("parallelWorldgen", true);
-            surfaceBiomeCache = builder
-                    .comment("Skip surface-rule biome dithering only where every possible sampled biome agrees.")
-                    .define("surfaceBiomeCache", true);
-            protoChunkBounds = builder
-                    .comment("Cache the immutable build bounds of server ProtoChunks.")
-                    .define("protoChunkBounds", true);
-            directLayerScan = builder
-                    .comment("Resolve the chunk once per CountOnEveryLayer vertical scan.")
-                    .define("directLayerScan", true);
-            reuseRouterWrappers = builder
-                    .comment("Reuse mapped wrappers by wired router node identity within each NoiseChunk.")
-                    .define("reuseRouterWrappers", true);
-            builder.pop();
+            worldgen = new WorldgenToggles.Config(builder);
 
             builder.push("LLM Config");
             llmBaseUrl = builder

@@ -3,7 +3,7 @@ package art.arcane.auram.item;
 import art.arcane.auram.Auram;
 import art.arcane.auram.recipes.IngredientFilter;
 import art.arcane.auram.recipes.VirtualRecipe;
-import art.arcane.auram.util.ComponentItem;
+import art.arcane.auram.internal.util.ComponentItem;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.recipes.RecipeCategory;

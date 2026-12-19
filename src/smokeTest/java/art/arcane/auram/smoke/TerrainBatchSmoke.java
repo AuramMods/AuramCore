@@ -1,6 +1,6 @@
 package art.arcane.auram.smoke;
 
-import art.arcane.auram.util.TerrainBatch;
+import art.arcane.auramterrain.util.TerrainBatch;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Blocks;

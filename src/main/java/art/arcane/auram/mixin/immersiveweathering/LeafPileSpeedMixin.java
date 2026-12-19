@@ -1,6 +1,6 @@
 package art.arcane.auram.mixin.immersiveweathering;
 
-import art.arcane.auram.util.LeafPileContact;
+import art.arcane.auram.internal.util.LeafPileContact;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;

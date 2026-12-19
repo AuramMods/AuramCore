@@ -1,7 +1,7 @@
 package art.arcane.auram.vapor.client;
 
 import art.arcane.auram.field.VoxelGrid.Position;
-import art.arcane.auram.util.SurfaceBiomeSampler;
+import art.arcane.auramterrain.util.SurfaceBiomeSampler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;

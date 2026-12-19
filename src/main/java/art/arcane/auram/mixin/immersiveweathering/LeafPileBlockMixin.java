@@ -1,6 +1,6 @@
 package art.arcane.auram.mixin.immersiveweathering;
 
-import art.arcane.auram.util.LeafPileContact;
+import art.arcane.auram.internal.util.LeafPileContact;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
