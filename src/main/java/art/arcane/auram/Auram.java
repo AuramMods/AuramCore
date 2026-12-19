@@ -1,8 +1,5 @@
 package art.arcane.auram;
 
-import art.arcane.auram.join.JoinSnapshotNetwork;
-import art.arcane.auram.join.QuestDefinitionNetwork;
-import art.arcane.auram.join.RecipeReloadNetwork;
 import art.arcane.auram.origin.AristocratManorLoot;
 import art.arcane.auram.origin.CloudCitadelLoot;
 import art.arcane.auram.origin.GuidePolicy;
@@ -233,9 +230,6 @@ public class Auram {
         modEventBus.addListener(LightInterop::connect);
         modEventBus.addListener(RfInterop::connect);
         modEventBus.addListener(FieldCoordinates::connect);
-        JoinSnapshotNetwork.register();
-        if (ModList.get().isLoaded("ftbquests")) QuestDefinitionNetwork.register();
-        RecipeReloadNetwork.register();
         GuidePolicy.install();
         OriginNetwork.register();
         OriginResetNetwork.register();

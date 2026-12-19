@@ -1,6 +1,7 @@
 package art.arcane.auram.join;
 
 import art.arcane.auram.Auram;
+import art.arcane.auramindex.join.PortableTags;
 import art.arcane.auram.mixin.join.ForgeLootModifiersAccessor;
 import art.arcane.auram.mixin.join.LootFunctionSequenceAccess;
 import art.arcane.auram.mixin.join.LootModifierEntriesAccess;

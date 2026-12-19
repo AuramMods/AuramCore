@@ -1,11 +1,9 @@
 {
   "auram.bug.launch_failed": "Couldn't open the bug reporter. Install or update the Auram launcher, then start Minecraft from it.",
-  "auram.creative.find_tabs": "Find tabs",
   "auram.jade.redwire_power": "Power %s/15 (%s/255)",
   "auram.jade.bundled_channel": "%s %s/15 (%s/255)",
   "auram.jade.bundled_idle": "No active channels",
   "config.jade.plugin_auram.projectred_wire_signal": "Project Red Wire Signal",
-  "auram.jei.load_asap": "Load JEI ASAP",
   "auram.quest.witchery.discovery": "Read a Witchery guide or begin the workshop described below",
   "auram.quest.witchery.gear": "Craft or carry %s",
   "auram.quest.witchery.milestone": "Complete the Witchery work described below",

@@ -98,11 +98,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     && !optionalTarget.equals(targetClassName)) {
                 provider.getClassNode(targetClassName);
             }
-            ClassNode dependency = provider.getClassNode(optionalTarget);
-            if (mixinClassName.equals("art.arcane.auram.mixin.psychedelicraft.JeiFluidFocusMixin")) {
-                return dependency.methods.stream().noneMatch(method ->
-                        method.name.equals("createFocusLink") && method.desc.equals("(Ljava/util/Collection;)V"));
-            }
+            provider.getClassNode(optionalTarget);
             if (SOFT_ADAPT_HOOKS.contains(mixinClassName)) {
                 String mismatch = AdaptHookCheck.mismatch(provider.getClassNode(mixinClassName),
                         provider.getClassNode(targetClassName), AuramMixinPlugin::classNode);
@@ -259,13 +255,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.createaddition.AlternatorBalanceMixin" ->
                     "com.mrh0.createaddition.blocks.alternator.AlternatorBlockEntity";
             case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
-            case "art.arcane.auram.mixin.jei.JeiStaticItemHintMixin" -> "mezz.jei.common.util.SafeIngredientUtil";
-            case "art.arcane.auram.mixin.jei.ModernFixSearchRevisionMixin" ->
-                    "org.embeddedt.modernfix.searchtree.JEIBackedSearchTree";
-            case "art.arcane.auram.mixin.ftbquests.ServerQuestDefinitionsMixin" ->
-                    "dev.ftb.mods.ftbquests.quest.ServerQuestFile";
-            case "art.arcane.auram.mixin.ftbquests.PackedQuestDefinitionsMixin" ->
-                    "dev.ftb.mods.ftbquests.quest.BaseQuestFile";
             case "art.arcane.auram.mixin.questadapt.QuestRewardClaimMixin" ->
                     "dev.ftb.mods.ftbquests.quest.TeamData";
             case "art.arcane.auram.mixin.questadapt.QuestRewardOwnershipMixin" ->
@@ -290,13 +279,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.supplementaries.CartographerPreviewMixin",
                     "art.arcane.auram.mixin.supplementaries.AdventurerMapPreviewMixin" ->
                     "jeresources.collection.TradeList";
-            case "art.arcane.auram.mixin.cyclic.JeiCraftingRegistrationMixin",
-                    "art.arcane.auram.mixin.industrialforegoing.StoneWorkCraftingLookupMixin",
-                    "art.arcane.auram.mixin.industrialforegoing.StoneWorkRecipeRegistrationMixin",
-                    "art.arcane.auram.mixin.jerm.JeiRepairIngredientsMixin",
-                    "art.arcane.auram.mixin.mekanism.JeiReplicatorRecipeMixin",
-                    "art.arcane.auram.mixin.psychedelicraft.JeiFluidFocusMixin" ->
-                    "mezz.jei.api.gui.builder.IRecipeLayoutBuilder";
             case "art.arcane.auram.mixin.multipart.BlockMultipartTargetingMixin" -> "codechicken.multipart.block.BlockMultipart";
             case "art.arcane.auram.mixin.terrablender.BiomeFillMixin" -> "terrablender.worldgen.noise.Area";
             case "art.arcane.auram.mixin.bewitchment.SaltNeighborMixin" -> "moriyashiine.bewitchment.common.Bewitchment";

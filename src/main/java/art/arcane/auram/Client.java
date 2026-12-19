@@ -3,6 +3,8 @@ package art.arcane.auram;
 import art.arcane.auram.atmos.client.AtmosClient;
 import art.arcane.auram.client.adapt.InsightVisibility;
 import art.arcane.auram.client.menu.MenuServices;
+import art.arcane.auram.client.scroll.SmoothScrolling;
+import art.arcane.auramindex.client.IndexClient;
 import art.arcane.auram.client.origin.OriginClient;
 import art.arcane.auramrender.client.performance.FrameActivity;
 import art.arcane.auram.compat.adapt.OverlayPreference;
@@ -49,6 +51,9 @@ public class Client {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
+        IndexClient.install((host, tab) -> host == Auram.class && tab == Auram.AURAM_TAB.get(),
+                () -> SmoothScrolling.settings().creative(), SmoothScrolling::mask,
+                java.util.List.of(Auram.GEAR, Auram.PLATE), ComponentItem.NBT_MATERIAL_KEY);
         MenuServices.install(ZeroDimension::contains, OriginClient::resumePicker,
                 ModList.get().isLoaded("ftbchunks") ? new FtbMapMenu() : null);
         AtmosClient.install(FrameActivity::start,

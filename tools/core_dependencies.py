@@ -3,7 +3,7 @@ import tomllib
 import zipfile
 
 
-SPLIT_MODS = {'auramatmos': 'AuramAtmos-', 'auraminterface': 'AuramInterface-', 'auramatlas': 'AuramAtlas-', 'aurameconomy': 'AuramEconomy-', 'auramrender': 'AuramRender-'}
+SPLIT_MODS = {'auramatmos': 'AuramAtmos-', 'auraminterface': 'AuramInterface-', 'auramatlas': 'AuramAtlas-', 'aurameconomy': 'AuramEconomy-', 'auramindex': 'AuramIndex-', 'auramrender': 'AuramRender-'}
 
 
 def required_splits(artifact):
