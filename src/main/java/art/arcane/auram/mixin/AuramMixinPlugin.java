@@ -1,10 +1,6 @@
 package art.arcane.auram.mixin;
 
-import art.arcane.auram.client.launch.LaunchProgress;
 import art.arcane.auram.compat.butchery.ButcheryHintSetup;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.loading.FMLLoader;
-import net.minecraftforge.fml.loading.FMLPaths;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -36,14 +32,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         }
     }
 
-    @Override
-    public void onLoad(String mixinPackage) {
-        if (FMLLoader.getDist() == Dist.CLIENT) {
-            LaunchProgress.start(FMLPaths.GAMEDIR.get());
-        } else {
-            LaunchProgress.startServer(FMLPaths.GAMEDIR.get(), false);
-        }
-    }
+    @Override public void onLoad(String mixinPackage) { }
     @Override public String getRefMapperConfig() { return null; }
     @Override public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) { }
     @Override public List<String> getMixins() { return null; }

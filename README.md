@@ -23,7 +23,7 @@ The launcher passes its executable path to the game in `AURAM_LAUNCHER_EXE`. Aur
 | Mod ID | `auram` |
 | Mod Name | `Auram` |
 | Mod Version | See `mod_version` in `gradle.properties` |
-| Required on both sides | [AuramAtlas](https://github.com/AuramMods/AuramAtlas), [AuramEconomy](https://github.com/AuramMods/AuramEconomy), [AuramIndex](https://github.com/AuramMods/AuramIndex), [AuramTerrain](https://github.com/AuramMods/AuramTerrain), [AuramPatches](https://github.com/AuramMods/AuramPatches), [AuramChaos](https://github.com/AuramMods/AuramChaos), [AuramProgression](https://github.com/AuramMods/AuramProgression), [AuramTechProgression](https://github.com/AuramMods/AuramTechProgression), [AuramMagicProgression](https://github.com/AuramMods/AuramMagicProgression), [AuramAdventureProgression](https://github.com/AuramMods/AuramAdventureProgression), [AuramOrigins](https://github.com/AuramMods/AuramOrigins), [AuramAtmos](https://github.com/AuramMods/AuramAtmos), [AuramInterface](https://github.com/AuramMods/AuramInterface) and [AuramRender](https://github.com/AuramMods/AuramRender), each `>=1.0.0, <2.0.0` |
+| Required on both sides | [AuramAtlas](https://github.com/AuramMods/AuramAtlas), [AuramEconomy](https://github.com/AuramMods/AuramEconomy), [AuramIndex](https://github.com/AuramMods/AuramIndex), [AuramTerrain](https://github.com/AuramMods/AuramTerrain), [AuramPatches](https://github.com/AuramMods/AuramPatches), [AuramChaos](https://github.com/AuramMods/AuramChaos), [AuramProgression](https://github.com/AuramMods/AuramProgression), [AuramTechProgression](https://github.com/AuramMods/AuramTechProgression), [AuramMagicProgression](https://github.com/AuramMods/AuramMagicProgression), [AuramAdventureProgression](https://github.com/AuramMods/AuramAdventureProgression), [AuramOrigins](https://github.com/AuramMods/AuramOrigins), [AuramLaunch](https://github.com/AuramMods/AuramLaunch), [AuramAtmos](https://github.com/AuramMods/AuramAtmos), [AuramInterface](https://github.com/AuramMods/AuramInterface) and [AuramRender](https://github.com/AuramMods/AuramRender), each `>=1.0.0, <2.0.0` |
 | Minecraft Version | `1.20.1` |
 | Forge Version | `47.4.10` |
 | Forge Loader Range | `[47,)` |
@@ -81,6 +81,10 @@ Install AuramAdventureProgression 1.0.0 alongside Core 1.0.441 or later. AuramAd
 
 Install AuramOrigins 1.0.0 alongside Core 1.0.442 or later. AuramOrigins owns Zero, origin selection, reset, spawn preparation, personal quests, travel rules, starter equipment and guide access. For local builds, use `-PauramOriginsDir=/path/to/AuramOrigins/build/libs`.
 
+### Launch boundary
+
+Install AuramLaunch 1.0.0 alongside Core 1.0.443 or later. AuramLaunch owns startup and loading progress, application branding, title and splash transitions and base resource packs. For local builds, use `-PauramLaunchDir=/path/to/AuramLaunch/build/libs`.
+
 ### Atlas boundary
 
 Install AuramAtlas 1.0.0 with Core 1.0.432 or later on both sides. Earlier versions of Core contain its map and travel hooks. See the [surface map guide](https://github.com/AuramMods/AuramAtlas/blob/main/docs/SURFACE_MAP.md).
@@ -94,16 +98,6 @@ Upgrade Core to 1.0.431 and install AuramRender 1.0.0 together on both sides. Co
 Render owns FastAnim, shader and rendering compatibility, model and startup asset fixes, particle budgets and frame diagnostics. Core still installs the Atmos callbacks once, connecting Render's weather and vapor timings alongside Core's radar permissions and biome sampler. Keep the existing `config/auram/fast-anim.json` and `auram.staticModelCache` settings. The shared smoke mod still exercises the pair, including the FastAnim targets, model, Lucent and Draconic probes.
 
 ## What The Mod Does
-
-### Base resource packs
-
-Put ZIPs or unpacked pack directories next to `oresourcepacks/packs.json` in the game directory. List only the packs to load, from lowest to highest priority:
-
-```json
-{"enabled": ["Base.zip", "Extra textures"]}
-```
-
-AuramCore reads the list at client startup and on resource reload (F3+T). It inserts the packs after the vanilla and Forge defaults, before player packs. The client hook runs before KubeJS chooses where to insert its generated assets so the bundled ZIPs retain their usual priority. Base packs never enter the selection screen or `options.txt`. Players can add overrides to `resourcepacks` as usual. Unlisted packs stay disabled.
 
 ### Background terrain compression
 
@@ -260,12 +254,6 @@ These measure local workloads, not full-pack throughput or the hosted server. De
 - Resolver-local scopes restore after nested calls and exceptions. Validation matches 138 command cases and decoded refresh payloads; partial fills are about seven times faster in the isolated four-CPU fixtures. These timings are not whole-server or chunk-generation speedups.
 - Reproduction instructions and detailed evidence for all three patches are in [validation/chunk-providing/README.md](validation/chunk-providing/README.md).
 
-### 28. Application Branding
-
-- The client window title is `Auram`; its application/window icon uses the pack's purple unicorn, including the macOS Dock icon.
-- A separate startup agent brands Forge's earliest loading window. The launcher supplies the native macOS application name/bundle and passes the branding flags.
-- See [docs/BRANDING.md](docs/BRANDING.md) for the launcher contract, build artifacts and direct Java validation.
-
 ### 29. Starter Guidebooks
 
 - AuramInterface suppresses the automatic Terramity Guidebook, Crystalopedia and Logicraft Recipe Guide grants. Advancement progress, recipe unlocks and manual crafting still use their original paths.
@@ -320,7 +308,7 @@ The plain `jar`/`reobfJar` output does not include the bundled dependency. Use t
 
 `./gradlew reobfSmokeTestJar` builds a separate test mod at `build/libs/auram-<version>-smoke-test.jar`. It is never included in the release jar.
 
-Run this test mod alongside the release jar, AuramAtmos, AuramInterface, AuramRender, AuramAtlas, AuramEconomy, AuramIndex, AuramTerrain, AuramPatches, AuramChaos, AuramProgression, AuramTechProgression, AuramMagicProgression, AuramAdventureProgression, AuramOrigins, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
+Run this test mod alongside the release jar, AuramAtmos, AuramInterface, AuramRender, AuramAtlas, AuramEconomy, AuramIndex, AuramTerrain, AuramPatches, AuramChaos, AuramProgression, AuramTechProgression, AuramMagicProgression, AuramAdventureProgression, AuramOrigins, AuramLaunch, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
 
 Start that server twice in the same disposable directory:
 

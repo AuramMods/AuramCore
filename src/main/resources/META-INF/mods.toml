@@ -153,6 +153,13 @@ config = "mixins.auram.json"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
+    modId="auramlaunch"
+    mandatory=true
+    versionRange="[${launch_version},2)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
     modId="auramrender"
     mandatory=true
     versionRange="[${render_version},2)"

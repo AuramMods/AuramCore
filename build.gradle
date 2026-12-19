@@ -5,7 +5,6 @@ plugins {
     id "io.freefair.lombok" version "9.2.0"
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
     id 'org.spongepowered.mixin' version '0.7.+'
-    id 'com.gradleup.shadow' version '8.3.6' apply false
 }
 
 version = mod_version
@@ -65,7 +64,7 @@ minecraft {
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-def splitMods = [Atmos: atmos_version, Interface: interface_version, Render: render_version, Atlas: atlas_version, Economy: economy_version, Index: index_version, Terrain: terrain_version, Patches: patches_version, Chaos: chaos_version, Progression: progression_version, TechProgression: techprogression_version, MagicProgression: magicprogression_version, AdventureProgression: adventureprogression_version, Origins: origins_version]
+def splitMods = [Atmos: atmos_version, Interface: interface_version, Render: render_version, Atlas: atlas_version, Economy: economy_version, Index: index_version, Terrain: terrain_version, Patches: patches_version, Chaos: chaos_version, Progression: progression_version, TechProgression: techprogression_version, MagicProgression: magicprogression_version, AdventureProgression: adventureprogression_version, Origins: origins_version, Launch: launch_version]
 def splitGroup = { feature -> providers.gradleProperty("auram${feature}Dir").isPresent() ? 'auram.local' : 'auram.releases' }
 
 repositories {
@@ -176,9 +175,6 @@ dependencies {
         jarJar.ranged(it, '[0.5.0,)')
     }
 
-    compileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"))
-    compileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}"))
-    compileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}"))
     runtimeOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}"))
 }
 
@@ -265,39 +261,6 @@ task deployToModpack(type: Copy) {
 
 build.finalizedBy deployToModpack
 
-tasks.register('brandingZip', Zip) {
-    dependsOn ':bootstrap:shadowJar'
-    archiveFileName = "auram-branding-${project.version}.zip"
-    destinationDirectory = layout.buildDirectory.dir('distributions')
-    from('branding')
-    from(project(':bootstrap').layout.buildDirectory.file('libs/auram-bootstrap.jar'))
-}
-tasks.named('assemble') { dependsOn 'brandingZip' }
-tasks.named('build') { dependsOn ':bootstrap:build' }
-
-// Forge discovers transformation services before game mods, so the early splash ships in its own jar.
-sourceSets {
-    launchEarly {
-        java.srcDir 'src/main/java'
-        java.include 'art/arcane/auram/launchbootstrap/**'
-        java.include 'art/arcane/auram/client/launch/LaunchLog.java'
-        java.include 'art/arcane/auram/client/launch/LaunchProgress.java'
-        java.include 'art/arcane/auram/client/launch/LaunchSignature.java'
-        java.include 'art/arcane/auram/client/launch/ProgressSampler.java'
-        compileClasspath += sourceSets.main.compileClasspath
-    }
-}
-
-tasks.register('launchEarlyJar', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar) {
-    dependsOn tasks.named('launchEarlyClasses')
-    archiveBaseName = 'auram-launch-early'
-    from sourceSets.launchEarly.output
-    configurations = []
-    relocate 'art.arcane.auram.client.launch', 'art.arcane.auram.launchbootstrap.internal.progress'
-    manifest.attributes('Automatic-Module-Name': 'auram.launch.early', 'Implementation-Version': project.version)
-}
-tasks.named('assemble') { dependsOn 'launchEarlyJar' }
-
 def extraModsDir = 'extra-mods-1.20.1'
 task addnewfoldersmods(type: DefaultTask){
     ant.mkdir(dir: 'extra-mods-1.20.1/');
@@ -327,6 +290,7 @@ sourceSets {
 }
 configurations.smokeTestAnnotationProcessor.extendsFrom(configurations.annotationProcessor)
 dependencies {
+    smokeTestCompileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"))
     smokeTestCompileOnly(fg.deobf('maven.modrinth:jade:LecuGude') { transitive = false })
     smokeTestCompileOnly(fg.deobf('dev.ftb.mods:ftb-essentials-forge:2001.2.3') { transitive = false })
     smokeTestCompileOnly fg.deobf('curse.maven:malum-484064:6646111')

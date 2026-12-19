@@ -33,7 +33,7 @@ def copy_private(source, target):
         return str(target)
     return shutil.copy2(source, target)
 
-for name in ['mods', 'config', 'defaultconfigs', 'kubejs', 'scripts', 'resourcepacks', 'globalresources',
+for name in ['mods', 'config', 'defaultconfigs', 'kubejs', 'scripts', 'resourcepacks', 'oresourcepacks', 'globalresources',
              'moonlight-global-datapacks', 'patchouli_books', 'modernfix', 'quests_structures', '.connector']:
     source = args.pack/'minecraft'/name
     if source.is_dir() and not (game/name).exists():
@@ -42,8 +42,7 @@ for path in (game/'mods').glob('AuramCore-*.jar'): path.unlink()
 (game/'mods/Auram.jar').unlink(missing_ok=True)
 shutil.copy2(ROOT/f'build/libs/auram-{version}-all.jar', game/'mods'/f'AuramCore-{version}.jar')
 shutil.copy2(ROOT/f'build/libs/auram-{version}-smoke-test.jar', game/'mods/auram-branding-smoke.jar')
-shutil.copytree(ROOT/'branding', game/'branding', dirs_exist_ok=True)
-shutil.copy2(ROOT/'bootstrap/build/libs/auram-bootstrap.jar', game/'branding/auram-bootstrap.jar')
+shutil.copytree(args.pack/'minecraft/branding', game/'branding', dirs_exist_ok=True)
 base = shlex.split((args.runtime/'state/launch-jvm.args').read_text())
 base = [a for a in base if not a.startswith(('-Xm', '-XX:', '-javaagent:', '-Dauram.branding.'))]
 base[-1:-1] = ['-Xms1G', '-Xmx20G', '-Dauram.smoke=branding', '-Dauram.smoke.hiddenWindow=true']

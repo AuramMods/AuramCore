@@ -48,7 +48,7 @@ public final class BrandingClientSmoke {
             var exported = new java.awt.image.BufferedImage(actual.getWidth(), actual.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
             exported.setRGB(0, 0, actual.getWidth(), actual.getHeight(), actual.getRGB(0, 0, actual.getWidth(), actual.getHeight(), null, 0, actual.getWidth()), 0, actual.getWidth());
             ImageIO.write(exported, "PNG", Path.of("native-icon-" + phase + ".png").toFile());
-            try (var stream = art.arcane.auram.client.ClientBranding.class.getResourceAsStream("/assets/auram/branding/icon.png")) {
+            try (var stream = art.arcane.auramlaunch.client.ClientBranding.class.getResourceAsStream("/assets/auram/branding/icon.png")) {
                 var expected = ImageIO.read(stream);
                 require(actual.getWidth() == expected.getWidth() && actual.getHeight() == expected.getHeight(), "native icon dimensions");
                 int differing = 0;

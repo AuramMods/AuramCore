@@ -49,7 +49,6 @@
     "tweak.DedicatedMainSchedulingMixin"
   ],
   "client": [
-    "fancymenu.McefPresenceMixin",
     "dsurround.SoundDiagnosticsMixin",
     "dsurround.WorkerDiagnosticsMixin",
     "butcheryhud.HintProcedureMixin",
@@ -58,27 +57,12 @@
     "minecraft.SimulationDistanceOptionMixin",
     "embeddium.SimulationDistanceSliderMixin",
     "voxy.VoxyPackedRegionImporterMixin",
-    "minecraft.BaseResourcePacksMixin",
     "arcane.FlightTimerOverlayMixin",
     "minecraft.ClientKeepAliveMixin",
     "tweak.AnvilSoundInteractionMixin",
     "tweak.AnvilSoundOpenMixin",
     "tweak.AnvilSoundTakeMixin",
     "tweak.AnvilSoundPlaybackMixin",
-    "tweak.TitleScreenTransitionMixin",
-    "tweak.LoadingOverlayTransitionMixin",
-    "tweak.ForgeLaunchSplashMixin",
-    "tweak.ForgeLaunchFinishedMixin",
-    "tweak.LaunchFinishedMixin",
-    "tweak.ConnectProgressMixin",
-    "tweak.RealmsConnectProgressMixin",
-    "tweak.HandshakeProgressMixin",
-    "tweak.CreateWorldProgressMixin",
-    "tweak.WorldListProgressMixin",
-    "tweak.WorldOpenProgressMixin",
-    "jei.PluginLoadingProgressMixin",
-    "jei.RecipeLoadingProgressMixin",
-    "jei.IngredientLoadingProgressMixin",
     "tweak.ToastInstanceTransitionMixin",
     "tweak.ToastVisibilityTransitionMixin",
     "tweak.AdvancementToastAppearanceMixin",
@@ -104,8 +88,6 @@
     "supplementaries.AdventurerMapPreviewMixin",
     "naturesaura.HudEquipmentMixin",
     "arsmagicalegacy.ResourceHudMixin",
-    "arsmagicalegacy.MagicXpHudMixin",
-    "minecraft.ApplicationTitleMixin",
-    "minecraft.ApplicationIconMixin"
+    "arsmagicalegacy.MagicXpHudMixin"
   ]
 }

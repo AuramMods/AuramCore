@@ -1,6 +1,6 @@
 package art.arcane.auram.mixin.tweak;
 
-import art.arcane.auram.client.TransitionSettings;
+import art.arcane.auramlaunch.client.TransitionSettings;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.sounds.SoundManager;
 import org.spongepowered.asm.mixin.Mixin;

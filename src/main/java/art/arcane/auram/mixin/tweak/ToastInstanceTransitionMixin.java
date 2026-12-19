@@ -1,7 +1,7 @@
 package art.arcane.auram.mixin.tweak;
 
 import art.arcane.auram.client.ToastAppearance;
-import art.arcane.auram.client.TransitionSettings;
+import art.arcane.auramlaunch.client.TransitionSettings;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
