@@ -65,7 +65,7 @@ minecraft {
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-def splitMods = [Atmos: atmos_version, Interface: interface_version, Render: render_version, Atlas: atlas_version, Economy: economy_version, Index: index_version, Terrain: terrain_version]
+def splitMods = [Atmos: atmos_version, Interface: interface_version, Render: render_version, Atlas: atlas_version, Economy: economy_version, Index: index_version, Terrain: terrain_version, Patches: patches_version]
 def splitGroup = { feature -> providers.gradleProperty("auram${feature}Dir").isPresent() ? 'auram.local' : 'auram.releases' }
 
 repositories {
@@ -99,12 +99,8 @@ repositories {
         metadataSources { artifact() }
         content {
             includeModule 'auram.pack', 'AuramAdapt-3.0.13'
-            includeModule 'auram.pack', 'sable-forge-1.20.1-2.0.5-port.1'
             includeModule 'auram.pack', 'NaturesAura-39.4'
             includeModule 'auram.pack', 'DynamicSurroundings-Fabric-1.20.1-0.3.3'
-            includeModule 'auram.pack', 'softimprints-forge-1.20.1-2.8.0'
-            includeModule 'auram.pack', 'citadel-2.6.2-1.20.1'
-            includeModule 'auram.pack', 'astral_dimension-forge-1.20.1-3.1.0'
         }
     }
     ivy {
@@ -173,7 +169,6 @@ repositories {
     maven {
         url = "https://api.modrinth.com/maven"
         content {
-            includeModule "maven.modrinth", "enhanced-falling-trees"
             includeModule "maven.modrinth", "mekanism"
             includeModule "maven.modrinth", "ars-nouveau"
             includeModule "maven.modrinth", "architectury-api"
@@ -217,7 +212,6 @@ repositories {
             includeModule "maven.modrinth", "valhelsia-core"
         }
     }
-    maven { url "https://maven.bawnorton.com/releases" }
     maven {
         url "https://www.cursemaven.com"
         content {
@@ -255,7 +249,6 @@ tasks.named('test', Test) {
 }
 
 dependencies {
-    compileOnly('maven.modrinth:enhanced-falling-trees:rgO0bdwf') { transitive = false }
     implementation(jarJar('com.github.luben:zstd-jni:1.5.7-7')) {
         jarJar.ranged(it, '[1.5.7-7,1.7)')
     }
@@ -278,16 +271,8 @@ dependencies {
         testImplementation(adaptForge) { transitive = false }
         packAdaptHookTest(adaptForge) { transitive = false }
     }
-    compileOnly(fg.deobf('auram.pack:sable-forge-1.20.1-2.0.5-port.1:4ca464af7702b9dc926ffe69a95b394f643eb001') { transitive = false })
     compileOnly('auram.pack:NaturesAura-39.4:2622217364020ea643970cd194b533bdbd47fe9c') { transitive = false }
     compileOnly('auram.pack:DynamicSurroundings-Fabric-1.20.1-0.3.3:45418ead840e8146116c6b0b5346917c69aa8fde') { transitive = false }
-    def softImprints = 'auram.pack:softimprints-forge-1.20.1-2.8.0:84c5870db72aaf399d1d70233c374479576e8d51'
-    compileOnly(softImprints) { transitive = false }
-    testImplementation(softImprints) { transitive = false }
-    def citadel = 'auram.pack:citadel-2.6.2-1.20.1:912911ee722926a69ac1a49d673c3e33caf3e2d7'
-    compileOnly(citadel) { transitive = false }
-    testImplementation(citadel) { transitive = false }
-    compileOnly('auram.pack:astral_dimension-forge-1.20.1-3.1.0:9121d7f4eb910d2f5880c0b33aadc50d4247fe8a') { transitive = false }
     compileOnly(fg.deobf('maven.modrinth:jade:LecuGude') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:toms-storage:XELeoPjZ') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:apotheosis:tT3CLYvK') { transitive = false })
@@ -362,10 +347,6 @@ dependencies {
     compileOnly fg.deobf("curse.maven:patchouli-${patchouli_version}")
     runtimeOnly fg.deobf("curse.maven:patchouli-${patchouli_version}")
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-    compileOnly(annotationProcessor('com.github.bawnorton.mixinsquared:mixinsquared-common:0.3.8'))
-    implementation(jarJar('com.github.bawnorton.mixinsquared:mixinsquared-forge:0.3.8')) {
-        jarJar.ranged(it, '[0.3.8,)')
-    }
     compileOnly(annotationProcessor('io.github.llamalad7:mixinextras-common:0.5.0'))
     implementation(jarJar('io.github.llamalad7:mixinextras-forge:0.5.0')) {
         jarJar.ranged(it, '[0.5.0,)')

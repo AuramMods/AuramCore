@@ -23,7 +23,7 @@ The launcher passes its executable path to the game in `AURAM_LAUNCHER_EXE`. Aur
 | Mod ID | `auram` |
 | Mod Name | `Auram` |
 | Mod Version | See `mod_version` in `gradle.properties` |
-| Required on both sides | [AuramAtlas](https://github.com/AuramMods/AuramAtlas), [AuramEconomy](https://github.com/AuramMods/AuramEconomy), [AuramIndex](https://github.com/AuramMods/AuramIndex), [AuramTerrain](https://github.com/AuramMods/AuramTerrain), [AuramAtmos](https://github.com/AuramMods/AuramAtmos), [AuramInterface](https://github.com/AuramMods/AuramInterface) and [AuramRender](https://github.com/AuramMods/AuramRender), each `>=1.0.0, <2.0.0` |
+| Required on both sides | [AuramAtlas](https://github.com/AuramMods/AuramAtlas), [AuramEconomy](https://github.com/AuramMods/AuramEconomy), [AuramIndex](https://github.com/AuramMods/AuramIndex), [AuramTerrain](https://github.com/AuramMods/AuramTerrain), [AuramPatches](https://github.com/AuramMods/AuramPatches), [AuramAtmos](https://github.com/AuramMods/AuramAtmos), [AuramInterface](https://github.com/AuramMods/AuramInterface) and [AuramRender](https://github.com/AuramMods/AuramRender), each `>=1.0.0, <2.0.0` |
 | Minecraft Version | `1.20.1` |
 | Forge Version | `47.4.10` |
 | Forge Loader Range | `[47,)` |
@@ -52,6 +52,10 @@ Install AuramIndex 1.0.0 alongside Core 1.0.434 or later. AuramIndex owns JEI st
 ### Terrain boundary
 
 Install AuramTerrain 1.0.0 alongside Core 1.0.435 or later. AuramTerrain owns world generation, parallel sampling, structures, chunk readiness, portal preparation, Living Horizon, Voxy landing delivery and Distant Horizons priority. For local builds, use `-PauramTerrainDir=/path/to/AuramTerrain/build/libs`.
+
+### Patches boundary
+
+Install AuramPatches 1.0.0 alongside Core 1.0.436 or later. AuramPatches owns the targeted compatibility and balance patches, Project Red tooltips, combat and missed-swing sync, and environmental fixes. Skill and XP triggers remain separate. For local builds, use `-PauramPatchesDir=/path/to/AuramPatches/build/libs`.
 
 ### Atlas boundary
 
@@ -143,21 +147,13 @@ Auram integrations can declare skill lines and manage player access using the
 - JEI subtype integration is included for NBT-based component variants.
 - With Patchouli installed, the purple **Auram Field Guide** is available in the Auram creative tab and can be crafted shapelessly from a book, cobblestone, and purple dye. Its five sections cover rocks, chaos/quest generation, configuration, integration items, and automatic compatibility patches. The book ID is `auram:auram`; Patchouli remains optional.
 
-### 8. Midnight Compatibility Fix
-
-- An optional Mixin targets The Midnight 0.6.7's Bog Strider movement and fall handlers.
-- Entities without the enchantment or its active speed modifier skip terrain checks.
-- Bog Strider only examines chunks that are already loaded, preventing its block checks from synchronously generating chunks on the server thread.
-- Existing speed modifiers are removed when the relevant chunks are unavailable; Midnight's normal behavior runs when they are loaded.
-- The Mixin is skipped when Midnight is not installed.
-
 ### 9. Nonblocking Chunk Compatibility Fixes
 
 - Aether Redux 2.0.19: guard the Highlands quicksoil handler before its supporting-block position getter can read an unavailable chunk. Loaded quicksoil behavior is unchanged.
 - Relics 0.8.0.11: read already-loaded chunks in the fluid collision scan. Unavailable samples are treated as empty; loaded fluid collision calculations and events remain in Relics.
 - Mekanism 10.4.16: mark available chunks dirty without a blocking fetch. If a FULL ticket exists but the chunk is still loading, retain the notification until chunk load or a later tick. Cancelled loads and unloaded levels discard pending entries without creating chunk tickets.
 - These patches affect logical server operations only and are optional when the corresponding mod is absent.
-- MixinSquared 0.3.8 is bundled in the release jar to target the Relics mixin handler without relying on its generated method name. No separate installation is required.
+- AuramPatches bundles MixinSquared 0.3.8 to target the Relics mixin handler without relying on its generated method name. No separate installation is required.
 
 ### 10. Vanilla Support Position Cache
 
@@ -204,12 +200,6 @@ Local Tectonic fixture measurements (the reference already contains the early-ou
 
 These measure local workloads, not full-pack throughput or the hosted server. Detailed results, hashes, fixture versions and limitations are in `validation/performance.json`.
 
-### 15. KubeJS Update Check
-
-- KubeJS 2001.6.5-build.16 performs an unconditional startup update request without a configuration switch.
-- An optional mixin cancels only that updater task before it creates an HTTP client. Script loading, lifecycle events, and reload handling still run normally.
-- The mixin is skipped when KubeJS is absent. Other mods' update checks are disabled through the pack's Forge and individual mod configuration files.
-
 ### 16. Terrain Mapping Bookkeeping
 
 - Vanilla density-node eligibility is classified once per class instead of comparing class names for each graph edge.
@@ -243,12 +233,6 @@ These measure local workloads, not full-pack throughput or the hosted server. De
 - Empty hands, non-player entities and successful predicates with additional root keys retain full serialization. There is no NBT cache.
 - `--mode selectors` replays installed Guns/Scorched/Incendium functions and compares command traces, results and serialization counts. `tools/compare_selectors.py` repeats control/candidate runs. The 291 semantic checks include inversion, malformed types, custom serializers and same-stack mutations. See `validation/followup/cycle1-summary.json`.
 
-### 21. Tom Storage Packet ID Reuse
-
-- Tom Storage 1.7.1 already looks up an item's ID before writing it. Reuse that exact nonzero ID instead of performing the same capability-heavy map lookup a second time.
-- New items, ID zero and custom map implementations retain the original path. Quantity encoding, flags, packet splitting and oversized-NBT fallback are preserved.
-- `--mode terminal --with-mod toms_storage --with-mod mekanism` compares packet bytes and decoded client state with 128 powered Mekanism items, mutable supplemental capabilities and 60 transition cases. This removes approximately 25% of provider comparisons in that fixture; it does not cache equality across calls.
-
 ### 22. Nyctophobia Mushroom Threshold
 
 - Mushroom placement needs only to know whether first **occupied** height exceeds 64. Query the threshold state first and scan higher states only if needed; do not construct a complete column or conflate occupied and free height.
@@ -260,11 +244,6 @@ These measure local workloads, not full-pack throughput or the hosted server. De
 - The optional FTB Quests 2001.4.17 mixin preserves its existing volume, sound category, reward handling, and crate consumption. Other item-break sounds are unaffected.
 - `tools/performance_smoke.py --mode loot --with-mod ftbquests` (with the Java/libraries arguments described below) exercises the installed crate item on a disposable server and checks the actual sound event, pitch, volume, and consumption for normal/sneak opening plus an unrelated item-break control.
 
-### 24. Malum Periodic Well Detection
-
-- The periodic player proximity scan visits only relevant, immediately available chunks. Missing or pending chunks retain the previous proximity state until the next scan; the shared rejection/teleport lookup is unchanged.
-- Loaded detection preserves Malum/Lodestone's search box and vanilla block-entity creation policy, including removed entries and pending saved tags.
-
 ### 25. Fluid Chunk Readiness
 
 - The server-side fluid scan strengthens its existing unloaded-chunk guard with immediate FULL-chunk availability. A pending ticket defers the scan instead of blocking the server thread.
@@ -275,12 +254,6 @@ These measure local workloads, not full-pack throughput or the hosted server. De
 - `/fillbiome` rewrites only vertical sections intersecting the command range. Original replacement predicates, results, dirty marking and biome refreshes are preserved; ordinary world generation remains unbounded.
 - Resolver-local scopes restore after nested calls and exceptions. Validation matches 138 command cases and decoded refresh payloads; partial fills are about seven times faster in the isolated four-CPU fixtures. These timings are not whole-server or chunk-generation speedups.
 - Reproduction instructions and detailed evidence for all three patches are in [validation/chunk-providing/README.md](validation/chunk-providing/README.md).
-
-### 27. Zeta Startup Handler Registration
-
-- Zeta 1.0-31's Forge event-handler map is synchronized before the bus is published. Parallel Quark/Supplementaries registration no longer corrupts its fastutil map during resize.
-- The existing map, null handling and listener registration/removal behavior are retained. Locks are confined to map operations rather than Forge callbacks.
-- See [validation/zeta-startup/README.md](validation/zeta-startup/README.md) for the reproduced failure, concurrent-map checks and repeated full-pack client/resource reload validation.
 
 ### 28. Application Branding
 
@@ -341,7 +314,7 @@ gradlew.bat clean build -x deployToModpack
 
 Primary output:
 
-- `build/libs/auram-<version>-all.jar` (reobfuscated, includes MixinSquared; install as `AuramCore-<version>.jar`)
+- `build/libs/auram-<version>-all.jar` (reobfuscated, includes MixinExtras and zstd-jni; install as `AuramCore-<version>.jar`)
 
 Gradle resolves the pinned Atmos, Interface and Render releases from GitHub without bundling them. To test an unpublished Atmos build, pass `-PauramAtmosDir=/path/to/AuramAtmos/build/libs` with the matching `atmos_version`. The exclusion above prevents a local build from installing Core alone.
 
@@ -365,7 +338,7 @@ The plain `jar`/`reobfJar` output does not include the bundled dependency. Use t
 
 `./gradlew reobfSmokeTestJar` builds a separate test mod at `build/libs/auram-<version>-smoke-test.jar`. It is never included in the release jar.
 
-Run this test mod alongside the release jar, AuramAtmos, AuramInterface, AuramRender, AuramAtlas, AuramEconomy, AuramIndex, AuramTerrain, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
+Run this test mod alongside the release jar, AuramAtmos, AuramInterface, AuramRender, AuramAtlas, AuramEconomy, AuramIndex, AuramTerrain, AuramPatches, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
 
 Start that server twice in the same disposable directory:
 

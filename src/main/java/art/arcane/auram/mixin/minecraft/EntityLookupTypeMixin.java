@@ -1,7 +1,7 @@
 package art.arcane.auram.mixin.minecraft;
 
 import art.arcane.auram.command.IncendiumTypeHint;
-import art.arcane.auram.compat.moreworldcrafting.ConversionEntityView;
+import art.arcane.aurampatches.compat.moreworldcrafting.ConversionEntityView;
 import com.google.common.collect.Iterables;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;

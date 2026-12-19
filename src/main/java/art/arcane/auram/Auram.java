@@ -7,7 +7,6 @@ import art.arcane.auram.origin.KitchenSinkCastleLoot;
 import art.arcane.auram.origin.OriginQuests;
 import art.arcane.auram.origin.OriginNetwork;
 import art.arcane.auram.origin.OriginResetNetwork;
-import art.arcane.auram.combat.MissedSwingNetwork;
 import art.arcane.auram.commands.AuramCommands;
 import art.arcane.auram.compat.adapt.AdaptKnowledgeNetwork;
 import art.arcane.auram.compat.adapt.InsightFocusNetwork;
@@ -234,7 +233,6 @@ public class Auram {
         GuidePolicy.install();
         OriginNetwork.register();
         OriginResetNetwork.register();
-        MissedSwingNetwork.register();
         DimensionJournalNetwork.register();
         AdaptKnowledgeNetwork.register();
         InsightFocusNetwork.register();
