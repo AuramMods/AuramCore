@@ -40,7 +40,8 @@ final class FastAnimationSmoke {
 
     private static void recordHooks() throws Exception {
         String prefix = ModList.get().isLoaded("faster_entity_animations")
-                ? "net.lunade.fastanim.mixin." : "art.arcane.auram.mixin.fastanim.";
+                ? "net.lunade.fastanim.mixin."
+                : ModList.get().isLoaded("auramrender") ? "art.arcane.auramrender.mixin.fastanim." : "art.arcane.auram.mixin.fastanim.";
         boolean port = prefix.startsWith("art.arcane");
         Map<String, Integer> hooks = new LinkedHashMap<>();
         try (var stream = FastAnimationSmoke.class.getResourceAsStream("/auram-fastanim-targets.json");

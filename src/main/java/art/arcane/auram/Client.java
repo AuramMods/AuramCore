@@ -3,9 +3,8 @@ package art.arcane.auram;
 import art.arcane.auram.atmos.client.AtmosClient;
 import art.arcane.auram.client.adapt.InsightVisibility;
 import art.arcane.auram.client.menu.MenuServices;
-import art.arcane.auram.client.model.StaticFaceCache;
 import art.arcane.auram.client.origin.OriginClient;
-import art.arcane.auram.client.performance.FrameActivity;
+import art.arcane.auramrender.client.performance.FrameActivity;
 import art.arcane.auram.compat.adapt.OverlayPreference;
 import art.arcane.auram.compat.embers.CodexDiscoveryClient;
 import art.arcane.auram.compat.thaumcraft.ThaumicSightClient;
@@ -64,7 +63,6 @@ public class Client {
                     var access = (BiomeManagerAccess) manager;
                     return SurfaceBiomeSampler.forVapor(access.auram$biomeZoomSeed(), access.auram$noiseBiomeSource());
                 });
-        StaticFaceCache.start();
         if (ModList.get().isLoaded("embers") && ModList.get().isLoaded("adapt")) {
             event.enqueueWork(() -> CodexDiscoveryClient.install(MinecraftForge.EVENT_BUS));
         }

@@ -23,7 +23,7 @@ The launcher passes its executable path to the game in `AURAM_LAUNCHER_EXE`. Aur
 | Mod ID | `auram` |
 | Mod Name | `Auram` |
 | Mod Version | See `mod_version` in `gradle.properties` |
-| Required on both sides | [AuramAtmos](https://github.com/AuramMods/AuramAtmos) and [AuramInterface](https://github.com/AuramMods/AuramInterface), each `>=1.0.0, <2.0.0` |
+| Required on both sides | [AuramAtmos](https://github.com/AuramMods/AuramAtmos), [AuramInterface](https://github.com/AuramMods/AuramInterface) and [AuramRender](https://github.com/AuramMods/AuramRender), each `>=1.0.0, <2.0.0` |
 | Minecraft Version | `1.20.1` |
 | Forge Version | `47.4.10` |
 | Forge Loader Range | `[47,)` |
@@ -40,6 +40,12 @@ Starting with Core 1.0.427, install AuramAtmos separately on both client and ser
 Starting with Core 1.0.428, install AuramInterface on both client and server. Never combine Interface with Core 1.0.427 or earlier: those jars already contain its classes. Interface owns the tab shell, Journal, Skills book, controls, settings, readers and server-backed book library. Existing control profiles, saved libraries, guide tags and book channels keep their names and formats.
 
 Author guides in Core's `src/main/resources/auram/journal-guides.json`. `GuidePolicy` supplies that resource, origin reset state and skill eligibility to Interface. Core still owns registered items, Patchouli content, quest and skill progression, and the `CarriedGuideOpened` listeners. On the client, Core supplies the Zero and origin picker callbacks to `MenuServices` and implements `MenuMap` in `FtbMapMenu`. Map data, travel and claims stay in Core.
+
+### Render boundary
+
+Upgrade Core to 1.0.431 and install AuramRender 1.0.0 together on both sides. Core 1.0.430 and earlier already apply the rendering hooks. Combining those versions with Render duplicates the hooks. Core 1.0.431 requires Render and will not load without it.
+
+Render owns FastAnim, shader and rendering compatibility, model and startup asset fixes, particle budgets and frame diagnostics. Core still installs the Atmos callbacks once, connecting Render's weather and vapor timings alongside Core's radar permissions and biome sampler. Keep the existing `config/auram/fast-anim.json` and `auram.staticModelCache` settings. The shared smoke mod still exercises the pair, including the FastAnim targets, model, Lucent and Draconic probes.
 
 ## What The Mod Does
 
@@ -319,7 +325,9 @@ Primary output:
 
 - `build/libs/auram-<version>-all.jar` (reobfuscated, includes MixinSquared; install as `AuramCore-<version>.jar`)
 
-Gradle resolves the pinned Atmos and Interface releases from GitHub without bundling them. To test an unpublished Atmos build, pass `-PauramAtmosDir=/path/to/AuramAtmos/build/libs` with the matching `atmos_version`. The exclusion above prevents a local build from installing Core alone.
+Gradle resolves the pinned Atmos, Interface and Render releases from GitHub without bundling them. To test an unpublished Atmos build, pass `-PauramAtmosDir=/path/to/AuramAtmos/build/libs` with the matching `atmos_version`. The exclusion above prevents a local build from installing Core alone.
+
+For local Render changes, build AuramRender first, match `render_version` and run `./gradlew clean build reobfSmokeTestJar -x deployToModpack --no-daemon -PauramRenderDir=/path/to/AuramRender/build/libs`. Publish Render before rebuilding Core without the override.
 
 For a local Interface pair, build Interface first, match `interface_version` to its version and run `./gradlew clean build smokeTestJar -x deployToModpack --no-daemon -PauramInterfaceDir=/path/to/AuramInterface/build/libs` here. Run Interface's `tools/verify_split.py` against both production jars and the pack's AuramFlow jar. Compatible Interface updates can ship independently. When Core needs new API, release Interface first, update the pin and minimum version, then build Core without the local override before running `$deploy-to-modpack`.
 
@@ -339,7 +347,7 @@ The plain `jar`/`reobfJar` output does not include the bundled dependency. Use t
 
 `./gradlew reobfSmokeTestJar` builds a separate test mod at `build/libs/auram-<version>-smoke-test.jar`. It is never included in the release jar.
 
-Run this test mod alongside the release jar, AuramAtmos, AuramInterface, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
+Run this test mod alongside the release jar, AuramAtmos, AuramInterface, AuramRender, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
 
 Start that server twice in the same disposable directory:
 
