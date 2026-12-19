@@ -65,7 +65,7 @@ minecraft {
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-def splitMods = [Atmos: atmos_version, Interface: interface_version, Render: render_version, Atlas: atlas_version, Economy: economy_version, Index: index_version, Terrain: terrain_version, Patches: patches_version, Chaos: chaos_version, Progression: progression_version, TechProgression: techprogression_version]
+def splitMods = [Atmos: atmos_version, Interface: interface_version, Render: render_version, Atlas: atlas_version, Economy: economy_version, Index: index_version, Terrain: terrain_version, Patches: patches_version, Chaos: chaos_version, Progression: progression_version, TechProgression: techprogression_version, MagicProgression: magicprogression_version]
 def splitGroup = { feature -> providers.gradleProperty("auram${feature}Dir").isPresent() ? 'auram.local' : 'auram.releases' }
 
 repositories {
@@ -104,36 +104,11 @@ repositories {
         content { includeModule 'auram.releases', 'thaumaturge' }
     }
     ivy {
-        name = 'Astral Sorcery Forge releases'
-        url = 'https://github.com/AuramMods/AstralSorcery/releases/download'
-        patternLayout {
-            artifact 'v[revision]+forge.1.20.1/astralsorcery-[revision]+forge.1.20.1.[ext]'
-        }
-        metadataSources { artifact() }
-        content { includeModule 'auram.releases', 'astralsorcery' }
-    }
-    ivy {
-        name = 'Arcane Archives Forge releases'
-        url = 'https://github.com/AuramMods/ArcaneArchives/releases/download'
-        patternLayout {
-            artifact 'v[revision]/arcanearchives-1.20.1-[revision].[ext]'
-        }
-        metadataSources { artifact() }
-        content { includeModule 'auram.releases', 'arcanearchives' }
-    }
-    ivy {
         name = 'Psychedelicraft Forge releases'
         url = 'https://github.com/AuramMods/Psychedelicraft/releases/download'
         patternLayout { artifact 'v[revision]/psychedelicraft-[revision].[ext]' }
         metadataSources { artifact() }
         content { includeModule 'auram.releases', 'psychedelicraft' }
-    }
-    ivy {
-        name = 'Witchery Forge releases'
-        url = 'https://github.com/AuramMods/Witchery/releases/download'
-        patternLayout { artifact 'v[revision]/witchery-[revision]-forge-1.20.1.[ext]' }
-        metadataSources { artifact() }
-        content { includeModule 'auram.releases', 'witchery' }
     }
     maven {
         url = "https://maven.ftb.dev/releases"
@@ -146,7 +121,6 @@ repositories {
     maven {
         url = "https://api.modrinth.com/maven"
         content {
-            includeModule "maven.modrinth", "ars-nouveau"
             includeModule "maven.modrinth", "architectury-api"
             includeModule "maven.modrinth", "chat-heads"
             includeModule "maven.modrinth", "codechicken-lib"
@@ -164,13 +138,9 @@ repositories {
             includeModule "maven.modrinth", "mystical-agradditions"
             includeModule "maven.modrinth", "cucumber"
             includeModule "maven.modrinth", "natures-aura"
-            includeModule "maven.modrinth", "theurgy"
             includeModule "maven.modrinth", "aquaculture"
-            includeModule "maven.modrinth", "occultism"
-            includeModule "maven.modrinth", "smartbrainlib"
             includeModule "maven.modrinth", "fancy-trinkets"
             includeModule "maven.modrinth", "farmers-delight"
-            includeModule "maven.modrinth", "hexerei"
             includeModule "maven.modrinth", "forbidden-arcanus"
             includeModule "maven.modrinth", "valhelsia-core"
         }
@@ -208,7 +178,6 @@ dependencies {
     }
     testImplementation 'junit:junit:4.13.2'
     compileOnly(fg.deobf('top.theillusivec4.curios:curios-forge:5.14.1+1.20.1:api') { transitive = false })
-    // Optional runtime targets; compile against the pack's actual Malum/Lodestone APIs.
     // -PauramAdaptJar=<path> builds against a local AuramAdapt jar instead of the one pinned in the pack.
     def localAdapt = findProperty('auramAdaptJar')
     if (localAdapt) {
@@ -229,18 +198,10 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:butchery:S1yv9ghB') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:aquaculture:wNiFoROs') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:natures-aura:8UiPp0gC') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:theurgy:6qwRc7bV') { transitive = false })
-    compileOnly(fg.deobf('auram.releases:witchery:1.0.0') { transitive = false })
     compileOnly(fg.deobf('auram.releases:psychedelicraft:1.20.1-port.5') { transitive = false })
-    // Roots Classic 1.4.2 and the FLib build installed in Auram.
-    compileOnly(fg.deobf('curse.maven:roots-classic-295780:6022461') { transitive = false })
-    compileOnly(fg.deobf('curse.maven:flib-661261:6369719') { transitive = false })
     compileOnly(fg.deobf('curse.maven:nomadic-tents-238794:6155502') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:occultism:jzJh1NvL') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:smartbrainlib:YkeJNm33') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:fancy-trinkets:cGuOaXzf') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:farmers-delight:8rPF1pFi') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:hexerei:z5SfvrzM') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:forbidden-arcanus:1GswR5qC') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:valhelsia-core:eP3L8E7C') { transitive = false })
     compileOnly(fg.deobf('curse.maven:mcjtylib-233105:6586028') { transitive = false })
@@ -258,11 +219,6 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:chat-heads:kHywXsX0') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:architectury-api:1MKTLiiG') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-quests-forge:2001.4.17') { transitive = false })
-    compileOnly fg.deobf('curse.maven:malum-484064:6646111')
-    compileOnly fg.deobf('curse.maven:lodestone-616457:6213794')
-    compileOnly(fg.deobf('curse.maven:ars-magica-legacy-350734:5581795') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:ars-nouveau:Hw2aD01e') { transitive = false })
-    compileOnly(fg.deobf('curse.maven:geckolib-388172:7553267') { transitive = false })
     compileOnly fg.deobf("curse.maven:patchouli-${patchouli_version}")
     runtimeOnly fg.deobf("curse.maven:patchouli-${patchouli_version}")
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
@@ -272,11 +228,6 @@ dependencies {
     }
     implementation fg.deobf("curse.maven:projecte-226410:4901949")
     compileOnly fg.deobf('auram.releases:thaumaturge:1.1.17')
-    compileOnly(fg.deobf('auram.releases:astralsorcery:2.0.11') { transitive = false })
-    compileOnly(fg.deobf('auram.releases:arcanearchives:0.2.6') { transitive = false })
-    compileOnly fg.deobf('curse.maven:botania-225643:6870713')
-    compileOnly(fg.deobf('curse.maven:blood-magic-224791:7253333') { transitive = false })
-    compileOnly(fg.deobf('curse.maven:embers-rekindled-300777:7446478') { transitive = false })
     
     compileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"))
     compileOnly(fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}"))
@@ -428,6 +379,10 @@ sourceSets {
     }
 }
 configurations.smokeTestAnnotationProcessor.extendsFrom(configurations.annotationProcessor)
+dependencies {
+    smokeTestCompileOnly fg.deobf('curse.maven:malum-484064:6646111')
+    smokeTestCompileOnly fg.deobf('curse.maven:lodestone-616457:6213794')
+}
 dependencies {
     smokeTestCompileOnly(fg.deobf('maven.modrinth:codechicken-lib:pxajg7Ob') { transitive = false })
     smokeTestCompileOnly(fg.deobf('maven.modrinth:project-red-core:jhpBRUqn') { transitive = false })

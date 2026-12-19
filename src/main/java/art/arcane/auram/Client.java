@@ -8,8 +8,7 @@ import art.arcane.auramindex.client.IndexClient;
 import art.arcane.auram.client.origin.OriginClient;
 import art.arcane.auramrender.client.performance.FrameActivity;
 import art.arcane.auram.compat.adapt.OverlayPreference;
-import art.arcane.auram.compat.embers.CodexDiscoveryClient;
-import art.arcane.auram.compat.thaumcraft.ThaumicSightClient;
+import art.arcane.aurammagicprogression.compat.thaumcraft.ThaumicSightClient;
 import art.arcane.auram.map.client.FtbMapMenu;
 import art.arcane.auramterrain.mixin.minecraft.BiomeManagerAccess;
 import art.arcane.auram.origin.ZeroDimension;
@@ -32,7 +31,6 @@ import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.client.event.RegisterTextureAtlasSpriteLoadersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -66,9 +64,6 @@ public class Client {
                     var access = (BiomeManagerAccess) manager;
                     return SurfaceBiomeSampler.forVapor(access.auram$biomeZoomSeed(), access.auram$noiseBiomeSource());
                 });
-        if (ModList.get().isLoaded("embers") && ModList.get().isLoaded("adapt")) {
-            event.enqueueWork(() -> CodexDiscoveryClient.install(MinecraftForge.EVENT_BUS));
-        }
     }
 
     @SubscribeEvent

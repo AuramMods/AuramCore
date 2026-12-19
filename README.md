@@ -23,7 +23,7 @@ The launcher passes its executable path to the game in `AURAM_LAUNCHER_EXE`. Aur
 | Mod ID | `auram` |
 | Mod Name | `Auram` |
 | Mod Version | See `mod_version` in `gradle.properties` |
-| Required on both sides | [AuramAtlas](https://github.com/AuramMods/AuramAtlas), [AuramEconomy](https://github.com/AuramMods/AuramEconomy), [AuramIndex](https://github.com/AuramMods/AuramIndex), [AuramTerrain](https://github.com/AuramMods/AuramTerrain), [AuramPatches](https://github.com/AuramMods/AuramPatches), [AuramChaos](https://github.com/AuramMods/AuramChaos), [AuramProgression](https://github.com/AuramMods/AuramProgression), [AuramTechProgression](https://github.com/AuramMods/AuramTechProgression), [AuramAtmos](https://github.com/AuramMods/AuramAtmos), [AuramInterface](https://github.com/AuramMods/AuramInterface) and [AuramRender](https://github.com/AuramMods/AuramRender), each `>=1.0.0, <2.0.0` |
+| Required on both sides | [AuramAtlas](https://github.com/AuramMods/AuramAtlas), [AuramEconomy](https://github.com/AuramMods/AuramEconomy), [AuramIndex](https://github.com/AuramMods/AuramIndex), [AuramTerrain](https://github.com/AuramMods/AuramTerrain), [AuramPatches](https://github.com/AuramMods/AuramPatches), [AuramChaos](https://github.com/AuramMods/AuramChaos), [AuramProgression](https://github.com/AuramMods/AuramProgression), [AuramTechProgression](https://github.com/AuramMods/AuramTechProgression), [AuramMagicProgression](https://github.com/AuramMods/AuramMagicProgression), [AuramAtmos](https://github.com/AuramMods/AuramAtmos), [AuramInterface](https://github.com/AuramMods/AuramInterface) and [AuramRender](https://github.com/AuramMods/AuramRender), each `>=1.0.0, <2.0.0` |
 | Minecraft Version | `1.20.1` |
 | Forge Version | `47.4.10` |
 | Forge Loader Range | `[47,)` |
@@ -68,6 +68,10 @@ Install AuramProgression 1.0.0 alongside Core 1.0.438 or later. AuramProgression
 ### TechProgression boundary
 
 Install AuramTechProgression 1.0.0 alongside Core 1.0.439 or later. AuramTechProgression contributes 20 tech families to AuramProgression. It owns their Adapt content, game events, XP hooks, quest integration and icons. For local builds, use `-PauramTechProgressionDir=/path/to/AuramTechProgression/build/libs`.
+
+### MagicProgression boundary
+
+Install AuramMagicProgression 1.0.0 alongside Core 1.0.440 or later. AuramMagicProgression contributes 17 magic families to AuramProgression. It owns their Adapt content, game events, XP hooks, quest integration and icons. For local builds, use `-PauramMagicProgressionDir=/path/to/AuramMagicProgression/build/libs`.
 
 ### Atlas boundary
 
@@ -308,7 +312,7 @@ The plain `jar`/`reobfJar` output does not include the bundled dependency. Use t
 
 `./gradlew reobfSmokeTestJar` builds a separate test mod at `build/libs/auram-<version>-smoke-test.jar`. It is never included in the release jar.
 
-Run this test mod alongside the release jar, AuramAtmos, AuramInterface, AuramRender, AuramAtlas, AuramEconomy, AuramIndex, AuramTerrain, AuramPatches, AuramChaos, AuramProgression, AuramTechProgression, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
+Run this test mod alongside the release jar, AuramAtmos, AuramInterface, AuramRender, AuramAtlas, AuramEconomy, AuramIndex, AuramTerrain, AuramPatches, AuramChaos, AuramProgression, AuramTechProgression, AuramMagicProgression, ProjectE, Aether Redux, Relics, Mekanism and their dependencies in a disposable Forge 47.4.10 dedicated-server directory with Java 17. Use flat terrain and the Highlands quicksoil setting. The test creates remote chunks and a Mekanism tank and stops the server itself.
 
 Start that server twice in the same disposable directory:
 

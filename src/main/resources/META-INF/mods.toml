@@ -132,6 +132,13 @@ config = "mixins.auram.json"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
+    modId="aurammagicprogression"
+    mandatory=true
+    versionRange="[${magicprogression_version},2)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
     modId="auramrender"
     mandatory=true
     versionRange="[${render_version},2)"
@@ -170,12 +177,5 @@ config = "mixins.auram.json"
     modId="thaumaturge"
     mandatory=false
     versionRange="[1.1.17,)"
-    ordering="AFTER"
-    side="BOTH"
-
-[[dependencies.${mod_id}]]
-    modId="astralsorcery"
-    mandatory=false
-    versionRange="[2.0.11,)"
     ordering="AFTER"
     side="BOTH"
