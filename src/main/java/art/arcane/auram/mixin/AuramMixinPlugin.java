@@ -55,14 +55,13 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         boolean naturist = mixinClassName.startsWith("art.arcane.auram.mixin.naturist.");
         boolean fishing = mixinClassName.startsWith("art.arcane.auram.mixin.fishing.");
         boolean optimization = mixinClassName.startsWith("art.arcane.auram.mixin.optimization.");
-        boolean projecte = mixinClassName.startsWith("art.arcane.auram.mixin.projecte.");
         boolean equivalence = mixinClassName.startsWith("art.arcane.auram.mixin.projecte.progression.");
         boolean occult = mixinClassName.startsWith("art.arcane.auram.mixin.occult.");
         boolean nomadic = mixinClassName.startsWith("art.arcane.auram.mixin.nomadic.");
         boolean drugs = mixinClassName.startsWith("art.arcane.auram.mixin.drugs.");
         boolean quantum = mixinClassName.startsWith("art.arcane.auram.mixin.quantum.");
         String optionalTarget = witchery ? "art.arcane.witchery.Witchery"
-                : (theurgy || thermodynamics) ? targetClassName : adventuring ? "net.mcreator.terramity.TerramityMod" : extremism ? "it.zerono.mods.extremereactors.ExtremeReactors" : druid ? "elucent.rootsclassic.Roots" : naturist ? "de.ellpeck.naturesaura.NaturesAura" : fishing ? "com.teammetallurgy.aquaculture.Aquaculture" : optimization ? "art.arcane.satiscraftory.Satiscraftory" : projecte ? "moze_intel.projecte.PECore" : occult ? "com.klikli_dev.occultism.Occultism" : nomadic ? "nomadictents.NomadicTents" : drugs ? "ivorius.psychedelicraft.Psychedelicraft" : quantum ? "com.acikek.qcraft.QCraft" : engineer ? targetClassName : arcane ? "com.stal111.forbidden_arcanus.ForbiddenArcanus" : networking ? "appeng.core.AppEng" : wicken ? "net.joefoxe.hexerei.Hexerei" : storagous ? "com.refinedmods.refinedstorage.RS" : chef ? "vectorwing.farmersdelight.FarmersDelight" : trinkster ? "com.mcjty.fancytrinkets.FancyTrinkets" : nuclear ? "nc.NuclearCraft" : pneumatics ? "me.desht.pneumaticcraft.PneumaticCraftRepressurized" : integrator ? "org.cyclops.integrateddynamics.IntegratedDynamics" : psionic ? "vazkii.psi.common.Psi" : mysticism ? "com.blakebr0.mysticalagriculture.MysticalAgriculture" : electrician
+                : (theurgy || thermodynamics) ? targetClassName : adventuring ? "net.mcreator.terramity.TerramityMod" : extremism ? "it.zerono.mods.extremereactors.ExtremeReactors" : druid ? "elucent.rootsclassic.Roots" : naturist ? "de.ellpeck.naturesaura.NaturesAura" : fishing ? "com.teammetallurgy.aquaculture.Aquaculture" : optimization ? "art.arcane.satiscraftory.Satiscraftory" : equivalence ? "moze_intel.projecte.PECore" : occult ? "com.klikli_dev.occultism.Occultism" : nomadic ? "nomadictents.NomadicTents" : drugs ? "ivorius.psychedelicraft.Psychedelicraft" : quantum ? "com.acikek.qcraft.QCraft" : engineer ? targetClassName : arcane ? "com.stal111.forbidden_arcanus.ForbiddenArcanus" : networking ? "appeng.core.AppEng" : wicken ? "net.joefoxe.hexerei.Hexerei" : storagous ? "com.refinedmods.refinedstorage.RS" : chef ? "vectorwing.farmersdelight.FarmersDelight" : trinkster ? "com.mcjty.fancytrinkets.FancyTrinkets" : nuclear ? "nc.NuclearCraft" : pneumatics ? "me.desht.pneumaticcraft.PneumaticCraftRepressurized" : integrator ? "org.cyclops.integrateddynamics.IntegratedDynamics" : psionic ? "vazkii.psi.common.Psi" : mysticism ? "com.blakebr0.mysticalagriculture.MysticalAgriculture" : electrician
                 ? mixinClassName.endsWith(".MenuClickMixin") ? "mrtjp.projectred.core.ProjectRedCore" : targetClassName
                 : optionalTarget(mixinClassName);
         if (mixinClassName.startsWith("art.arcane.auram.mixin.imperium.")) optionalTarget = targetClassName;
@@ -71,9 +70,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             var provider = MixinService.getService().getBytecodeProvider();
             if (mixinClassName.equals("art.arcane.auram.mixin.thaumaturge.RegistryBlockEntityBridgeMixin")) {
                 provider.getClassNode("net.nikdo53.neobackports.extensions.IBlockEntityExtension");
-            }
-            if (mixinClassName.endsWith(".EmcHeatRadiationMixin")) {
-                provider.getClassNode("nc.radiation.ChunkRadiationSource");
             }
             if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")
                     || mixinClassName.startsWith("art.arcane.auram.mixin.astral.")
@@ -258,7 +254,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         return switch (mixinClassName) {
             case "art.arcane.auram.mixin.arcane.FlightTimerOverlayMixin" ->
                     "com.stal111.forbidden_arcanus.client.gui.overlay.FlightTimerOverlay";
-            case "art.arcane.auram.mixin.projecte.UnitFractionArithmeticMixin" -> "moze_intel.projecte.PECore";
             case "art.arcane.auram.mixin.createnewage.GeneratorCoilOutputMixin" ->
                     "org.antarcticgardens.cna.content.electricity.generation.coil.GeneratorCoilBlockEntity";
             case "art.arcane.auram.mixin.createaddition.AlternatorBalanceMixin" ->
