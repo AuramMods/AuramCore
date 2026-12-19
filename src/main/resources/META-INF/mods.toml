@@ -125,6 +125,13 @@ config = "mixins.auram.json"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
+    modId="auramtechprogression"
+    mandatory=true
+    versionRange="[${techprogression_version},2)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
     modId="auramrender"
     mandatory=true
     versionRange="[${render_version},2)"

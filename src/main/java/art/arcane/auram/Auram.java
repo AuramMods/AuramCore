@@ -4,7 +4,6 @@ import art.arcane.auram.origin.AristocratManorLoot;
 import art.arcane.auram.origin.CloudCitadelLoot;
 import art.arcane.auram.origin.GuidePolicy;
 import art.arcane.auram.origin.KitchenSinkCastleLoot;
-import art.arcane.auram.contributors.TechFamilies;
 import art.arcane.auram.contributors.MagicFamilies;
 import art.arcane.auram.contributors.AdventureFamilies;
 import art.arcane.auramprogression.AuramProgression;
@@ -138,7 +137,6 @@ public class Auram {
         OriginIntegration.bind();
         AuramProgression.registerNetworks();
         if (ModList.get().isLoaded("adapt")) {
-            TechFamilies.contribute();
             MagicFamilies.contribute();
             AdventureFamilies.contribute();
         }

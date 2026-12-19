@@ -65,7 +65,7 @@ minecraft {
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-def splitMods = [Atmos: atmos_version, Interface: interface_version, Render: render_version, Atlas: atlas_version, Economy: economy_version, Index: index_version, Terrain: terrain_version, Patches: patches_version, Chaos: chaos_version, Progression: progression_version]
+def splitMods = [Atmos: atmos_version, Interface: interface_version, Render: render_version, Atlas: atlas_version, Economy: economy_version, Index: index_version, Terrain: terrain_version, Patches: patches_version, Chaos: chaos_version, Progression: progression_version, TechProgression: techprogression_version]
 def splitGroup = { feature -> providers.gradleProperty("auram${feature}Dir").isPresent() ? 'auram.local' : 'auram.releases' }
 
 repositories {
@@ -80,15 +80,6 @@ repositories {
             metadataSources { artifact() }
             content { includeModule splitGroup(feature), "Auram${feature}" }
         }
-    }
-    ivy {
-        name = 'NuclearCraft Overhauled Forge releases'
-        url = 'https://github.com/AuramMods/NuclearCraft/releases/download'
-        patternLayout {
-            artifact 'v[revision]/nuclearcraft-1.20.1-[revision].[ext]'
-        }
-        metadataSources { artifact() }
-        content { includeModule 'auram.releases', 'nuclearcraft' }
     }
     ivy {
         name = 'Auram pack pinned mods'
@@ -138,20 +129,6 @@ repositories {
         content { includeModule 'auram.releases', 'psychedelicraft' }
     }
     ivy {
-        name = 'Satiscraftory Forge releases'
-        url = 'https://github.com/AuramMods/Satiscraftory/releases/download'
-        patternLayout { artifact 'v[revision]/satiscraftory-[revision].[ext]' }
-        metadataSources { artifact() }
-        content { includeModule 'auram.releases', 'satiscraftory' }
-    }
-    ivy {
-        name = 'qCraft Reimagined Forge releases'
-        url = 'https://github.com/AuramMods/qcraft/releases/download'
-        patternLayout { artifact 'v[revision]/qcraft-[revision].[ext]' }
-        metadataSources { artifact() }
-        content { includeModule 'auram.releases', 'qcraft' }
-    }
-    ivy {
         name = 'Witchery Forge releases'
         url = 'https://github.com/AuramMods/Witchery/releases/download'
         patternLayout { artifact 'v[revision]/witchery-[revision]-forge-1.20.1.[ext]' }
@@ -169,40 +146,26 @@ repositories {
     maven {
         url = "https://api.modrinth.com/maven"
         content {
-            includeModule "maven.modrinth", "mekanism"
             includeModule "maven.modrinth", "ars-nouveau"
             includeModule "maven.modrinth", "architectury-api"
             includeModule "maven.modrinth", "chat-heads"
+            includeModule "maven.modrinth", "codechicken-lib"
+            includeModule "maven.modrinth", "project-red-core"
+            includeModule "maven.modrinth", "project-red-transmission"
+            includeModule "maven.modrinth", "cb-multipart"
             includeModule "maven.modrinth", "jade"
-            includeModule "maven.modrinth", "toms-storage"
             includeModule "maven.modrinth", "apotheosis"
-            includeModule "maven.modrinth", "industrial-foregoing"
-            includeModule "maven.modrinth", "titanium"
             includeModule "maven.modrinth", "create"
             includeModule "maven.modrinth", "placebo"
-            includeModule "maven.modrinth", "codechicken-lib"
-            includeModule "maven.modrinth", "brandons-core"
-            includeModule "maven.modrinth", "draconic-evolution"
             includeModule "maven.modrinth", "butchery"
-            includeModule "maven.modrinth", "cyclops-core"
             includeModule "maven.modrinth", "relics-mod"
             includeModule "maven.modrinth", "sound-physics-perfected"
-            includeModule "maven.modrinth", "psi"
             includeModule "maven.modrinth", "mystical-agriculture"
             includeModule "maven.modrinth", "mystical-agradditions"
             includeModule "maven.modrinth", "cucumber"
-            includeModule "maven.modrinth", "project-red-core"
-            includeModule "maven.modrinth", "project-red-expansion"
-            includeModule "maven.modrinth", "project-red-fabrication"
-            includeModule "maven.modrinth", "project-red-illumination"
-            includeModule "maven.modrinth", "project-red-integration"
-            includeModule "maven.modrinth", "project-red-transmission"
-            includeModule "maven.modrinth", "cb-multipart"
             includeModule "maven.modrinth", "natures-aura"
             includeModule "maven.modrinth", "theurgy"
             includeModule "maven.modrinth", "aquaculture"
-            includeModule "maven.modrinth", "ae2"
-            includeModule "maven.modrinth", "immersiveengineering"
             includeModule "maven.modrinth", "occultism"
             includeModule "maven.modrinth", "smartbrainlib"
             includeModule "maven.modrinth", "fancy-trinkets"
@@ -259,62 +222,33 @@ dependencies {
     compileOnly('auram.pack:NaturesAura-39.4:2622217364020ea643970cd194b533bdbd47fe9c') { transitive = false }
     compileOnly('auram.pack:DynamicSurroundings-Fabric-1.20.1-0.3.3:45418ead840e8146116c6b0b5346917c69aa8fde') { transitive = false }
     compileOnly(fg.deobf('maven.modrinth:jade:LecuGude') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:toms-storage:XELeoPjZ') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:apotheosis:tT3CLYvK') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:industrial-foregoing:4dYJmLsJ') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:titanium:8krhHkrZ') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:create:8amzvn9x') { transitive = false })
     compileOnly(fg.deobf('net.createmod.ponder:Ponder-Forge-1.20.1:1.0.91') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:placebo:6SkuAGoz') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:codechicken-lib:pxajg7Ob') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:brandons-core:qFTHdrDH') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:draconic-evolution:YR33MHbk') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:butchery:S1yv9ghB') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:cyclops-core:bZO776yV') { transitive = false })
-    compileOnly(fg.deobf('curse.maven:common-capabilities-247007:7229322') { transitive = false })
-    compileOnly(fg.deobf('auram.releases:qcraft:1.2.3') { transitive = false })
-    compileOnly(fg.deobf('auram.releases:satiscraftory:1.1.5') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:aquaculture:wNiFoROs') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:natures-aura:8UiPp0gC') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:theurgy:6qwRc7bV') { transitive = false })
     compileOnly(fg.deobf('auram.releases:witchery:1.0.0') { transitive = false })
     compileOnly(fg.deobf('auram.releases:psychedelicraft:1.20.1-port.5') { transitive = false })
     // Roots Classic 1.4.2 and the FLib build installed in Auram.
-    compileOnly(fg.deobf('curse.maven:extreme-reactors-250277:7344727') { transitive = false })
-    compileOnly('curse.maven:thermal-dynamics-227443:5372747') { transitive = false }
-    compileOnly(fg.deobf('curse.maven:zerocore-247921:7344725') { transitive = false })
     compileOnly(fg.deobf('curse.maven:roots-classic-295780:6022461') { transitive = false })
     compileOnly(fg.deobf('curse.maven:flib-661261:6369719') { transitive = false })
     compileOnly(fg.deobf('curse.maven:nomadic-tents-238794:6155502') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:occultism:jzJh1NvL') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:smartbrainlib:YkeJNm33') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:immersiveengineering:WUzj4tgJ') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:fancy-trinkets:cGuOaXzf') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:farmers-delight:8rPF1pFi') { transitive = false })
-    compileOnly(fg.deobf('curse.maven:refined-storage-243076:4844585') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:hexerei:z5SfvrzM') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:ae2:7KVs6HMQ') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:forbidden-arcanus:1GswR5qC') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:valhelsia-core:eP3L8E7C') { transitive = false })
     compileOnly(fg.deobf('curse.maven:mcjtylib-233105:6586028') { transitive = false })
-    compileOnly(fg.deobf('auram.releases:nuclearcraft:2o.9.7-forge') { transitive = false })
-    compileOnly(fg.deobf('curse.maven:pneumaticcraft-repressurized-281849:7307654') { transitive = false })
-    compileOnly(fg.deobf('curse.maven:integrated-dynamics-236307:7473316') { transitive = false })
-    compileOnly(fg.deobf('curse.maven:integrated-crafting-287357:7473345') { transitive = false })
-    compileOnly(fg.deobf('curse.maven:integrated-terminals-295910:7473410') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:relics-mod:XuIK02kC') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:sound-physics-perfected:dbpekxcZ') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:psi:PVwCHaWy') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:mystical-agriculture:L4VoS46I') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:mystical-agradditions:48qKWNA7') { transitive = false })
     compileOnly(fg.deobf('maven.modrinth:cucumber:xnLznSfT') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:project-red-core:jhpBRUqn') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:project-red-expansion:mUZSrnRK') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:project-red-fabrication:CDc9EZEc') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:project-red-illumination:gY5ES9Az') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:project-red-integration:FY2tuztw') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:project-red-transmission:Gxifp83B') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:cb-multipart:RKOPiW1p') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-chunks-forge:2001.3.6') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-essentials-forge:2001.2.3') { transitive = false })
     def ftbLibrary = 'dev.ftb.mods:ftb-library-forge:2001.2.12'
@@ -337,13 +271,9 @@ dependencies {
         jarJar.ranged(it, '[0.5.0,)')
     }
     implementation fg.deobf("curse.maven:projecte-226410:4901949")
-    // Optional Tinkers' Construct Vapor hooks, built against the pack versions.
-    compileOnly fg.deobf('curse.maven:tinkers-construct-74072:7449219')
-    compileOnly fg.deobf('curse.maven:mantle-74924:7414488')
     compileOnly fg.deobf('auram.releases:thaumaturge:1.1.17')
     compileOnly(fg.deobf('auram.releases:astralsorcery:2.0.11') { transitive = false })
     compileOnly(fg.deobf('auram.releases:arcanearchives:0.2.6') { transitive = false })
-    compileOnly fg.deobf('maven.modrinth:mekanism:uxe1WQp4')
     compileOnly fg.deobf('curse.maven:botania-225643:6870713')
     compileOnly(fg.deobf('curse.maven:blood-magic-224791:7253333') { transitive = false })
     compileOnly(fg.deobf('curse.maven:embers-rekindled-300777:7446478') { transitive = false })
@@ -498,6 +428,12 @@ sourceSets {
     }
 }
 configurations.smokeTestAnnotationProcessor.extendsFrom(configurations.annotationProcessor)
+dependencies {
+    smokeTestCompileOnly(fg.deobf('maven.modrinth:codechicken-lib:pxajg7Ob') { transitive = false })
+    smokeTestCompileOnly(fg.deobf('maven.modrinth:project-red-core:jhpBRUqn') { transitive = false })
+    smokeTestCompileOnly(fg.deobf('maven.modrinth:project-red-transmission:Gxifp83B') { transitive = false })
+    smokeTestCompileOnly(fg.deobf('maven.modrinth:cb-multipart:RKOPiW1p') { transitive = false })
+}
 mixin.add(sourceSets.smokeTest, "auram-smoke.refmap.json")
 tasks.register('smokeTestJar', Jar) {
     exclude 'auram.refmap.json'
