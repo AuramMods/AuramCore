@@ -4,7 +4,7 @@ import art.arcane.auram.map.SurfaceTile;
 import art.arcane.auram.map.client.FtbChunksSurface;
 import art.arcane.auram.map.client.MapRegionSurfaceAccess;
 import art.arcane.auram.map.client.SurfaceMapClient;
-import art.arcane.auram.mixin.ftbchunks.LargeMapSurfaceAccess;
+import art.arcane.auramatlas.mixin.ftbchunks.LargeMapSurfaceAccess;
 import art.arcane.auram.smoke.mixin.FtbSurfaceClaimProbeMixin;
 import dev.ftb.mods.ftbchunks.client.FTBChunksClientConfig;
 import dev.ftb.mods.ftbchunks.client.gui.ChunkScreen;

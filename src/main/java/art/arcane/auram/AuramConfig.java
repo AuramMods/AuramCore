@@ -1,11 +1,9 @@
 package art.arcane.auram;
 
-import art.arcane.auram.map.DimensionMapPolicy;
+import art.arcane.auram.map.AtlasConfig;
 import art.arcane.auram.weather.WeatherConfig;
 import net.minecraftforge.common.ForgeConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
-
-import java.util.List;
 
 public class AuramConfig {
     public static final Common COMMON;
@@ -22,7 +20,6 @@ public class AuramConfig {
     }
 
     public static final class Server {
-        public final ForgeConfigSpec.ConfigValue<List<? extends String>> blockedMapDimensions;
         public final ForgeConfigSpec.DoubleValue condenserMk1Yield;
         public final ForgeConfigSpec.DoubleValue condenserMk2Yield;
         public final ForgeConfigSpec.DoubleValue collectorMultiplier;
@@ -33,9 +30,6 @@ public class AuramConfig {
         public final ForgeConfigSpec.DoubleValue kleinStarMultiplier;
         public final ForgeConfigSpec.DoubleValue itemCostMultiplier;
         public final ForgeConfigSpec.DoubleValue heatMultiplier;
-        public final ForgeConfigSpec.BooleanValue surfaceMapEnabled;
-        public final ForgeConfigSpec.IntValue nearbyTilesPerSecond;
-        public final ForgeConfigSpec.DoubleValue backgroundTilesPerSecond;
         public final WeatherConfig.Server weather;
 
         private Server(ForgeConfigSpec.Builder builder) {
@@ -59,23 +53,7 @@ public class AuramConfig {
             heatMultiplier = builder.comment("Collector and condenser heat per diamond of EMC. 2 doubles heat build-up.")
                     .defineInRange("heatMultiplier", 1.0, 0.0, 100.0);
             builder.pop(2);
-            builder.push("dimensionMaps");
-            blockedMapDimensions = builder
-                    .comment("Dimensions where maps, new FTB Chunks claims and distant terrain generation are disabled.",
-                            "Use namespace:path for one dimension or namespace:* for all its dimensions.",
-                            "An empty list disables the Auram dimension restrictions.")
-                    .defineListAllowEmpty("blockedDimensions", DimensionMapPolicy.DEFAULT_BLOCKED, DimensionMapPolicy::validRule);
-            builder.pop();
-
-            builder.push("surfaceMap");
-            surfaceMapEnabled = builder.comment("Build and serve shared surface map tiles.")
-                    .define("enabled", true);
-            nearbyTilesPerSecond = builder.comment("Per-player tile uploads per second for the visible map.")
-                    .defineInRange("nearbyTilesPerSecond", 10, 1, 20);
-            backgroundTilesPerSecond = builder.comment("Per-player tile uploads per second outside the visible map.")
-                    .defineInRange("backgroundTilesPerSecond", 1.0, 0.05, 20.0);
-            builder.pop();
-
+            AtlasConfig.define(builder);
             weather = new WeatherConfig.Server(builder);
         }
     }

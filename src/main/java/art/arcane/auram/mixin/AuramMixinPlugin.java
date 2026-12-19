@@ -97,7 +97,7 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     || isButcherMixin(mixinClassName) || electrician || mysticism || psionic || integrator || pneumatics || nuclear || trinkster || chef || storagous || wicken || networking || arcane || engineer || quantum || drugs || nomadic || occult || equivalence || optimization || fishing || naturist || druid || extremism || adventuring || thermodynamics || theurgy || witchery) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
             }
-            if ((isWaystoneBridge(mixinClassName) || mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
+            if ((mixinClassName.startsWith("art.arcane.auram.mixin.felling.")
                     || mixinClassName.startsWith("art.arcane.auram.mixin.questadapt.") || mysticism || psionic || integrator || pneumatics || nuclear || trinkster || chef || storagous || wicken || networking || arcane || extremism || adventuring)
                     && !optionalTarget.equals(targetClassName)) {
                 provider.getClassNode(targetClassName);
@@ -129,12 +129,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         } catch (ClassNotFoundException | IOException e) {
             return null;
         }
-    }
-
-    private static boolean isWaystoneBridge(String mixinClassName) {
-        return mixinClassName.startsWith("art.arcane.auram.mixin.waystones.")
-                || mixinClassName.startsWith("art.arcane.auram.mixin.ftbessentials.Waystone")
-                || mixinClassName.equals("art.arcane.auram.mixin.ftbchunks.WaystoneMapIconsMixin");
     }
 
     private static boolean isElvenMixin(String mixinClassName) {
@@ -256,25 +250,10 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("art.arcane.auram.mixin.thaumaturge.Adapt")) {
             return "com.leclowndu93150.thaumaturge.api.capability.PlayerResearchAccess";
         }
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.journeymap.")) {
-            return "journeymap.client.JourneymapClient";
-        }
-        if (mixinClassName.equals("art.arcane.auram.mixin.ftbchunks.RestrictedClaimMixin")) {
-            return "dev.ftb.mods.ftbchunks.data.ChunkTeamDataImpl";
-        }
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.ftbchunks.")) {
-            return "dev.ftb.mods.ftbchunks.client.FTBChunksClient";
-        }
         if (mixinClassName.startsWith("art.arcane.auram.mixin.customnetherportals.")) {
             return "com.leclowndu93150.custom_nether_portals.mixin.PortalForcerMixin";
         }
 
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.waystones.")) {
-            return "dev.ftb.mods.ftbessentials.util.SavedTeleportManager";
-        }
-        if (mixinClassName.startsWith("art.arcane.auram.mixin.ftbessentials.Waystone")) {
-            return "net.blay09.mods.waystones.core.WaystoneManager";
-        }
         // Some mixins depend on a second mod or target vanilla classes directly.
         return switch (mixinClassName) {
             case "art.arcane.auram.mixin.arcane.FlightTimerOverlayMixin" ->
@@ -313,11 +292,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
             case "art.arcane.auram.mixin.adapt.AdaptToastWidgetMixin" -> "art.arcane.adapt.client.hud.ToastWidget";
             case "art.arcane.auram.mixin.adapt.AdaptTrackerTintMixin" -> "art.arcane.adapt.client.hud.SkillTrackerWidget";
             case "art.arcane.auram.mixin.adapt.AdaptHudPaintMixin" -> "art.arcane.adapt.client.hud.HudPaint";
-            case "art.arcane.auram.mixin.ftbessentials.HomeManagerAccess" ->
-                    "dev.ftb.mods.ftbessentials.util.SavedTeleportManager$HomeManager";
-            case "art.arcane.auram.mixin.ftbessentials.SavedTeleportManagerAccess",
-                    "art.arcane.auram.mixin.ftbessentials.SavedTeleportManagerSyncMixin" ->
-                    "dev.ftb.mods.ftbessentials.util.SavedTeleportManager";
             case "art.arcane.auram.mixin.supplementaries.CartographerPreviewMixin",
                     "art.arcane.auram.mixin.supplementaries.AdventurerMapPreviewMixin" ->
                     "jeresources.collection.TradeList";
@@ -346,7 +320,6 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
                     "com.seibel.distanthorizons.core.generation.WorldGenerationQueue";
             case "art.arcane.auram.mixin.voxy.LandingChunkDeliveryMixin" ->
                     "me.cortex.voxy.server.ServerLodService";
-            case "art.arcane.auram.mixin.ftbessentials.RtpBiomeWaitMixin" -> "dev.ftb.mods.ftbessentials.command.TeleportCommands";
             case "art.arcane.auram.mixin.ftbessentials.OriginTeleportMixin" -> "dev.ftb.mods.ftbessentials.util.TeleportPos";
             case "art.arcane.auram.mixin.lithostitched.StructureStartTerrainMixin" ->
                     "dev.worldgen.lithostitched.worldgen.structure.AlternateJigsawGenerator";

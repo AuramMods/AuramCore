@@ -65,40 +65,21 @@ minecraft {
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-def localAtmos = providers.gradleProperty('auramAtmosDir')
-def atmosGroup = localAtmos.isPresent() ? 'auram.local' : 'auram.releases'
-def localInterface = providers.gradleProperty('auramInterfaceDir')
-def interfaceGroup = localInterface.isPresent() ? 'auram.local' : 'auram.releases'
-def localRender = providers.gradleProperty('auramRenderDir')
-def renderGroup = localRender.isPresent() ? 'auram.local' : 'auram.releases'
+def splitMods = [Atmos: atmos_version, Interface: interface_version, Render: render_version, Atlas: atlas_version]
+def splitGroup = { feature -> providers.gradleProperty("auram${feature}Dir").isPresent() ? 'auram.local' : 'auram.releases' }
 
 repositories {
-    ivy {
-        name = 'AuramRender'
-        url = localRender.isPresent() ? uri(localRender.get()) : 'https://github.com/AuramMods/AuramRender/releases/download'
-        patternLayout {
-            artifact (localRender.isPresent() ? '[artifact]-[revision].[ext]' : 'v[revision]/[artifact]-[revision].[ext]')
+    splitMods.each { feature, release ->
+        def local = providers.gradleProperty("auram${feature}Dir")
+        ivy {
+            name = "Auram${feature}"
+            url = local.isPresent() ? uri(local.get()) : "https://github.com/AuramMods/Auram${feature}/releases/download"
+            patternLayout {
+                artifact (local.isPresent() ? '[artifact]-[revision].[ext]' : 'v[revision]/[artifact]-[revision].[ext]')
+            }
+            metadataSources { artifact() }
+            content { includeModule splitGroup(feature), "Auram${feature}" }
         }
-        metadataSources { artifact() }
-        content { includeModule renderGroup, 'AuramRender' }
-    }
-    ivy {
-        name = 'AuramAtmos'
-        url = localAtmos.isPresent() ? uri(localAtmos.get()) : 'https://github.com/AuramMods/AuramAtmos/releases/download'
-        patternLayout {
-            artifact (localAtmos.isPresent() ? '[artifact]-[revision].[ext]' : 'v[revision]/[artifact]-[revision].[ext]')
-        }
-        metadataSources { artifact() }
-        content { includeModule atmosGroup, 'AuramAtmos' }
-    }
-    ivy {
-        name = 'AuramInterface'
-        url = localInterface.isPresent() ? uri(localInterface.get()) : 'https://github.com/AuramMods/AuramInterface/releases/download'
-        patternLayout {
-            artifact (localInterface.isPresent() ? '[artifact]-[revision].[ext]' : 'v[revision]/[artifact]-[revision].[ext]')
-        }
-        metadataSources { artifact() }
-        content { includeModule interfaceGroup, 'AuramInterface' }
     }
     ivy {
         name = 'NuclearCraft Overhauled Forge releases'
@@ -198,8 +179,6 @@ repositories {
             includeModule "maven.modrinth", "enhanced-falling-trees"
             includeModule "maven.modrinth", "mekanism"
             includeModule "maven.modrinth", "ars-nouveau"
-            includeModule "maven.modrinth", "waystones"
-            includeModule "maven.modrinth", "balm"
             includeModule "maven.modrinth", "architectury-api"
             includeModule "maven.modrinth", "chat-heads"
             includeModule "maven.modrinth", "jade"
@@ -285,13 +264,12 @@ dependencies {
         jarJar.ranged(it, '[1.5.7-7,1.7)')
     }
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    implementation(fg.deobf("${atmosGroup}:AuramAtmos:${atmos_version}") { transitive = false })
-    implementation(fg.deobf("${interfaceGroup}:AuramInterface:${interface_version}") { transitive = false })
-    implementation(fg.deobf("${renderGroup}:AuramRender:${render_version}") { transitive = false })
+    splitMods.each { feature, release ->
+        implementation(fg.deobf("${splitGroup(feature)}:Auram${feature}:${release}") { transitive = false })
+    }
     testImplementation 'junit:junit:4.13.2'
     compileOnly(fg.deobf('top.theillusivec4.curios:curios-forge:5.14.1+1.20.1:api') { transitive = false })
     // Optional runtime targets; compile against the pack's actual Malum/Lodestone APIs.
-    compileOnly fg.deobf('curse.maven:journeymap-32274:5789363')
     // -PauramAdaptJar=<path> builds against a local AuramAdapt jar instead of the one pinned in the pack.
     def localAdapt = findProperty('auramAdaptJar')
     if (localAdapt) {
@@ -375,8 +353,6 @@ dependencies {
     compileOnly(fg.deobf('maven.modrinth:cb-multipart:RKOPiW1p') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-chunks-forge:2001.3.6') { transitive = false })
     compileOnly(fg.deobf('dev.ftb.mods:ftb-essentials-forge:2001.2.3') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:waystones:Z7sBfgIR') { transitive = false })
-    compileOnly(fg.deobf('maven.modrinth:balm:8rz04Kha') { transitive = false })
     def ftbLibrary = 'dev.ftb.mods:ftb-library-forge:2001.2.12'
     compileOnly(fg.deobf(ftbLibrary) { transitive = false })
     testImplementation(fg.deobf(ftbLibrary) { transitive = false })
@@ -424,9 +400,8 @@ tasks.named('processResources', ProcessResources).configure {
             forge_version: forge_version, forge_version_range: forge_version_range,
             loader_version_range: loader_version_range,
             mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
-            mod_authors: mod_authors, mod_description: mod_description, atmos_version: atmos_version,
-            interface_version: interface_version, render_version: render_version,
-    ]
+            mod_authors: mod_authors, mod_description: mod_description,
+    ] + splitMods.collectEntries { feature, release -> [(feature.toLowerCase(Locale.ROOT) + "_version"): release] }
     inputs.properties replaceProperties
 
     filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {

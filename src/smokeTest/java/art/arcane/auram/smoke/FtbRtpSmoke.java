@@ -1,7 +1,7 @@
 package art.arcane.auram.smoke;
 
 import art.arcane.auram.smoke.mixin.PlayerListAccess;
-import art.arcane.auram.util.FtbRtpSearch;
+import art.arcane.auramatlas.util.FtbRtpSearch;
 import com.google.gson.GsonBuilder;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;

@@ -121,8 +121,8 @@ import art.arcane.auram.field.FieldCoordinates;
 import art.arcane.auram.weather.WeatherConfig;
 import art.arcane.auram.light.LightInterop;
 import art.arcane.auram.loot.RockLootModifier;
-import art.arcane.auram.map.SurfaceMapNetwork;
-import art.arcane.auram.waystone.DestinationMapNetwork;
+import art.arcane.auram.map.DimensionMapPolicy;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
 import art.arcane.auram.tweak.LogRetention;
 import art.arcane.auram.tweak.NightConfigWatchers;
 import art.arcane.auram.util.RecipeCache;
@@ -223,7 +223,9 @@ public class Auram {
         modEventBus.addListener(this::onCommonSetup);
         modEventBus.addListener(NightConfigWatchers::onLoadComplete);
         modEventBus.addListener(art.arcane.auram.util.WorldgenToggles::onConfig);
-        modEventBus.addListener(art.arcane.auram.map.DimensionMapPolicy::onConfig);
+        modEventBus.addListener((ModConfigEvent event) -> {
+            if (event.getConfig().getSpec() == AuramConfig.SERVER_SPEC) DimensionMapPolicy.onConfig(event);
+        });
         context.registerConfig(ModConfig.Type.COMMON, AuramConfig.COMMON_SPEC);
         WeatherConfig.registerServer(context, AuramConfig.SERVER.weather, AuramConfig.SERVER_SPEC, "auram-server.toml");
         modEventBus.addListener(VaporInterop::connect);
@@ -234,8 +236,6 @@ public class Auram {
         JoinSnapshotNetwork.register();
         if (ModList.get().isLoaded("ftbquests")) QuestDefinitionNetwork.register();
         RecipeReloadNetwork.register();
-        SurfaceMapNetwork.register();
-        DestinationMapNetwork.register();
         GuidePolicy.install();
         OriginNetwork.register();
         OriginResetNetwork.register();
