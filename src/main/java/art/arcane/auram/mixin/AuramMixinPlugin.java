@@ -19,16 +19,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         String group = mixinClassName.substring("art.arcane.auram.mixin.".length(), mixinClassName.lastIndexOf('.'));
         String anchor = switch (group) {
-            case "adventuring" -> "net.mcreator.terramity.TerramityMod";
-            case "apotheosis.progression" -> "dev.shadowsoffire.apotheosis.Apotheosis";
-            case "butchery" -> "net.mcreator.butchery.ButcheryMod";
-            case "chef" -> "vectorwing.farmersdelight.FarmersDelight";
             case "drugs" -> "ivorius.psychedelicraft.Psychedelicraft";
-            case "fishing" -> "com.teammetallurgy.aquaculture.Aquaculture";
             case "imperium" -> targetClassName;
-            case "mysticism" -> "com.blakebr0.mysticalagriculture.MysticalAgriculture";
-            case "nomadic" -> "nomadictents.NomadicTents";
-            case "trinkster" -> "com.mcjty.fancytrinkets.FancyTrinkets";
             default -> switch (mixinClassName) {
                 case "art.arcane.auram.mixin.arcane.FlightTimerOverlayMixin" -> "com.stal111.forbidden_arcanus.client.gui.overlay.FlightTimerOverlay";
                 case "art.arcane.auram.mixin.chat.ChatHeadsMixin" -> "dzwdz.chat_heads.ChatHeads";
@@ -42,22 +34,8 @@ public final class AuramMixinPlugin implements IMixinConfigPlugin {
         if (anchor == null) return true;
         try {
             var provider = MixinService.getService().getBytecodeProvider();
-            if (group.equals("adventuring")
-                    || group.equals("apotheosis.progression")
-                    || group.equals("butchery")
-                    || group.equals("chef")
-                    || group.equals("drugs")
-                    || group.equals("fishing")
-                    || group.equals("mysticism")
-                    || group.equals("nomadic")
-                    || group.equals("trinkster")) {
+            if (group.equals("drugs")) {
                 provider.getClassNode("art.arcane.adapt.api.AdaptApi");
-            }
-            if (!anchor.equals(targetClassName) && (group.equals("adventuring")
-                    || group.equals("chef")
-                    || group.equals("mysticism")
-                    || group.equals("trinkster"))) {
-                provider.getClassNode(targetClassName);
             }
             provider.getClassNode(anchor);
             return true;

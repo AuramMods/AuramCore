@@ -4,7 +4,6 @@ import art.arcane.auram.origin.AristocratManorLoot;
 import art.arcane.auram.origin.CloudCitadelLoot;
 import art.arcane.auram.origin.GuidePolicy;
 import art.arcane.auram.origin.KitchenSinkCastleLoot;
-import art.arcane.auram.contributors.AdventureFamilies;
 import art.arcane.auramprogression.AuramProgression;
 import art.arcane.auram.origin.OriginIntegration;
 import art.arcane.auram.origin.OriginQuests;
@@ -135,9 +134,6 @@ public class Auram {
         OriginResetNetwork.register();
         OriginIntegration.bind();
         AuramProgression.registerNetworks();
-        if (ModList.get().isLoaded("adapt")) {
-            AdventureFamilies.contribute();
-        }
         MinecraftForge.EVENT_BUS.register(new AuramCommands());
     } 
 
