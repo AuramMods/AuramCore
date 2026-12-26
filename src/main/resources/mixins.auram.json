@@ -11,6 +11,8 @@
     "redstoneflux.EnergyTermReplacerMixin",
     "minecraft.StringTagVisitorMixin",
     "minecraft.CompoundTagCopyMixin",
+    "minecraft.MappedRegistryWriteMixin",
+    "forge.NamespacedWrapperWriteMixin",
     "tweak.SlimeRandomSourceMixin",
     "tweak.UtilSchedulingMixin",
     "join.ForgeLootModifiersAccessor",
