@@ -59,6 +59,8 @@
     "voxy.VoxyPackedRegionImporterMixin",
     "arcane.FlightTimerOverlayMixin",
     "minecraft.ClientKeepAliveMixin",
+    "minecraft.SelfInteractionMixin",
+    "tweak.SpectatorViewInputMixin",
     "tweak.AnvilSoundInteractionMixin",
     "tweak.AnvilSoundOpenMixin",
     "tweak.AnvilSoundTakeMixin",
